@@ -2,9 +2,10 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: none, uncommitted):
+- Dec 1st, 2026 (commit: 6dfade6, "commit"):
     - Added `docs/notes/ocs2-options-underactuated.md`: the options OCS2 (`ros2` at 88ce706) offers for the MPC (multiple shooting vs DDP rollouts; SQP + HPIPM, IPM, SLP + PIPG, SLQ / iLQR; integrators; hard, soft and augmented-Lagrangian constraints; `FullCentroidalDynamics` vs `SingleRigidBodyDynamics` vs user-defined models; fixed mode sequence; MRT, feedback policy, real-time iteration, terminal cost), each mapped to the corresponding section of Tedrake's Underactuated Robotics notes, and the three MPC decisions left open.
     - `README.md`: the note added to the file tree and Key Files.
+    - `.vscode/settings.json` added in the same commit.
     - Checked: every OCS2 source link resolves at 88ce706 and the option names match the workspace copy in traversability `src/ocs2`. The Underactuated contact chapter was cited from its table of contents only.
 
 - Dec 1st, 2026 (commit: ed9ad08, "Add legged_control study: design.md per package, architecture, diagrams"):
