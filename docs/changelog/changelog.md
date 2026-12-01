@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: HASH, "README: cloning, installation and build instructions; full readme-format sections"):
+- Dec 1st, 2026 (commit: 9b73223, "README: cloning, installation and build instructions; full readme-format sections"):
     - `README.md` filled in per `docs/coding-standards/readme-format.md`: badges (ROS 2 Jazzy, Ubuntu 24.04, docs, MIT), Nodes (none yet), Installation with clone instructions (HTTPS, SSH, or `vcs import` from the traversability workspace), rosdep, Build, Usage, Dependencies (from `swing-leg-controller/package.xml`; OCS2, Pinocchio, qpOASES and ROS 2 Control noted as planned, not yet declared), File Structure, Key Files, References, Authors and Contributors, License, and a note on the hyphen in `swing-leg-controller` (REP 144).
     - Checked: the README's clone, rosdep and build commands run in a fresh workspace (rosdep reports nothing missing; `swing-leg-controller` builds); all local links resolve.
 
