@@ -1,19 +1,96 @@
 <h1 align="center">Model-Based Locomotion and Waypoint Tracking for a Unitree Go2 on Rough and Loose Terrain using a NMPC Whole-Body Controller in ROS2</h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/ROS%202-Jazzy-blue" alt="ROS 2 Jazzy">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
+  <a href="https://docs.ros.org/en/jazzy/"><img src="https://img.shields.io/badge/ROS%202-Jazzy-22314E" alt="ROS 2 Jazzy" /></a>
+  <a href="https://releases.ubuntu.com/24.04/"><img src="https://img.shields.io/badge/Ubuntu-24.04-E95420" alt="Ubuntu 24.04" /></a>
+  <a href="docs/"><img src="https://img.shields.io/badge/docs-view-brightgreen" alt="Documentation" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
-Created for the EECE5550 Mobile Robotics course final project at Northeastern University: a nonlinear model predictive controller (NMPC) and whole-body controller (WBC) for the Unitree Go2 that tracks waypoints from the companion EECE5554 planner ([traversability](https://gitlab.com/eece5554_rsn_project/traversability)) over rough and loose terrain.
+A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) in ROS 2 for the Unitree Go2, tracking waypoints from the companion EECE5554 planner, [traversability](https://gitlab.com/eece5554_rsn_project/traversability), over rough and loose terrain. Created for the EECE5550 Mobile Robotics course final project at Northeastern University.
 
-Contributors: Aidan Carrier, Andrew Schwebel, and Matt Geisel
+**Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html)
 
-Documentation is in [`docs/`](docs/).
+**Documentation:** [docs/](docs/)
 
-## Packages
+## Table of Contents
 
-- `swing-leg-controller/`: swing-leg controller (`ament_cmake` package skeleton; no nodes yet).
+- [Nodes](#nodes)
+- [Installation](#installation)
+- [Build](#build)
+- [Usage](#usage)
+- [Dependencies](#dependencies)
+- [File Structure](#file-structure)
+- [Key Files](#key-files)
+- [References](#references)
+- [Authors and Contributors](#authors-and-contributors)
+- [License](#license)
+- [Notes](#notes)
+
+## Nodes
+
+None yet. The repository holds one package, `swing-leg-controller`, an `ament_cmake` skeleton with no nodes, executables, or launch files.
+
+## Installation
+
+### Requirements
+
+- Ubuntu 24.04
+- [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/)
+- [colcon](https://colcon.readthedocs.io/)
+- [rosdep](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Rosdep.html) (initialized before use)
+- Git
+
+### Clone Repository
+
+Into a new colcon workspace:
+
+```bash
+mkdir -p ~/ros2_ws/src
+cd ~/ros2_ws/src
+git clone https://github.com/ArcKnight01/NMPC-WBC-legged-controller.git
+```
+
+Contributors with an SSH key on GitHub can clone with `git clone git@github.com:ArcKnight01/NMPC-WBC-legged-controller.git` instead.
+
+Or as part of the [traversability](https://gitlab.com/eece5554_rsn_project/traversability) workspace, which lists this repository (on `main`) in its `traversability.repos`. From the root of a traversability clone:
+
+```bash
+vcs import src < traversability.repos
+```
+
+This clones it into `src/NMPC-WBC-legged-controller/`, where the traversability repository's `.gitignore` keeps it out of that repository.
+
+### Install Dependencies
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/ros2_ws
+rosdep update
+rosdep install --from-paths src --ignore-src --rosdistro jazzy -y
+```
+
+## Build
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/ros2_ws
+colcon build --packages-up-to swing-leg-controller
+source install/setup.bash
+```
+
+In the traversability workspace, run the same `colcon build` command from the root of the traversability clone.
+
+## Usage
+
+No executables or launch files yet.
+
+## Dependencies
+
+- [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html): Build system (`swing-leg-controller/package.xml`).
+- [ament_lint_auto](https://github.com/ament/ament_lint) and `ament_lint_common`: Linters, for tests only.
+
+The EECE5550 proposal plans for [OCS2](https://github.com/leggedrobotics/ocs2), [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [qpOASES](https://github.com/coin-or/qpOASES) and ROS 2 Control; none of them is declared in a manifest yet.
 
 ## File Structure
 
@@ -31,12 +108,16 @@ NMPC-WBC-legged-controller/
 │   ├── researchpapers.md
 │   └── Useful Information.md
 ├── swing-leg-controller/
+│   ├── CMakeLists.txt
+│   └── package.xml
 ├── LICENSE
 └── README.md
 ```
 
 ## Key Files
 
+- [`swing-leg-controller/package.xml`](swing-leg-controller/package.xml): Package manifest of the swing-leg controller.
+- [`swing-leg-controller/CMakeLists.txt`](swing-leg-controller/CMakeLists.txt): Build configuration of the swing-leg controller.
 - [`docs/claude-prompts.md`](docs/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.
 - [`docs/coding-standards/code_format.md`](docs/coding-standards/code_format.md): Code format for Python, C++ and ROS 2; [`example_format.py`](docs/coding-standards/example_format.py) is a short example. The other guides there cover READMEs, design documents, diagrams and DevOps.
 - [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses; `.drawio` source alongside.
@@ -48,15 +129,29 @@ NMPC-WBC-legged-controller/
 - [`docs/references/tex/eece5550/`](docs/references/tex/eece5550/): EECE5550 bibliography (`references_eece5550.bib`, `reference_eece5550.tex`); [`master/`](docs/references/tex/master/) holds the full project bibliography.
 - [`docs/researchpapers.md`](docs/researchpapers.md): Index of the Research Papers Drive folder, cited in IEEE style.
 - [`docs/Useful Information.md`](docs/Useful%20Information.md): Links to related controllers, mapping, SLAM and planning projects.
+- [`docs/changelog/changelog.md`](docs/changelog/changelog.md): One entry per change, newest first.
 
 ## References
 
-- [legged_control](https://github.com/qiayuanl/legged_control): NMPC + WBC framework this project follows.
-- [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control): ROS 2 legged controller used for comparison.
-- [OCS2](https://github.com/leggedrobotics/ocs2) and [Pinocchio](https://github.com/stack-of-tasks/pinocchio).
+- [legged_control](https://github.com/qiayuanl/legged_control): NMPC, WBC, state estimation and sim2real framework for legged robots based on OCS2 and ros-controls; the architecture this project follows.
+- [Walking in Narrow Spaces: Safety-Critical Locomotion Control for Quadrupedal Robots with Duality-Based Optimization — Liao et al. (2023)](https://doi.org/10.1109/IROS55552.2023.10341896)
+- [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control): ROS 2 control framework for quadruped robots, including the Unitree Go2; used for comparison.
+- [OCS2](https://github.com/leggedrobotics/ocs2): Optimal control for switched systems.
+- [Pinocchio](https://github.com/stack-of-tasks/pinocchio): Rigid-body dynamics and their analytical derivatives.
+- [qpOASES](https://github.com/coin-or/qpOASES): Parametric active-set quadratic programming.
 
-The diagrams, format guides, bibliographies and shared documents are copies; their maintained versions are in [traversability](https://gitlab.com/eece5554_rsn_project/traversability) `docs/`, [EECE555x_Project_Diagrams](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams) and [coding-standards](https://github.com/ArcKnight01/coding-standards).
+The diagrams, format guides, bibliographies and shared documents in `docs/` are copies; their maintained versions are in [traversability](https://gitlab.com/eece5554_rsn_project/traversability) `docs/`, [EECE555x_Project_Diagrams](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams) and [coding-standards](https://github.com/ArcKnight01/coding-standards).
+
+## Authors and Contributors
+
+- Aidan Carrier
+- Andrew Schwebel
+- Matt Geisel
 
 ## License
 
-[MIT](LICENSE)
+This repository is licensed under the [MIT License](LICENSE).
+
+## Notes
+
+- `swing-leg-controller` uses a hyphen in its package name. colcon builds it, but ROS 2 package names are conventionally lowercase with underscores ([REP 144](https://www.ros.org/reps/rep-0144.html)); `swing_leg_controller` would follow that convention.
