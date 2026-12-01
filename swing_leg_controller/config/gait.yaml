@@ -1,0 +1,17 @@
+# Configs for the swing leg controller
+swing_leg_controller:
+  ros__parameters:
+    # Parameters for the Gait- defines how the robot will walk
+    gait:
+      # The period, or how long it takes to go one full gait cycle
+      period: 1.2
+
+      # A duty factor of 0.75 indicates that 3 feet are on the ground at all times
+      duty_factor: 0.75
+
+      # phi_i: offset angles for each leg
+      # Swing order: rear left, front left, rear right, front right
+      rear_left: 0.0
+      front_left: 0.25
+      rear_right: 0.5
+      front_right: 0.75
