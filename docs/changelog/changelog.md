@@ -2,6 +2,9 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 1st, 2026 (commit: 24213e0, "Synchronize Useful Information with shared project resources"):
+    - `docs/Useful Information.md` replaced by the canonical copy from traversability `devel` (925794b, `docs/Useful Information.md`): 134 unique resource URLs (was 113), adding educational resources on underactuated robotics, MPC, path planning, whole-body control, the Raibert heuristic and gait planning, optimal control and OCS2, ETH Zürich Robot Learning, and TF2. No resource was unique to the old copy. SHA-256 of both: e49e2c2854a55526d0e5f5820ab736507d70b46cda37d97b83627c32bfadbf4a.
+
 - Dec 1st, 2026 (commit: 9b73223, "README: cloning, installation and build instructions; full readme-format sections"):
     - `README.md` filled in per `docs/coding-standards/readme-format.md`: badges (ROS 2 Jazzy, Ubuntu 24.04, docs, MIT), Nodes (none yet), Installation with clone instructions (HTTPS, SSH, or `vcs import` from the traversability workspace), rosdep, Build, Usage, Dependencies (from `swing-leg-controller/package.xml`; OCS2, Pinocchio, qpOASES and ROS 2 Control noted as planned, not yet declared), File Structure, Key Files, References, Authors and Contributors, License, and a note on the hyphen in `swing-leg-controller` (REP 144).
     - Checked: the README's clone, rosdep and build commands run in a fresh workspace (rosdep reports nothing missing; `swing-leg-controller` builds); all local links resolve.
