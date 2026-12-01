@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="392" viewBox="0 0 1500 392" font-family="Helvetica,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4A5A6A"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/>
+<rect x="44" y="90" width="1182" height="252" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="635" y="108" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">Part B: EECE 5554 Robot Sensing and Navigation</text>
+<polyline points="250,158 300,158" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="490,158 540,158" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="730,158 780,158" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="970,158 1020,158" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="730,158 755,158 755,208 1115,208 1115,186" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1048.5,186 1048.5,235 155,235 155,270" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="250,298 300,298" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="490,298 540,298" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="730,298 780,298" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="130" width="190" height="56" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="155" y="140" text-anchor="middle" font-size="10"  fill="#10384D" dominant-baseline="middle">Sensors: IMU, joint encoders,</text>
+<text x="155" y="152" text-anchor="middle" font-size="10"  fill="#10384D" dominant-baseline="middle">foot force, RealSense depth +</text>
+<text x="155" y="164" text-anchor="middle" font-size="10"  fill="#10384D" dominant-baseline="middle">stereo, 4D LiDAR, HD camera,</text>
+<text x="155" y="176" text-anchor="middle" font-size="10"  fill="#10384D" dominant-baseline="middle">battery telemetry</text>
+<rect x="300" y="130" width="190" height="56" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="395" y="158" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Sync + calibration</text>
+<rect x="540" y="130" width="190" height="56" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="635" y="150.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Stereo VIO + loop closure</text>
+<text x="635" y="165.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(VINS-style)</text>
+<rect x="780" y="130" width="190" height="56" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="875" y="158" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Depth to point cloud</text>
+<rect x="1020" y="130" width="190" height="56" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="1115" y="158" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Elevation mapping</text>
+<rect x="60" y="270" width="190" height="56" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="155" y="298" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Traversability features</text>
+<rect x="300" y="270" width="190" height="56" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="395" y="298" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Heuristic cost map</text>
+<rect x="540" y="270" width="190" height="56" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="635" y="298" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">A* path planner</text>
+<text x="40" y="37" font-size="22" font-weight="bold" fill="#000" dominant-baseline="middle">EECE 5554 sensing and navigation: high-level groupings</text>
+<rect x="760" y="18" width="330" height="34" fill="#F9C9C9" stroke="#D32F2F" stroke-width="2"/>
+<text x="925" y="35" text-anchor="middle" font-size="12"  fill="#5F1313" dominant-baseline="middle">Red = existing library (not written by us)</text>
+<rect x="780" y="270" width="210" height="56" fill="#F9C9C9" stroke="#D32F2F" stroke-width="1.5"/>
+<text x="885" y="290.8" text-anchor="middle" font-size="12"  fill="#5F1313" dominant-baseline="middle">Waypoints to legged controller</text>
+<text x="885" y="305.2" text-anchor="middle" font-size="12"  fill="#5F1313" dominant-baseline="middle">(quadruped_ros2_control)</text>
+</svg>

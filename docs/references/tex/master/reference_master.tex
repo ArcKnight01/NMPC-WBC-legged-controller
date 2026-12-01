@@ -1,0 +1,20 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{Master Bibliography}}\\[0.5em]
+    All papers, textbooks, lecture material, and software listed in \texttt{researchpapers.md}
+\end{center}
+
+% Include every entry in references_master.bib, whether or not it is cited in the text.
+\nocite{*}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references_master}
+
+\end{document}
