@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: none, uncommitted):
+- Dec 1st, 2026 (commit: 6e869ed, "Populate docs: diagrams, format guides, bibliographies and shared documents"):
     - `docs/` populated to match the traversability repository's `docs/`, for the EECE5550 side:
         - `docs/diagrams/`: the Go2 diagrams (high level, low level, one per component, `diagram_description.md`, PNG/PDF `exports/` with `all_diagrams.pdf`, `old/`), copied from traversability `docs/diagrams/` (the same as the EECE555x_Project_Diagrams repository); `eece5550/` adds the EECE5550 proposal dataflow diagrams.
         - `docs/references/tex/eece5550/` and `master/`: bibliographies with a `.tex` each, copied from traversability `references/tex/`; `docs/references/pdfs/RohitThesis.pdf` from traversability `references/pdf/`.
