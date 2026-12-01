@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: none, uncommitted):
+- Dec 1st, 2026 (commit: ad2fcdf, "Add terrain_aware_legged_mpc mixed C++/Python package skeleton"):
     - Added `terrain_aware_legged_mpc/`: an empty mixed C++ and Python package for the terrain-aware NMPC (OCP formulation, OCS2 integration with SQP / HPIPM and the MPC-MRT interface, optimized policy generation), with the same layout as `terrain_aware_legged_wbc/`: `package.xml` (`ament_cmake`, `ament_cmake_python`, `rclcpp`, `rclpy`, MIT; OCS2 and Pinocchio not declared yet), `CMakeLists.txt`, the Python module `terrain_aware_legged_mpc/__init__.py` with the file header, `include/terrain_aware_legged_mpc/`, `src/`, `scripts/`, `launch/`, `config/` and `test/` (each with a `.gitkeep`), and a package `README.md` linking `docs/notes/ocs2-options-underactuated.md`.
     - `README.md`: the package added to Nodes, Build, Dependencies, File Structure and Key Files.
     - Checked: builds with colcon on Jazzy in a separate workspace; `ros2 pkg list` shows it, the Python module imports, `launch/` and `config/` install to `share/`, and `rosdep check` reports all dependencies satisfied. No nodes or tests to run yet.
