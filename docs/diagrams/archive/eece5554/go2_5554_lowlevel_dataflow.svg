@@ -1,0 +1,310 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="8935" height="790" viewBox="0 0 8935 790" font-family="Helvetica,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4A5A6A"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/>
+<rect x="44" y="90" width="182" height="650" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="135" y="108" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">Sensors</text>
+<rect x="239" y="226" width="182" height="306" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="330" y="244" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">Sync + calibration</text>
+<rect x="434" y="158" width="1157" height="306" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="1012.5" y="176" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">Stereo visual-inertial estimator with loop closure (VINS-style, own implementation)</text>
+<rect x="1604" y="90" width="1352" height="102" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="2280" y="108" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">Depth to point cloud</text>
+<rect x="2969" y="90" width="1937" height="374" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="3937.5" y="108" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">Elevation mapping (own implementation)</text>
+<rect x="4919" y="362" width="962" height="306" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="5400" y="380" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">Traversability features</text>
+<rect x="5894" y="158" width="572" height="102" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="6180" y="176" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">Heuristic cost map</text>
+<rect x="6479" y="90" width="2132" height="238" fill="none" stroke="#1F6A8A" stroke-width="2" stroke-dasharray="8 4"/>
+<text x="7545" y="108" text-anchor="middle" font-size="13" font-weight="bold" fill="#1F6A8A">A* path planner</text>
+<polyline points="210,221 330,221 330,266" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="210,357 330,357 330,312" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="405,289 525,289 525,244" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="600,221 645,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="795,221 840,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1185,357 1425,357" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="210,153 1620,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1770,153 1815,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="405,425 450,425 450,322 1890,322 1890,176" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1965,153 2010,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="2160,153 2205,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="2355,153 2400,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="2550,153 2595,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="2745,153 2790,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="2940,153 2985,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1575,357 2962.5,357 2962.5,153 2985,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="405,493 2962.5,493 2962.5,153 2985,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3135,153 3180,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3330,153 3375,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3525,153 3570,153" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1575,357 3255,357 3255,312" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3135,289 3157.5,289 3157.5,323 3450,323 3450,312" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3330,289 3375,289" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3525,289 3570,289" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1575,357 3255,357 3255,402" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3330,425 3375,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3525,425 3570,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3720,153 3840,153 3840,402" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3720,289 3840,289 3840,402" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3720,425 3765,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="3915,425 3960,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4110,425 4155,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4305,425 4350,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4500,425 4545,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4695,425 4740,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4890,425 4935,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="5085,425 5130,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4890,425 4912.5,425 4912.5,493 5130,493" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4890,425 4912.5,425 4912.5,561 5130,561" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4890,425 4912.5,425 4912.5,629 5130,629" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="5280,425 5400,425 5400,470" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="5280,493 5325,493" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="5280,561 5400,561 5400,516" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="5280,629 5400,629 5400,516" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="5475,493 5520,493" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="5670,493 5715,493" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="5865,493 5985,493 5985,244" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="6060,221 6105,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="6255,221 6300,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1575,357 6570,357 6570,312" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="6645,289 6765,289 6765,244" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="6645,153 6765,153 6765,198" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="6840,221 6885,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="7035,221 7080,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="7230,221 7275,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="6255,221 6277.5,221 6277.5,255 7350,255 7350,244" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="7425,221 7470,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="6450,221 6667.5,221 6667.5,255 7545,255 7545,244" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="7620,221 7665,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="7815,221 7860,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="8010,221 8055,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="8205,221 8250,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="8400,221 8445,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="210,425 232.5,425 232.5,289 255,289" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="210,289 255,289" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4425,448 4425,459 3352.5,459 3352.5,425 3330,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<polyline points="7545,244 7545,255 6862.5,255 6862.5,221 6840,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<polyline points="7740,244 7740,255 7057.5,255 7057.5,221 7035,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<polyline points="405,289 840,289" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="990,221 1035,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1110,244 1110,334" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="990,289 1110,289 1110,334" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="915,312 915,334" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="990,357 1035,357" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1110,380 1110,402" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1185,425 1230,425" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1380,425 1500,425 1500,380" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1185,357 1305,357 1305,289 1425,289" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="8595,221 8665,221" fill="none" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="4890,425 4912.5,425 4912.5,323 8665,323" fill="none" stroke="#4A5A6A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="3852.35" y="452" width="72.8" height="14" fill="white"/>
+<text x="3888.75" y="462.5" text-anchor="middle" font-size="10" fill="#4A5A6A">previous map</text>
+<rect x="7159.25" y="248" width="89" height="14" fill="white"/>
+<text x="7203.75" y="258.5" text-anchor="middle" font-size="10" fill="#4A5A6A">push neighbours</text>
+<rect x="7365.05" y="248" width="67.4" height="14" fill="white"/>
+<text x="7398.75" y="258.5" text-anchor="middle" font-size="10" fill="#4A5A6A">not reached</text>
+<rect x="1398.2" y="418" width="83.6" height="14" fill="white"/>
+<text x="1440" y="428.5" text-anchor="middle" font-size="10" fill="#4A5A6A">corrected pose</text>
+<rect x="6746.95" y="316" width="83.6" height="14" fill="white"/>
+<text x="6788.75" y="326.5" text-anchor="middle" font-size="10" fill="#4A5A6A">terrain height</text>
+<rect x="60" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="145.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Depth camera</text>
+<text x="135" y="160.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(stereo-derived)</text>
+<rect x="60" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="213.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Stereo IR cameras</text>
+<text x="135" y="228.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(left + right)</text>
+<rect x="60" y="266" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="281.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">HD wide-angle</text>
+<text x="135" y="296.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">camera</text>
+<rect x="60" y="334" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="357" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">RealSense IMU</text>
+<rect x="60" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="425" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">4D LiDAR</text>
+<rect x="255" y="266" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="330" y="281.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Time</text>
+<text x="330" y="296.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">synchronisation</text>
+<rect x="255" y="402" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="330" y="417.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Intrinsics K</text>
+<text x="330" y="432.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(3 x 3)</text>
+<rect x="255" y="470" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="330" y="478.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Extrinsics</text>
+<text x="330" y="493" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">T_base_sensor</text>
+<text x="330" y="507.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(SE(3), 4 x 4)</text>
+<rect x="450" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="525" y="213.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Feature detection</text>
+<text x="525" y="228.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(Shi-Tomasi)</text>
+<rect x="645" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="720" y="213.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Feature tracking</text>
+<text x="720" y="228.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(KLT, left + right)</text>
+<rect x="840" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="915" y="213.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Stereo</text>
+<text x="915" y="228.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">triangulation</text>
+<rect x="840" y="266" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="915" y="289" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">IMU preintegration</text>
+<rect x="1035" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="1110" y="417.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Loop detection</text>
+<text x="1110" y="432.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(bag of words)</text>
+<rect x="1035" y="334" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="1110" y="342.6" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Sliding-window</text>
+<text x="1110" y="357" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">visual-inertial opt.</text>
+<text x="1110" y="371.4" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(+ marginalisation)</text>
+<rect x="1425" y="334" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="1500" y="349.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Pose + covariance</text>
+<text x="1500" y="364.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(SE(3) pose, 6 x 6)</text>
+<rect x="1425" y="266" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="1500" y="281.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Velocity + IMU bias</text>
+<text x="1500" y="296.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(3D + 6D)</text>
+<rect x="1620" y="130" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="1695" y="145.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Depth image</text>
+<text x="1695" y="160.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2D, H x W)</text>
+<rect x="1815" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="1890" y="153" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Undistort</text>
+<rect x="2010" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="2085" y="153" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Back-projection</text>
+<rect x="2205" y="130" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="2280" y="138.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Point cloud, sensor</text>
+<text x="2280" y="153" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">frame</text>
+<text x="2280" y="167.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(3D, N x 3)</text>
+<rect x="2400" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="2475" y="153" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Range crop</text>
+<rect x="2595" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="2670" y="153" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Voxel filter</text>
+<rect x="2790" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="2865" y="153" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Robot self-removal</text>
+<rect x="2985" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3060" y="145.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Transform to map</text>
+<text x="3060" y="160.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">frame</text>
+<rect x="3180" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3255" y="153" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Cell index (i, j)</text>
+<rect x="3375" y="130" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3450" y="145.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Per-cell height</text>
+<text x="3450" y="160.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">aggregation</text>
+<rect x="3570" y="130" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="3645" y="138.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Height measurement</text>
+<text x="3645" y="153" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">h_meas</text>
+<text x="3645" y="167.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2.5D grid)</text>
+<rect x="2985" y="266" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3060" y="289" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Sensor noise model</text>
+<rect x="3180" y="266" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3255" y="289" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Jacobians J_S, J_P</text>
+<rect x="3375" y="266" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3450" y="289" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Propagate variance</text>
+<rect x="3570" y="266" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="3645" y="274.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Measurement</text>
+<text x="3645" y="289" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">variance</text>
+<text x="3645" y="303.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2.5D grid)</text>
+<rect x="3180" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3255" y="417.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Rolling-window</text>
+<text x="3255" y="432.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">shift</text>
+<rect x="3375" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3450" y="417.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Map variance</text>
+<text x="3450" y="432.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">prediction</text>
+<rect x="3570" y="402" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="3645" y="417.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Predicted map</text>
+<text x="3645" y="432.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2.5D grid)</text>
+<rect x="3765" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="3840" y="417.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Outlier gate</text>
+<text x="3840" y="432.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(Mahalanobis)</text>
+<rect x="3960" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="4035" y="425" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Kalman gain K</text>
+<rect x="4155" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="4230" y="417.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Height + variance</text>
+<text x="4230" y="432.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">update</text>
+<rect x="4350" y="402" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="4425" y="410.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Elevation map</text>
+<text x="4425" y="425" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2.5D, h / variance</text>
+<text x="4425" y="439.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">/ time)</text>
+<rect x="4545" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="4620" y="425" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Hole filling</text>
+<rect x="4740" y="402" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="4815" y="410.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Filled elevation</text>
+<text x="4815" y="425" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">map</text>
+<text x="4815" y="439.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2.5D grid)</text>
+<rect x="4935" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="5010" y="425" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Surface normal fit</text>
+<rect x="5130" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="5205" y="425" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Slope</text>
+<rect x="5130" y="470" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="5205" y="493" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Roughness</text>
+<rect x="5130" y="538" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="5205" y="561" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Step height</text>
+<rect x="5130" y="606" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="5205" y="621.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Uncertainty</text>
+<text x="5205" y="636.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(variance)</text>
+<rect x="5325" y="470" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="5400" y="493" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Normalise + clamp</text>
+<rect x="5520" y="470" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="5595" y="493" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Weighted sum</text>
+<rect x="5715" y="470" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="5790" y="478.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Traversability map</text>
+<text x="5790" y="493" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2.5D, values 0 to</text>
+<text x="5790" y="507.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">1)</text>
+<rect x="5910" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="5985" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Obstacle inflation</text>
+<rect x="6105" y="198" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="6180" y="213.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Cost map</text>
+<text x="6180" y="228.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2.5D grid)</text>
+<rect x="6300" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="6375" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Heuristic h(n)</text>
+<rect x="6495" y="130" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="6570" y="145.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Goal cell</text>
+<text x="6570" y="160.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2D index i, j)</text>
+<rect x="6495" y="266" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="6570" y="281.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Start cell</text>
+<text x="6570" y="296.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2D index i, j)</text>
+<rect x="6690" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="6765" y="213.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Open list (priority</text>
+<text x="6765" y="228.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">queue)</text>
+<rect x="6885" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="6960" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Pop lowest f</text>
+<rect x="7080" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="7155" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Expand 8 neighbours</text>
+<rect x="7275" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="7350" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Edge cost</text>
+<rect x="7470" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="7545" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Update g + parent</text>
+<rect x="7665" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="7740" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Goal reached?</text>
+<rect x="7860" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="7935" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Reconstruct path</text>
+<rect x="8055" y="198" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="8130" y="213.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Path</text>
+<text x="8130" y="228.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(2D cell polyline)</text>
+<rect x="8250" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="8325" y="221" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Waypoint sampling</text>
+<rect x="8445" y="198" width="150" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="8520" y="206.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Waypoints</text>
+<text x="8520" y="221" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(SE(2) pose x, y,</text>
+<text x="8520" y="235.4" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">yaw + time)</text>
+<text x="40" y="37" font-size="22" font-weight="bold" fill="#000" dominant-baseline="middle">EECE 5554 sensing and navigation: low-level building blocks (bold outline = data, dashed arrow = feedback)</text>
+<text x="40" y="80" font-size="18" font-weight="bold" fill="#1F6A8A" dominant-baseline="middle">PART B: EECE 5554 Robot Sensing and Navigation</text>
+<rect x="60" y="470" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="493" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Go2 body IMU</text>
+<rect x="60" y="538" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="546.6" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Joint encoders +</text>
+<text x="135" y="561" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">motor telemetry</text>
+<text x="135" y="575.4" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(12 joints)</text>
+<rect x="60" y="606" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="621.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Foot force sensors</text>
+<text x="135" y="636.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(4 feet)</text>
+<rect x="60" y="674" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="135" y="689.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Battery management</text>
+<text x="135" y="704.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">telemetry</text>
+<rect x="1035" y="198" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="1110" y="213.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Keyframe</text>
+<text x="1110" y="228.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">selection</text>
+<rect x="840" y="334" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="915" y="349.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Initialisation</text>
+<text x="915" y="364.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(gravity, gyro bias)</text>
+<rect x="1230" y="402" width="150" height="46" fill="#E8F1F7" stroke="#1F6A8A" stroke-width="1.5"/>
+<text x="1305" y="417.8" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">Pose-graph opt.</text>
+<text x="1305" y="432.2" text-anchor="middle" font-size="12"  fill="#10384D" dominant-baseline="middle">(4-DoF)</text>
+<rect x="1415" y="18" width="330" height="34" fill="#F9C9C9" stroke="#D32F2F" stroke-width="2"/>
+<text x="1580" y="35" text-anchor="middle" font-size="12"  fill="#5F1313" dominant-baseline="middle">Red = existing library (not written by us)</text>
+<rect x="8665" y="198" width="210" height="46" fill="#F9C9C9" stroke="#D32F2F" stroke-width="3"/>
+<text x="8770" y="213.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#5F1313" dominant-baseline="middle">Waypoints to legged controller</text>
+<text x="8770" y="228.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#5F1313" dominant-baseline="middle">(quadruped_ros2_control, Go2)</text>
+<rect x="8665" y="300" width="210" height="46" fill="#FFFFFF" stroke="#1F6A8A" stroke-width="3"/>
+<text x="8770" y="315.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">Terrain height to controller</text>
+<text x="8770" y="330.2" text-anchor="middle" font-size="12" font-weight="bold" fill="#10384D" dominant-baseline="middle">(if supported)</text>
+</svg>

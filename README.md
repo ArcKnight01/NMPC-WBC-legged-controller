@@ -22,7 +22,7 @@ NMPC-WBC-legged-controller/
 ├── docs/
 │   ├── changelog/            (changelog.md: one entry per change)
 │   ├── coding-standards/     (copy of ArcKnight01/coding-standards: code, README, design-doc, diagram and devops format guides)
-│   ├── diagrams/             (components/, high_level/, low_level/, exports/, eece5550/, old/)
+│   ├── diagrams/             (components/, high_level/, low_level/, exports/; archive/ holds superseded diagrams)
 │   ├── notes/
 │   ├── references/
 │   │   ├── pdfs/
@@ -38,8 +38,9 @@ NMPC-WBC-legged-controller/
 
 - [`docs/coding-standards/code_format.md`](docs/coding-standards/code_format.md): Code format for Python, C++ and ROS 2; [`example_format.py`](docs/coding-standards/example_format.py) is a short example. The other guides there cover READMEs, design documents, diagrams and DevOps.
 - [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses; `.drawio` source alongside.
+- [`docs/diagrams/low_level/go2_lowlevel_combined.svg`](docs/diagrams/low_level/go2_lowlevel_combined.svg): All low-level component diagrams combined.
 - [`docs/diagrams/components/`](docs/diagrams/components/): One low-level diagram per component; EECE5550 blocks are peach/orange (see its [`README.md`](docs/diagrams/components/README.md) and [`DATA_DICTIONARY.md`](docs/diagrams/components/DATA_DICTIONARY.md)).
-- [`docs/diagrams/eece5550/`](docs/diagrams/eece5550/): EECE5550 proposal dataflow diagrams (high and low level).
+- [`docs/diagrams/archive/`](docs/diagrams/archive/): Superseded diagrams, not used: the earlier dataflow diagrams and the EECE5550 and EECE5554 proposal diagrams.
 - [`docs/diagrams/exports/`](docs/diagrams/exports/): PDF and PNG exports of every diagram, and `all_diagrams.pdf`.
 - [`docs/diagrams/diagram_description.md`](docs/diagrams/diagram_description.md): What each diagram block does and the open design questions.
 - [`docs/references/tex/eece5550/`](docs/references/tex/eece5550/): EECE5550 bibliography (`references_eece5550.bib`, `reference_eece5550.tex`); [`master/`](docs/references/tex/master/) holds the full project bibliography.
