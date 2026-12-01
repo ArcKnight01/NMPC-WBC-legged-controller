@@ -29,7 +29,7 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 
 ## Nodes
 
-None yet. The repository holds one package, `swing-leg-controller`, an `ament_cmake` skeleton with no nodes, executables, or launch files.
+None yet. The repository holds two package skeletons with no nodes, executables, or launch files: `swing-leg-controller` (`ament_cmake`) and [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md) (mixed C++ and Python, `ament_cmake` with `ament_cmake_python`).
 
 ## Installation
 
@@ -75,7 +75,7 @@ rosdep install --from-paths src --ignore-src --rosdistro jazzy -y
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd ~/ros2_ws
-colcon build --packages-up-to swing-leg-controller
+colcon build --packages-up-to swing-leg-controller terrain_aware_legged_wbc
 source install/setup.bash
 ```
 
@@ -88,6 +88,7 @@ No executables or launch files yet.
 ## Dependencies
 
 - [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html): Build system (`swing-leg-controller/package.xml`).
+- [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python), [rclcpp](https://github.com/ros2/rclcpp) and [rclpy](https://github.com/ros2/rclpy): Python build support and client libraries (`terrain_aware_legged_wbc/package.xml`).
 - [ament_lint_auto](https://github.com/ament/ament_lint) and `ament_lint_common`: Linters, for tests only.
 
 The EECE5550 proposal plans for [OCS2](https://github.com/leggedrobotics/ocs2), [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [qpOASES](https://github.com/coin-or/qpOASES) and ROS 2 Control; none of them is declared in a manifest yet.
@@ -111,6 +112,7 @@ NMPC-WBC-legged-controller/
 ├── swing-leg-controller/
 │   ├── CMakeLists.txt
 │   └── package.xml
+├── terrain_aware_legged_wbc/  (mixed C++ and Python package skeleton: include/, src/, scripts/, Python module, launch/, config/, test/)
 ├── LICENSE
 └── README.md
 ```
@@ -119,6 +121,7 @@ NMPC-WBC-legged-controller/
 
 - [`swing-leg-controller/package.xml`](swing-leg-controller/package.xml): Package manifest of the swing-leg controller.
 - [`swing-leg-controller/CMakeLists.txt`](swing-leg-controller/CMakeLists.txt): Build configuration of the swing-leg controller.
+- [`terrain_aware_legged_wbc/README.md`](terrain_aware_legged_wbc/README.md): Package README of the terrain-aware NMPC and whole-body controller; [`package.xml`](terrain_aware_legged_wbc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_wbc/CMakeLists.txt) alongside.
 - [`docs/claude-prompts.md`](docs/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.
 - [`docs/coding-standards/code_format.md`](docs/coding-standards/code_format.md): Code format for Python, C++ and ROS 2; [`example_format.py`](docs/coding-standards/example_format.py) is a short example. The other guides there cover READMEs, design documents, diagrams and DevOps.
 - [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses; `.drawio` source alongside.

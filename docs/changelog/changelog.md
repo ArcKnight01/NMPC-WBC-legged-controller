@@ -2,6 +2,11 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 1st, 2026 (commit: none, uncommitted):
+    - Added `terrain_aware_legged_wbc/`: an empty mixed C++ and Python package (`ament_cmake` with `ament_cmake_python`, `rclcpp`, `rclpy`, MIT), laid out as `code_format.md` section 6.2.3 describes: `package.xml`, `CMakeLists.txt` (C++17, compile commands exported, Python module installed, commented lines for C++ and Python nodes and tests), the Python module `terrain_aware_legged_wbc/__init__.py` with the file header, `include/terrain_aware_legged_wbc/`, `src/`, `scripts/`, `launch/`, `config/` and `test/` (each with a `.gitkeep`), and a package `README.md`.
+    - `README.md`: the package added to Nodes, Build, Dependencies, File Structure and Key Files.
+    - Checked: builds with colcon on Jazzy in a separate workspace; `ros2 pkg list` shows it, the Python module imports, `launch/` and `config/` install to `share/`, and `rosdep check` reports all dependencies satisfied. No nodes or tests to run yet.
+
 - Dec 1st, 2026 (commit: 6dfade6, "commit"):
     - Added `docs/notes/ocs2-options-underactuated.md`: the options OCS2 (`ros2` at 88ce706) offers for the MPC (multiple shooting vs DDP rollouts; SQP + HPIPM, IPM, SLP + PIPG, SLQ / iLQR; integrators; hard, soft and augmented-Lagrangian constraints; `FullCentroidalDynamics` vs `SingleRigidBodyDynamics` vs user-defined models; fixed mode sequence; MRT, feedback policy, real-time iteration, terminal cost), each mapped to the corresponding section of Tedrake's Underactuated Robotics notes, and the three MPC decisions left open.
     - `README.md`: the note added to the file tree and Key Files.
