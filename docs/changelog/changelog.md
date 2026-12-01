@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: none, uncommitted):
+- Dec 1st, 2026 (commit: ed9ad08, "Add legged_control study: design.md per package, architecture, diagrams"):
     - Added `docs/references/legged_control/`: documentation of [qiayuanl/legged_control](https://github.com/qiayuanl/legged_control) at a7f381c, moved here from traversability `src/reference/legged_control/` (gitignored there). The folder mirrors the upstream package layout: a `design.md` at the root and per package (in the `design-doc-format.md` layout, KaTeX equations and pseudocode checked against the source; 213 source links rewritten to the pinned GitHub commit), `docs/architecture.md` (package roles, threads and topics, OCP / WBC / Kalman filter mathematics, comparison with our Go2 diagrams, `quadruped_ros2_control` reuse list), and `docs/diagrams/` (a copy of the EECE555x_Project_Diagrams generator with `diagrams.py` / `datatypes.py` rewritten and colours reassigned; one high-level and seven component diagrams as `.drawio` + `.svg`, PDF/PNG exports, `DATA_DICTIONARY.md`).
     - `README.md`: the folder added to the file tree and Key Files.
     - Checked: every local link resolves, a sample GitHub link returns 200, and the generator rebuilds from its new location (`build.py cmd`: ALL OK).
