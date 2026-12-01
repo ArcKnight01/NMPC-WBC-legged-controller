@@ -2,6 +2,11 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 1st, 2026 (commit: none, uncommitted):
+    - Added `docs/notes/ocs2-options-underactuated.md`: the options OCS2 (`ros2` at 88ce706) offers for the MPC (multiple shooting vs DDP rollouts; SQP + HPIPM, IPM, SLP + PIPG, SLQ / iLQR; integrators; hard, soft and augmented-Lagrangian constraints; `FullCentroidalDynamics` vs `SingleRigidBodyDynamics` vs user-defined models; fixed mode sequence; MRT, feedback policy, real-time iteration, terminal cost), each mapped to the corresponding section of Tedrake's Underactuated Robotics notes, and the three MPC decisions left open.
+    - `README.md`: the note added to the file tree and Key Files.
+    - Checked: every OCS2 source link resolves at 88ce706 and the option names match the workspace copy in traversability `src/ocs2`. The Underactuated contact chapter was cited from its table of contents only.
+
 - Dec 1st, 2026 (commit: ed9ad08, "Add legged_control study: design.md per package, architecture, diagrams"):
     - Added `docs/references/legged_control/`: documentation of [qiayuanl/legged_control](https://github.com/qiayuanl/legged_control) at a7f381c, moved here from traversability `src/reference/legged_control/` (gitignored there). The folder mirrors the upstream package layout: a `design.md` at the root and per package (in the `design-doc-format.md` layout, KaTeX equations and pseudocode checked against the source; 213 source links rewritten to the pinned GitHub commit), `docs/architecture.md` (package roles, threads and topics, OCP / WBC / Kalman filter mathematics, comparison with our Go2 diagrams, `quadruped_ros2_control` reuse list), and `docs/diagrams/` (a copy of the EECE555x_Project_Diagrams generator with `diagrams.py` / `datatypes.py` rewritten and colours reassigned; one high-level and seven component diagrams as `.drawio` + `.svg`, PDF/PNG exports, `DATA_DICTIONARY.md`).
     - `README.md`: the folder added to the file tree and Key Files.

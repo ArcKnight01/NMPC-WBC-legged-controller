@@ -101,7 +101,7 @@ NMPC-WBC-legged-controller/
 │   ├── claude-prompts.md
 │   ├── coding-standards/     (copy of ArcKnight01/coding-standards: code, README, design-doc, diagram and devops format guides)
 │   ├── diagrams/             (components/, high_level/, low_level/, exports/; archive/ holds superseded diagrams)
-│   ├── notes/
+│   ├── notes/                (ocs2-options-underactuated.md: OCS2 options mapped to Underactuated Robotics)
 │   ├── references/
 │   │   ├── legged_control/   (study of qiayuanl/legged_control: design.md per package, docs/architecture.md, docs/diagrams/)
 │   │   ├── pdfs/
@@ -129,6 +129,7 @@ NMPC-WBC-legged-controller/
 - [`docs/diagrams/diagram_description.md`](docs/diagrams/diagram_description.md): What each diagram block does and the open design questions.
 - [`docs/references/tex/eece5550/`](docs/references/tex/eece5550/): EECE5550 bibliography (`references_eece5550.bib`, `reference_eece5550.tex`); [`master/`](docs/references/tex/master/) holds the full project bibliography.
 - [`docs/references/legged_control/docs/architecture.md`](docs/references/legged_control/docs/architecture.md): How qiayuanl/legged_control (the NMPC + WBC stack that `quadruped_ros2_control`'s `ocs2_quadruped_controller` ports to ROS 2) works, its mathematics, a comparison with our diagrams, and which `quadruped_ros2_control` packages to reuse. Per-package [`design.md`](docs/references/legged_control/design.md) files and [diagrams](docs/references/legged_control/docs/diagrams/README.md) alongside.
+- [`docs/notes/ocs2-options-underactuated.md`](docs/notes/ocs2-options-underactuated.md): The transcription, solver, integrator, constraint, model, contact and MPC-execution options OCS2 offers, each mapped to Tedrake's Underactuated Robotics notes, and the MPC decisions they leave open.
 - [`docs/researchpapers.md`](docs/researchpapers.md): Index of the Research Papers Drive folder, cited in IEEE style.
 - [`docs/Useful Information.md`](docs/Useful%20Information.md): Links to related controllers, mapping, SLAM and planning projects.
 - [`docs/changelog/changelog.md`](docs/changelog/changelog.md): One entry per change, newest first.
