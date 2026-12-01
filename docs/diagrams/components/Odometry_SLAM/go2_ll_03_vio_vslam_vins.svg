@@ -1,0 +1,645 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2300" height="1600" viewBox="0 0 2300 1600" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
+<rect x="0" y="0" width="2300" height="1600" fill="#ffffff"/>
+<text data-cell="title" x="60" y="51" font-size="18" font-weight="bold" fill="#000000">03  VIO / VSLAM / VINS — low level</text>
+<g data-cell="g_vio"><rect x="240" y="90" width="1710.9" height="1380" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="247" y="107" font-size="13" font-weight="bold" fill="#000000">Odometry / SLAM (estimator package TBD)</text></g>
+<g data-cell="g_be"><rect x="340" y="830" width="1250" height="620" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="347" y="847" font-size="13" font-weight="bold" fill="#000000">Back-End</text></g>
+<g data-cell="g_fe"><rect x="650" y="130" width="1160" height="510" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="657" y="147" font-size="13" font-weight="bold" fill="#000000">Front-End</text></g>
+<g data-cell="e22"><path d="M1500,950 L1530,950 L1530,890 L480,890 L480,921" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="480,930 476,921 484,921" fill="#262626" stroke="none"/></g>
+<g data-cell="e29"><path d="M1500,1180 L1530,1180 L1530,1230 L460,1230 L460,1059" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="460,1050 464,1059 456,1059" fill="#262626" stroke="none"/></g>
+<g data-cell="e17"><path d="M1780,560 L1890,560 L1890,780 L540,780 L540,885 A5,5 0 0 1 540,895 L540,921" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="540,930 536,921 544,921" fill="#262626" stroke="none"/></g>
+<g data-cell="e0"><path d="M200,220 L351,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="360,220 351,224 351,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e1"><path d="M200,390 L351,390" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="360,390 351,394 351,386" fill="#262626" stroke="none"/></g>
+<g data-cell="e2"><path d="M200,550 L351,550" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="360,550 351,554 351,546" fill="#262626" stroke="none"/></g>
+<g data-cell="e3"><path d="M560,220 L671,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,220 671,224 671,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e4"><path d="M560,390 L671,390" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,390 671,394 671,386" fill="#262626" stroke="none"/></g>
+<g data-cell="e5"><path d="M560,550 L671,550" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,550 671,554 671,546" fill="#262626" stroke="none"/></g>
+<g data-cell="e6"><path d="M840,220 L951,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="960,220 951,224 951,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e7"><path d="M840,380 L951,380" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="960,380 951,384 951,376" fill="#262626" stroke="none"/></g>
+<g data-cell="e8"><path d="M840,560 L951,560" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="960,560 951,564 951,556" fill="#262626" stroke="none"/></g>
+<g data-cell="e9"><path d="M1120,220 L1261,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1270,220 1261,224 1261,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e10"><path d="M1120,380 L1261,380" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1270,380 1261,384 1261,376" fill="#262626" stroke="none"/></g>
+<g data-cell="e11"><path d="M1120,560 L1261,560" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1270,560 1261,564 1261,556" fill="#262626" stroke="none"/></g>
+<g data-cell="e12"><path d="M1450,220 L1591,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1600,220 1591,224 1591,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e13"><path d="M1450,390 L1591,390" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1600,390 1591,394 1591,386" fill="#262626" stroke="none"/></g>
+<g data-cell="e14"><path d="M1450,560 L1591,560" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1600,560 1591,564 1591,556" fill="#262626" stroke="none"/></g>
+<g data-cell="e18"><path d="M560,680 L590,680 L590,750 L320,750 L320,990 L361,990" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="370,990 361,994 361,986" fill="#262626" stroke="none"/></g>
+<g data-cell="e19"><path d="M550,940 L651,940" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="660,940 651,944 651,936" fill="#262626" stroke="none"/></g>
+<g data-cell="e20"><path d="M860,940 L951,940" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="960,940 951,944 951,936" fill="#262626" stroke="none"/></g>
+<g data-cell="e21"><path d="M1120,950 L1211,950" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1220,950 1211,954 1211,946" fill="#262626" stroke="none"/></g>
+<g data-cell="e23"><path d="M550,1040 L630,1040 L630,1070 L651,1070" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="660,1070 651,1074 651,1066" fill="#262626" stroke="none"/></g>
+<g data-cell="e24"><path d="M860,1070 L951,1070" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="960,1070 951,1074 951,1066" fill="#262626" stroke="none"/></g>
+<g data-cell="e25"><path d="M1120,1060 L1211,1060" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1220,1060 1211,1064 1211,1056" fill="#262626" stroke="none"/></g>
+<g data-cell="e26"><path d="M1500,1060 L2091,1060" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2100,1060 2091,1064 2091,1056" fill="#262626" stroke="none"/></g>
+<g data-cell="e27"><path d="M860,1070 L930,1070 L930,1180 L951,1180" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="960,1180 951,1184 951,1176" fill="#262626" stroke="none"/></g>
+<g data-cell="e28"><path d="M1120,1180 L1211,1180" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1220,1180 1211,1184 1211,1176" fill="#262626" stroke="none"/></g>
+<g data-cell="e31"><path d="M1120,1300 L1211,1300" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1220,1300 1211,1304 1211,1296" fill="#262626" stroke="none"/></g>
+<g data-cell="e16"><path d="M1780,390 L1860,390 L1860,555 A5,5 0 0 1 1860,565 L1860,775 A5,5 0 0 1 1860,785 L1860,810 L545,810 A5,5 0 0 0 535,810 L520,810 L520,885 A5,5 0 0 1 520,895 L520,921" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="520,930 516,921 524,921" fill="#262626" stroke="none"/></g>
+<g data-cell="e30"><path d="M860,1070 L930,1070 L930,1225 A5,5 0 0 1 930,1235 L930,1300 L951,1300" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="960,1300 951,1304 951,1296" fill="#262626" stroke="none"/></g>
+<g data-cell="e32"><path d="M860,1070 L930,1070 L930,1225 A5,5 0 0 1 930,1235 L930,1400 L1211,1400" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1220,1400 1211,1404 1211,1396" fill="#262626" stroke="none"/></g>
+<g data-cell="e15"><path d="M1780,220 L1830,220 L1830,385 A5,5 0 0 1 1830,395 L1830,555 A5,5 0 0 1 1830,565 L1830,775 A5,5 0 0 1 1830,785 L1830,805 A5,5 0 0 1 1830,815 L1830,860 L545,860 A5,5 0 0 0 535,860 L525,860 A5,5 0 0 0 515,860 L500,860 L500,885 A5,5 0 0 1 500,895 L500,921" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="500,930 496,921 504,921" fill="#262626" stroke="none"/></g>
+<circle data-cell="j0" cx="930" cy="1070" r="3.5" fill="#262626"/>
+<circle data-cell="j1" cx="930" cy="1180" r="3.5" fill="#262626"/>
+<circle data-cell="j2" cx="930" cy="1300" r="3.5" fill="#262626"/>
+<g data-cell="x_sens"><rect x="60" y="170" width="140" height="440" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="130.0" y="394.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Sensor Interfaces</text></g>
+<g data-cell="stereo"><rect x="360" y="190" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="460.0" y="212.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Stereo Image Pair</text><text x="460.0" y="227.3" font-size="12" text-anchor="middle" fill="#000000">sensor_msgs/msg/Image ×2 (IR)</text></g>
+<g data-cell="imu"><rect x="360" y="360" width="200" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="460.0" y="377.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">IMU Measurements</text><text x="460.0" y="392.8" font-size="12" text-anchor="middle" fill="#000000">Vector (3,) ×2</text><g transform="translate(418.50,397.50)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="ll-vio-imu-m2-0-figure_1">
+  
+  <g id="ll-vio-imu-m2-0-text_1">
+   <!-- $\mathbf{a}_m,\ \mathbf{\omega}_m \in \mathbb{R}^3$ -->
+   <g transform="translate(0 13) scale(0.15 -0.15)">
+    <defs>
+     <path id="ll-vio-imu-m2-0-Cmb10-61" d="M 178 716 
+Q 178 1081 468 1304 
+Q 759 1528 1157 1618 
+Q 1556 1709 1925 1709 
+L 1925 1947 
+Q 1925 2228 1803 2436 
+Q 1681 2644 1416 2644 
+Q 1244 2644 1050 2613 
+Q 1184 2488 1184 2297 
+Q 1184 2119 1068 2000 
+Q 953 1881 775 1881 
+Q 597 1881 478 2000 
+Q 359 2119 359 2297 
+Q 359 2541 529 2675 
+Q 700 2809 937 2854 
+Q 1175 2900 1422 2900 
+Q 1731 2900 2018 2804 
+Q 2306 2709 2493 2498 
+Q 2681 2288 2681 1966 
+L 2681 453 
+Q 2709 325 3003 325 
+Q 3084 306 3103 225 
+L 3103 103 
+Q 3084 19 3003 0 
+L 2559 0 
+Q 2366 0 2200 100 
+Q 2034 200 2034 384 
+L 2034 434 
+Q 1922 219 1709 90 
+Q 1497 -38 1253 -38 
+Q 850 -38 514 153 
+Q 178 344 178 716 
+z
+M 1331 219 
+Q 1497 219 1633 305 
+Q 1769 391 1847 533 
+Q 1925 675 1925 838 
+L 1925 1478 
+Q 1697 1478 1472 1389 
+Q 1247 1300 1100 1125 
+Q 953 950 953 716 
+Q 953 534 1058 376 
+Q 1163 219 1331 219 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-imu-m2-0-Cmmi10-6d" d="M 494 109 
+Q 494 147 500 166 
+L 978 2075 
+Q 1025 2253 1025 2388 
+Q 1025 2663 838 2663 
+Q 638 2663 541 2423 
+Q 444 2184 353 1819 
+Q 353 1800 334 1789 
+Q 316 1778 300 1778 
+L 225 1778 
+Q 203 1778 187 1801 
+Q 172 1825 172 1844 
+Q 241 2122 305 2315 
+Q 369 2509 505 2668 
+Q 641 2828 844 2828 
+Q 1084 2828 1268 2676 
+Q 1453 2525 1453 2291 
+Q 1644 2541 1900 2684 
+Q 2156 2828 2444 2828 
+Q 2747 2828 2967 2673 
+Q 3188 2519 3188 2234 
+Q 3384 2513 3648 2670 
+Q 3913 2828 4225 2828 
+Q 4556 2828 4757 2648 
+Q 4959 2469 4959 2138 
+Q 4959 1875 4842 1503 
+Q 4725 1131 4550 672 
+Q 4459 450 4459 288 
+Q 4459 97 4609 97 
+Q 4859 97 5025 365 
+Q 5191 634 5259 941 
+Q 5278 978 5313 978 
+L 5388 978 
+Q 5413 978 5430 961 
+Q 5447 944 5447 922 
+Q 5447 916 5441 903 
+Q 5353 541 5136 234 
+Q 4919 -72 4594 -72 
+Q 4369 -72 4209 83 
+Q 4050 238 4050 459 
+Q 4050 572 4103 709 
+Q 4284 1191 4404 1569 
+Q 4525 1947 4525 2234 
+Q 4525 2413 4453 2538 
+Q 4381 2663 4213 2663 
+Q 3863 2663 3606 2448 
+Q 3350 2234 3163 1881 
+Q 3150 1819 3144 1784 
+L 2731 141 
+Q 2709 53 2632 -9 
+Q 2556 -72 2463 -72 
+Q 2388 -72 2330 -22 
+Q 2272 28 2272 109 
+Q 2272 147 2278 166 
+L 2688 1797 
+Q 2753 2059 2753 2234 
+Q 2753 2413 2679 2538 
+Q 2606 2663 2431 2663 
+Q 2197 2663 2000 2559 
+Q 1803 2456 1656 2286 
+Q 1509 2116 1388 1881 
+L 953 141 
+Q 931 53 854 -9 
+Q 778 -72 684 -72 
+Q 606 -72 550 -22 
+Q 494 28 494 109 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-imu-m2-0-Cmmi10-3b" d="M 634 -1153 
+Q 634 -1125 659 -1100 
+Q 891 -878 1019 -587 
+Q 1147 -297 1147 25 
+L 1147 103 
+Q 1044 0 891 0 
+Q 744 0 641 103 
+Q 538 206 538 353 
+Q 538 503 641 603 
+Q 744 703 891 703 
+Q 1119 703 1216 492 
+Q 1313 281 1313 25 
+Q 1313 -331 1170 -651 
+Q 1028 -972 769 -1228 
+Q 744 -1241 728 -1241 
+Q 697 -1241 665 -1212 
+Q 634 -1184 634 -1153 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-imu-m2-0-Cmmi10-21" d="M 775 -72 
+Q 413 -72 252 193 
+Q 91 459 91 844 
+Q 91 1097 136 1339 
+Q 181 1581 273 1829 
+Q 366 2078 484 2295 
+Q 603 2513 750 2719 
+Q 778 2759 825 2759 
+Q 866 2759 891 2734 
+Q 916 2709 916 2675 
+Q 916 2641 897 2613 
+Q 313 1809 313 1131 
+Q 313 838 448 627 
+Q 584 416 863 416 
+Q 1103 416 1308 556 
+Q 1513 697 1663 916 
+Q 1663 1028 1702 1265 
+Q 1741 1503 1823 1689 
+Q 1906 1875 2022 1875 
+Q 2169 1875 2169 1703 
+Q 2169 1603 2126 1451 
+Q 2084 1300 2032 1169 
+Q 1981 1038 1906 872 
+Q 1981 416 2363 416 
+Q 2584 416 2807 544 
+Q 3031 672 3203 880 
+Q 3375 1088 3473 1328 
+Q 3572 1569 3572 1784 
+Q 3572 1978 3511 2086 
+Q 3450 2194 3350 2312 
+Q 3250 2431 3250 2503 
+Q 3250 2628 3356 2731 
+Q 3463 2834 3584 2834 
+Q 3741 2834 3806 2692 
+Q 3872 2550 3872 2369 
+Q 3872 2075 3755 1628 
+Q 3638 1181 3488 884 
+Q 3281 481 2970 204 
+Q 2659 -72 2272 -72 
+Q 2025 -72 1873 76 
+Q 1722 225 1678 481 
+Q 1500 228 1272 78 
+Q 1044 -72 775 -72 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-imu-m2-0-Cmsy10-32" d="M 1356 403 
+Q 1838 0 2497 0 
+L 3616 0 
+Q 3666 0 3698 -37 
+Q 3731 -75 3731 -128 
+Q 3731 -175 3698 -215 
+Q 3666 -256 3616 -256 
+L 2478 -256 
+Q 1969 -256 1519 -12 
+Q 1069 231 800 657 
+Q 531 1084 531 1600 
+Q 531 2116 800 2542 
+Q 1069 2969 1519 3212 
+Q 1969 3456 2478 3456 
+L 3616 3456 
+Q 3666 3456 3698 3415 
+Q 3731 3375 3731 3328 
+Q 3731 3275 3698 3237 
+Q 3666 3200 3616 3200 
+L 2497 3200 
+Q 2184 3200 1889 3097 
+Q 1594 2994 1356 2797 
+Q 1122 2600 958 2304 
+Q 794 2009 794 1728 
+L 3616 1728 
+Q 3666 1728 3698 1687 
+Q 3731 1647 3731 1600 
+Q 3731 1553 3698 1512 
+Q 3666 1472 3616 1472 
+L 794 1472 
+Q 794 1194 958 897 
+Q 1122 600 1356 403 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-imu-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179 
+L 3360 4179 
+Q 3827 4179 4108 3894 
+Q 4390 3610 4390 3142 
+Q 4390 2554 4060 2186 
+Q 3731 1818 3149 1715 
+L 4026 0 
+L 2925 0 
+L 2125 1690 
+L 1549 1690 
+L 1094 0 
+L 109 0 
+L 1229 4179 
+z
+M 3866 3821 
+L 3392 2022 
+Q 3770 2144 3962 2438 
+Q 4154 2733 4154 3136 
+Q 4154 3584 3866 3821 
+z
+M 3142 1978 
+L 3648 3872 
+Q 3450 3942 3296 3942 
+L 2150 3942 
+L 1613 1926 
+L 2630 1926 
+Q 2957 1926 3142 1978 
+z
+M 3629 237 
+L 2899 1696 
+Q 2829 1683 2682 1683 
+Q 2630 1683 2531 1686 
+Q 2432 1690 2387 1690 
+L 3072 237 
+L 3629 237 
+z
+M 1907 3942 
+L 1408 3942 
+L 416 237 
+L 915 237 
+L 1907 3942 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-imu-m2-0-Cmr10-33" d="M 609 494 
+Q 759 275 1012 169 
+Q 1266 63 1556 63 
+Q 1928 63 2084 380 
+Q 2241 697 2241 1100 
+Q 2241 1281 2208 1462 
+Q 2175 1644 2097 1800 
+Q 2019 1956 1883 2050 
+Q 1747 2144 1550 2144 
+L 1125 2144 
+Q 1069 2144 1069 2203 
+L 1069 2259 
+Q 1069 2309 1125 2309 
+L 1478 2338 
+Q 1703 2338 1851 2506 
+Q 2000 2675 2069 2917 
+Q 2138 3159 2138 3378 
+Q 2138 3684 1994 3881 
+Q 1850 4078 1556 4078 
+Q 1313 4078 1091 3986 
+Q 869 3894 738 3706 
+Q 750 3709 759 3711 
+Q 769 3713 781 3713 
+Q 925 3713 1022 3613 
+Q 1119 3513 1119 3372 
+Q 1119 3234 1022 3134 
+Q 925 3034 781 3034 
+Q 641 3034 541 3134 
+Q 441 3234 441 3372 
+Q 441 3647 606 3850 
+Q 772 4053 1033 4158 
+Q 1294 4263 1556 4263 
+Q 1750 4263 1965 4205 
+Q 2181 4147 2356 4039 
+Q 2531 3931 2642 3762 
+Q 2753 3594 2753 3378 
+Q 2753 3109 2633 2881 
+Q 2513 2653 2303 2487 
+Q 2094 2322 1844 2241 
+Q 2122 2188 2372 2031 
+Q 2622 1875 2773 1631 
+Q 2925 1388 2925 1106 
+Q 2925 753 2731 467 
+Q 2538 181 2222 20 
+Q 1906 -141 1556 -141 
+Q 1256 -141 954 -26 
+Q 653 88 461 316 
+Q 269 544 269 863 
+Q 269 1022 375 1128 
+Q 481 1234 641 1234 
+Q 744 1234 830 1186 
+Q 916 1138 964 1050 
+Q 1013 963 1013 863 
+Q 1013 706 903 600 
+Q 794 494 641 494 
+L 609 494 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#ll-vio-imu-m2-0-Cmb10-61" transform="translate(0 0.109375)"/>
+    <use xlink:href="#ll-vio-imu-m2-0-Cmmi10-6d" transform="translate(53.048125 -16.896875) scale(0.7)"/>
+    <use xlink:href="#ll-vio-imu-m2-0-Cmmi10-3b" transform="translate(120.880547 0.109375)"/>
+    <use xlink:href="#ll-vio-imu-m2-0-Cmmi10-21" transform="translate(195.388718 0.109375)"/>
+    <use xlink:href="#ll-vio-imu-m2-0-Cmmi10-6d" transform="translate(257.595749 -16.896875) scale(0.7)"/>
+    <use xlink:href="#ll-vio-imu-m2-0-Cmsy10-32" transform="translate(342.986765 0.109375)"/>
+    <use xlink:href="#ll-vio-imu-m2-0-STIXGeneral-Italic-211d" transform="translate(427.146921 0.109375)"/>
+    <use xlink:href="#ll-vio-imu-m2-0-Cmr10-33" transform="translate(506.583153 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="lidpc"><rect x="360" y="520" width="200" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="460.0" y="539.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">LiDAR Point Cloud</text><text x="460.0" y="554.8" font-size="12" text-anchor="middle" fill="#000000">sensor_msgs/msg/PointCloud2</text><text x="460.0" y="569.8" font-size="12" text-anchor="middle" fill="#000000">if fusion supported</text></g>
+<g data-cell="cal"><rect x="360" y="650" width="200" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="460.0" y="669.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Calibration (fixed)</text><text x="460.0" y="684.8" font-size="12" text-anchor="middle" fill="#000000">Intrinsics Matrix (3, 3);</text><text x="460.0" y="699.8" font-size="12" text-anchor="middle" fill="#000000">extrinsics Matrix (4, 4) ×3</text></g>
+<g data-cell="sync"><rect x="680" y="170" width="160" height="440" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="760.0" y="386.7" font-size="13" text-anchor="middle" fill="#000000">Time Sync &amp;</text><text x="760.0" y="402.7" font-size="13" text-anchor="middle" fill="#000000">Buffering</text></g>
+<g data-cell="s_st"><rect x="960" y="190" width="160" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1040.0" y="212.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Stereo Frame</text><text x="1040.0" y="227.3" font-size="12" text-anchor="middle" fill="#000000">synchronized image pair</text></g>
+<g data-cell="s_imu"><rect x="960" y="360" width="160" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1040.0" y="382.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">IMU Batch</text><text x="1040.0" y="397.3" font-size="12" text-anchor="middle" fill="#000000">samples between frames</text></g>
+<g data-cell="s_li"><rect x="960" y="530" width="160" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1040.0" y="552.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">LiDAR Scan</text><text x="1040.0" y="567.3" font-size="12" text-anchor="middle" fill="#000000">deskew input</text></g>
+<g data-cell="fe"><rect x="1270" y="170" width="180" height="90" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1360.0" y="211.7" font-size="13" text-anchor="middle" fill="#000000">Feature Detection,</text><text x="1360.0" y="227.7" font-size="13" text-anchor="middle" fill="#000000">Stereo Matching, Tracking</text></g>
+<g data-cell="pre"><rect x="1270" y="340" width="180" height="90" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1360.0" y="382.2" font-size="13" text-anchor="middle" fill="#000000">IMU Preintegration</text><text x="1360.0" y="397.3" font-size="12" text-anchor="middle" fill="#000000">ΔR, Δv, Δp</text></g>
+<g data-cell="lfe"><rect x="1270" y="510" width="180" height="90" fill="#dcf2e3" stroke="#2e7d4f" stroke-width="1.5"/><text x="1360.0" y="551.7" font-size="13" text-anchor="middle" fill="#000000">LiDAR Deskew +</text><text x="1360.0" y="567.7" font-size="13" text-anchor="middle" fill="#000000">Scan Registration</text></g>
+<g data-cell="trk"><rect x="1600" y="190" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1690.0" y="212.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Feature Tracks</text><text x="1690.0" y="227.3" font-size="12" text-anchor="middle" fill="#000000">with stereo depth</text></g>
+<g data-cell="pim"><rect x="1600" y="360" width="180" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1690.0" y="379.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Preintegrated IMU Factor</text><text x="1690.0" y="394.8" font-size="12" text-anchor="middle" fill="#000000">rotation, velocity, position</text><text x="1690.0" y="409.8" font-size="12" text-anchor="middle" fill="#000000">deltas + covariance</text></g>
+<g data-cell="lc"><rect x="1600" y="530" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1690.0" y="552.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">LiDAR Constraints</text><text x="1690.0" y="567.3" font-size="12" text-anchor="middle" fill="#000000">scan-to-map</text></g>
+<g data-cell="fg"><rect x="370" y="930" width="180" height="120" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="460.0" y="979.7" font-size="13" text-anchor="middle" fill="#000000">Sliding-Window Estimator</text><text x="460.0" y="994.8" font-size="12" text-anchor="middle" fill="#000000">reprojection + IMU (+ LiDAR)</text><text x="460.0" y="1009.8" font-size="12" text-anchor="middle" fill="#000000">residuals (graph or MSCKF)</text></g>
+<g data-cell="lin"><rect x="660" y="920" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="760.0" y="942.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Linearized System</text><text x="760.0" y="957.3" font-size="12" text-anchor="middle" fill="#000000">Jacobian + residual</text></g>
+<g data-cell="nls"><rect x="960" y="920" width="160" height="50" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1040.0" y="942.2" font-size="13" text-anchor="middle" fill="#000000">NLS Solver</text><text x="1040.0" y="957.3" font-size="12" text-anchor="middle" fill="#000000">GN / LM (library TBD)</text></g>
+<g data-cell="dx"><rect x="1220" y="920" width="280" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1360.0" y="939.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">State Increment</text><text x="1360.0" y="954.8" font-size="12" text-anchor="middle" fill="#000000">Vector (N,)</text><g transform="translate(1335.50,959.50)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="ll-vio-dx-m2-0-figure_1">
+  
+  <g id="ll-vio-dx-m2-0-text_1">
+   <!-- $\delta\mathbf{x} \in \mathbb{R}^n$ -->
+   <g transform="translate(0 11) scale(0.15 -0.15)">
+    <defs>
+     <path id="ll-vio-dx-m2-0-Cmmi10-b1" d="M 1281 -97 
+Q 1059 -97 868 -14 
+Q 678 69 536 225 
+Q 394 381 325 573 
+Q 256 766 256 991 
+Q 256 1391 445 1767 
+Q 634 2144 961 2419 
+Q 1288 2694 1672 2791 
+Q 1484 3138 1386 3389 
+Q 1288 3641 1288 3903 
+Q 1288 4097 1378 4245 
+Q 1469 4394 1628 4478 
+Q 1788 4563 1984 4563 
+Q 2175 4563 2741 4434 
+Q 2888 4400 2888 4263 
+Q 2888 4156 2809 4068 
+Q 2731 3981 2625 3981 
+Q 2547 3981 2484 4017 
+Q 2422 4053 2287 4143 
+Q 2153 4234 2047 4282 
+Q 1941 4331 1825 4331 
+Q 1694 4331 1589 4251 
+Q 1484 4172 1484 4044 
+Q 1484 3841 1664 3577 
+Q 1844 3313 2175 2900 
+Q 2553 2419 2553 1838 
+Q 2553 1550 2470 1215 
+Q 2388 881 2230 584 
+Q 2072 288 1826 95 
+Q 1581 -97 1281 -97 
+z
+M 1294 78 
+Q 1544 78 1723 337 
+Q 1903 597 1995 955 
+Q 2088 1313 2088 1556 
+Q 2088 2034 1753 2631 
+Q 1416 2538 1172 2238 
+Q 928 1938 803 1547 
+Q 678 1156 678 806 
+Q 678 500 837 289 
+Q 997 78 1294 78 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-dx-m2-0-Cmb10-78" d="M 109 0 
+L 109 325 
+Q 628 325 678 384 
+L 1381 1350 
+L 588 2516 
+L 141 2516 
+L 141 2841 
+L 1606 2841 
+L 1606 2516 
+L 1331 2516 
+L 1766 1881 
+L 2181 2463 
+Q 2181 2491 2072 2503 
+Q 1963 2516 1888 2516 
+L 1888 2841 
+L 3156 2841 
+L 3156 2516 
+Q 2638 2516 2584 2456 
+L 1959 1594 
+L 2816 325 
+L 3272 325 
+L 3272 0 
+L 1797 0 
+L 1797 325 
+L 2075 325 
+L 1575 1063 
+L 1081 378 
+Q 1081 356 1193 340 
+Q 1306 325 1381 325 
+L 1381 0 
+L 109 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-dx-m2-0-Cmsy10-32" d="M 1356 403 
+Q 1838 0 2497 0 
+L 3616 0 
+Q 3666 0 3698 -37 
+Q 3731 -75 3731 -128 
+Q 3731 -175 3698 -215 
+Q 3666 -256 3616 -256 
+L 2478 -256 
+Q 1969 -256 1519 -12 
+Q 1069 231 800 657 
+Q 531 1084 531 1600 
+Q 531 2116 800 2542 
+Q 1069 2969 1519 3212 
+Q 1969 3456 2478 3456 
+L 3616 3456 
+Q 3666 3456 3698 3415 
+Q 3731 3375 3731 3328 
+Q 3731 3275 3698 3237 
+Q 3666 3200 3616 3200 
+L 2497 3200 
+Q 2184 3200 1889 3097 
+Q 1594 2994 1356 2797 
+Q 1122 2600 958 2304 
+Q 794 2009 794 1728 
+L 3616 1728 
+Q 3666 1728 3698 1687 
+Q 3731 1647 3731 1600 
+Q 3731 1553 3698 1512 
+Q 3666 1472 3616 1472 
+L 794 1472 
+Q 794 1194 958 897 
+Q 1122 600 1356 403 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-dx-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179 
+L 3360 4179 
+Q 3827 4179 4108 3894 
+Q 4390 3610 4390 3142 
+Q 4390 2554 4060 2186 
+Q 3731 1818 3149 1715 
+L 4026 0 
+L 2925 0 
+L 2125 1690 
+L 1549 1690 
+L 1094 0 
+L 109 0 
+L 1229 4179 
+z
+M 3866 3821 
+L 3392 2022 
+Q 3770 2144 3962 2438 
+Q 4154 2733 4154 3136 
+Q 4154 3584 3866 3821 
+z
+M 3142 1978 
+L 3648 3872 
+Q 3450 3942 3296 3942 
+L 2150 3942 
+L 1613 1926 
+L 2630 1926 
+Q 2957 1926 3142 1978 
+z
+M 3629 237 
+L 2899 1696 
+Q 2829 1683 2682 1683 
+Q 2630 1683 2531 1686 
+Q 2432 1690 2387 1690 
+L 3072 237 
+L 3629 237 
+z
+M 1907 3942 
+L 1408 3942 
+L 416 237 
+L 915 237 
+L 1907 3942 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-vio-dx-m2-0-Cmmi10-6e" d="M 494 109 
+Q 494 147 500 166 
+L 978 2075 
+Q 1025 2253 1025 2388 
+Q 1025 2663 838 2663 
+Q 638 2663 541 2423 
+Q 444 2184 353 1819 
+Q 353 1800 334 1789 
+Q 316 1778 300 1778 
+L 225 1778 
+Q 203 1778 187 1801 
+Q 172 1825 172 1844 
+Q 241 2122 305 2315 
+Q 369 2509 505 2668 
+Q 641 2828 844 2828 
+Q 1084 2828 1268 2676 
+Q 1453 2525 1453 2291 
+Q 1644 2541 1900 2684 
+Q 2156 2828 2444 2828 
+Q 2672 2828 2837 2750 
+Q 3003 2672 3095 2514 
+Q 3188 2356 3188 2138 
+Q 3188 1875 3070 1503 
+Q 2953 1131 2778 672 
+Q 2688 463 2688 288 
+Q 2688 97 2834 97 
+Q 3084 97 3251 365 
+Q 3419 634 3488 941 
+Q 3500 978 3541 978 
+L 3616 978 
+Q 3641 978 3658 962 
+Q 3675 947 3675 922 
+Q 3675 916 3669 903 
+Q 3581 541 3364 234 
+Q 3147 -72 2822 -72 
+Q 2597 -72 2437 83 
+Q 2278 238 2278 459 
+Q 2278 578 2328 709 
+Q 2409 919 2514 1209 
+Q 2619 1500 2686 1765 
+Q 2753 2031 2753 2234 
+Q 2753 2413 2679 2538 
+Q 2606 2663 2431 2663 
+Q 2197 2663 2000 2559 
+Q 1803 2456 1656 2286 
+Q 1509 2116 1388 1881 
+L 953 141 
+Q 931 53 854 -9 
+Q 778 -72 684 -72 
+Q 606 -72 550 -22 
+Q 494 28 494 109 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#ll-vio-dx-m2-0-Cmmi10-b1" transform="translate(0 0.703125)"/>
+    <use xlink:href="#ll-vio-dx-m2-0-Cmb10-78" transform="translate(44.384766 0.703125)"/>
+    <use xlink:href="#ll-vio-dx-m2-0-Cmsy10-32" transform="translate(114.628906 0.703125)"/>
+    <use xlink:href="#ll-vio-dx-m2-0-STIXGeneral-Italic-211d" transform="translate(198.789062 0.703125)"/>
+    <use xlink:href="#ll-vio-dx-m2-0-Cmmi10-6e" transform="translate(278.225294 38.967188) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="xw"><rect x="660" y="1040" width="200" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="760.0" y="1059.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Window State</text><text x="760.0" y="1074.8" font-size="12" text-anchor="middle" fill="#000000">poses, velocities, IMU biases,</text><text x="760.0" y="1089.8" font-size="12" text-anchor="middle" fill="#000000">landmarks</text></g>
+<g data-cell="marg"><rect x="960" y="1150" width="160" height="50" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1040.0" y="1172.2" font-size="13" text-anchor="middle" fill="#000000">Marginalization</text><text x="1040.0" y="1187.3" font-size="12" text-anchor="middle" fill="#000000">Schur complement</text></g>
+<g data-cell="prior"><rect x="1220" y="1150" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1360.0" y="1172.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Marginal Prior</text><text x="1360.0" y="1187.3" font-size="12" text-anchor="middle" fill="#000000">Vector (N,) + Matrix (N, N)</text></g>
+<g data-cell="pub"><rect x="960" y="1040" width="160" height="50" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1040.0" y="1062.2" font-size="13" text-anchor="middle" fill="#000000">Odometry Output</text><text x="1040.0" y="1077.3" font-size="12" text-anchor="middle" fill="#000000">frame, stamp, covariance</text></g>
+<g data-cell="odo"><rect x="1220" y="1040" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1360.0" y="1062.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Odometry</text><text x="1360.0" y="1077.3" font-size="12" text-anchor="middle" fill="#000000">Pose, twist, covariance</text></g>
+<g data-cell="loop"><rect x="960" y="1280" width="160" height="50" fill="#dcf2e3" stroke="#2e7d4f" stroke-width="1.5"/><text x="1040.0" y="1301.7" font-size="13" text-anchor="middle" fill="#000000">Loop Closure /</text><text x="1040.0" y="1317.7" font-size="13" text-anchor="middle" fill="#000000">Pose Graph (optional)</text></g>
+<g data-cell="glob"><rect x="1220" y="1280" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1360.0" y="1302.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Global Correction</text><text x="1360.0" y="1317.3" font-size="12" text-anchor="middle" fill="#000000">map → odom transform, not fed to controllers</text></g>
+<g data-cell="vmap"><rect x="1220" y="1370" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1360.0" y="1392.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Estimator Map</text><text x="1360.0" y="1407.3" font-size="12" text-anchor="middle" fill="#000000">not the elevation GridMap</text></g>
+<g data-cell="x_se"><rect x="2100" y="1050" width="140" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2170.0" y="1074.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">State Estimation</text></g>
+<g data-cell="legend"><rect x="60" y="1520" width="1540" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1544.5" font-size="13" font-weight="bold">Legend</text>
+<rect data-cell="legend_sw0" x="142.21875" y="1532" width="30" height="16" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/>
+<text data-cell="legend_tx0" x="180.21875" y="1544.5" font-size="13">EECE5554 implementation</text>
+<rect data-cell="legend_sw1" x="362.359375" y="1532" width="30" height="16" fill="#dcf2e3" stroke="#2e7d4f" stroke-width="1.5"/>
+<text data-cell="legend_tx1" x="400.359375" y="1544.5" font-size="13">EECE5554 conditional / open option</text>
+<rect data-cell="legend_sw2" x="635.3125" y="1532" width="30" height="16" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/>
+<text data-cell="legend_tx2" x="673.3125" y="1544.5" font-size="13">Third-party library / driver / framework</text>
+<rect data-cell="legend_sw3" x="916.046875" y="1532" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+<text data-cell="legend_tx3" x="954.046875" y="1544.5" font-size="13">Data object</text>
+<rect data-cell="legend_sw4" x="1045.828125" y="1532" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text data-cell="legend_tx4" x="1083.828125" y="1544.5" font-size="13">Subsystem boundary (dashed)</text>
+<rect data-cell="legend_sw5" x="1286.921875" y="1532" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
+<text data-cell="legend_tx5" x="1324.921875" y="1544.5" font-size="13">Adjacent subsystem interface (dashed, titled)</text>
+</g></svg>

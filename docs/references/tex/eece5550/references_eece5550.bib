@@ -1,0 +1,201 @@
+% references_eece5550.bib — EECE5550 Mobile Robotics bibliography
+% Cited in the EECE5550 proposal (main.tex) + Mobile README papers (MPC, OCS2, qpOASES,
+% Pinocchio, GM-Loco, resistive force) + TACOS and DELTA leads.
+% Generated 2026-11-17 by Igris (bib organization). Every entry verified against
+% Crossref or the arXiv API; project keys are a subset of references_master.bib.
+%
+@misc{leggedcontrol,
+  author = {Liao, Qiayuan and others},
+  title  = {{legged\_control}: {NMPC}, {WBC}, state estimation, and sim2real framework for legged robots based on {OCS2} and ros-controls},
+  note   = {[Online]. Available: \url{https://github.com/qiayuanl/legged_control}},
+  annote = {Software citation; keep separate from the IROS paper (liao2023walking).}
+}
+@inproceedings{liao2023walking,
+  author    = {Liao, Qiayuan and Li, Zhongyu and Thirugnanam, Akshay and Zeng, Jun and Sreenath, Koushil},
+  title     = {{Walking in Narrow Spaces: Safety-Critical Locomotion Control for Quadrupedal Robots with Duality-Based Optimization}},
+  booktitle = {Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst. (IROS)},
+  pages     = {2723--2730},
+  year      = {2023},
+  doi       = {10.1109/IROS55552.2023.10341896},
+  note      = {Author preprint: \url{https://arxiv.org/abs/2212.14199}},
+  annote    = {Cited by legged_control.}
+}
+@inproceedings{carpentier2019pinocchio,
+  author    = {Carpentier, Justin and Saurel, Guilhem and Buondonno, Gabriele and Mirabel, Joseph and Lamiraux, Florent and Stasse, Olivier and Mansard, Nicolas},
+  title     = {{The Pinocchio C++ Library: A Fast and Flexible Implementation of Rigid Body Dynamics Algorithms and Their Analytical Derivatives}},
+  booktitle = {Proc. IEEE/SICE Int. Symp. System Integration (SII)},
+  pages     = {614--619},
+  year      = {2019}
+}
+@article{ferreau2014qpoases,
+  author  = {Ferreau, Hans Joachim and Kirches, Christian and Potschka, Andreas and Bock, Hans Georg and Diehl, Moritz},
+  title   = {{qpOASES}: A Parametric Active-Set Algorithm for Quadratic Programming},
+  journal = {Math. Program. Comput.},
+  volume  = {6},
+  number  = {4},
+  pages   = {327--363},
+  year    = {2014}
+}
+@mastersthesis{rajput2023m4,
+  author = {Rajput, R. H.},
+  title  = {{Towards Autonomous Multi-Modal Mobility Morphobot (M4) Robot: Traversability Estimation and 3D Path Planning}},
+  school = {Northeastern Univ.},
+  year   = {2023}
+}
+@inproceedings{fankhauser2014elevation,
+  author    = {Fankhauser, P{\'e}ter and Bloesch, Michael and Gehring, Christian and Hutter, Marco and Siegwart, Roland},
+  title     = {{Robot-Centric Elevation Mapping with Uncertainty Estimates}},
+  booktitle = {Mobile Service Robotics (CLAWAR)},
+  year      = {2014},
+  pages     = {433--440},
+  publisher = {World Scientific},
+  doi       = {10.1142/9789814623353_0051},
+  url       = {https://doi.org/10.1142/9789814623353_0051}
+}
+@inproceedings{bellicoso2016perception,
+  author    = {Bellicoso, C. Dario and Gehring, Christian and Hwangbo, Jemin and Fankhauser, P{\'e}ter and Hutter, Marco},
+  title     = {{Perception-less Terrain Adaptation through Whole Body Control and Hierarchical Optimization}},
+  booktitle = {Proc. IEEE-RAS 16th Int. Conf. Humanoid Robots (Humanoids)},
+  pages     = {558--564},
+  year      = {2016},
+  doi       = {10.1109/HUMANOIDS.2016.7803330}
+}
+@inproceedings{bloesch2012state,
+  author    = {Bloesch, M. and Hutter, M. and Hoepflinger, M. A. and Leutenegger, S. and Gehring, C. and Remy, C. D. and Siegwart, R.},
+  title     = {{State Estimation for Legged Robots---Consistent Fusion of Leg Kinematics and IMU}},
+  booktitle = {Proc. Robot.: Sci. Syst.},
+  year      = {2012},
+  pages     = {17--24},
+  address   = {Sydney, Australia},
+  doi       = {10.15607/RSS.2012.VIII.003},
+  month     = jul
+}
+@misc{ocs2,
+  author = {Farshidian, Farbod and others},
+  title  = {{OCS2}: An Open Source Library for Optimal Control of Switched Systems},
+  note   = {[Online]. Available: \url{https://github.com/leggedrobotics/ocs2}}
+}
+@misc{quadrupedros2control,
+  author = {{legubiao}},
+  title  = {{quadruped\_ros2\_control}: {ROS 2} control framework for quadruped robots, including {Unitree Go2}},
+  note   = {[Online]. Available: \url{https://github.com/legubiao/quadruped_ros2_control}}
+}
+@inproceedings{flayols2017estimators,
+  author    = {Flayols, Thomas and Del Prete, Andrea and Wensing, Patrick and Mifsud, Alexis and Benallegue, Mehdi and Stasse, Olivier},
+  title     = {{Experimental Evaluation of Simple Estimators for Humanoid Robots}},
+  booktitle = {Proc. IEEE-RAS Int. Conf. Humanoid Robots (Humanoids)},
+  pages     = {889--895},
+  year      = {2017},
+  doi       = {10.1109/HUMANOIDS.2017.8246977}
+}
+@article{sleiman2021unified,
+  author  = {Sleiman, Jean-Pierre and Farshidian, Farbod and Minniti, Maria Vittoria and Hutter, Marco},
+  title   = {{A Unified MPC Framework for Whole-Body Dynamic Locomotion and Manipulation}},
+  journal = {IEEE Robot. Autom. Lett.},
+  volume  = {6},
+  number  = {3},
+  pages   = {4688--4695},
+  month   = jul,
+  year    = {2021},
+  doi     = {10.1109/LRA.2021.3068908}
+}
+@article{grandia2023perceptive,
+  author  = {Grandia, R. and Jenelten, F. and Yang, S. and Farshidian, F. and Hutter, M.},
+  title   = {{Perceptive Locomotion through Nonlinear Model Predictive Control}},
+  journal = {IEEE Trans. Robot.},
+  year    = {2023}
+}
+@article{hartley2020contact,
+  author  = {Hartley, R. and Ghaffari, M. and Eustice, R. M. and Grizzle, J. W.},
+  title   = {{Contact-Aided Invariant Extended Kalman Filtering for Robot State Estimation}},
+  journal = {Int. J. Robot. Res.},
+  number  = {4},
+  volume  = {39},
+  pages   = {402--430},
+  year    = {2020}
+}
+@misc{kamohara2026gm,
+  author        = {Kamohara, J. and others},
+  title         = {{GM-Loco: Terrain-Adaptive Humanoid Locomotion on Granular Media}},
+  howpublished  = {arXiv preprint arXiv:2609.10286},
+  eprint        = {2609.10286},
+  archivePrefix = {arXiv},
+  year          = {2026}
+}
+@inproceedings{li2012resistive,
+  author    = {Li, Chen and Zhang, Tingnan and Goldman, Daniel I.},
+  title     = {{A Resistive Force Model of Legged Locomotion on Granular Media}},
+  booktitle = {Adaptive Mobile Robotics},
+  pages     = {433--440},
+  year      = {2012},
+  doi       = {10.1142/9789814415958_0056},
+  url       = {https://arxiv.org/abs/1911.00079},
+  note      = {Preprint deposited on arXiv in 2019}
+}
+@misc{mujoco_ros2_control,
+  author = {{ros-controls}},
+  title  = {{mujoco\_ros2\_control}: {MuJoCo} Integration with {ros2\_control}},
+  url    = {https://control.ros.org/rolling/doc/mujoco_ros2_control/doc/index.html},
+  note   = {Project documentation}
+}
+@misc{qpoases_catkin,
+  author = {Liao, Qiayuan},
+  title  = {{qpoases\_catkin}: {ROS 1} Catkin Wrapper for {qpOASES}},
+  url    = {https://github.com/qiayuanl/legged_control/tree/master/qpoases_catkin},
+  note   = {Software package in legged\_control}
+}
+@misc{qpoases_software,
+  author = {{COIN-OR}},
+  title  = {{qpOASES}: Online Active Set Strategy for Parametric Quadratic Programming},
+  url    = {https://github.com/coin-or/qpOASES},
+  note   = {Source code repository; see also Ferreau et al. (2014) for the algorithm}
+}
+@misc{qpoases_vendor,
+  author = {{Autoware Foundation}},
+  title  = {{qpoases\_vendor}: {ROS 2} Vendor Package for {qpOASES}},
+  url    = {https://github.com/autowarefoundation/qpoases_vendor/tree/ros2},
+  note   = {ROS 2 branch of software repository}
+}
+@misc{unitree_guide,
+  author = {{Unitree Robotics}},
+  title  = {{unitree\_guide}: Quadruped Robot Control Algorithms, Modeling, Control, and Practice},
+  url    = {https://github.com/unitreerobotics/unitree_guide},
+  note   = {Software repository cited by quadruped\_ros2\_control}
+}
+@misc{rl_sar,
+  author = {Fan, Ziqi},
+  title  = {{rl\_sar}: Simulation Verification and Physical Deployment of Robot Reinforcement Learning Algorithms},
+  year   = {2024},
+  url    = {https://github.com/fan-ziqi/rl_sar},
+  note   = {Software repository cited by quadruped\_ros2\_control}
+}
+@misc{pinocchioweb,
+  author       = {Carpentier, Justin and Valenza, Florian and Mansard, Nicolas and others},
+  title        = {{Pinocchio}: Fast Forward and Inverse Dynamics for Poly-Articulated Systems},
+  howpublished = {\url{https://stack-of-tasks.github.io/pinocchio}},
+  note         = {Software citation requested by the Pinocchio project}
+}
+@inproceedings{carpentier2018analytical,
+  author    = {Carpentier, Justin and Mansard, Nicolas},
+  title     = {{Analytical Derivatives of Rigid Body Dynamics Algorithms}},
+  booktitle = {Robotics: Science and Systems},
+  year      = {2018}
+}
+@misc{fortin2026tacos,
+  author        = {Fortin, Jean-Michel and Larriv{\'e}e-Hardy, William and Jeanson, Gabriel and Gamache, Olivier and De Martini, Daniele and Pomerleau, Fran{\c c}ois and Gigu{\`e}re, Philippe},
+  title         = {{TACOS: Terrain-Aware COntact Supervision for Visual Footstep Planning}},
+  howpublished  = {arXiv preprint arXiv:2610.37806},
+  eprint        = {2610.37806},
+  archivePrefix = {arXiv},
+  year          = {2026},
+  note          = {Submitted to ICRA 2027}
+}
+@misc{park2026delta,
+  author        = {Park, Sanghyun and Jung, Moonkyu and Hwangbo, Jemin},
+  title         = {{DELTA: Deformable Elevation-Based Local Terrain Attention Encoder for Sparse-Terrain Quadrupedal Locomotion}},
+  howpublished  = {arXiv preprint arXiv:2608.22033},
+  eprint        = {2608.22033},
+  archivePrefix = {arXiv},
+  year          = {2026},
+  note          = {Submitted to ICRA 2027}
+}

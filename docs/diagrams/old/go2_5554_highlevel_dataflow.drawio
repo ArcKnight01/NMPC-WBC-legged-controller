@@ -1,0 +1,98 @@
+<mxfile>
+  <diagram name="diagram">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" page="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="g0" value="Part B: EECE 5554 Robot Sensing and Navigation" style="fillColor=none;strokeColor=#1F6A8A;strokeWidth=2;verticalAlign=top;fontStyle=1;fontColor=#1F6A8A;fontSize=13;dashed=1;dashPattern=8 4;" vertex="1" parent="1">
+          <mxGeometry x="44" y="90" width="1182" height="252" as="geometry" />
+        </mxCell>
+        <mxCell id="sens" value="Sensors: IMU, joint encoders,&#10;foot force, RealSense depth +&#10;stereo, 4D LiDAR, HD camera,&#10;battery telemetry" style="whiteSpace=wrap;html=0;fontSize=10;strokeColor=#1F6A8A;fontColor=#10384D;fillColor=#E8F1F7;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="130" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="sync" value="Sync + calibration" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#1F6A8A;fontColor=#10384D;fillColor=#E8F1F7;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="300" y="130" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="vio" value="Stereo VIO + loop closure&#10;(VINS-style)" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#1F6A8A;fontColor=#10384D;fillColor=#E8F1F7;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="540" y="130" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="cloud" value="Depth to point cloud" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#1F6A8A;fontColor=#10384D;fillColor=#E8F1F7;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="780" y="130" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="elev" value="Elevation mapping" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#1F6A8A;fontColor=#10384D;fillColor=#E8F1F7;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1020" y="130" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="feat" value="Traversability features" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#1F6A8A;fontColor=#10384D;fillColor=#E8F1F7;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="270" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="cmap" value="Heuristic cost map" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#1F6A8A;fontColor=#10384D;fillColor=#E8F1F7;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="300" y="270" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="astar" value="A* path planner" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#1F6A8A;fontColor=#10384D;fillColor=#E8F1F7;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="540" y="270" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="EECE 5554 sensing and navigation: high-level groupings" style="text;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1400" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" value="Red = existing library (not written by us)" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#D32F2F;fontColor=#5F1313;fillColor=#F9C9C9;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="760" y="18" width="330" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="out" value="Waypoints to legged controller&#10;(quadruped_ros2_control)" style="whiteSpace=wrap;html=0;fontSize=12;strokeColor=#D32F2F;fontColor=#5F1313;fillColor=#F9C9C9;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="780" y="270" width="210" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="c0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="sens" target="sync">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="sync" target="vio">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="vio" target="cloud">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="cloud" target="elev">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="skip" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="vio" target="elev">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="755" y="158" />
+              <mxPoint x="755" y="208" />
+              <mxPoint x="1115" y="208" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wrap" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;exitX=0.15;exitY=1;" edge="1" parent="1" source="elev" target="feat">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1048.5" y="235" />
+              <mxPoint x="155" y="235" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="feat" target="cmap">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="cmap" target="astar">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#4A5A6A;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="astar" target="out">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
