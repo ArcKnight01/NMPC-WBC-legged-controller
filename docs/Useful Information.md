@@ -261,3 +261,47 @@
 
 ### **Documentation**
 * Markdown documentation [guide](https://www.markdownguide.org/getting-started/)
+
+## Additional educational resources
+
+### Underactuated Robotics videos and course materials
+
+* [MIT 6.832 — Lecture 1](https://youtu.be/Z8oMbOj9IWM)
+* [Full video playlist](https://youtube.com/playlist?list=PL2kJeIXLWepDv2bJCzV1oESH2T2YPMNuV)
+* [MIT OpenCourseWare](https://ocw.mit.edu/courses/6-832-underactuated-robotics-spring-2009/)
+
+### Model predictive control
+
+* [MATLAB MPC playlist](https://youtube.com/playlist?list=PLn8PRpmsu08ozoeoXgxPSBKLyd4YEHww8)
+* [University of Washington MPC video](https://youtu.be/YwodGM2eoy4)
+* [NPTEL IIT Madras MPC playlist](https://youtube.com/playlist?list=PLyqSpQzTE6M91gU9WE5AOMhAkCf6HGbey)
+* [Additional MPC playlist](https://youtube.com/playlist?list=PL5TLHZKbMGqAe16Ipyv96uHeJC2gnMTzT)
+* [Additional MPC video (AI)](https://youtu.be/npO-H_k6Q-0)
+
+### Path planning
+
+* [MIT path planning playlist](https://youtube.com/playlist?list=PLUl4u3cNGP62Bkdzwe7caTZC7soj7ZYvk)
+
+### Whole-body control
+
+* [Luis Sentis — whole-body control](https://youtu.be/RXT6Q96SRO4)
+
+### Raibert heuristic and gait planning
+
+* [Tutorial: Gait and Trajectory Optimization for Legged Robots](https://youtu.be/KhWuLvb934g)
+* [Marc Raibert: Boston Dynamics and the Future of Robotics](https://youtu.be/5VnbBCm_ZyQ)
+* [How one-legged robots hop without falling](https://youtu.be/YxXu2G6vRR0)
+* [Hopping robot example (source labels conflict: one-legged / two-legged on uneven terrain; verify)](https://youtu.be/w0eAanjqndA)
+* [Multi-Rate NMPC for Wall-Supported Bipedal Locomotion of Quadrupedal Robots | IROS 2026](https://youtu.be/N6XwNJ0E9s0)
+* [Caterpillar Heuristic for Gait-Free Planning with Multi-legged Robot](https://youtu.be/MXHWPHYrskQ)
+
+### Optimal control and OCS2
+
+* [OCS2 video](https://youtu.be/RYmQN9GbFYg)
+* [MIT optimal control course playlist](https://youtube.com/playlist?list=PLZnJoM76RM6Jv4f7E7RnzW4rijTUTPI4u)
+* [Locomotion Planning through a Hybrid Bayesian Trajectory Optimization](https://youtu.be/zsxcyD60Sjo)
+
+### Robot learning and TF2
+
+* [Robot Learning 2026 — Lecture 1, ETH Zürich](https://youtu.be/X0k14u6pSxw)
+* [TF2 // ROS2 Concepts in Practice](https://youtu.be/9pj10TDc0tg)
