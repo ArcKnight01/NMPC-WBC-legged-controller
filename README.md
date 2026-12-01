@@ -21,6 +21,7 @@ Documentation is in [`docs/`](docs/).
 NMPC-WBC-legged-controller/
 ├── docs/
 │   ├── changelog/            (changelog.md: one entry per change)
+│   ├── claude-prompts.md
 │   ├── coding-standards/     (copy of ArcKnight01/coding-standards: code, README, design-doc, diagram and devops format guides)
 │   ├── diagrams/             (components/, high_level/, low_level/, exports/; archive/ holds superseded diagrams)
 │   ├── notes/
@@ -36,6 +37,7 @@ NMPC-WBC-legged-controller/
 
 ## Key Files
 
+- [`docs/claude-prompts.md`](docs/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.
 - [`docs/coding-standards/code_format.md`](docs/coding-standards/code_format.md): Code format for Python, C++ and ROS 2; [`example_format.py`](docs/coding-standards/example_format.py) is a short example. The other guides there cover READMEs, design documents, diagrams and DevOps.
 - [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses; `.drawio` source alongside.
 - [`docs/diagrams/low_level/go2_lowlevel_combined.svg`](docs/diagrams/low_level/go2_lowlevel_combined.svg): All low-level component diagrams combined.
