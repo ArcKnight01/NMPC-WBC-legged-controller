@@ -2,7 +2,11 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: 24213e0, "Synchronize Useful Information with shared project resources"):
+- Dec 1st, 2026 (commit: none, uncommitted):
+    - Added `docs/references/legged_control/`: documentation of [qiayuanl/legged_control](https://github.com/qiayuanl/legged_control) at a7f381c, moved here from traversability `src/reference/legged_control/` (gitignored there). The folder mirrors the upstream package layout: a `design.md` at the root and per package (in the `design-doc-format.md` layout, KaTeX equations and pseudocode checked against the source; 213 source links rewritten to the pinned GitHub commit), `docs/architecture.md` (package roles, threads and topics, OCP / WBC / Kalman filter mathematics, comparison with our Go2 diagrams, `quadruped_ros2_control` reuse list), and `docs/diagrams/` (a copy of the EECE555x_Project_Diagrams generator with `diagrams.py` / `datatypes.py` rewritten and colours reassigned; one high-level and seven component diagrams as `.drawio` + `.svg`, PDF/PNG exports, `DATA_DICTIONARY.md`).
+    - `README.md`: the folder added to the file tree and Key Files.
+    - Checked: every local link resolves, a sample GitHub link returns 200, and the generator rebuilds from its new location (`build.py cmd`: ALL OK).
+ "Synchronize Useful Information with shared project resources"):
     - `docs/Useful Information.md` replaced by the canonical copy from traversability `devel` (925794b, `docs/Useful Information.md`): 134 unique resource URLs (was 113), adding educational resources on underactuated robotics, MPC, path planning, whole-body control, the Raibert heuristic and gait planning, optimal control and OCS2, ETH Zürich Robot Learning, and TF2. No resource was unique to the old copy. SHA-256 of both: e49e2c2854a55526d0e5f5820ab736507d70b46cda37d97b83627c32bfadbf4a.
 
 - Dec 1st, 2026 (commit: 9b73223, "README: cloning, installation and build instructions; full readme-format sections"):
