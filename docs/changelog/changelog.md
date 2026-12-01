@@ -2,6 +2,11 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 1st, 2026 (commit: HASH, "Archive superseded diagrams; match traversability docs"):
+    - Diagrams: only the high-level, low-level and component diagrams from EECE555x_Project_Diagrams (and their `exports/`) are in use. Superseded diagrams moved to `docs/diagrams/archive/`: the former `old/` and the EECE5550 and EECE5554 proposal dataflow diagrams (`archive/eece5550/`, `archive/eece5554/`). `README.md` updated.
+    - `docs/coding-standards/example_format.py`: CRLF line endings converted to LF.
+    - Checked: every shared file under `docs/` is byte-identical to the traversability repository's copy; the differences are per stack (`diagrams/rosgraph/` and the `eece5554`/`combined` bibliographies only there).
+
 - Dec 1st, 2026 (commit: 6e869ed, "Populate docs: diagrams, format guides, bibliographies and shared documents"):
     - `docs/` populated to match the traversability repository's `docs/`, for the EECE5550 side:
         - `docs/diagrams/`: the Go2 diagrams (high level, low level, one per component, `diagram_description.md`, PNG/PDF `exports/` with `all_diagrams.pdf`, `old/`), copied from traversability `docs/diagrams/` (the same as the EECE555x_Project_Diagrams repository); `eece5550/` adds the EECE5550 proposal dataflow diagrams.
