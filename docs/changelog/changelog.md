@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: HASH, "Add Claude Code prompts for this repository"):
+- Dec 1st, 2026 (commit: 9b187d4, "Add Claude Code prompts for this repository"):
     - Added `docs/claude-prompts.md`, adapted from the traversability repository's copy for this repository: EECE5550 Mobile Robotics, the GitHub repository and `main` branch (pull requests instead of merge requests), `swing-leg-controller/` and the root package directories as first-party code, legged_control, quadruped_ros2_control, OCS2, Pinocchio and qpOASES as external references, no GPU requirement, and the companion traversability repository for waypoints and example READMEs and design.md files.
     - `README.md`: `docs/claude-prompts.md` added to the file tree and Key Files.
 
