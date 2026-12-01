@@ -2,6 +2,10 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 1st, 2026 (commit: HASH, "Add Claude Code prompts for this repository"):
+    - Added `docs/claude-prompts.md`, adapted from the traversability repository's copy for this repository: EECE5550 Mobile Robotics, the GitHub repository and `main` branch (pull requests instead of merge requests), `swing-leg-controller/` and the root package directories as first-party code, legged_control, quadruped_ros2_control, OCS2, Pinocchio and qpOASES as external references, no GPU requirement, and the companion traversability repository for waypoints and example READMEs and design.md files.
+    - `README.md`: `docs/claude-prompts.md` added to the file tree and Key Files.
+
 - Dec 1st, 2026 (commit: 1823564, "Archive superseded diagrams; match traversability docs"):
     - Diagrams: only the high-level, low-level and component diagrams from EECE555x_Project_Diagrams (and their `exports/`) are in use. Superseded diagrams moved to `docs/diagrams/archive/`: the former `old/` and the EECE5550 and EECE5554 proposal dataflow diagrams (`archive/eece5550/`, `archive/eece5554/`). `README.md` updated.
     - `docs/coding-standards/example_format.py`: CRLF line endings converted to LF.
