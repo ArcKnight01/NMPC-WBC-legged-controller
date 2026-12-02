@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 2nd, 2026 (commit: none, uncommitted, "state_estimation: default output_topic /state_estimation/odom; skip FK tests without Pinocchio"):
+- Dec 2nd, 2026 (commit: 63da076, "state_estimation: default output_topic /state_estimation/odom; skip FK tests without Pinocchio"):
     - `state_estimation/`: the estimate now defaults to `/state_estimation/odom` (`config/state_estimation.yaml`, the `output_topic` argument of `launch/state_estimation.launch.py`, and the node's `DEFAULT_OUTPUT_TOPIC`), so the node no longer adds a second publisher to the controller's `/odom` by default. Feeding the OCS2 controller through `FromOdomTopic` needs `output_topic:=/odom` explicitly, as `scripts/run_ocs2_experiment.sh` (`ESTIMATOR=mine`) and the README already pass; shadow mode and the other scripts and tools already use `/state_estimation/odom`. README, `design.md` and `docs/team_integration.md` updated. Same change in the package's own repository.
     - `state_estimation/test/test_robot_model.py`: the tests that use `load_leg_kinematics_model` or the forward kinematics call `get_urdf_path()` first, so they skip instead of raising `NameError` when Pinocchio is missing.
     - Checked: `pytest` passes (39 tests); with Pinocchio's import blocked, `test/test_robot_model.py` gives 5 passed and 7 skipped (5 `NameError` failures before this change); `ros2 launch --show-args` shows the new default.
