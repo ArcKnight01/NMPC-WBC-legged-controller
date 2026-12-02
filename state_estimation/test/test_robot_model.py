@@ -116,7 +116,8 @@ def test_forward_kinematics_at_zero_angles():
     """
 
 
-    model = load_leg_kinematics_model( get_urdf_path() )
+    urdf  = get_urdf_path()   # skips before the Pinocchio names are looked up
+    model = load_leg_kinematics_model( urdf )
     feet  = compute_foot_positions_body( model, { name : 0.0 for name in JOINT_NAMES } )
     # all joints at zero: hip offset + thigh offset, legs straight down (thigh 0.213 m + calf 0.213 m)
     expected = np.array( [ [ 0.1934, 0.1420, -0.426 ], [ 0.1934, -0.1420, -0.426 ],
@@ -130,7 +131,8 @@ def test_foot_angular_velocity_of_a_calf_joint():
     """
 
 
-    model  = load_leg_kinematics_model( get_urdf_path() )
+    urdf   = get_urdf_path()   # skips before the Pinocchio names are looked up
+    model  = load_leg_kinematics_model( urdf )
     angles = { name : 0.0 for name in JOINT_NAMES }
     rates  = { "FL_calf_joint" : 2.0 }
     omega  = compute_foot_angular_velocities_body( model, angles, rates )
@@ -162,7 +164,8 @@ def test_inverse_kinematics_round_trip_across_the_joint_ranges():
     """
 
 
-    model  = load_leg_kinematics_model( get_urdf_path() )
+    urdf   = get_urdf_path()   # skips before the Pinocchio names are looked up
+    model  = load_leg_kinematics_model( urdf )
     rng    = np.random.default_rng( 0 )
     lower  = np.array( JOINT_LOWER_LIMITS )
     upper  = np.array( JOINT_UPPER_LIMITS )
@@ -189,7 +192,8 @@ def test_inverse_kinematics_round_trip_over_a_foot_workspace_grid():
     """
 
 
-    model = load_leg_kinematics_model( get_urdf_path() )
+    urdf  = get_urdf_path()   # skips before the Pinocchio names are looked up
+    model = load_leg_kinematics_model( urdf )
     for leg in range( NUM_FEET ):
         hip = compute_hip_position_body( leg )
         nominal = compute_feet_from_angles( model, np.tile( [ 0.0, 0.8, -1.5 ], ( NUM_FEET, 1 ) ) )[ leg ]
@@ -269,7 +273,8 @@ def test_hip_positions_match_the_urdf():
     """
 
 
-    model = load_leg_kinematics_model( get_urdf_path() ).model
+    urdf  = get_urdf_path()   # skips before the Pinocchio names are looked up
+    model = load_leg_kinematics_model( urdf ).model
     urdf  = np.array( [ model.jointPlacements[ model.getJointId( f"{foot}_hip_joint" ) ].translation for foot in FOOT_NAMES ] )
     hips  = np.array( [ compute_hip_position_body( i ) for i in range( NUM_FEET ) ] )
 

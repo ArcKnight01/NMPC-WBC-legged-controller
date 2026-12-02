@@ -2,6 +2,11 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 2nd, 2026 (commit: none, uncommitted, "state_estimation: default output_topic /state_estimation/odom; skip FK tests without Pinocchio"):
+    - `state_estimation/`: the estimate now defaults to `/state_estimation/odom` (`config/state_estimation.yaml`, the `output_topic` argument of `launch/state_estimation.launch.py`, and the node's `DEFAULT_OUTPUT_TOPIC`), so the node no longer adds a second publisher to the controller's `/odom` by default. Feeding the OCS2 controller through `FromOdomTopic` needs `output_topic:=/odom` explicitly, as `scripts/run_ocs2_experiment.sh` (`ESTIMATOR=mine`) and the README already pass; shadow mode and the other scripts and tools already use `/state_estimation/odom`. README, `design.md` and `docs/team_integration.md` updated. Same change in the package's own repository.
+    - `state_estimation/test/test_robot_model.py`: the tests that use `load_leg_kinematics_model` or the forward kinematics call `get_urdf_path()` first, so they skip instead of raising `NameError` when Pinocchio is missing.
+    - Checked: `pytest` passes (39 tests); with Pinocchio's import blocked, `test/test_robot_model.py` gives 5 passed and 7 skipped (5 `NameError` failures before this change); `ros2 launch --show-args` shows the new default.
+
 - Dec 2nd, 2026 (commit: 9534d14, "state_estimation: drop the ament_python buildtool_depend"):
     - `state_estimation/package.xml`: removed `<buildtool_depend>ament_python</buildtool_depend>`. `ament_python` is a build type, not a rosdep key, so `rosdep install` without `-r` (the README's command) failed on it; `<build_type>ament_python</build_type>` stays in `<export>`. Same change in the package's own repository.
     - Checked: in a fresh clone of this branch, the README's `rosdep install --from-paths src --ignore-src --rosdistro jazzy -y` reports no unresolvable keys with the quadruped_ros2_control packages the README requires already built and sourced (it failed on `ament_python` before this change); `state_estimation` builds with colcon and its 39 tests pass.

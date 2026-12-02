@@ -43,7 +43,7 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription(
         [
             DeclareLaunchArgument( "urdf_path", default_value = default_urdf ),
-            DeclareLaunchArgument( "output_topic", default_value = "/odom" ),
+            DeclareLaunchArgument( "output_topic", default_value = "/state_estimation/odom" ),
             DeclareLaunchArgument( "use_sim_time", default_value = "true" ),
             DeclareLaunchArgument(
                 "publish_tf", default_value = "false", description = "Broadcast odom -> base from the estimate"
