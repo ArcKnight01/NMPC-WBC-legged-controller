@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: none, uncommitted):
+- Dec 1st, 2026 (commit: 2b3b5f1, "state_estimation: correct the CppAD compile time in two comments"):
     - `state_estimation/launch/go2_ocs2_headless.launch.py`, `state_estimation/scripts/run_ocs2_experiment.sh`: comments corrected; the first-start CppAD compile takes about 3.5 min on the 4-core aarch64 VM, not 20.
     - Checked: the launch file loads and the script parses (`bash -n`); comments only.
 
