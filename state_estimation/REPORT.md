@@ -1582,8 +1582,8 @@ changed.
 
 **Standards pass.** The package was checked against the repository's
 `docs/coding-standards/` (`code_format.md`, `design-doc-format.md`,
-`readme-format.md`, `devops.md`) and reviewed as `docs/claude-prompts.md`
-describes. Fixed (master 957b7ca, then copied):
+`readme-format.md`, `devops.md`) and reviewed with the repository's review
+checklist. Fixed (master 957b7ca, then copied):
 - the two OCS2 evaluation tools and the launch files: function prefixes,
   `main()`, NumPy docstrings, aligned constants, sorted imports;
 - full-word names in the inverse kinematics; a missing `Raises` section;
