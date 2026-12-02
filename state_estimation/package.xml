@@ -7,8 +7,6 @@
   <maintainer email="schwebel.a@northeastern.edu">Andrew Schwebel</maintainer>
   <license>MIT</license>
 
-  <buildtool_depend>ament_python</buildtool_depend>
-
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
