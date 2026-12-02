@@ -30,7 +30,7 @@ from ament_index_python.packages import PackageNotFoundError, get_package_share_
 
 from evaluate_run import run_evaluation  # noqa: E402
 from state_estimation.bag_reader import load_run_log  # noqa: E402
-from state_estimation.ekf_core import EkfNoise  # noqa: E402
+from state_estimation.ekf_core import EkfNoise, OrientationSource  # noqa: E402
 from state_estimation.replay import build_replay_inputs, run_replay  # noqa: E402
 from state_estimation.robot_model.go2_constants import DESCRIPTION_PACKAGE, URDF_RELATIVE_PATH  # noqa: E402
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
@@ -81,6 +81,7 @@ def get_replay_options( params : dict ) -> dict:
         "imu_decimation" : int( params.get( "imu_decimation", 1 ) ),
         "rolling_foot_radius" : float( params.get( "rolling_foot_radius", 0.0 ) ),
         "no_contact_hold_time" : float( params.get( "no_contact_hold_time", 0.5 ) ),   # the node's default
+        "orientation_source" : OrientationSource( params.get( "orientation_source", "filter" ) ),
     }
 
 

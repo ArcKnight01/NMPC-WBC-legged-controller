@@ -159,7 +159,14 @@ python3 tools/evaluate_run.py ~/state_estimation_runs/ocs2_builtin_wp ocs2_built
 python3 tools/evaluate_ocs2_waypoints.py ~/state_estimation_runs/ocs2_builtin_wp ocs2_builtin_wp results
 ```
 
-Run alongside the controller's own estimator for comparison with `output_topic:=/state_estimation/odom`. Tests run without ROS:
+Run alongside the controller's own estimator for comparison ("shadow mode": the controller keeps `linear_kalman`, this node publishes only `/state_estimation/odom`, no TF). On a 4-core machine pin the simulation and this package to separate cores, or the extra load destabilizes the controller (REPORT.md, Level 2 Phase 1):
+
+```bash
+ESTIMATOR=shadow DECIMATION=1 SIM_CPUS=0-2 AUX_CPUS=3 scripts/run_ocs2_experiment.sh waypoints shadow_wp_1
+python3 tools/evaluate_shadow_run.py ~/state_estimation_runs/shadow_wp_1 shadow_wp_1 results/level2 --replay-config config/state_estimation.yaml
+```
+
+Tests run without ROS:
 
 ```bash
 cd <workspace>/src/NMPC-WBC-legged-controller/state_estimation
@@ -170,7 +177,7 @@ The full integration procedure, frames and open questions are in [docs/team_inte
 
 ## Configuration
 
-- [`config/state_estimation.yaml`](config/state_estimation.yaml): Topics, contact threshold, `imu_decimation`, `twist_frame`, `rolling_foot_radius`, `no_contact_hold_time` and the tuned noise parameters.
+- [`config/state_estimation.yaml`](config/state_estimation.yaml): Topics, contact threshold, `imu_decimation`, `twist_frame`, `rolling_foot_radius`, `no_contact_hold_time`, `orientation_source` and the tuned noise parameters.
 - [`config/foot_force_bridge.yaml`](config/foot_force_bridge.yaml): `ros_gz_bridge` mapping of the four Gazebo foot force sensors to `/foot_force/*`.
 
 Essential parameters:
@@ -180,12 +187,14 @@ Essential parameters:
 - `imu_decimation` (`1`): Process every Nth IMU message; `2` keeps latency low in Python.
 - `rolling_foot_radius` (`0.02`): Go2 foot sphere radius for the rolling-foot term, m; `0` turns it off.
 - `no_contact_hold_time` (`0.5`): With no stance foot for longer than this, s, the state is rebuilt every sample from the IMU orientation and the kinematics instead of integrating the IMU alone (the robot lying before it stands up); `0` turns it off.
+- `orientation_source` (`filter`): `filter` uses the IMU orientation only at start-up; `imu_tilt` adds the IMU's roll and pitch as a measurement update, `imu_full` its full orientation (noise `noise.orientation_noise`, 0.01 rad). In Gazebo the IMU orientation is the true orientation, so simulated results with `imu_*` are optimistic.
+- `sensor_qos_depth` (`50`): Queue depth of the sensor subscriptions. `2` drops stale samples instead of queueing them, which cut the `/odom` latency from 30–57 ms to 3–4 ms (p50) in the OCS2 loop.
 - `foot_force_threshold` (`15.0`): Stance threshold, N.
 - `publish_tf` (`false`): Broadcast `odom` → `base`.
 
 ## Launch Files
 
-- [`launch/state_estimation.launch.py`](launch/state_estimation.launch.py): The EKF node with the Go2 URDF, the foot-force bridge and ground truth. Arguments: `output_topic`, `twist_frame`, `imu_decimation`, `rolling_foot_radius`, `publish_tf`, `config_file`, `bridge_foot_forces`, `publish_ground_truth`, `world_name`, `run_estimator`, `urdf_path`, `use_sim_time`.
+- [`launch/state_estimation.launch.py`](launch/state_estimation.launch.py): The EKF node with the Go2 URDF, the foot-force bridge and ground truth. Arguments: `output_topic`, `twist_frame`, `imu_decimation`, `rolling_foot_radius`, `orientation_source`, `sensor_qos_depth`, `publish_tf`, `config_file`, `bridge_foot_forces`, `publish_ground_truth`, `world_name`, `run_estimator`, `urdf_path`, `use_sim_time`.
 - [`launch/sim_headless.launch.py`](launch/sim_headless.launch.py): The `unitree_guide_controller` Gazebo simulation without GUI or RViz, for the evaluation scripts.
 - [`launch/go2_ocs2_headless.launch.py`](launch/go2_ocs2_headless.launch.py): The Go2 with `ocs2_quadruped_controller` in Gazebo, server only and without RViz (the chain of the workspace's `go2_sim.launch.py`). Arguments: `controller_params_file` (extra controller parameters, for example `estimator_type`), `spawner_timeout` (default 1800 s; the first start compiles CppAD), `world`, `height`, `external_sensors`, `gz_verbosity`, `pkg_description`.
 
@@ -256,12 +265,13 @@ Robot model ([`state_estimation/robot_model/`](state_estimation/robot_model/desi
 
 Filter and nodes ([`state_estimation/`](state_estimation/design.md)):
 
-- [`ekf_core.py`](state_estimation/ekf_core.py): The error-state EKF (prediction, rolling-foot adjustment, kinematics correction); NumPy only.
+- [`ekf_core.py`](state_estimation/ekf_core.py): The error-state EKF (prediction, rolling-foot adjustment, kinematics correction, optional IMU orientation correction); NumPy only.
 - [`state_estimation_node.py`](state_estimation/state_estimation_node.py): The ROS 2 node.
 - [`ros_conversions.py`](state_estimation/ros_conversions.py): Message conversions for the nodes.
 - [`replay.py`](state_estimation/replay.py), [`bag_reader.py`](state_estimation/bag_reader.py), [`evaluation.py`](state_estimation/evaluation.py): Offline replay and scoring against ground truth.
 - [`config/ocs2_from_odom.yaml`](config/ocs2_from_odom.yaml): `estimator_type: "odom"` for `ocs2_quadruped_controller`, loaded by its spawner.
-- [`tools/`](tools/), [`scripts/`](scripts/): Evaluation, replay, tuning and scripted simulation runs (`scripts/run_ocs2_experiment.sh` and `tools/evaluate_ocs2_waypoints.py` for OCS2).
+- [`tools/`](tools/), [`scripts/`](scripts/): Evaluation, replay, tuning and scripted simulation runs (`scripts/run_ocs2_experiment.sh`, `tools/evaluate_ocs2_waypoints.py`, and for shadow mode `tools/evaluate_shadow_run.py` and `tools/summarize_level2.py`).
+- [`results/level2/`](results/level2/): The Level 2 shadow-mode comparison (tables and plots).
 - [`package.xml`](package.xml), [`setup.py`](setup.py): Package manifest and build configuration.
 
 ## References

@@ -80,6 +80,16 @@ def generate_launch_description() -> LaunchDescription:
                 description = "Foot sphere radius for the rolling-foot term, m; 0 turns it off (same default as config/state_estimation.yaml)",
             ),
             DeclareLaunchArgument(
+                "orientation_source",
+                default_value = "filter",
+                description = "filter, imu_tilt or imu_full: whether the IMU orientation output corrects the attitude (same default as config/state_estimation.yaml)",
+            ),
+            DeclareLaunchArgument(
+                "sensor_qos_depth",
+                default_value = "50",
+                description = "Queue depth of the sensor subscriptions; smaller drops stale samples (lower latency)",
+            ),
+            DeclareLaunchArgument(
                 "run_estimator",
                 default_value = "true",
                 description = "Start the EKF node (false: bridges and ground truth only, e.g. to record for offline replay)",
@@ -116,6 +126,8 @@ def generate_launch_description() -> LaunchDescription:
                         "twist_frame" : LaunchConfiguration( "twist_frame" ),
                         "imu_decimation" : ParameterValue( LaunchConfiguration( "imu_decimation" ), value_type = int ),
                         "rolling_foot_radius" : ParameterValue( LaunchConfiguration( "rolling_foot_radius" ), value_type = float ),
+                        "orientation_source" : LaunchConfiguration( "orientation_source" ),
+                        "sensor_qos_depth" : ParameterValue( LaunchConfiguration( "sensor_qos_depth" ), value_type = int ),
                     },
                 ],
             ),

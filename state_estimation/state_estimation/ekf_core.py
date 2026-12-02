@@ -10,6 +10,10 @@ Consistent Fusion of Leg Kinematics and IMU" (RSS 2012):
 * Correction: forward-kinematics foot positions (from joint encoders) correct it.
 * Stance feet are modelled as stationary in the world frame ("zero foot
   velocity"); swing feet are free.
+* Optional (OrientationSource): the IMU's own orientation output corrects
+  roll and pitch (IMU_TILT, through the gravity direction in the base frame)
+  or the full orientation (IMU_FULL), as a measurement update with noise
+  ``orientation_noise``. FILTER (the default) uses it only at start-up.
 
 All functions are ROS-independent and operate on NumPy arrays.
 
@@ -33,6 +37,7 @@ error defined on the right: R = R_hat * Exp(dtheta).
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from enum import Enum
 
 import numpy as np
 
@@ -48,6 +53,26 @@ IDX_D     = slice( 9, 21 )
 IDX_BA    = slice( 21, 24 )
 IDX_BG    = slice( 24, 27 )
 ERROR_DIM = 27
+WORLD_UP  = np.array( [ 0.0, 0.0, 1.0 ] )
+
+
+class OrientationSource( str, Enum ):
+    """Where the base orientation comes from after start-up.
+
+    FILTER   : gyro integration corrected by the leg kinematics only (the IMU orientation is used at start-up).
+    IMU_TILT : also a measurement update with the IMU's roll and pitch (the gravity direction); heading stays the filter's.
+    IMU_FULL : also a measurement update with the IMU's full orientation, heading included.
+    """
+
+    FILTER   = "filter"
+    IMU_TILT = "imu_tilt"
+    IMU_FULL = "imu_full"
+
+    def __str__( self ) -> str:
+        """Return the parameter string."""
+
+
+        return self.value
 
 
 @dataclass( frozen = True )
@@ -72,26 +97,29 @@ class EkfNoise:
         Small base-position process noise for numerical conditioning, m/sqrt(s).
     kinematics_noise : float
         Forward-kinematics foot-position measurement noise, m.
+    orientation_noise : float
+        IMU orientation measurement noise (OrientationSource IMU_TILT and IMU_FULL), rad per axis.
     init_velocity, init_roll_pitch, init_yaw, init_foot, init_accel_bias,
     init_gyro_bias, init_position : float
         Initial standard deviations for the corresponding states.
     """
 
-    accel_noise      : float = 0.1
-    gyro_noise       : float = 0.01
-    accel_bias_walk  : float = 0.001
-    gyro_bias_walk   : float = 0.0001
-    foot_stance_walk : float = 0.01
-    foot_swing_walk  : float = 100.0
-    position_walk    : float = 1e-4
-    kinematics_noise : float = 0.01
-    init_position    : float = 0.01
-    init_velocity    : float = 0.1
-    init_roll_pitch  : float = 0.1
-    init_yaw         : float = 0.01
-    init_foot        : float = 0.02
-    init_accel_bias  : float = 0.1
-    init_gyro_bias   : float = 0.01
+    accel_noise       : float = 0.1
+    gyro_noise        : float = 0.01
+    accel_bias_walk   : float = 0.001
+    gyro_bias_walk    : float = 0.0001
+    foot_stance_walk  : float = 0.01
+    foot_swing_walk   : float = 100.0
+    position_walk     : float = 1e-4
+    kinematics_noise  : float = 0.01
+    orientation_noise : float = 0.01
+    init_position     : float = 0.01
+    init_velocity     : float = 0.1
+    init_roll_pitch   : float = 0.1
+    init_yaw          : float = 0.01
+    init_foot         : float = 0.02
+    init_accel_bias   : float = 0.1
+    init_gyro_bias    : float = 0.01
 
 
 @dataclass( frozen = True )
@@ -186,6 +214,38 @@ def compute_so3_exp( rotation_vector : np.ndarray ) -> np.ndarray:
     return ( np.eye( 3 )
              + ( np.sin( theta ) / theta ) * phi_hat
              + ( ( 1.0 - np.cos( theta ) ) / theta**2 ) * ( phi_hat @ phi_hat ) )
+
+
+def compute_so3_log( rotation : np.ndarray ) -> np.ndarray:
+    """
+    Map a rotation matrix to its rotation vector (inverse of compute_so3_exp).
+
+    Parameters
+    ----------
+    rotation : array_like, shape (3, 3)
+        R.
+
+    Returns
+    -------
+    ndarray, shape (3,)
+        phi = Log(R), |phi| <= pi.
+    """
+
+
+    # pseudo-code:
+    # theta = arccos( ( trace(R) - 1 ) / 2 )
+    # phi = theta / ( 2 sin(theta) ) * [ R32 - R23, R13 - R31, R21 - R12 ]   (small theta: 1/2 [ ... ])
+    #
+    # robust alternative near theta = pi: take the axis from the eigenvector of R for eigenvalue 1
+
+
+    theta = float( np.arccos( np.clip( 0.5 * ( np.trace( rotation ) - 1.0 ), -1.0, 1.0 ) ) )
+    axis  = np.array( [ rotation[ 2, 1 ] - rotation[ 1, 2 ], rotation[ 0, 2 ] - rotation[ 2, 0 ], rotation[ 1, 0 ] - rotation[ 0, 1 ] ] )
+    if theta < 1e-8:
+        return 0.5 * axis
+
+
+    return theta / ( 2.0 * np.sin( theta ) ) * axis
 
 
 def compute_orthonormalized_rotation( rotation : np.ndarray ) -> np.ndarray:
@@ -903,6 +963,192 @@ def update_state_with_kinematics( state : EkfState, foot_positions_body_measured
 
 
 # ---------------------------------------------------------------------------
+# Correction (IMU orientation output)
+# ---------------------------------------------------------------------------
+
+
+def compute_tilt_residual( state : EkfState, rotation_measured : np.ndarray ) -> np.ndarray:
+    """
+    Compute the tilt residual: the measured minus the predicted world up direction in the base frame.
+
+    Parameters
+    ----------
+    state : EkfState
+        Predicted state.
+    rotation_measured : array_like, shape (3, 3)
+        R_m = R_world_base from the IMU's orientation output.
+
+    Returns
+    -------
+    ndarray, shape (3,)
+        r = R_m^T e_z - R_hat^T e_z. It does not depend on either heading.
+    """
+
+
+    # pseudo-code:
+    # r = R_m^T e_z - R_hat^T e_z
+
+
+    return rotation_measured.T @ WORLD_UP - state.rotation.T @ WORLD_UP
+
+
+def compute_tilt_jacobian( state : EkfState ) -> np.ndarray:
+    """
+    Linearize the tilt measurement with respect to the error state.
+
+    Parameters
+    ----------
+    state : EkfState
+        Current state.
+
+    Returns
+    -------
+    ndarray, shape (3, 27)
+        H, nonzero only in the rotation-error columns: [u]x with u = R_hat^T e_z.
+    """
+
+
+    # pseudo-code:
+    # u = R^T e_z, R = R_hat Exp(dtheta):  u ~ Exp(-dtheta) u_hat ~ u_hat + [u_hat]x dtheta
+    # H_theta = [u_hat]x  (rank 2: a rotation about u, the heading, is not observed)
+
+
+    jac              = np.zeros( ( 3, ERROR_DIM ) )
+    jac[ :, IDX_TH ] = compute_skew( state.rotation.T @ WORLD_UP )
+
+
+    return jac
+
+
+def compute_orientation_residual( state : EkfState, rotation_measured : np.ndarray ) -> np.ndarray:
+    """
+    Compute the full orientation residual in the right (base-frame) error convention.
+
+    Parameters
+    ----------
+    state : EkfState
+        Predicted state.
+    rotation_measured : array_like, shape (3, 3)
+        R_m = R_world_base from the IMU's orientation output.
+
+    Returns
+    -------
+    ndarray, shape (3,)
+        r = Log( R_hat^T R_m ).
+    """
+
+
+    # pseudo-code:
+    # R_m = R_hat Exp(dtheta)  =>  r = Log( R_hat^T R_m )
+
+
+    return compute_so3_log( state.rotation.T @ rotation_measured )
+
+
+def compute_orientation_jacobian() -> np.ndarray:
+    """
+    Get the Jacobian of the full orientation measurement with respect to the error state.
+
+    Returns
+    -------
+    ndarray, shape (3, 27)
+        H = [ 0  0  I  0 ... ] (identity in the rotation-error columns).
+    """
+
+
+    # pseudo-code:
+    # r = dtheta  =>  H_theta = I
+
+
+    jac              = np.zeros( ( 3, ERROR_DIM ) )
+    jac[ :, IDX_TH ] = np.eye( 3 )
+
+
+    return jac
+
+
+def update_state_with_measurement( state : EkfState, residual : np.ndarray, jacobian : np.ndarray, measurement_noise : np.ndarray ) -> EkfState:
+    """
+    Correct the state with one linearized measurement (generic EKF update, Joseph form).
+
+    Parameters
+    ----------
+    state : EkfState
+        Predicted state.
+    residual : array_like, shape (m,)
+        r = z - h( x_hat ).
+    jacobian : array_like, shape (m, 27)
+        H.
+    measurement_noise : array_like, shape (m, m)
+        N.
+
+    Returns
+    -------
+    EkfState
+        Corrected state.
+    """
+
+
+    # pseudo-code:
+    # K = P H^T ( H P H^T + N )^-1 ; dx = K r ; P = (I - K H) P (I - K H)^T + K N K^T ; inject dx
+
+
+    gain       = compute_kalman_gain( state.covariance, jacobian, measurement_noise )
+    error      = gain @ residual
+    covariance = compute_joseph_covariance( state.covariance, gain, jacobian, measurement_noise )
+
+
+    return update_state_with_error( state, error, covariance )
+
+
+def update_state_with_imu_orientation( state             : EkfState,
+                                       rotation_measured : np.ndarray,
+                                       source            : OrientationSource,
+                                       noise             : EkfNoise ) -> EkfState:
+    """
+    Correct the state with the IMU's orientation output, as chosen by `source`.
+
+    The IMU orientation is folded in as a measurement with standard deviation
+    ``noise.orientation_noise`` per axis, not copied into the state, so the
+    covariance (and through it the velocity, position and gyro-bias
+    estimates, which are correlated with the attitude) stays consistent.
+
+    Parameters
+    ----------
+    state : EkfState
+        Predicted state.
+    rotation_measured : array_like, shape (3, 3)
+        R_m = R_world_base from the IMU (world frame = the filter's world at start-up).
+    source : OrientationSource
+        FILTER: no update. IMU_TILT: roll and pitch only. IMU_FULL: the full orientation.
+    noise : EkfNoise
+        Supplies orientation_noise.
+
+    Returns
+    -------
+    EkfState
+        Corrected state (unchanged for FILTER).
+    """
+
+
+    # pseudo-code:
+    # FILTER:   x
+    # IMU_TILT: r = R_m^T e_z - R_hat^T e_z,  H_theta = [R_hat^T e_z]x
+    # IMU_FULL: r = Log( R_hat^T R_m ),       H_theta = I
+    # x = update_state_with_measurement( x, r, H, sigma^2 I )
+
+
+    meas_noise = np.eye( 3 ) * noise.orientation_noise**2
+    match source:
+        case OrientationSource.FILTER:
+            return state
+        case OrientationSource.IMU_TILT:
+            return update_state_with_measurement( state, compute_tilt_residual( state, rotation_measured ), compute_tilt_jacobian( state ), meas_noise )
+        case OrientationSource.IMU_FULL:
+            return update_state_with_measurement( state, compute_orientation_residual( state, rotation_measured ), compute_orientation_jacobian(), meas_noise )
+
+
+# ---------------------------------------------------------------------------
 # Top level
 # ---------------------------------------------------------------------------
 
@@ -913,7 +1159,9 @@ def update_state_estimate( state                        : EkfState,
                            foot_positions_body_measured : np.ndarray,
                            contact_flags                : np.ndarray,
                            dt                           : float,
-                           noise                        : EkfNoise ) -> EkfState:
+                           noise                        : EkfNoise,
+                           rotation_measured            : np.ndarray | None = None,
+                           orientation_source           : OrientationSource = OrientationSource.FILTER ) -> EkfState:
     """
     Fold one IMU sample and one kinematics measurement into the state (one predict-correct cycle).
 
@@ -931,6 +1179,10 @@ def update_state_estimate( state                        : EkfState,
         Time step, s.
     noise : EkfNoise
         Noise parameters.
+    rotation_measured : array_like, shape (3, 3), optional
+        R_m from the IMU's orientation output; used unless orientation_source is FILTER.
+    orientation_source : OrientationSource
+        FILTER (default: the IMU orientation is not used here), IMU_TILT or IMU_FULL.
 
     Returns
     -------
@@ -942,12 +1194,16 @@ def update_state_estimate( state                        : EkfState,
     # pseudo-code:
     # x' = apply_imu_prediction( x, imu )
     # x  = update_state_with_kinematics( x', s_meas )
+    # if orientation_source is not FILTER:  x = update_state_with_imu_orientation( x, R_m )
 
 
     predicted = apply_imu_prediction( state, accel_measured, gyro_measured, contact_flags, dt, noise )
+    corrected = update_state_with_kinematics( predicted, foot_positions_body_measured, noise )
+    if orientation_source == OrientationSource.FILTER or rotation_measured is None:
+        return corrected
 
 
-    return update_state_with_kinematics( predicted, foot_positions_body_measured, noise )
+    return update_state_with_imu_orientation( corrected, rotation_measured, orientation_source, noise )
 
 
 def get_body_linear_velocity( state : EkfState ) -> np.ndarray:

@@ -25,6 +25,11 @@ If rolling_foot_radius is positive, the stance feet's nominal world positions
 move by the pure-rolling velocity of the foot sphere before each step, which
 removes the distance under-read caused by the feet rolling (REPORT.md, Task B).
 
+With orientation_source imu_tilt or imu_full, the IMU message's orientation
+(roll and pitch, or all three angles) is also folded in as a measurement
+with noise noise.orientation_noise after each kinematics correction; with
+filter (the default) it is used only at start-up and in the no-contact hold.
+
 If no foot has been in stance for longer than no_contact_hold_time (the robot
 lies on the ground before standing up, or is lifted), the state is
 reinitialized on every sample from the IMU orientation and the kinematics at
@@ -50,6 +55,7 @@ from state_estimation.ekf_core import (
     IDX_P,
     IDX_TH,
     EkfNoise,
+    OrientationSource,
     apply_rolling_foot_motion,
     compute_quaternion_from_rotation,
     compute_rotation_from_quaternion,
@@ -90,9 +96,9 @@ DEFAULT_PUBLISH_TF                  = False                           # opt-in: 
 DEFAULT_TWIST_FRAME                 = TwistFrame.BASE                 # REP 105
 DEFAULT_ROLLING_FOOT_RADIUS         = 0.0                             # m: 0 turns the rolling-foot term off; the Go2 foot sphere is 0.02 m
 DEFAULT_NO_CONTACT_HOLD_TIME        = 0.5                             # s without any stance foot before the state is held from IMU + kinematics; 0 turns it off
+DEFAULT_SENSOR_QOS_DEPTH            = 50                              # sensor messages queued per subscription: 50 ms of backlog at 1 kHz
+DEFAULT_ORIENTATION_SOURCE          = OrientationSource.FILTER        # the IMU orientation only at start-up; imu_tilt / imu_full add it as a measurement
 
-SENSOR_QOS   = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
-                           depth = 50 )   # 1 kHz sensors: 50 ms of backlog; older samples are useless to the filter
 ODOMETRY_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
                            depth = 10 )   # consumers want the latest estimate
 
@@ -132,6 +138,10 @@ class StateEstimationNode( Node ):
                                                                             ParameterDescriptor( description = "Foot sphere radius for the rolling-foot term, m; 0 turns it off." ) ).value )
         self.__no_contact_hold_time        = float( self.declare_parameter( "no_contact_hold_time", DEFAULT_NO_CONTACT_HOLD_TIME,
                                                                             ParameterDescriptor( description = "With no stance foot for longer than this, s, reinitialize from IMU and kinematics every sample; 0 turns it off." ) ).value )
+        sensor_qos_depth                   = int( self.declare_parameter( "sensor_qos_depth", DEFAULT_SENSOR_QOS_DEPTH,
+                                                                          ParameterDescriptor( description = "Queue depth of the sensor subscriptions; smaller drops stale samples instead of queueing them (lower latency, fewer samples)." ) ).value )
+        self.__orientation_source          = OrientationSource( self.declare_parameter( "orientation_source", str( DEFAULT_ORIENTATION_SOURCE ),
+                                                                                        ParameterDescriptor( description = "filter, imu_tilt (IMU roll and pitch as a measurement) or imu_full (full IMU orientation as a measurement)." ) ).value )
 
 
         defaults     = EkfNoise()
@@ -158,11 +168,13 @@ class StateEstimationNode( Node ):
         self.__last_contact_time = None
 
 
-        self.__imu_subscription          = self.create_subscription( Imu, imu_topic, self.imu_callback, SENSOR_QOS )
-        self.__joint_states_subscription = self.create_subscription( JointState, joint_topic, self.joint_states_callback, SENSOR_QOS )
+        sensor_qos                       = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
+                                                       depth = max( 1, sensor_qos_depth ) )   # 1 kHz sensors; older samples are useless to the filter
+        self.__imu_subscription          = self.create_subscription( Imu, imu_topic, self.imu_callback, sensor_qos )
+        self.__joint_states_subscription = self.create_subscription( JointState, joint_topic, self.joint_states_callback, sensor_qos )
         self.__foot_force_subscriptions  = [ self.create_subscription( WrenchStamped, topic,
                                                                        lambda message, i = foot_index: self.foot_force_callback( message, i ),
-                                                                       SENSOR_QOS )
+                                                                       sensor_qos )
                                              for foot_index, topic in enumerate( force_topics ) ]
         self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, ODOMETRY_QOS )
         self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
@@ -238,7 +250,11 @@ class StateEstimationNode( Node ):
             self.__state           = apply_rolling_foot_motion( self.__state, foot_center_velocities, contact, dt )
 
 
-        self.__state = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise )
+        # orientation_source imu_tilt / imu_full: the IMU's orientation output as a measurement (an unset quaternion is not used)
+        rotation_measured = ( compute_rotation_from_quaternion( quat ) if self.__orientation_source != OrientationSource.FILTER
+                              and np.linalg.norm( quat ) > MIN_QUATERNION_NORM else None )
+        self.__state      = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
+                                                   self.__orientation_source )
         self.publish_odometry( message, gyro )
 
 
