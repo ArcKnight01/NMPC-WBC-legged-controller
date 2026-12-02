@@ -2,6 +2,10 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 1st, 2026 (commit: none, uncommitted):
+    - `state_estimation/launch/go2_ocs2_headless.launch.py`, `state_estimation/scripts/run_ocs2_experiment.sh`: comments corrected; the first-start CppAD compile takes about 3.5 min on the 4-core aarch64 VM, not 20.
+    - Checked: the launch file loads and the script parses (`bash -n`); comments only.
+
 - Dec 1st, 2026 (commit: 1c5d8fa, "state_estimation REPORT: Phase 5 and Phase 6 sections"):
     - `state_estimation/REPORT.md`: Phase 5 (the package in this repository: standards pass, checks, commits, open questions) and Phase 6 (leg inverse kinematics) sections, and a summary table.
     - Checked: the copy matches the package's own repository file for file; no code changed.

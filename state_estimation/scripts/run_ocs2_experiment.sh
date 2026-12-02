@@ -70,7 +70,7 @@ echo "[$run_name] estimator $ESTIMATOR; starting simulation"
 # ground truth, the foot-force bridge, and (mine) the EKF on /odom before the controller starts reading it
 "$scripts/start_group.sh" "$run_dir/se.pid" "$log_dir/state_estimation.log" nice -n "$se_nice" \
     ros2 launch state_estimation state_estimation.launch.py world_name:=empty $se_args
-# the first OCS2 start compiles its CppAD model libraries (about 20 min here; cached in ~/ocs2_cpp_ad)
+# the first OCS2 start compiles its CppAD model libraries (a few minutes, about 3.5 min here; cached in ~/ocs2_cpp_ad)
 for _ in $(seq 1 2400); do grep -q "Configured and activated ocs2_quadruped_controller" "$log_dir/sim.log" && break; sleep 1; done
 grep -q "Configured and activated ocs2_quadruped_controller" "$log_dir/sim.log" || { echo "[$run_name] controller did not start"; exit 1; }
 grep -m1 -i "estimator\|FromOdom\|kalman" "$log_dir/sim.log" | head -3
