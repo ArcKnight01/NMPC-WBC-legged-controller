@@ -2,9 +2,9 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 2nd, 2026 (commit: none, uncommitted, "state_estimation: drop the ament_python buildtool_depend"):
+- Dec 2nd, 2026 (commit: 9534d14, "state_estimation: drop the ament_python buildtool_depend"):
     - `state_estimation/package.xml`: removed `<buildtool_depend>ament_python</buildtool_depend>`. `ament_python` is a build type, not a rosdep key, so `rosdep install` without `-r` (the README's command) failed on it; `<build_type>ament_python</build_type>` stays in `<export>`. Same change in the package's own repository.
-    - Checked: in a fresh clone of this branch, the README's `rosdep install --from-paths src --ignore-src --rosdistro jazzy -y` reports no unresolvable keys; `state_estimation` builds with colcon and its tests pass.
+    - Checked: in a fresh clone of this branch, the README's `rosdep install --from-paths src --ignore-src --rosdistro jazzy -y` reports no unresolvable keys with the quadruped_ros2_control packages the README requires already built and sourced (it failed on `ament_python` before this change); `state_estimation` builds with colcon and its 39 tests pass.
 
 - Dec 2nd, 2026 (commit: ce4426b, "state_estimation REPORT: Level 2 Phase 3 and Phase 4 sections"):
     - `state_estimation/REPORT.md`: Level 2 Phase 3 (this branch: the merge of `main` at 1556ae6, checks, push) and Phase 4 (the team summary) sections, and a Level 2 summary.
