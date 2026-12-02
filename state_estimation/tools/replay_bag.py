@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""
+Created on Tue Dec 01 12:59:19 2026
+
+Replay a recorded run through the ROS-independent filter and evaluate it.
+
+Usage
+-----
+python3 tools/replay_bag.py <bag_dir> <run_name> [--config config/state_estimation.yaml]
+                            [--set noise.accel_noise=0.2 ...] [--out results]
+
+Parameters come from the node's YAML config (the same file the launch file
+loads), optionally overridden with --set. Writes <out>/<run_name>_metrics.csv
+and <out>/<run_name>.png like tools/evaluate_run.py.
+
+@author: Andrew Schwebel
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+sys.path.insert( 0, os.path.join( os.path.dirname( __file__ ), ".." ) )
+sys.path.insert( 0, os.path.dirname( __file__ ) )
+
+import yaml  # noqa: E402
+from ament_index_python.packages import PackageNotFoundError, get_package_share_directory  # noqa: E402
+
+from evaluate_run import run_evaluation  # noqa: E402
+from state_estimation.bag_reader import load_run_log  # noqa: E402
+from state_estimation.ekf_core import EkfNoise  # noqa: E402
+from state_estimation.replay import build_replay_inputs, run_replay  # noqa: E402
+from state_estimation.robot_model.go2_constants import DESCRIPTION_PACKAGE, URDF_RELATIVE_PATH  # noqa: E402
+from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
+
+PKG_DIR = os.path.join( os.path.dirname( __file__ ), ".." )
+DEFAULT_CONFIG = os.path.join( PKG_DIR, "config", "state_estimation.yaml" )
+try:
+    DEFAULT_URDF = os.path.join( get_package_share_directory( DESCRIPTION_PACKAGE ), URDF_RELATIVE_PATH )   # the sourced workspace's Go2 URDF
+except PackageNotFoundError:
+    DEFAULT_URDF = ""   # go2_description not sourced: pass --urdf
+
+
+def get_node_parameters( config_path : str, overrides : list[ str ] | None = None ) -> dict:
+    """Read the node's ros__parameters (flattened, 'noise.x' keys) and apply key=value overrides."""
+
+
+    with open( config_path ) as f:
+        params = yaml.safe_load( f )[ "state_estimation" ][ "ros__parameters" ]
+    flat = { k : v for k, v in params.items() if k != "noise" }
+    flat.update( { f"noise.{k}" : v for k, v in params.get( "noise", {} ).items() } )
+    for item in overrides or []:
+        key, value = item.split( "=", 1 )
+        flat[ key ] = yaml.safe_load( value )
+
+
+    return flat
+
+
+def get_noise( params : dict ) -> EkfNoise:
+    """Build EkfNoise from flattened parameters (missing keys keep dataclass defaults)."""
+
+
+    defaults = EkfNoise()
+
+
+    return EkfNoise( **{ name : float( params.get( f"noise.{name}", getattr( defaults, name ) ) )
+                       for name in defaults.__dataclass_fields__ } )
+
+
+def get_replay_options( params : dict ) -> dict:
+    """Return the non-noise keyword arguments for replay.run_replay."""
+
+
+    return {
+        "foot_force_threshold" : float( params.get( "foot_force_threshold", 15.0 ) ),
+        "foot_force_timeout" : float( params.get( "foot_force_timeout", 0.05 ) ),
+        "assume_stance_without_force" : bool( params.get( "assume_stance_without_force", False ) ),
+        "imu_decimation" : int( params.get( "imu_decimation", 1 ) ),
+        "rolling_foot_radius" : float( params.get( "rolling_foot_radius", 0.0 ) ),
+        "no_contact_hold_time" : float( params.get( "no_contact_hold_time", 0.5 ) ),   # the node's default
+    }
+
+
+def main() -> None:
+
+
+    parser = argparse.ArgumentParser( description = __doc__, formatter_class = argparse.RawDescriptionHelpFormatter )
+    parser.add_argument( "bag" )
+    parser.add_argument( "run_name" )
+    parser.add_argument( "--config", default = DEFAULT_CONFIG )
+    parser.add_argument( "--set", nargs = "*", default = [] )
+    parser.add_argument( "--out", default = os.path.join( PKG_DIR, "results" ) )
+    parser.add_argument( "--urdf", default = DEFAULT_URDF )
+    args = parser.parse_args()
+
+    params = get_node_parameters( args.config, args.set )
+    run = load_run_log( args.bag )
+    inputs = build_replay_inputs( run, load_leg_kinematics_model( args.urdf ) )
+    estimate = run_replay( inputs, get_noise( params ), **get_replay_options( params ) )
+    row = run_evaluation( run, estimate, args.run_name, args.out, f"{args.run_name}: offline replay vs ground truth",
+                         { "estimate" : "replay", "config" : os.path.basename( args.config ) } )
+    for key, value in row.items():
+        print( f"{key}: {value}" )
+
+
+if __name__ == "__main__":
+    main()

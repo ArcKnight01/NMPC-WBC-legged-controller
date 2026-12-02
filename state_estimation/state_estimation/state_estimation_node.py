@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""
+Created on Tue Dec 01 05:49:15 2026
+
+ROS 2 node: thin wrapper around the contact-aided EKF.
+
+Subscribes
+    imu_topic           sensor_msgs/Imu
+    joint_states_topic  sensor_msgs/JointState
+    foot_force_topics   geometry_msgs/WrenchStamped, one topic per foot, order
+                        FL, FR, RL, RR (bridged from the Gazebo foot sensors)
+Publishes
+    output_topic        nav_msgs/Odometry (pose in odom_frame; twist in base_frame,
+                        or in the world/odom frame if twist_frame is "world")
+    /tf                 odom_frame -> base_frame, only if publish_tf is true
+
+The filter runs once per IMU message: predict with the IMU, then correct with
+forward kinematics from the latest joint states. A foot is in stance when its
+latest force magnitude exceeds foot_force_threshold. If any foot's force is
+missing or older than foot_force_timeout, the filter either assumes all feet
+are in stance (assume_stance_without_force) or skips the sample, and logs a
+throttled warning either way.
+
+If rolling_foot_radius is positive, the stance feet's nominal world positions
+move by the pure-rolling velocity of the foot sphere before each step, which
+removes the distance under-read caused by the feet rolling (REPORT.md, Task B).
+
+If no foot has been in stance for longer than no_contact_hold_time (the robot
+lies on the ground before standing up, or is lifted), the state is
+reinitialized on every sample from the IMU orientation and the kinematics at
+the current horizontal position, so the unobserved velocity cannot drift.
+
+@author: Andrew Schwebel
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import rclpy
+from geometry_msgs.msg import TransformStamped, WrenchStamped
+from nav_msgs.msg import Odometry
+from rcl_interfaces.msg import ParameterDescriptor
+from rclpy.node import Node
+from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import Imu, JointState
+from tf2_ros import TransformBroadcaster
+
+from state_estimation.contact import compute_force_magnitude, is_foot_force_stale, is_foot_in_stance
+from state_estimation.ekf_core import (
+    IDX_P,
+    IDX_TH,
+    EkfNoise,
+    apply_rolling_foot_motion,
+    compute_quaternion_from_rotation,
+    compute_rotation_from_quaternion,
+    get_initial_state,
+    get_reinitialized_state,
+    update_state_estimate,
+)
+from state_estimation.odometry_output import TwistFrame, compute_linear_velocity_covariance, compute_twist
+from state_estimation.robot_model.forward_kinematics import compute_foot_angular_velocities_body, compute_foot_positions_body
+from state_estimation.robot_model.go2_constants import BASE_LINK, FOOT_NAMES
+from state_estimation.robot_model.rolling_contact import compute_rolling_foot_center_velocities_body
+from state_estimation.robot_model.urdf_model import load_leg_kinematics_model
+from state_estimation.ros_conversions import (
+    convert_imu_message_to_arrays,
+    convert_joint_state_message_to_positions,
+    convert_joint_state_message_to_velocities,
+    convert_stamp_to_seconds,
+    convert_wrench_message_to_force,
+)
+
+
+MAX_DT              = 0.1   # s; larger gaps reset the time reference instead of propagating
+WARN_THROTTLE_S     = 5.0   # s between repeated missing-force warnings
+MIN_QUATERNION_NORM = 0.5   # an IMU orientation with a smaller norm is treated as unset (identity)
+
+DEFAULT_URDF_PATH                   = ""                              # filled in by the launch file from go2_description
+DEFAULT_IMU_TOPIC                   = "imu_sensor_broadcaster/imu"    # ros2_control IMU broadcaster
+DEFAULT_JOINT_STATES_TOPIC          = "joint_states"                  # ros2_control joint state broadcaster
+DEFAULT_FOOT_FORCE_TOPICS           = [ f"foot_force/{name}" for name in FOOT_NAMES ]   # bridged Gazebo foot sensors
+DEFAULT_OUTPUT_TOPIC                = "odom"                          # read by the controller's FromOdomTopic
+DEFAULT_ODOM_FRAME                  = "odom"
+DEFAULT_BASE_FRAME                  = BASE_LINK                       # the Go2 URDF root link
+DEFAULT_FOOT_FORCE_THRESHOLD        = 15.0                            # N: measured swing 0.5-8 N, stance 33-100 N in simulation
+DEFAULT_FOOT_FORCE_TIMEOUT          = 0.05                            # s: older force readings count as missing (sensors run at 1 kHz)
+DEFAULT_ASSUME_STANCE_WITHOUT_FORCE = False                           # skip samples rather than pin every foot
+DEFAULT_IMU_DECIMATION              = 1                               # process every IMU message
+DEFAULT_PUBLISH_TF                  = False                           # opt-in: the team planner may need odom -> base
+DEFAULT_TWIST_FRAME                 = TwistFrame.BASE                 # REP 105
+DEFAULT_ROLLING_FOOT_RADIUS         = 0.0                             # m: 0 turns the rolling-foot term off; the Go2 foot sphere is 0.02 m
+DEFAULT_NO_CONTACT_HOLD_TIME        = 0.5                             # s without any stance foot before the state is held from IMU + kinematics; 0 turns it off
+
+SENSOR_QOS   = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
+                           depth = 50 )   # 1 kHz sensors: 50 ms of backlog; older samples are useless to the filter
+ODOMETRY_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
+                           depth = 10 )   # consumers want the latest estimate
+
+
+class StateEstimationNode( Node ):
+    """Wire ROS topics to the ROS-independent EKF functions."""
+
+
+    def __init__( self ) -> None:
+        """Declare parameters, load the kinematics, and create subscriptions and publishers."""
+
+
+        super().__init__( "state_estimation" )
+
+
+        urdf_path    = self.declare_parameter( "urdf_path", DEFAULT_URDF_PATH, ParameterDescriptor( description = "Path to the Go2 URDF." ) ).value
+        imu_topic    = self.declare_parameter( "imu_topic", DEFAULT_IMU_TOPIC, ParameterDescriptor( description = "sensor_msgs/Imu topic." ) ).value
+        joint_topic  = self.declare_parameter( "joint_states_topic", DEFAULT_JOINT_STATES_TOPIC, ParameterDescriptor( description = "sensor_msgs/JointState topic." ) ).value
+        force_topics = list( self.declare_parameter( "foot_force_topics", DEFAULT_FOOT_FORCE_TOPICS,
+                                                     ParameterDescriptor( description = "WrenchStamped topics, order FL, FR, RL, RR." ) ).value )
+        output_topic = self.declare_parameter( "output_topic", DEFAULT_OUTPUT_TOPIC, ParameterDescriptor( description = "nav_msgs/Odometry output topic." ) ).value
+        self.__odom_frame                  = self.declare_parameter( "odom_frame", DEFAULT_ODOM_FRAME, ParameterDescriptor( description = "Odometry frame id." ) ).value
+        self.__base_frame                  = self.declare_parameter( "base_frame", DEFAULT_BASE_FRAME, ParameterDescriptor( description = "Base frame id." ) ).value
+        self.__foot_force_threshold        = float( self.declare_parameter( "foot_force_threshold", DEFAULT_FOOT_FORCE_THRESHOLD,
+                                                                            ParameterDescriptor( description = "Stance when |force| exceeds this, N." ) ).value )
+        self.__foot_force_timeout          = float( self.declare_parameter( "foot_force_timeout", DEFAULT_FOOT_FORCE_TIMEOUT,
+                                                                            ParameterDescriptor( description = "Older force readings count as missing, s." ) ).value )
+        self.__assume_stance_without_force = self.declare_parameter( "assume_stance_without_force", DEFAULT_ASSUME_STANCE_WITHOUT_FORCE,
+                                                                     ParameterDescriptor( description = "Without forces: true = all feet in stance, false = skip samples." ) ).value
+        self.__imu_decimation              = max( 1, int( self.declare_parameter( "imu_decimation", DEFAULT_IMU_DECIMATION,
+                                                                                  ParameterDescriptor( description = "Process every Nth IMU message." ) ).value ) )
+        self.__publish_tf                  = bool( self.declare_parameter( "publish_tf", DEFAULT_PUBLISH_TF,
+                                                                           ParameterDescriptor( description = "Broadcast odom_frame -> base_frame." ) ).value )
+        self.__twist_frame                 = TwistFrame( self.declare_parameter( "twist_frame", str( DEFAULT_TWIST_FRAME ),
+                                                                                 ParameterDescriptor( description = "Twist frame: base (REP 105) or world." ) ).value )
+        self.__rolling_foot_radius         = float( self.declare_parameter( "rolling_foot_radius", DEFAULT_ROLLING_FOOT_RADIUS,
+                                                                            ParameterDescriptor( description = "Foot sphere radius for the rolling-foot term, m; 0 turns it off." ) ).value )
+        self.__no_contact_hold_time        = float( self.declare_parameter( "no_contact_hold_time", DEFAULT_NO_CONTACT_HOLD_TIME,
+                                                                            ParameterDescriptor( description = "With no stance foot for longer than this, s, reinitialize from IMU and kinematics every sample; 0 turns it off." ) ).value )
+
+
+        defaults     = EkfNoise()
+        self.__noise = EkfNoise( **{ name : self.declare_parameter( f"noise.{name}", getattr( defaults, name ),
+                                                                     ParameterDescriptor( description = f"EKF noise parameter {name}." ) ).value
+                                     for name in defaults.__dataclass_fields__ } )
+
+
+        if len( force_topics ) != len( FOOT_NAMES ):
+            raise RuntimeError( f"Parameter 'foot_force_topics' needs {len( FOOT_NAMES )} topics (FL, FR, RL, RR)." )
+        if not urdf_path:
+            raise RuntimeError( "Parameter 'urdf_path' is empty; point it at the Go2 URDF." )
+        self.__kinematics = load_leg_kinematics_model( urdf_path )
+
+
+        self.__state             = None
+        self.__last_imu_time     = None
+        self.__joint_positions   = None
+        self.__joint_velocities  = {}
+        self.__contact_flags     = None
+        self.__force_magnitudes  = np.zeros( len( FOOT_NAMES ) )
+        self.__last_force_times  = np.full( len( FOOT_NAMES ), np.nan )
+        self.__imu_count         = 0
+        self.__last_contact_time = None
+
+
+        self.__imu_subscription          = self.create_subscription( Imu, imu_topic, self.imu_callback, SENSOR_QOS )
+        self.__joint_states_subscription = self.create_subscription( JointState, joint_topic, self.joint_states_callback, SENSOR_QOS )
+        self.__foot_force_subscriptions  = [ self.create_subscription( WrenchStamped, topic,
+                                                                       lambda message, i = foot_index: self.foot_force_callback( message, i ),
+                                                                       SENSOR_QOS )
+                                             for foot_index, topic in enumerate( force_topics ) ]
+        self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, ODOMETRY_QOS )
+        self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
+
+
+        self.get_logger().info( f"State estimation running; publishing {output_topic}" )
+
+
+    def joint_states_callback( self, message : JointState ) -> None:
+        """Store the latest joint angles and rates."""
+
+
+        self.__joint_positions  = convert_joint_state_message_to_positions( message )
+        self.__joint_velocities = convert_joint_state_message_to_velocities( message )
+
+
+    def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> None:
+        """Store one foot's force magnitude and stamp, and refresh the contact flags."""
+
+
+        self.__force_magnitudes[ foot_index ] = compute_force_magnitude( convert_wrench_message_to_force( message ) )
+        self.__last_force_times[ foot_index ] = convert_stamp_to_seconds( message )
+        self.__contact_flags                  = is_foot_in_stance( self.__force_magnitudes, self.__foot_force_threshold )
+
+
+    def imu_callback( self, message : Imu ) -> None:
+        """Run one filter step per IMU message and publish the estimate."""
+
+
+        contact = self.__get_contact_flags( convert_stamp_to_seconds( message ) )
+        if not self.__has_received_joint_states() or contact is None:
+            return
+        # Process every Nth IMU message; dt then spans the skipped samples
+        self.__imu_count += 1
+        if self.__state is not None and self.__imu_count % self.__imu_decimation != 0:
+            return
+
+
+        quat, accel, gyro = convert_imu_message_to_arrays( message )
+        stamp             = convert_stamp_to_seconds( message )
+        foot_body         = compute_foot_positions_body( self.__kinematics, self.__joint_positions )
+
+
+        if self.__state is None:
+            rotation                 = compute_rotation_from_quaternion( quat ) if np.linalg.norm( quat ) > MIN_QUATERNION_NORM else np.eye( 3 )
+            self.__state             = get_initial_state( rotation, foot_body, self.__noise )
+            self.__last_imu_time     = stamp
+            self.__last_contact_time = stamp
+            return
+
+
+        dt                   = stamp - self.__last_imu_time
+        self.__last_imu_time = stamp
+        if dt <= 0.0 or dt > MAX_DT:
+            return
+
+
+        # no stance foot for longer than the hold time (lying with limp legs, lifted): velocity is unobservable, so
+        # hold the state from the IMU orientation and the kinematics instead of integrating the IMU alone
+        if np.any( contact ):
+            self.__last_contact_time = stamp
+        if self.__no_contact_hold_time > 0.0 and stamp - self.__last_contact_time > self.__no_contact_hold_time:
+            rotation     = compute_rotation_from_quaternion( quat ) if np.linalg.norm( quat ) > MIN_QUATERNION_NORM else self.__state.rotation
+            self.__state = get_reinitialized_state( self.__state, rotation, foot_body, self.__noise )
+            self.publish_odometry( message, gyro )
+            return
+
+
+        if self.__rolling_foot_radius > 0.0:
+            omega_relative         = compute_foot_angular_velocities_body( self.__kinematics, self.__joint_positions, self.__joint_velocities )
+            foot_center_velocities = compute_rolling_foot_center_velocities_body( gyro - self.__state.gyro_bias, omega_relative,
+                                                                                  self.__state.rotation, self.__rolling_foot_radius )
+            self.__state           = apply_rolling_foot_motion( self.__state, foot_center_velocities, contact, dt )
+
+
+        self.__state = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise )
+        self.publish_odometry( message, gyro )
+
+
+    def publish_odometry( self, imu_message : Imu, gyro : np.ndarray ) -> None:
+        """Publish the current estimate as nav_msgs/Odometry (and the odom -> base transform if enabled)."""
+
+
+        state                = self.__state
+        odom                 = Odometry()
+        odom.header.stamp    = imu_message.header.stamp
+        odom.header.frame_id = self.__odom_frame
+        odom.child_frame_id  = self.__base_frame
+
+
+        q = compute_quaternion_from_rotation( state.rotation )
+        odom.pose.pose.position.x, odom.pose.pose.position.y, odom.pose.pose.position.z = state.position
+        o                                                                                 = odom.pose.pose.orientation
+        o.w, o.x, o.y, o.z                                                                = q
+
+
+        # twist_frame "base": R^T v, w_b (REP 105); "world": v, R w_b (for OCS2 FromOdomTopic)
+        linear, angular = compute_twist( state, gyro, self.__twist_frame )
+        odom.twist.twist.linear.x, odom.twist.twist.linear.y, odom.twist.twist.linear.z    = linear
+        odom.twist.twist.angular.x, odom.twist.twist.angular.y, odom.twist.twist.angular.z = angular
+
+
+        # Covariances: pose = [position, orientation]; twist linear in the published twist frame
+        pose_cov               = np.zeros( ( 6, 6 ) )
+        pose_cov[ :3, :3 ]     = state.covariance[ IDX_P, IDX_P ]
+        pose_cov[ 3:, 3: ]     = state.covariance[ IDX_TH, IDX_TH ]
+        odom.pose.covariance   = pose_cov.reshape( -1 ).tolist()
+        twist_cov              = np.zeros( ( 6, 6 ) )
+        twist_cov[ :3, :3 ]    = compute_linear_velocity_covariance( state, self.__twist_frame )
+        twist_cov[ 3:, 3: ]    = np.eye( 3 ) * self.__noise.gyro_noise**2
+        odom.twist.covariance  = twist_cov.reshape( -1 ).tolist()
+
+
+        self.__odometry_publisher.publish( odom )
+        if self.__transform_broadcaster is not None:
+            self.publish_transform( odom )
+
+
+    def publish_transform( self, odom : Odometry ) -> None:
+        """Broadcast odom_frame -> base_frame from the estimate's pose."""
+
+
+        tf                = TransformStamped()
+        tf.header         = odom.header
+        tf.child_frame_id = odom.child_frame_id
+        p                 = odom.pose.pose.position
+        tf.transform.translation.x, tf.transform.translation.y, tf.transform.translation.z = p.x, p.y, p.z
+        tf.transform.rotation                                                               = odom.pose.pose.orientation
+
+
+        self.__transform_broadcaster.sendTransform( tf )
+
+
+    def __has_received_joint_states( self ) -> bool:
+        """Determine whether a joint state has arrived."""
+
+
+        return self.__joint_positions is not None
+
+
+    def __get_contact_flags( self, stamp : float ) -> np.ndarray | None:
+        """
+        Get the contact flags for an IMU stamp, applying the missing-force policy.
+
+        Parameters
+        ----------
+        stamp : float
+            IMU stamp, s.
+
+        Returns
+        -------
+        ndarray of bool, shape (4,) | None
+            Latest flags if every foot's force is fresh; all True if forces are
+            missing and assume_stance_without_force; otherwise None (skip the sample).
+        """
+
+
+        stale = is_foot_force_stale( self.__last_force_times, stamp, self.__foot_force_timeout )
+        if not np.any( stale ):
+            return self.__contact_flags
+
+
+        missing  = ", ".join( name for name, s in zip( FOOT_NAMES, stale ) if s )
+        fallback = "assuming all feet in stance" if self.__assume_stance_without_force else "skipping IMU samples"
+        self.get_logger().warning( f"Foot forces missing or stale for {missing}; {fallback}.", throttle_duration_sec = WARN_THROTTLE_S )
+
+
+        return np.ones( len( FOOT_NAMES ), dtype = bool ) if self.__assume_stance_without_force else None
+
+
+def main( args = None ) -> None:
+    """Create the node and spin it."""
+
+
+    rclpy.init( args = args )
+    node = StateEstimationNode()
+
+
+    try:
+        rclpy.spin( node )
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

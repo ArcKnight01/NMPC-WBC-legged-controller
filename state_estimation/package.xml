@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>state_estimation</name>
+  <version>0.1.0</version>
+  <description>Contact-aided EKF fusing the IMU with Pinocchio leg kinematics for the Unitree Go2.</description>
+  <maintainer email="schwebel.a@northeastern.edu">Andrew Schwebel</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <!-- the Go2 URDF (launch file, replay and tuning tools) -->
+  <exec_depend>go2_description</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>builtin_interfaces</exec_depend>
+  <!-- drive_robot and waypoint_follower command the unitree_guide_controller (quadruped_ros2_control) -->
+  <exec_depend>control_input_msgs</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <!-- ground_truth_node reads the Gazebo pose stream through the gz-transport Python bindings -->
+  <exec_depend>gz_transport_vendor</exec_depend>
+  <exec_depend>gz_msgs_vendor</exec_depend>
+  <!-- the headless simulation launch files (sim_headless, go2_ocs2_headless); the controller plugins they spawn
+       (unitree_guide_controller, ocs2_quadruped_controller) are not declared, so this package builds without OCS2 -->
+  <exec_depend>gz_quadruped_playground</exec_depend>
+  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <!-- offline evaluation, replay and tuning tools -->
+  <exec_depend>rosbag2_py</exec_depend>
+  <exec_depend>rosidl_runtime_py</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+  <!-- same form as the team workspace; resolves to ros-$ROS_DISTRO-pinocchio via rosdep -->
+  <depend>pinocchio</depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,285 @@
+"""
+Created on Tue Dec 01 12:59:19 2026
+
+Offline replay of recorded sensor data through the EKF.
+
+ROS-independent. Mirrors ``state_estimation_node``: one predict/correct
+cycle per IMU sample, using the latest joint state and foot forces at or
+before the IMU stamp, the same contact threshold and staleness rule, the same
+initialization (IMU orientation + kinematics), and the same dt guard.
+Unlike the live node, the replay never drops IMU samples (the live Python
+node keeps about 70 % of the 1 kHz stream, see REPORT.md). The no-contact
+hold (no_contact_hold_time) is off by default here, so replays of older runs
+reproduce their results; pass the node's value to mirror it.
+
+The expensive per-sample inputs (forward kinematics, contact flags) are
+computed once by ``build_replay_inputs`` and can be reused across many noise
+settings while tuning.
+
+@author: Andrew Schwebel
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from state_estimation.contact import is_foot_in_stance
+from state_estimation.ekf_core import (
+    EkfNoise,
+    apply_rolling_foot_motion,
+    compute_rotation_from_quaternion,
+    get_initial_state,
+    get_reinitialized_state,
+    update_state_estimate,
+)
+from state_estimation.evaluation import Trajectory
+from state_estimation.robot_model.forward_kinematics import compute_foot_angular_velocities_body, compute_foot_positions_body
+from state_estimation.robot_model.go2_constants import NUM_FEET
+from state_estimation.robot_model.rolling_contact import compute_rolling_foot_center_velocities_body
+
+
+MAX_DT                = 0.1   # s; same guard as the node
+MIN_QUATERNION_NORM   = 0.5   # an IMU orientation with a smaller norm is treated as unset (identity)
+
+
+@dataclass( frozen = True )
+class ReplayInputs:
+    """Per-IMU-sample filter inputs.
+
+    Attributes
+    ----------
+    times : np.ndarray
+        IMU stamps, (N,).
+    accel, gyro : np.ndarray
+        IMU samples, body frame, (N, 3).
+    quaternions_wxyz : np.ndarray
+        IMU orientation, used only for initialization, (N, 4).
+    foot_positions_body : np.ndarray
+        Forward kinematics from the latest joint state, (N, 4, 3).
+    force_magnitudes : np.ndarray
+        Latest |f| per foot, (N, 4).
+    force_age : np.ndarray
+        t_imu - t_force per foot, s, (N, 4); inf before the first force.
+    joints_available : np.ndarray
+        True once a joint state has arrived, (N,).
+    foot_angular_velocities_body : np.ndarray | None
+        Foot angular velocity relative to the base from the latest joint
+        state, base axes, rad/s, (N, 4, 3); None if the bag has no joint
+        velocities. Used by the rolling-foot term.
+    """
+
+    times                        : np.ndarray
+    accel                        : np.ndarray
+    gyro                         : np.ndarray
+    quaternions_wxyz             : np.ndarray
+    foot_positions_body : np.ndarray
+    force_magnitudes             : np.ndarray
+    force_age                    : np.ndarray
+    joints_available             : np.ndarray
+    foot_angular_velocities_body : np.ndarray | None = None
+
+
+def get_latest_indices( sample_times : np.ndarray, query_times : np.ndarray ) -> np.ndarray:
+    """
+    Get the index of the latest sample at or before each query time.
+
+    Parameters
+    ----------
+    sample_times : array_like, shape (M,)
+        Sorted sample stamps, s.
+    query_times : array_like, shape (N,)
+        Query stamps, s.
+
+    Returns
+    -------
+    ndarray of int, shape (N,)
+        idx_k = max{ j : t_j <= q_k }, or -1 if none.
+    """
+
+
+    # pseudo-code:
+    # idx_k = max{ j : t_j <= q_k }
+
+
+    return np.searchsorted( sample_times, query_times, side = "right" ) - 1
+
+
+def build_replay_inputs( run, kinematics, t_end : float | None = None ) -> ReplayInputs:
+    """
+    Build per-IMU-sample inputs from a bag_reader.RunLog.
+
+    Parameters
+    ----------
+    run : bag_reader.RunLog
+        Recorded sensors.
+    kinematics : robot_model.urdf_model.LegKinematicsModel
+        Loaded Pinocchio model.
+    t_end : float, optional
+        Ignore IMU samples after this stamp.
+
+    Returns
+    -------
+    ReplayInputs
+        Inputs aligned to the IMU samples.
+    """
+
+
+    # pseudo-code:
+    # for each IMU stamp t: latest joint state -> FK feet (and foot angular velocities, if recorded) ;
+    #                       latest force per foot -> |f|, age = t - t_f
+
+
+    keep  = np.ones( len( run.imu_times ), dtype = bool ) if t_end is None else run.imu_times <= t_end
+    times = run.imu_times[ keep ]
+
+
+    joint_idx = get_latest_indices( run.joint_times, times )
+    fk_cache  = {}
+    feet      = np.zeros( ( len( times ), NUM_FEET, 3 ) )
+    for k, j in enumerate( joint_idx ):
+        if j < 0:
+            continue
+        if j not in fk_cache:
+            fk_cache[ j ] = compute_foot_positions_body( kinematics, dict( zip( run.joint_names, run.joint_positions[ j ] ) ) )
+        feet[ k ] = fk_cache[ j ]
+
+
+    has_joint_velocities = run.joint_velocities is not None
+    omega_cache          = {}
+    omega                = np.zeros( ( len( times ), NUM_FEET, 3 ) ) if has_joint_velocities else None
+    for k, j in enumerate( joint_idx if has_joint_velocities else [] ):
+        if j < 0:
+            continue
+        if j not in omega_cache:
+            omega_cache[ j ] = compute_foot_angular_velocities_body( kinematics,
+                                                                     dict( zip( run.joint_names, run.joint_positions[ j ] ) ),
+                                                                     dict( zip( run.joint_names, run.joint_velocities[ j ] ) ) )
+        omega[ k ] = omega_cache[ j ]
+
+
+    mags = np.zeros( ( len( times ), NUM_FEET ) )
+    age  = np.full( ( len( times ), NUM_FEET ), np.inf )
+    for i in range( NUM_FEET ):
+        if len( run.force_times[ i ] ) == 0:
+            continue
+        idx            = get_latest_indices( run.force_times[ i ], times )
+        ok             = idx >= 0
+        mags[ ok, i ]  = np.linalg.norm( run.force_vectors[ i ][ idx[ ok ] ], axis = 1 )
+        age[ ok, i ]   = times[ ok ] - run.force_times[ i ][ idx[ ok ] ]
+
+
+    return ReplayInputs( times                        = times,
+                         accel                        = run.imu_accel[ keep ],
+                         gyro                         = run.imu_gyro[ keep ],
+                         quaternions_wxyz             = run.imu_quaternions_wxyz[ keep ],
+                         foot_positions_body          = feet,
+                         force_magnitudes             = mags,
+                         force_age                    = age,
+                         joints_available             = joint_idx >= 0,
+                         foot_angular_velocities_body = omega )
+
+
+def run_replay( inputs                      : ReplayInputs,
+                noise                       : EkfNoise,
+                foot_force_threshold        : float = 15.0,
+                foot_force_timeout          : float = 0.05,
+                assume_stance_without_force : bool  = False,
+                imu_decimation              : int   = 1,
+                rolling_foot_radius         : float = 0.0,
+                no_contact_hold_time        : float = 0.0 ) -> Trajectory:
+    """
+    Run the filter over precomputed inputs.
+
+    Parameters
+    ----------
+    inputs : ReplayInputs
+        From build_replay_inputs.
+    noise : EkfNoise
+        Noise parameters to evaluate.
+    foot_force_threshold, foot_force_timeout, assume_stance_without_force, imu_decimation, rolling_foot_radius, no_contact_hold_time
+        Same meaning as the node parameters (0 turns the last two off). The
+        rolling-foot term needs inputs.foot_angular_velocities_body.
+
+    Returns
+    -------
+    Trajectory
+        Estimate after every processed IMU sample (pose in odom, velocity in
+        the base frame), the same quantities the node publishes.
+    """
+
+
+    # pseudo-code:
+    # for each IMU sample k with joints available:
+    #     contact = |f| > threshold, unless any foot's force is missing/stale
+    #     every imu_decimation-th sample: init on the first, else dt = t_k - t_last ;
+    #     skip if dt <= 0 or dt > MAX_DT ;
+    #     if no stance foot for longer than the hold time: x = reinitialized( x, R_imu, s_k ) ; output ; next
+    #     if r > 0: v_c = rolling centre velocity( w_m - b_g, w_rel_k, R, r ) ; d_i += R v_c,i dt for stance feet
+    #     x = update_state_estimate( x, imu_k, s_k, contact, dt )
+
+
+    state             = None
+    last_time         = None
+    last_contact_time = None
+    count             = 0
+    out_t, out_p, out_r, out_v = [], [], [], []
+    for k in range( len( inputs.times ) ):
+        if not inputs.joints_available[ k ]:
+            continue
+        # contact = |f| > threshold, unless any foot's force is missing/stale
+        if np.any( inputs.force_age[ k ] > foot_force_timeout ):
+            if not assume_stance_without_force:
+                continue
+            contact = np.ones( NUM_FEET, dtype = bool )
+        else:
+            contact = is_foot_in_stance( inputs.force_magnitudes[ k ], foot_force_threshold )
+        count += 1
+        if state is not None and count % imu_decimation != 0:
+            continue
+
+
+        stamp = inputs.times[ k ]
+        if state is None:
+            quat              = inputs.quaternions_wxyz[ k ]
+            rotation          = compute_rotation_from_quaternion( quat ) if np.linalg.norm( quat ) > MIN_QUATERNION_NORM else np.eye( 3 )
+            state             = get_initial_state( rotation, inputs.foot_positions_body[ k ], noise )
+            last_time         = stamp
+            last_contact_time = stamp
+            continue
+        dt        = stamp - last_time
+        last_time = stamp
+        if dt <= 0.0 or dt > MAX_DT:
+            continue
+
+
+        if np.any( contact ):
+            last_contact_time = stamp
+        if no_contact_hold_time > 0.0 and stamp - last_contact_time > no_contact_hold_time:
+            quat     = inputs.quaternions_wxyz[ k ]
+            rotation = compute_rotation_from_quaternion( quat ) if np.linalg.norm( quat ) > MIN_QUATERNION_NORM else state.rotation
+            state    = get_reinitialized_state( state, rotation, inputs.foot_positions_body[ k ], noise )
+            out_t.append( stamp )
+            out_p.append( state.position )
+            out_r.append( state.rotation )
+            out_v.append( state.rotation.T @ state.velocity )
+            continue
+
+
+        if rolling_foot_radius > 0.0:
+            foot_center_velocities = compute_rolling_foot_center_velocities_body( inputs.gyro[ k ] - state.gyro_bias,
+                                                                                  inputs.foot_angular_velocities_body[ k ],
+                                                                                  state.rotation,
+                                                                                  rolling_foot_radius )
+            state                  = apply_rolling_foot_motion( state, foot_center_velocities, contact, dt )
+
+
+        state = update_state_estimate( state, inputs.accel[ k ], inputs.gyro[ k ], inputs.foot_positions_body[ k ], contact, dt, noise )
+        out_t.append( stamp )
+        out_p.append( state.position )
+        out_r.append( state.rotation )
+        out_v.append( state.rotation.T @ state.velocity )
+
+
+    return Trajectory( np.array( out_t ), np.array( out_p ), np.array( out_r ), np.array( out_v ) )
