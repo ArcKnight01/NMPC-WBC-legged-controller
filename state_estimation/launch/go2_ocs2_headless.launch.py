@@ -106,7 +106,7 @@ def build_launch_actions( context : LaunchContext, *args, **kwargs ) -> list:
         executable = "spawner",
         arguments  = [ "imu_sensor_broadcaster", "--controller-manager", "/controller_manager" ],
     )
-    # load_controller blocks while OCS2 compiles its CppAD model libraries on the first start (about 20 min on a
+    # load_controller blocks while OCS2 compiles its CppAD model libraries on the first start (about 3.5 min on a
     # 4-core aarch64 VM; cached in ~/ocs2_cpp_ad afterwards), so the spawner waits up to spawner_timeout seconds
     ocs2_controller = Node(
         package    = "controller_manager",
