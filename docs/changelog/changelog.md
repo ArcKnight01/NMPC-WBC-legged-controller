@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: none, uncommitted):
+- Dec 1st, 2026 (commit: 1c5d8fa, "state_estimation REPORT: Phase 5 and Phase 6 sections"):
     - `state_estimation/REPORT.md`: Phase 5 (the package in this repository: standards pass, checks, commits, open questions) and Phase 6 (leg inverse kinematics) sections, and a summary table.
     - Checked: the copy matches the package's own repository file for file; no code changed.
 
