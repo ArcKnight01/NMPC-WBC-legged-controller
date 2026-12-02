@@ -1,11 +1,9 @@
 #pragma once
 #include <array>
+#include "Constants.h"
+#include "Types.h"
+
 namespace swing_leg_controller{
-    constexpr int NUM_LEGS = 4;
-    
-    enum class Leg{
-        FrontLeft, FrontRight, RearLeft, RearRight
-    };
 
     struct GaitParameters{
         double period;      // The amount of time to do a full walk cycle, s
