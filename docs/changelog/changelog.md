@@ -2,6 +2,10 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 2nd, 2026 (commit: none, uncommitted, "state_estimation REPORT: Level 2 Phase 3 and Phase 4 sections"):
+    - `state_estimation/REPORT.md`: Level 2 Phase 3 (this branch: the merge of `main` at 1556ae6, checks, push) and Phase 4 (the team summary) sections, and a Level 2 summary.
+    - Checked: the copy matches the package's own repository; no code changed.
+
 - Dec 2nd, 2026 (commit: 32b7e97, "state_estimation: Level 2 shadow mode, orientation_source and sensor_qos_depth, results"):
     - `state_estimation/`: Level 2 shadow mode and the closed-loop falls. `scripts/run_ocs2_experiment.sh` gains `ESTIMATOR=shadow` (the controller keeps `linear_kalman`; this EKF publishes only `/state_estimation/odom`, no TF), optional CPU pinning (`SIM_CPUS`, `AUX_CPUS`) and `ORIENTATION_SOURCE` / `QOS_DEPTH`; new tools `tools/evaluate_shadow_run.py` (both estimators and an optional offline replay against ground truth, corner distances, distance error over time) and `tools/summarize_level2.py`; `bag_reader.load_odometry_log`. New node parameters, defaults unchanged: `orientation_source` (`filter`; `imu_tilt` and `imu_full` add the IMU's orientation output as an EKF measurement update with `noise.orientation_noise`) and `sensor_qos_depth` (50). Results in `state_estimation/results/level2/`; `REPORT.md` Level 2 sections; README, `design.md` and `docs/team_integration.md` updated.
     - `README.md`: the Usage line for `state_estimation` mentions the shadow-mode comparison.
