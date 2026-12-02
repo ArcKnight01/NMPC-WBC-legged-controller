@@ -7,6 +7,9 @@ Newest first. One entry per commit on `main`; "no commit" marks work outside the
     - `README.md`: the Usage line for `state_estimation` mentions the shadow-mode comparison.
     - Checked: `pytest` passes (39 tests, 6 new); the three launch files load; replay with the default `orientation_source: filter` is bit-identical to the previous version on 11 recorded bags. In headless Gazebo with OCS2 on this aarch64 VM: in shadow mode the built-in estimator under-reads distance by 12–20 % on the same runs where this EKF reads within 1 % (straight walks live, the square by offline replay); with this EKF in the loop, `orientation_source:=imu_full imu_decimation:=2 sensor_qos_depth:=2` completed 2 of 6 waypoint squares (every other setting 0 of 3). In Gazebo the IMU orientation is the true orientation, so the `imu_*` results are optimistic. Details in `state_estimation/REPORT.md` (Level 2).
 
+- Dec 2nd, 2026 (commit: 4731d66, "Rename RohitThesis.pdf to its bib key, rajput2023m4.pdf"):
+    - `docs/references/pdfs/RohitThesis.pdf` renamed `rajput2023m4.pdf`, after its key in `docs/references/tex/master/references_master.bib` and `eece5550/references_eece5550.bib` (Rajput, M.S. thesis, Northeastern 2023). Nothing linked the old name except the Dec 1st entry below, left as written.
+
 - Dec 1st, 2026 (commit: 9283973, "state_estimation REPORT: wording of the Phase 5 review note"):
     - `state_estimation/REPORT.md`: wording of the Phase 5 review note.
 
