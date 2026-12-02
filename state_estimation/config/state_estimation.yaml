@@ -1,0 +1,50 @@
+# Parameters for the state_estimation node.
+# Topic names match the team Go2 simulation (gz_quadruped_playground with
+# quadruped_ros2_control); edit here rather than in code if they change.
+state_estimation:
+  ros__parameters:
+    urdf_path: ""                       # filled in by the launch file from go2_description
+    imu_topic: /imu_sensor_broadcaster/imu
+    joint_states_topic: /joint_states
+    # geometry_msgs/WrenchStamped per foot, order FL, FR, RL, RR; bridged from
+    # the Gazebo foot force/torque sensors by state_estimation.launch.py
+    foot_force_topics: [/foot_force/FL, /foot_force/FR, /foot_force/RL, /foot_force/RR]
+    output_topic: /odom                 # use /state_estimation/odom while evaluating
+    odom_frame: odom
+    base_frame: base
+    foot_force_threshold: 15.0          # N; stance when |force| exceeds this (measured: swing 0.5-8 N, stance 33-100 N)
+    foot_force_timeout: 0.05            # s; older force readings count as missing
+    assume_stance_without_force: false  # if forces are missing: true = all stance, false = skip samples
+    imu_decimation: 1                   # process every Nth IMU message; raise to 2-5 if the node lags
+    publish_tf: false                   # true: broadcast odom_frame -> base_frame from the estimate
+    twist_frame: base                   # base (REP 105) | world (for the OCS2 controller's FromOdomTopic)
+    # Rolling-foot term (REPORT.md Task B): stance feet move by the pure-rolling
+    # velocity of the foot sphere before each step. 0.02 m is the Go2 foot radius
+    # (go2_description const.xacro); 0 turns the term off.
+    rolling_foot_radius: 0.02
+    # With no stance foot for longer than this (s), the filter cannot observe
+    # velocity and IMU-only integration drifts by metres within seconds (lying
+    # with limp legs before standing up, lifted). The state is then rebuilt
+    # every sample from the IMU orientation and the kinematics (zero velocity,
+    # feet at height zero). OCS2 stands up using the estimate, so this matters
+    # with FromOdomTopic. 0 turns it off.
+    no_contact_hold_time: 0.5
+    # Noise values tuned offline against Gazebo ground truth (tools/tune_noise.py,
+    # 2-fold cross-validated; see REPORT.md Phase 4). They suit the simulator;
+    # re-tune on hardware, where IMU noise and foot slip are larger.
+    noise:
+      accel_noise: 0.00625                # m/s^2/sqrt(Hz); tuned (was 0.1)
+      gyro_noise: 0.000625                # rad/s/sqrt(Hz); tuned (was 0.01)
+      accel_bias_walk: 0.008              # tuned (was 0.001)
+      gyro_bias_walk: 0.0008              # tuned (was 0.0001)
+      foot_stance_walk: 0.000625          # m/sqrt(s); tuned in sim (was 0.01); raise for sand / real feet (slip)
+      foot_swing_walk: 100.0
+      position_walk: 0.0001
+      kinematics_noise: 0.02              # m; tuned (was 0.01)
+      init_position: 0.01
+      init_velocity: 0.1
+      init_roll_pitch: 0.1
+      init_yaw: 0.01
+      init_foot: 0.02
+      init_accel_bias: 0.1
+      init_gyro_bias: 0.0046875           # tuned (was 0.3)

@@ -1,0 +1,7 @@
+run,feedback,corner,event,wp_x,wp_y,time_s,err_m,along_m,cross_m,estimator_err_m,min_gt_height_m
+wp_trial,/state_estimation/odom,1,reached,2.0000,0.0000,10.9590,0.1443,0.1385,-0.0406,0.1750,0.3417
+wp_trial,/state_estimation/odom,1,dwell_done,2.0000,0.0000,12.9630,0.2028,0.1935,0.0607,0.1556,0.3417
+wp_trial,/state_estimation/odom,2,reached,2.0000,2.0000,40.0010,0.8863,0.2070,-0.8618,0.8818,0.0693
+wp_trial,/state_estimation/odom,2,dwell_done,2.0000,2.0000,42.0200,0.8921,0.3274,-0.8298,0.9209,0.0693
+wp_trial,/state_estimation/odom,3,timeout,0.0000,2.0000,102.0260,7.2877,-6.9182,2.2911,4.6697,0.0572
+wp_trial,/state_estimation/odom,4,timeout,0.0000,0.0000,162.0430,8.8598,-2.1528,8.5943,7.8787,0.0571

@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""
+Created on Tue Dec 01 10:50:10 2026
+
+ROS 2 node: play a scripted command schedule to the unitree_guide_controller.
+
+Replaces the interactive keyboard_input node for repeatable experiments. Runs
+on simulation time, so the schedule is unaffected by the real-time factor.
+
+Publishes
+    /control_input   control_input_msgs/Inputs at 50 Hz (wall timer, sim-time schedule)
+    /drive_robot/segment  std_msgs/String, name of the active segment (for logs)
+
+Usage
+-----
+ros2 run state_estimation drive_robot --ros-args -p scenario:=square -p use_sim_time:=true
+
+@author: Andrew Schwebel
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import rclpy
+from control_input_msgs.msg import Inputs
+from rcl_interfaces.msg import ParameterDescriptor
+from rclpy.clock import Clock, ClockType
+from rclpy.node import Node
+from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import JointState
+from std_msgs.msg import String
+
+from state_estimation.gait_commands import (
+    Scenario,
+    TurnMode,
+    build_schedule,
+    compute_schedule_duration,
+    get_command_at,
+    has_joints_moved,
+)
+
+
+PUBLISH_PERIOD_S        = 0.02   # s: 50 Hz command stream
+DISCOVERY_MARGIN_S      = 2.0    # s of sim time after the controller subscribes, before the schedule starts
+JOINT_MOTION_RAD        = 0.05   # joint change that confirms the first transition (Passive -> FixedDown) happened
+FIRST_COMMAND_TIMEOUT_S = 60.0   # s: give up if the robot never leaves Passive
+
+DEFAULT_SCENARIO       = Scenario.STAND
+DEFAULT_SPEED          = 0.2     # m/s commanded forward speed
+DEFAULT_SIDE_LENGTH    = 2.0     # m per straight segment
+DEFAULT_STAND_TIME     = 30.0    # s standing for the stand scenario
+DEFAULT_SPEED_SCALE    = 1.0     # measured actual / commanded speed (1.27 in simulation)
+DEFAULT_TURN_SCALE     = 1.0     # measured actual / commanded yaw rate
+DEFAULT_TURN_MODE      = TurnMode.ARC
+DEFAULT_TURN_RX        = -1.0    # full left yaw rate
+DEFAULT_RAMP_TIME      = 0.0     # s: abrupt turns
+DEFAULT_TURN_ANGLE_DEG = 45.0    # deg for turn_test
+
+COMMAND_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
+                          depth = 10 )   # commands must not be lost
+SENSOR_QOS  = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
+                          depth = 10 )   # only the latest joint angles matter here
+
+
+class DriveRobotNode( Node ):
+    """Publish the active schedule segment as control inputs."""
+
+
+    def __init__( self ) -> None:
+        """Declare parameters, build the schedule, and create the publishers and timer."""
+
+
+        super().__init__( "drive_robot" )
+
+
+        scenario        = Scenario( self.declare_parameter( "scenario", str( DEFAULT_SCENARIO ), ParameterDescriptor( description = "Schedule name (stand, straight, square, box, ...)." ) ).value )
+        self.__segments = build_schedule( scenario,
+                                          speed          = float( self.declare_parameter( "speed", DEFAULT_SPEED, ParameterDescriptor( description = "Commanded forward speed, m/s." ) ).value ),
+                                          side_length    = float( self.declare_parameter( "side_length", DEFAULT_SIDE_LENGTH, ParameterDescriptor( description = "Distance per straight segment, m." ) ).value ),
+                                          stand_time     = float( self.declare_parameter( "stand_time", DEFAULT_STAND_TIME, ParameterDescriptor( description = "Standing duration, s." ) ).value ),
+                                          speed_scale    = float( self.declare_parameter( "speed_scale", DEFAULT_SPEED_SCALE, ParameterDescriptor( description = "Actual / commanded speed." ) ).value ),
+                                          turn_scale     = float( self.declare_parameter( "turn_scale", DEFAULT_TURN_SCALE, ParameterDescriptor( description = "Actual / commanded yaw rate." ) ).value ),
+                                          turn_mode      = TurnMode( self.declare_parameter( "turn_mode", str( DEFAULT_TURN_MODE ), ParameterDescriptor( description = "arc or in_place." ) ).value ),
+                                          turn_rx        = float( self.declare_parameter( "turn_rx", DEFAULT_TURN_RX, ParameterDescriptor( description = "Stick value during turns." ) ).value ),
+                                          ramp_time      = float( self.declare_parameter( "ramp_time", DEFAULT_RAMP_TIME, ParameterDescriptor( description = "Turn ramp time, s." ) ).value ),
+                                          turn_angle_deg = float( self.declare_parameter( "turn_angle_deg", DEFAULT_TURN_ANGLE_DEG, ParameterDescriptor( description = "Turn angle for turn_test, deg." ) ).value ) )
+
+
+        self.__start_time        = None
+        self.__subscribed_time   = None
+        self.__initial_joints    = None
+        self.__has_joints_moved  = False
+        self.__last_segment_name = None
+        self.__is_done           = False
+
+
+        self.__joint_states_subscription = self.create_subscription( JointState, "joint_states", self.joint_states_callback, SENSOR_QOS )
+        self.__control_input_publisher   = self.create_publisher( Inputs, "control_input", COMMAND_QOS )
+        self.__segment_publisher         = self.create_publisher( String, "drive_robot/segment", COMMAND_QOS )
+        self.__command_timer             = self.create_timer( PUBLISH_PERIOD_S, self.command_timer_callback,
+                                                              clock = Clock( clock_type = ClockType.STEADY_TIME ) )
+
+
+        self.get_logger().info( f"Scenario '{scenario}': {len( self.__segments )} segments, "
+                                f"{compute_schedule_duration( self.__segments ):.1f} s sim time" )
+
+
+    def is_done( self ) -> bool:
+        """Determine whether the schedule has finished (or the driver gave up)."""
+
+
+        return self.__is_done
+
+
+    def joint_states_callback( self, message : JointState ) -> None:
+        """Record the initial joint angles and detect the first leg motion."""
+
+
+        joint_positions = np.asarray( message.position, dtype = float )
+        if self.__initial_joints is None or len( self.__initial_joints ) != len( joint_positions ):
+            self.__initial_joints = joint_positions
+        elif has_joints_moved( joint_positions, self.__initial_joints, JOINT_MOTION_RAD ):
+            self.__has_joints_moved = True
+
+
+    def command_timer_callback( self ) -> None:
+        """Publish the command for the current schedule time."""
+
+
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if now <= 0.0:
+            return  # /clock not received yet
+        if self.__start_time is None:
+            self.__start_schedule_when_ready( now )
+            return
+
+
+        segment, command = get_command_at( self.__segments, now - self.__start_time )
+        message          = Inputs()
+        if segment is None:
+            self.__control_input_publisher.publish( message )
+            self.get_logger().info( "Schedule finished." )
+            self.__is_done = True
+            return
+
+
+        message.command                    = int( command )
+        message.lx, message.ly, message.rx = float( segment.lx ), float( segment.ly ), float( segment.rx )
+        self.__control_input_publisher.publish( message )
+        if segment.name != self.__last_segment_name:
+            self.get_logger().info( f"t={now - self.__start_time:6.2f} s: {segment.name}" )
+            self.__last_segment_name = segment.name
+        self.__segment_publisher.publish( String( data = segment.name ) )
+
+
+    def __start_schedule_when_ready( self, now : float ) -> None:
+        """
+        Wait for the controller, confirm the first transition, then start the schedule clock.
+
+        Parameters
+        ----------
+        now : float
+            Current sim time, s.
+        """
+
+
+        # Messages sent before discovery completes are silently lost, and a
+        # lost transition command shifts the whole FSM sequence
+        if self.__control_input_publisher.get_subscription_count() == 0:
+            return
+        if self.__subscribed_time is None:
+            self.__subscribed_time = now
+            self.get_logger().info( "Controller subscribed to /control_input" )
+        if now - self.__subscribed_time < DISCOVERY_MARGIN_S:
+            self.__control_input_publisher.publish( Inputs() )
+            return
+
+
+        # The controller ignores input until its robot model is ready, so a
+        # short pulse can be missed: keep sending the first transition
+        # command until the legs start moving, then start the schedule
+        if not self.__has_joints_moved:
+            if now - self.__subscribed_time > FIRST_COMMAND_TIMEOUT_S:
+                self.get_logger().error( "Robot never left Passive; giving up." )
+                self.__is_done = True
+                return
+            first         = Inputs()
+            first.command = int( self.__segments[ 0 ].command )
+            self.__control_input_publisher.publish( first )
+            return
+
+
+        self.get_logger().info( "Legs moving: first transition confirmed, starting schedule" )
+        self.__start_time = now
+
+
+def main( args = None ) -> None:
+    """Create the driver and spin it until the schedule finishes."""
+
+
+    rclpy.init( args = args )
+    node = DriveRobotNode()
+
+
+    try:
+        while rclpy.ok() and not node.is_done():
+            rclpy.spin_once( node, timeout_sec = 0.1 )
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

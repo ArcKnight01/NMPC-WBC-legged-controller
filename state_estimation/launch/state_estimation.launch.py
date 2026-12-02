@@ -1,0 +1,123 @@
+"""
+Created on Tue Dec 01 05:49:15 2026
+
+Launch the state_estimation node with the Go2 URDF from go2_description.
+
+Also starts a one-way ros_gz_bridge for the four Gazebo foot force/torque
+sensors (``bridge_foot_forces``, default true), publishing
+``/foot_force/{FL,FR,RL,RR}`` as ``geometry_msgs/msg/WrenchStamped``, and
+the simulator ground truth on ``/ground_truth/odom`` (``publish_ground_truth``,
+default true). Ground truth is never published as TF.
+
+@author: Andrew Schwebel
+"""
+
+import os
+
+from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+
+from state_estimation.robot_model.go2_constants import DESCRIPTION_PACKAGE, URDF_RELATIVE_PATH
+
+
+def generate_launch_description() -> LaunchDescription:
+    """Declare the arguments and the ground-truth, foot-force bridge and EKF nodes."""
+
+
+    share = get_package_share_directory( "state_estimation" )
+    config = os.path.join( share, "config", "state_estimation.yaml" )
+    foot_force_bridge_config = os.path.join( share, "config", "foot_force_bridge.yaml" )
+    try:
+        default_urdf = os.path.join( get_package_share_directory( DESCRIPTION_PACKAGE ), URDF_RELATIVE_PATH )
+    except PackageNotFoundError:
+        default_urdf = ""
+
+    use_sim_time = ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool )
+
+
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument( "urdf_path", default_value = default_urdf ),
+            DeclareLaunchArgument( "output_topic", default_value = "/odom" ),
+            DeclareLaunchArgument( "use_sim_time", default_value = "true" ),
+            DeclareLaunchArgument(
+                "publish_tf", default_value = "false", description = "Broadcast odom -> base from the estimate"
+            ),
+            DeclareLaunchArgument(
+                "twist_frame",
+                default_value = "base",
+                description = "Odometry twist frame: base (REP 105) or world (OCS2 FromOdomTopic)",
+            ),
+            DeclareLaunchArgument(
+                "bridge_foot_forces",
+                default_value = "true",
+                description = "Bridge the Gazebo foot force sensors to /foot_force/{FL,FR,RL,RR}",
+            ),
+            DeclareLaunchArgument(
+                "publish_ground_truth",
+                default_value = "true",
+                description = "Republish the Gazebo base pose/velocity as nav_msgs/Odometry on /ground_truth/odom",
+            ),
+            DeclareLaunchArgument( "world_name", default_value = "empty" ),
+            DeclareLaunchArgument(
+                "config_file",
+                default_value = config,
+                description = "Parameter file for the EKF node",
+            ),
+            DeclareLaunchArgument(
+                "imu_decimation",
+                default_value = "1",
+                description = "Process every Nth IMU message (same default as config/state_estimation.yaml)",
+            ),
+            DeclareLaunchArgument(
+                "rolling_foot_radius",
+                default_value = "0.02",
+                description = "Foot sphere radius for the rolling-foot term, m; 0 turns it off (same default as config/state_estimation.yaml)",
+            ),
+            DeclareLaunchArgument(
+                "run_estimator",
+                default_value = "true",
+                description = "Start the EKF node (false: bridges and ground truth only, e.g. to record for offline replay)",
+            ),
+            Node(
+                package = "state_estimation",
+                executable = "ground_truth_node",
+                name = "ground_truth",
+                output = "screen",
+                condition = IfCondition( LaunchConfiguration( "publish_ground_truth" ) ),
+                parameters = [ { "world_name" : LaunchConfiguration( "world_name" ), "use_sim_time" : use_sim_time } ],
+            ),
+            Node(
+                package = "ros_gz_bridge",
+                executable = "parameter_bridge",
+                name = "foot_force_bridge",
+                output = "screen",
+                condition = IfCondition( LaunchConfiguration( "bridge_foot_forces" ) ),
+                parameters = [ { "config_file" : foot_force_bridge_config, "use_sim_time" : use_sim_time } ],
+            ),
+            Node(
+                package = "state_estimation",
+                executable = "state_estimation_node",
+                name = "state_estimation",
+                output = "screen",
+                condition = IfCondition( LaunchConfiguration( "run_estimator" ) ),
+                parameters = [
+                    LaunchConfiguration( "config_file" ),
+                    {
+                        "urdf_path" : LaunchConfiguration( "urdf_path" ),
+                        "output_topic" : LaunchConfiguration( "output_topic" ),
+                        "use_sim_time" : use_sim_time,
+                        "publish_tf" : ParameterValue( LaunchConfiguration( "publish_tf" ), value_type = bool ),
+                        "twist_frame" : LaunchConfiguration( "twist_frame" ),
+                        "imu_decimation" : ParameterValue( LaunchConfiguration( "imu_decimation" ), value_type = int ),
+                        "rolling_foot_radius" : ParameterValue( LaunchConfiguration( "rolling_foot_radius" ), value_type = float ),
+                    },
+                ],
+            ),
+        ]
+    )
