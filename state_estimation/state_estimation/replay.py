@@ -28,6 +28,7 @@ import numpy as np
 from state_estimation.contact import is_foot_in_stance
 from state_estimation.ekf_core import (
     EkfNoise,
+    OrientationSource,
     apply_rolling_foot_motion,
     compute_rotation_from_quaternion,
     get_initial_state,
@@ -55,7 +56,8 @@ class ReplayInputs:
     accel, gyro : np.ndarray
         IMU samples, body frame, (N, 3).
     quaternions_wxyz : np.ndarray
-        IMU orientation, used only for initialization, (N, 4).
+        IMU orientation, (N, 4): initialization, the no-contact hold, and the
+        measurement update when orientation_source is not FILTER.
     foot_positions_body : np.ndarray
         Forward kinematics from the latest joint state, (N, 4, 3).
     force_magnitudes : np.ndarray
@@ -188,7 +190,8 @@ def run_replay( inputs                      : ReplayInputs,
                 assume_stance_without_force : bool  = False,
                 imu_decimation              : int   = 1,
                 rolling_foot_radius         : float = 0.0,
-                no_contact_hold_time        : float = 0.0 ) -> Trajectory:
+                no_contact_hold_time        : float = 0.0,
+                orientation_source          : OrientationSource = OrientationSource.FILTER ) -> Trajectory:
     """
     Run the filter over precomputed inputs.
 
@@ -201,6 +204,8 @@ def run_replay( inputs                      : ReplayInputs,
     foot_force_threshold, foot_force_timeout, assume_stance_without_force, imu_decimation, rolling_foot_radius, no_contact_hold_time
         Same meaning as the node parameters (0 turns the last two off). The
         rolling-foot term needs inputs.foot_angular_velocities_body.
+    orientation_source : OrientationSource
+        Same as the node parameter: FILTER (default), IMU_TILT or IMU_FULL.
 
     Returns
     -------
@@ -217,7 +222,7 @@ def run_replay( inputs                      : ReplayInputs,
     #     skip if dt <= 0 or dt > MAX_DT ;
     #     if no stance foot for longer than the hold time: x = reinitialized( x, R_imu, s_k ) ; output ; next
     #     if r > 0: v_c = rolling centre velocity( w_m - b_g, w_rel_k, R, r ) ; d_i += R v_c,i dt for stance feet
-    #     x = update_state_estimate( x, imu_k, s_k, contact, dt )
+    #     x = update_state_estimate( x, imu_k, s_k, contact, dt [, R_imu_k, orientation_source] )
 
 
     state             = None
@@ -275,7 +280,9 @@ def run_replay( inputs                      : ReplayInputs,
             state                  = apply_rolling_foot_motion( state, foot_center_velocities, contact, dt )
 
 
-        state = update_state_estimate( state, inputs.accel[ k ], inputs.gyro[ k ], inputs.foot_positions_body[ k ], contact, dt, noise )
+        rotation_measured = compute_rotation_from_quaternion( inputs.quaternions_wxyz[ k ] ) if orientation_source != OrientationSource.FILTER else None
+        state             = update_state_estimate( state, inputs.accel[ k ], inputs.gyro[ k ], inputs.foot_positions_body[ k ], contact, dt, noise,
+                                                   rotation_measured, orientation_source )
         out_t.append( stamp )
         out_p.append( state.position )
         out_r.append( state.rotation )

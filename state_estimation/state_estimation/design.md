@@ -60,6 +60,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`Scenario`](#scenario): Set of named choices; see the cases below.
 - [`TurnMode`](#turnmode): Set of named choices; see the cases below.
 - [`TwistFrame`](#twistframe): Set of named choices; see the cases below.
+- [`OrientationSource`](#orientationsource): Set of named choices; see the cases below.
 - [`FollowerPhase`](#followerphase): Set of named choices; see the cases below.
 - [`FollowerEvent`](#followerevent): Set of named choices; see the cases below.
 
@@ -68,6 +69,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 **[bag_reader.py](bag_reader.py)**
 
 - `convert_odometry_messages_to_log(messages: list)` → `OdometryLog | None`: Convert a list of nav_msgs/Odometry messages to an OdometryLog sorted by stamp.
+- `load_odometry_log(bag_path: str, topic: str)` → `OdometryLog | None`: Load one nav_msgs/Odometry topic of a rosbag2 directory.
 - `load_run_log(bag_path: str, topics: dict | None = None)` → `RunLog`: Load a rosbag2 directory into a RunLog.
 - `get_segment_intervals(run: RunLog)` → `list[tuple[str, float, float]]`: Get (name, start, end) per driver segment.
 
@@ -92,6 +94,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 
 - `compute_skew(vector: np.ndarray)` → `np.ndarray`: Compute the skew-symmetric matrix [w]x such that [w]x u = w x u.
 - `compute_so3_exp(rotation_vector: np.ndarray)` → `np.ndarray`: Map a rotation vector to a rotation matrix (Rodrigues' formula).
+- `compute_so3_log(rotation: np.ndarray)` → `np.ndarray`: Map a rotation matrix to its rotation vector (inverse of compute_so3_exp).
 - `compute_orthonormalized_rotation(rotation: np.ndarray)` → `np.ndarray`: Project a nearly orthonormal matrix back onto SO(3).
 - `compute_rotation_from_quaternion(quaternion_wxyz: np.ndarray)` → `np.ndarray`: Convert a unit quaternion (w, x, y, z) to a rotation matrix.
 - `compute_quaternion_from_rotation(rotation: np.ndarray)` → `np.ndarray`: Convert a rotation matrix to a unit quaternion (w, x, y, z), w >= 0.
@@ -111,7 +114,13 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - `compute_joseph_covariance(covariance: np.ndarray, gain: np.ndarray, jacobian: np.ndarray, measurement_noise: np.ndarray)` → `np.ndarray`: Compute the updated covariance in Joseph form.
 - `update_state_with_error(state: EkfState, error: np.ndarray, covariance: np.ndarray)` → `EkfState`: Inject an estimated error-state correction into the nominal state.
 - `update_state_with_kinematics(state: EkfState, foot_positions_body_measured: np.ndarray, noise: EkfNoise)` → `EkfState`: Correct the state with forward-kinematics foot positions (measurement update).
-- `update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise)` → `EkfState`: Fold one IMU sample and one kinematics measurement into the state (one predict-correct cycle).
+- `compute_tilt_residual(state: EkfState, rotation_measured: np.ndarray)` → `np.ndarray`: Compute the tilt residual: the measured minus the predicted world up direction in the base frame.
+- `compute_tilt_jacobian(state: EkfState)` → `np.ndarray`: Linearize the tilt measurement with respect to the error state.
+- `compute_orientation_residual(state: EkfState, rotation_measured: np.ndarray)` → `np.ndarray`: Compute the full orientation residual in the right (base-frame) error convention.
+- `compute_orientation_jacobian()` → `np.ndarray`: Get the Jacobian of the full orientation measurement with respect to the error state.
+- `update_state_with_measurement(state: EkfState, residual: np.ndarray, jacobian: np.ndarray, measurement_noise: np.ndarray)` → `EkfState`: Correct the state with one linearized measurement (generic EKF update, Joseph form).
+- [`update_state_with_imu_orientation(state: EkfState, rotation_measured: np.ndarray, source: OrientationSource, noise: EkfNoise)`](#ekf_coreupdate_state_with_imu_orientation) → `EkfState`: Correct the state with the IMU's orientation output, as chosen by `source`.
+- `update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER)` → `EkfState`: Fold one IMU sample and one kinematics measurement (and, unless `FILTER`, the IMU orientation) into the state (one predict-correct cycle).
 - `get_body_linear_velocity(state: EkfState)` → `np.ndarray`: Get the base linear velocity in the base frame.
 - `get_body_angular_velocity(state: EkfState, gyro_measured: np.ndarray)` → `np.ndarray`: Get the bias-corrected angular velocity in the base frame.
 
@@ -157,7 +166,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 
 - `get_latest_indices(sample_times: np.ndarray, query_times: np.ndarray)` → `np.ndarray`: Get the index of the latest sample at or before each query time.
 - `build_replay_inputs(run, kinematics, t_end: float | None = None)` → `ReplayInputs`: Build per-IMU-sample inputs from a bag_reader.RunLog.
-- `run_replay(inputs: ReplayInputs, noise: EkfNoise, foot_force_threshold: float = 15.0, foot_force_timeout: float = 0.05, assume_stance_without_force: bool = False, imu_decimation: int = 1, rolling_foot_radius: float = 0.0, no_contact_hold_time: float = 0.0)` → `Trajectory`: Run the filter over precomputed inputs.
+- `run_replay(inputs: ReplayInputs, noise: EkfNoise, foot_force_threshold: float = 15.0, foot_force_timeout: float = 0.05, assume_stance_without_force: bool = False, imu_decimation: int = 1, rolling_foot_radius: float = 0.0, no_contact_hold_time: float = 0.0, orientation_source: OrientationSource = OrientationSource.FILTER)` → `Trajectory`: Run the filter over precomputed inputs.
 
 **[ros_conversions.py](ros_conversions.py)**
 
@@ -225,7 +234,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 
 **[ros_conversions.py](ros_conversions.py)**: `NANOSECONDS_PER_SECOND`
 
-**[state_estimation_node.py](state_estimation_node.py)**: `MAX_DT`, `WARN_THROTTLE_S`, `MIN_QUATERNION_NORM`, `DEFAULT_URDF_PATH`, `DEFAULT_IMU_TOPIC`, `DEFAULT_JOINT_STATES_TOPIC`, `DEFAULT_FOOT_FORCE_TOPICS`, `DEFAULT_OUTPUT_TOPIC`, `DEFAULT_ODOM_FRAME`, `DEFAULT_BASE_FRAME`, `DEFAULT_FOOT_FORCE_THRESHOLD`, `DEFAULT_FOOT_FORCE_TIMEOUT`, `DEFAULT_ASSUME_STANCE_WITHOUT_FORCE`, `DEFAULT_IMU_DECIMATION`, `DEFAULT_PUBLISH_TF`, `DEFAULT_TWIST_FRAME`, `DEFAULT_ROLLING_FOOT_RADIUS`, `DEFAULT_NO_CONTACT_HOLD_TIME`, `SENSOR_QOS`, `ODOMETRY_QOS`
+**[state_estimation_node.py](state_estimation_node.py)**: `MAX_DT`, `WARN_THROTTLE_S`, `MIN_QUATERNION_NORM`, `DEFAULT_URDF_PATH`, `DEFAULT_IMU_TOPIC`, `DEFAULT_JOINT_STATES_TOPIC`, `DEFAULT_FOOT_FORCE_TOPICS`, `DEFAULT_OUTPUT_TOPIC`, `DEFAULT_ODOM_FRAME`, `DEFAULT_BASE_FRAME`, `DEFAULT_FOOT_FORCE_THRESHOLD`, `DEFAULT_FOOT_FORCE_TIMEOUT`, `DEFAULT_ASSUME_STANCE_WITHOUT_FORCE`, `DEFAULT_IMU_DECIMATION`, `DEFAULT_PUBLISH_TF`, `DEFAULT_TWIST_FRAME`, `DEFAULT_ROLLING_FOOT_RADIUS`, `DEFAULT_NO_CONTACT_HOLD_TIME`, `DEFAULT_SENSOR_QOS_DEPTH`, `DEFAULT_ORIENTATION_SOURCE`, `ODOMETRY_QOS`
 
 **[synthetic_data.py](synthetic_data.py)**: `NOMINAL_FOOT_OFFSETS_XY`, `TROT_PAIR_A`, `GAIT_PERIOD`, `SWING_HEIGHT`, `DEFAULT_ACCEL_BIAS`, `DEFAULT_GYRO_BIAS`
 
@@ -341,6 +350,7 @@ Name-mangled (`self.__name`); not enforced privacy.
 - `__twist_frame`
 - `__rolling_foot_radius`
 - `__no_contact_hold_time`
+- `__orientation_source`
 - `__noise`
 - `__kinematics`
 - `__state`
@@ -467,6 +477,7 @@ Noise and initial-uncertainty parameters (all standard deviations).
 - `foot_swing_walk` (`float`) = `100.0`
 - `position_walk` (`float`) = `0.0001`
 - `kinematics_noise` (`float`) = `0.01`
+- `orientation_noise` (`float`) = `0.01`: IMU orientation measurement noise, rad per axis (`OrientationSource.IMU_TILT`, `IMU_FULL`)
 - `init_position` (`float`) = `0.01`
 - `init_velocity` (`float`) = `0.1`
 - `init_roll_pitch` (`float`) = `0.1`
@@ -657,6 +668,16 @@ Waypoint-follower settings.
 - `BASE` = `'base'`: REP 105: twist in the child (base) frame
 - `WORLD` = `'world'`: twist in the odom/world frame, for the OCS2 controller's FromOdomTopic
 
+### OrientationSource
+
+**File:** [ekf_core.py](ekf_core.py)
+
+#### Cases
+
+- `FILTER` = `'filter'`: gyro integration corrected by the leg kinematics only; the IMU orientation is used at start-up and in the no-contact hold (default)
+- `IMU_TILT` = `'imu_tilt'`: also a measurement update with the IMU's roll and pitch (the gravity direction); heading stays the filter's
+- `IMU_FULL` = `'imu_full'`: also a measurement update with the IMU's full orientation, heading included
+
 ### FollowerPhase
 
 **File:** [waypoint_follower_node.py](waypoint_follower_node.py)
@@ -780,6 +801,79 @@ $$
 - Assumes the feet are at ground height. A robot lying on its belly with limp legs reads a few centimetres low (0.048 m against a true 0.068 m).
 - A brief flight phase shorter than the hold time is unaffected.
 - The covariance reset also resets the bias uncertainty, so the bias estimates re-converge after the robot stands up.
+
+### ekf_core.update_state_with_imu_orientation
+
+Corrects the state with the IMU's own orientation output (the Go2 IMU's onboard filter; in Gazebo, the true orientation), as an EKF measurement update rather than by overwriting the state.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def update_state_with_imu_orientation( state             : EkfState,
+                                       rotation_measured : np.ndarray,
+                                       source            : OrientationSource,
+                                       noise             : EkfNoise ) -> EkfState:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Predicted (or kinematics-corrected) state.
+- `rotation_measured` (`np.ndarray`): $R_m$, the IMU orientation as $R_{wb}$, shape (3, 3). Its world frame is the filter's world frame, because the filter starts from the IMU orientation.
+- `source` (`OrientationSource`): `FILTER` (no update), `IMU_TILT` or `IMU_FULL`.
+- `noise` (`EkfNoise`): Supplies $\sigma_R$ = `orientation_noise`, rad per axis.
+
+#### Returns
+
+- `EkfState`: The corrected state (unchanged for `FILTER`).
+
+#### Mathematical Formulation
+
+The error convention is $R = \hat{R}\,\mathrm{Exp}(\delta\theta)$. For `IMU_TILT` the measurement is the world up direction in the base frame, which does not depend on the heading:
+
+$$
+u = R^\top e_z
+$$
+
+$$
+r = R_m^\top e_z - \hat{R}^\top e_z
+$$
+
+$$
+H_{\theta} = [\hat{R}^\top e_z]_\times
+$$
+
+$H_\theta$ has rank 2: a rotation about $u$ is a change of heading and is not observed. For `IMU_FULL`:
+
+$$
+r = \mathrm{Log}(\hat{R}^\top R_m)
+$$
+
+$$
+H_{\theta} = I_3
+$$
+
+Both use the generic update with $N = \sigma_R^2 I_3$ (all other columns of $H$ are zero):
+
+$$
+K = P H^\top (H P H^\top + N)^{-1}
+$$
+
+$$
+\delta x = K r
+$$
+
+$$
+P^+ = (I - K H) P (I - K H)^\top + K N K^\top
+$$
+
+#### Assumptions and Limitations
+
+- A measurement update, not an overwrite, so the covariance stays consistent: the attitude correction also corrects the velocity, position and gyro bias through their correlations, and the published orientation covariance stays meaningful. Overwriting $R$ (what the controller's `linear_kalman` does) would leave $P$ claiming an attitude uncertainty the state no longer has, and would make the velocity and bias estimates inconsistent with the attitude.
+- Applied at every processed IMU sample, with errors treated as independent from sample to sample. A real onboard-filter output is correlated over time, so on hardware raise `orientation_noise` (the 0.01 rad default suits simulation).
+- **In Gazebo the IMU orientation is the true orientation** (checked against ground truth: within 0.06°, REPORT.md Level 2 Phase 1), so simulated results with `IMU_TILT` or `IMU_FULL` are optimistic. On the Go2 it is the IMU's onboard attitude filter: a legitimate measurement, but with its own errors, and its heading drifts or follows the magnetometer.
+- `IMU_FULL` assumes the IMU's heading reference is the filter's (true at start-up, since the filter initializes from it).
 
 ### ekf_core.apply_imu_prediction
 
@@ -1180,7 +1274,8 @@ def run_replay( inputs                      : ReplayInputs,
                 assume_stance_without_force : bool  = False,
                 imu_decimation              : int   = 1,
                 rolling_foot_radius         : float = 0.0,
-                no_contact_hold_time        : float = 0.0 ) -> Trajectory:
+                no_contact_hold_time        : float = 0.0,
+                orientation_source          : OrientationSource = OrientationSource.FILTER ) -> Trajectory:
 ```
 
 #### Parameters
@@ -1193,6 +1288,7 @@ def run_replay( inputs                      : ReplayInputs,
 - `imu_decimation` (`int`): Process every Nth eligible IMU sample.
 - `rolling_foot_radius` (`float`): Foot sphere radius for the rolling-foot term, m; `0.0` turns it off. A positive value needs `inputs.foot_angular_velocities_body`.
 - `no_contact_hold_time` (`float`): With no stance foot for longer than this, s, the state is rebuilt every sample by `get_reinitialized_state`; `0.0` turns it off (the node's default is 0.5 s; `tools/replay_bag.py` passes the configured value).
+- `orientation_source` (`OrientationSource`): `FILTER` (default), `IMU_TILT` or `IMU_FULL`: whether the recorded IMU orientation is folded in after each kinematics correction (`update_state_with_imu_orientation`).
 
 #### Returns
 
@@ -1239,7 +1335,8 @@ foreach IMU sample k
         v_c = compute_rolling_foot_center_velocities_body(w_k - b_g, w_rel_k, R, rolling_foot_radius)
         state = apply_rolling_foot_motion(state, v_c, contact, dt)
 
-    state = update_state_estimate(state, a_k, w_k, s_k, contact, dt, noise)
+    R_m = R(q_k) if orientation_source is not FILTER, else none
+    state = update_state_estimate(state, a_k, w_k, s_k, contact, dt, noise, R_m, orientation_source)
     add (t_k, p, R, R^T v) to the output
 
 return output trajectory
@@ -1342,7 +1439,8 @@ if rolling_foot_radius > 0 //rolling-foot term
     v_c = compute_rolling_foot_center_velocities_body(w - b_g, w_rel, R, rolling_foot_radius)
     state = apply_rolling_foot_motion(state, v_c, contact, dt)
 
-state = update_state_estimate(state, a, w, feet, contact, dt, noise)
+R_m = R(q) if orientation_source is not filter and |q| > 0.5, else none //imu_tilt, imu_full
+state = update_state_estimate(state, a, w, feet, contact, dt, noise, R_m, orientation_source)
 publish_odometry(message, w)
 ```
 

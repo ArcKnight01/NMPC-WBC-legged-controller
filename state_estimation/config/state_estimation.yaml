@@ -16,6 +16,7 @@ state_estimation:
     foot_force_timeout: 0.05            # s; older force readings count as missing
     assume_stance_without_force: false  # if forces are missing: true = all stance, false = skip samples
     imu_decimation: 1                   # process every Nth IMU message; raise to 2-5 if the node lags
+    sensor_qos_depth: 50                # sensor queue depth; smaller drops stale samples instead of queueing (lower latency)
     publish_tf: false                   # true: broadcast odom_frame -> base_frame from the estimate
     twist_frame: base                   # base (REP 105) | world (for the OCS2 controller's FromOdomTopic)
     # Rolling-foot term (REPORT.md Task B): stance feet move by the pure-rolling
@@ -29,6 +30,13 @@ state_estimation:
     # feet at height zero). OCS2 stands up using the estimate, so this matters
     # with FromOdomTopic. 0 turns it off.
     no_contact_hold_time: 0.5
+    # Base orientation after start-up (REPORT.md, Level 2 Phase 2):
+    #   filter   gyro + leg kinematics only; the IMU orientation is used at start-up and in the hold
+    #   imu_tilt also the IMU's roll and pitch as a measurement (noise.orientation_noise); heading stays the filter's
+    #   imu_full also the IMU's full orientation as a measurement, heading included
+    # In Gazebo the IMU orientation is the true orientation, so imu_* results in simulation are optimistic;
+    # on the Go2 it is the output of the IMU's onboard filter.
+    orientation_source: filter
     # Noise values tuned offline against Gazebo ground truth (tools/tune_noise.py,
     # 2-fold cross-validated; see REPORT.md Phase 4). They suit the simulator;
     # re-tune on hardware, where IMU noise and foot slip are larger.
@@ -41,6 +49,7 @@ state_estimation:
       foot_swing_walk: 100.0
       position_walk: 0.0001
       kinematics_noise: 0.02              # m; tuned (was 0.01)
+      orientation_noise: 0.01             # rad per axis, IMU orientation measurement (orientation_source imu_*); raise on hardware
       init_position: 0.01
       init_velocity: 0.1
       init_roll_pitch: 0.1

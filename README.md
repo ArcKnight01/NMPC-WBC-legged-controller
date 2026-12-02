@@ -91,7 +91,7 @@ colcon build --symlink-install --packages-up-to state_estimation
 
 ## Usage
 
-- `state_estimation`: running the estimator, feeding the OCS2 controller (`estimator_type`) and the scripted simulation runs are in [`state_estimation/README.md`](state_estimation/README.md#usage).
+- `state_estimation`: running the estimator, feeding the OCS2 controller (`estimator_type`), the shadow-mode comparison with the controller's own estimator and the scripted simulation runs are in [`state_estimation/README.md`](state_estimation/README.md#usage).
 
 ## Dependencies
 

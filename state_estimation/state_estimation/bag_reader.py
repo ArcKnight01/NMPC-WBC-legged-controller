@@ -208,6 +208,45 @@ def load_run_log( bag_path : str, topics : dict | None = None ) -> RunLog:
                    segments             = segment_events )
 
 
+def load_odometry_log( bag_path : str, topic : str ) -> OdometryLog | None:
+    """
+    Load one nav_msgs/Odometry topic of a rosbag2 directory.
+
+    Parameters
+    ----------
+    bag_path : str
+        Bag directory (as written by ``ros2 bag record -o``).
+    topic : str
+        Odometry topic, for example /state_estimation/odom.
+
+    Returns
+    -------
+    OdometryLog | None
+        Arrays sorted by header stamp, or None if the bag has no such messages.
+    """
+
+
+    # pseudo-code:
+    # read every message of the topic ; sort by header stamp and stack into arrays
+
+
+    reader        = rosbag2_py.SequentialReader()
+    reader.open( rosbag2_py.StorageOptions( uri = bag_path, storage_id = "" ), rosbag2_py.ConverterOptions( "", "" ) )
+    type_by_topic = { t.name : get_message( t.type ) for t in reader.get_all_topics_and_types() }
+    if topic not in type_by_topic:
+        return None
+
+
+    reader.set_filter( rosbag2_py.StorageFilter( topics = [ topic ] ) )
+    messages = []
+    while reader.has_next():
+        _, data, _ = reader.read_next()
+        messages.append( deserialize_message( data, type_by_topic[ topic ] ) )
+
+
+    return convert_odometry_messages_to_log( messages )
+
+
 def get_segment_intervals( run : RunLog ) -> list[ tuple[ str, float, float ] ]:
     """
     Get (name, start, end) per driver segment.

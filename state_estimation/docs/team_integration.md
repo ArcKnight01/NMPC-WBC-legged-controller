@@ -45,7 +45,7 @@ colcon build --symlink-install --packages-up-to state_estimation
 
 | Topic | Type | Notes |
 |---|---|---|
-| `/imu_sensor_broadcaster/imu` | `sensor_msgs/Imu` | about 1000 Hz. The IMU orientation is used only to initialize the filter |
+| `/imu_sensor_broadcaster/imu` | `sensor_msgs/Imu` | about 1000 Hz. The IMU orientation initializes the filter; with `orientation_source:=imu_tilt` or `imu_full` it is also a measurement |
 | `/joint_states` | `sensor_msgs/JointState` | about 1000 Hz, joints matched by name |
 | `/foot_force/FL`, `/FR`, `/RL`, `/RR` | `geometry_msgs/WrenchStamped` | only the force magnitude is used; stance when > `foot_force_threshold` (15 N) |
 
@@ -125,9 +125,12 @@ Steps:
 2. Launch this node with `output_topic:=/odom twist_frame:=world`.
 3. If the planner needs `odom → base`, add `publish_tf:=true` (4.3).
 
-*[verified in the team workspace, REPORT.md Phase 4]*: with this setup the robot
-stands and walks straight at 0.2 m/s, but fell in all three waypoint runs; the
-controller's own estimator completed both. Read Phase 4 before switching.
+*[verified in the team workspace, REPORT.md Phase 4 and Level 2]*: with the
+default settings the robot stands and walks straight at 0.2 m/s, but falls on
+the waypoint square. The best setting found, `orientation_source:=imu_full
+imu_decimation:=2 sensor_qos_depth:=2`, completed 2 of 6 squares (the
+built-in estimator completes them); read REPORT.md Level 2 Phase 2 before
+switching. In Gazebo `imu_full` uses the true orientation.
 
 Caveats (the first is *[untested]*):
 - `FromOdomTopic` takes the **latest message** with no stamp or staleness
@@ -141,13 +144,22 @@ Caveats (the first is *[untested]*):
   With `imu_decimation: 2`, latency p95 drops to 2–4 ms, but `/odom` falls to
   about 480 Hz, just under a 500 Hz controller loop *[from team docs: 500 Hz]*.
   Latency into the controller itself has not been measured.
+- **Latency.** With the default 50-message sensor queues, `/odom` reaches the
+  controller 30–57 ms after the IMU stamp (p50). `sensor_qos_depth:=2` drops
+  stale samples instead and cuts it to 3–4 ms (p95 8 ms) *[verified in the
+  team workspace, REPORT.md Level 2]*.
 - **Mismatch inside the team stack.** The controller's own
   `KalmanFilterEstimate` publishes `/odom` with the twist in the **base**
   frame (REP 105, per the comment in `LinearKalmanFilter.cpp`). Something that
   republished that output into `FromOdomTopic` would feed it the wrong frame.
   With `estimator_type: linear_kalman` the controller publishes `/odom`
   itself, so do not also run this node on `/odom` then: two publishers would
-  share one topic. Use `output_topic:=/state_estimation/odom` for comparisons.
+  share one topic. Use `output_topic:=/state_estimation/odom` for comparisons ("shadow mode",
+`ESTIMATOR=shadow scripts/run_ocs2_experiment.sh`). On a 4-core machine pin
+the simulation and this package to different cores (`SIM_CPUS=0-2
+AUX_CPUS=3`): unpinned, the extra load made the controller stall and fall
+in 4 of 4 waypoint runs even though it did not use this estimate *[verified
+in the team workspace, REPORT.md Level 2 Phase 1]*.
 - The filter's `odom` origin is under the base at start-up, with z = standing
   height above the feet. OCS2 receives that position directly.
 
@@ -206,10 +218,13 @@ and the controller's `/odom` comes with no TF *[from team docs]*. In the
 - Yaw drifts by a few degrees per minute (yaw is unobservable), and more
   with turning at `imu_decimation: 2` (REPORT.md Phase 4).
 - In the OCS2 loop through `FromOdomTopic` the robot stands and walks
-  straight, but fell in the waypoint runs; roll and pitch come from the
-  filter alone (the IMU orientation is used only at start-up), and OCS2's
-  own estimator copies the simulator's exact IMU orientation (REPORT.md
-  Phase 4).
+  straight, but falls on the waypoint square with the defaults (roll and
+  pitch from the filter alone). With `orientation_source:=imu_full` and
+  `sensor_qos_depth:=2` it completed 2 of 6 squares; OCS2's own estimator
+  copies the simulator's exact IMU orientation (REPORT.md Phase 4, Level 2).
+- Shadow mode (REPORT.md Level 2 Phase 1): on the same runs, the built-in
+  estimator under-reads distance by 12–20 %; this EKF reads within 1 %
+  offline and within 4 % live.
 
 ## 6. Open questions for Aidan
 

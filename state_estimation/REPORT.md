@@ -1656,3 +1656,284 @@ tidied in 957b7ca): analytic IK for one leg and for all four,
 | 4 | Built-in estimator: stands, straight −12.7 %, square completed. Mine via `FromOdomTopic`: stands, straight −0.4 %, fell on the waypoints. Not ready to replace the built-in |
 | 5 | Package on `feat/state-estimation` in the team repository, standards pass, pushed; PR text in `~/PR_DESCRIPTION.md` |
 | 6 | Leg IK with URDF limits and FK round-trip tests, included in the push |
+
+# Level 2: shadow mode and the closed-loop falls (Dec 1–2)
+
+**Verified** means I ran it and saw the result; **untested** means written
+but not exercised. No command needed sudo. Every simulation run ended with
+the harness's check that no `gz sim` process and no `/clock` publisher was
+left (all clean). Rosbags are in `~/state_estimation_runs/`, outside every
+repository; working files are in `~/integration_logs/l2/`.
+
+**Simulation caveat for this whole section.** In Gazebo the IMU's
+orientation output is the true orientation. I checked it on `pin_wp_1`:
+IMU orientation against ground truth over 1731 samples, within 0.06° per
+axis (RMS ≤ 0.011°, the rest is the 1 ms sample offset). So the built-in
+estimator's near-perfect attitude, and every `imu_tilt` / `imu_full` result
+below, is optimistic. On the real Go2 the orientation comes from the IMU's
+onboard filter: a legitimate measurement, but not the truth.
+
+**An interruption.** The VM was suspended from about 23:08 to 23:48 on
+Dec 1: every log jumps 41 min with nothing in between, during
+`shadow_straight_2`'s trot in place. The run continued normally after the
+resume; its bag (sim time) is fine.
+
+## Level 2 Phase 1: shadow-mode comparison (done; one complete live square, three more by replay)
+
+**Setup (verified).**
+- `ESTIMATOR=shadow` in `scripts/run_ocs2_experiment.sh`: the controller
+  keeps `linear_kalman` ("Using Kalman Filter Estimator" in every log). My
+  node runs with `output_topic:=/state_estimation/odom twist_frame:=base
+  publish_tf:=false`; `/odom` keeps a single publisher, the controller (its
+  rate, about 185/s, is the same as without my node). The recorder takes
+  `/odom`, `/state_estimation/odom`, `/ground_truth/odom` and the 1 kHz
+  sensors, so every run can also be replayed offline.
+- **My settings: `orientation_source: filter`, `imu_decimation: 1`, the
+  rest from `config/state_estimation.yaml`** (rolling foot 0.02 m, 15 N,
+  hold 0.5 s, tuned noise). Out of the loop, decimation 1 is the most
+  accurate: replayed over the four complete squares, decimation 1 against 2
+  gives a mean velocity RMSE of 0.087 against 0.140 m/s and a mean corner
+  error of 0.31 against 0.48 m (`results/level2/orientation_source_replay.md`).
+  `imu_full` is more accurate still offline, but in simulation it is fed the
+  true orientation, so I kept `filter` for the comparison: my estimate then
+  uses the IMU orientation only at start-up.
+- `tools/evaluate_shadow_run.py` scores both estimators on one bag, over the
+  same window and alignment as `tools/evaluate_run.py`, plus (with
+  `--replay-config`) my filter replayed offline over the recorded sensors.
+  For waypoint runs it gives each corner's true distance when the follower
+  (on the built-in `/odom`) declared it reached, and each estimate's error
+  at that instant. `tools/summarize_level2.py` builds the tables.
+
+**First attempt, unpinned: the built-in-controlled robot failed every square (verified).**
+With my node at full rate (nice 10) next to gz and OCS2 on the 4-core VM:
+
+| Run | Outcome |
+|---|---|
+| shadow_stand_1, shadow_straight_1, shadow_straight_2 | fine (straight: built-in −12.5 % / −14.6 %, mine live +4.0 % / +3.0 %) |
+| shadow_wp_1, shadow_wp_2 | the robot trotted almost in place (0.5 m in 160 s), never reached the first corner, stumbled after 158 s / 204 s |
+| shadow_wp_3 | walked the first side, fell turning at the first corner (22 s) |
+| shadowlite_wp_1 (decimation 2, sensors not recorded) | same stall, stumbled after 325 s |
+| ctrl_builtin_wp_1 (control: my node not running, as in Phase 4) | **square complete** |
+
+The built-in estimate itself showed ±20° yaw spikes in those runs (the
+robot stumbling), so the controller was failing, not the comparison. The
+real-time factor was the same as in the Phase 4 runs (0.6–0.8), so the
+cause is not a slower simulation. The likely cause is CPU contention (the
+controller's MPC runs in wall time); the team README warns the controller
+can flip under heavy load.
+
+**Fix: CPU pinning (verified).** `SIM_CPUS=0-2 AUX_CPUS=3` runs gz, OCS2 and
+the follower under `taskset -c 0-2`, and my node, the bridges, ground
+truth and the recorder under `taskset -c 3` (no sudo needed). The first
+pinned square completed. All runs below are pinned. Two harness fixes came
+out of these runs:
+- The one-shot `walk` segment was lost by the recorder in `pin_wp_1`.
+  Segments are now published three times (`bag_reader` keeps the first);
+  for `pin_wp_1` the tool falls back to the first `/cmd_vel`, which the
+  follower sends as soon as it gets the path.
+- The live node at nice 10 on core 3 processes 360–410 of the roughly 640
+  usable IMU samples per second (the rest repeat a stamp). The table
+  therefore has both my live estimate and my filter replayed over all
+  samples of the same bag.
+
+**Results, pinned (`results/level2/level2_results.md`; verified).**
+
+| Run | Built-in (live): distance / final xy / vel RMSE / roll, pitch RMS / final yaw | This EKF, live shadow | This EKF, replay of the same bag |
+|---|---|---|---|
+| pin_stand_1 | – / 0.003 m / 0.020 m/s / 0.00°, 0.00° / −0.0° | – / 0.000 m / 0.001 / 0.48°, 0.28° / +0.3° | – / 0.000 m / 0.001 / 0.51°, 0.51° / +0.1° |
+| pin_straight_1 (2.2 m) | −12.5 % / 0.218 m / 0.049 / 0.01°, 0.01° / −0.0° | **+0.1 %** / 0.013 m / 0.086 / 0.50°, 0.32° / +0.8° | −0.1 % / 0.051 m / 0.025 / 0.47°, 0.59° / −2.1° |
+| pin_straight_2 | −12.9 % / 0.220 m / 0.044 / 0.01°, 0.03° / +0.0° | **+1.0 %** / 0.034 m / 0.054 / 0.33°, 1.07° / +0.3° | +0.7 % / 0.033 m / 0.069 / 0.95°, 1.04° / −1.2° |
+| pin_wp_1 (square complete, 8.9 m) | −19.3 % / 0.111 m / 0.083 / 0.01°, 0.02° / −0.0° | +3.9 % / 0.383 m / 0.155 / 2.73°, 1.75° / +11.5° | **+0.3 %** / 0.111 m / 0.044 / 0.45°, 0.45° / +2.0° |
+| pin_wp_2 (stalled, 11 min) | −11.6 % / 0.124 m / 0.058 / 0.06°, 0.01° / −0.0° | +107.8 % / 0.094 m / 0.130 / 0.60°, 1.46° / +91.6° | not replayed |
+| pin_wp_3 (stalled, 11 min) | −13.6 % / 0.558 m / 0.037 / 0.01°, 0.01° / −0.0° | +105.2 % / 2.433 m / 0.088 / 1.36°, 5.33° / −125.0° | not replayed |
+
+Corners of `pin_wp_1` (true distance from the robot to the corner when the
+follower declared it reached / each estimate's error at that instant):
+
+| Corner | True distance | Built-in error | Mine live | Mine replay |
+|---|---|---|---|---|
+| (2,0) | 0.29 m | 0.47 m | 0.09 m | 0.03 m |
+| (2,2) | 0.83 m | 0.70 m | 0.37 m | 0.01 m |
+| (0,2) | 0.71 m | 0.51 m | 0.47 m | 0.04 m |
+| (0,0) | 0.20 m | 0.08 m | 0.39 m | 0.08 m |
+| end | 0.13 m | 0.10 m | 0.38 m | 0.12 m |
+
+**Pinning was not enough every time.** `pin_wp_2` and `pin_wp_3` showed the
+same stall as the unpinned runs: the robot drifted away from the first
+corner for 11 min (the harness's 300 s loop takes about 3 s per iteration)
+and stumbled after 102 s and 393 s. So of three pinned shadow squares, one
+completed. To have three complete squares for the corner comparison, I
+added the three complete squares that recorded every sensor without my node
+running (`ctrl_builtin_wp_1` and Phase 4's `ocs2_builtin_wp_1`, `_2`),
+scored by replay (`results/level2/complete_squares/`):
+
+| Square | Built-in distance / corner errors (2,0) (2,2) (0,2) (0,0) | This EKF, replay, distance / corner errors |
+|---|---|---|
+| pin_wp_1 | −19.3 % / 0.47 0.70 0.51 0.08 m | +0.3 % / 0.03 0.01 0.04 0.08 m |
+| ctrl_builtin_wp_1 | −19.8 % / 0.56 0.78 0.51 0.05 m | −0.3 % / 0.05 0.04 0.13 0.19 m |
+| ocs2_builtin_wp_1 | −18.4 % / 0.47 0.58 0.50 0.13 m | +3.4 % / 0.13 0.39 0.58 0.56 m |
+| ocs2_builtin_wp_2 | −19.7 % / 0.54 0.76 0.52 0.10 m | +5.9 % / 0.15 0.79 0.92 0.91 m (yaw +48°) |
+
+The true corner distances (the robot's real position when the follower
+declared each corner reached) are the same kind in every run: 0.29–0.44 m
+at (2,0), 0.61–0.91 m at (2,2), 0.67–0.72 m at (0,2), 0.15–0.30 m at (0,0).
+The robot walks a square about 2.8 m on a side, because the built-in
+estimate under-reads distance by 18–20 %.
+
+**What it shows.**
+- Distance: the built-in estimator under-reads by 12–20 % on every walking
+  run (12.5–12.9 % straight, 18–20 % on the squares), as the team reported.
+  Mine reads within 1 % on the straight walks (live and replay) and within
+  0.3 % on `pin_wp_1` (replay).
+- Position: the built-in's error grows to 0.5–0.8 m by the second corner and
+  only shrinks again because the square closes (its final error, 0.07–0.16 m,
+  flatters it). Mine (replay) stays within 0.13 m at every corner on the two
+  recent squares, but drifts to 0.6–0.9 m on the two Phase 4 squares,
+  through yaw (up to +48°).
+- Attitude: the built-in's roll, pitch and yaw are near-perfect because it
+  copies the IMU orientation, which is the truth here. Mine: roll/pitch
+  RMS 0.3–1.1° and yaw within a few degrees on the short runs.
+- Live against replay: the live node drops about 40 % of the samples, and
+  on the square that costs a lot (yaw +11.5° against +2.0°, velocity RMSE
+  0.155 against 0.044 m/s). On the 11-minute stalled runs the live yaw
+  drifted 90–125°.
+- **For Level 2:** on the same motion, mine reads distance far better than
+  the built-in estimator. Its heading is its weak point (unobservable, and
+  hurt by dropped samples), and the built-in's attitude advantage in
+  simulation is partly the simulator's.
+
+Committed: 309a0ce (tools, harness, `results/level2/`).
+
+## Level 2 Phase 2: the closed-loop falls (done; best setting 2 of 6, defaults unchanged)
+
+**`orientation_source` (verified).** `ekf_core.OrientationSource`:
+- `filter` (default): unchanged, the IMU orientation only at start-up and in
+  the no-contact hold;
+- `imu_tilt`: a measurement update with the IMU's roll and pitch, as the
+  world up direction in the base frame (residual `R_m^T e_z − R̂^T e_z`,
+  Jacobian `[R̂^T e_z]×`, rank 2: heading is not observed and stays the
+  filter's);
+- `imu_full`: a measurement update with the full orientation (residual
+  `Log(R̂^T R_m)`, Jacobian I).
+
+Both use `noise.orientation_noise` (0.01 rad) and the existing Joseph-form
+update, after the kinematics correction. **Why a measurement update rather
+than overwriting the state (what `linear_kalman` does):** the attitude is
+correlated with the velocity, position and gyro bias in P. An update
+corrects those through the correlations and keeps P consistent with the
+state, so the published covariance stays meaningful. An overwrite would
+leave P claiming an attitude uncertainty the state no longer has. The noise
+also makes the trust configurable: on hardware the onboard filter's errors
+are correlated over time, so `orientation_noise` should be raised there.
+The core stays ROS-independent; the node (parameter `orientation_source`),
+the launch file, `replay.run_replay` and `tools/replay_bag.py` follow it.
+
+**Tests (verified): 39 pass** (6 new in `test/test_orientation_source.py`):
+- `so3_log` inverts `so3_exp`;
+- the tilt Jacobian matches finite differences;
+- a heading-only difference gives a zero tilt residual and no change;
+- `filter` ignores a passed orientation bit for bit;
+- one update gives the textbook variance `P σ²/(P + σ²)` and a positive
+  definite, symmetric P, with the heading variance unchanged by the tilt;
+- on a synthetic trot started 0.15 rad off, `imu_tilt` corrects roll and
+  pitch (and `imu_full` also yaw) to under 0.01 rad.
+
+**Replay equivalence of the default (verified): bit-identical.** I replayed
+11 bags (8 unitree_guide runs, including slippery and uneven ground, and 3
+OCS2 runs) through the previous master (87db0a3) and the new code, with the
+hold at 0.5 s and the rolling term on and off. Output stamps were identical
+on all 22 runs and the maximum difference was exactly 0
+(`~/integration_logs/l2/equiv/ref_vs_new.md`). Replaying all 40 bags would
+have taken about 2.5 h on this VM, so I used this subset.
+
+**Offline first (verified, `results/level2/orientation_source_replay.md`).**
+On the four complete squares:
+
+| Setting | Distance (mean of abs.) | Final xy | Velocity RMSE | Roll / pitch RMS | Final yaw | Corner error |
+|---|---|---|---|---|---|---|
+| `filter`, dec 1 | 2.5 % | 0.42 m | 0.087 m/s | 1.12° / 1.59° | 15.3° | 0.31 m |
+| `filter`, dec 2 | 4.0 % | 0.74 m | 0.140 m/s | 2.63° / 2.01° | 18.2° | 0.48 m |
+| `imu_tilt`, dec 1 | 2.2 % | 0.63 m | 0.085 m/s | 0.09° / 0.06° | 21.2° | 0.29 m |
+| `imu_tilt`, dec 2 | 2.7 % | 0.48 m | 0.138 m/s | 0.07° / 0.11° | 17.3° | 0.20 m |
+| `imu_full`, dec 1 | 1.3 % | 0.09 m | 0.085 m/s | 0.09° / 0.06° | 0.2° | 0.06 m |
+| `imu_full`, dec 2 | 1.4 % | 0.10 m | 0.139 m/s | 0.07° / 0.10° | 0.3° | 0.06 m |
+
+`imu_tilt` removes the roll/pitch error but not the heading drift; with the
+truth as its input, `imu_full` removes both. So I tested `imu_tilt` and
+`imu_full` in the loop, at decimation 2 and (for `imu_full`) 1.
+
+**Closed loop (verified; `results/level2/closed_loop/closed_loop_summary.md`).**
+`ESTIMATOR=mine`, `WAYPOINT_TIMEOUT_S=100`:
+
+| Setting | CPU | Runs | Completed |
+|---|---|---|---|
+| `filter`, dec 2 / dec 1 (Phase 4) | unpinned | 2 / 1 | 0 / 0 |
+| `filter`, dec 2 | pinned | 1 | 0 |
+| `imu_tilt`, dec 2 | pinned | 3 | 0 |
+| `imu_full`, dec 2 | pinned | 3 | 0 |
+| `imu_full`, dec 1 | pinned | 3 | 0 |
+| `imu_full`, dec 2, `sensor_qos_depth` 2 (the extra fix) | unpinned | 6 | **2** |
+
+**Diagnosis (`results/level2/closed_loop/falls_diagnosis.md`, from the
+recordings, the 2 s before truth height first drops below 0.25 m).**
+- *Where (16 falls, including two from Phase 4):* during the stand-up (2),
+  trotting in place (2), in the first 2–7 s of the walk (5), after 11–21 s
+  near the start without progress (3), 10 s into the first side (1), and at
+  or just after the first corner (3). No falling run got past the first
+  corner.
+- *Roll/pitch:* `filter` 4–6° RMS (max 8°), as in Phase 4. `imu_tilt` /
+  `imu_full`: 0.04–1.2° RMS. The attitude error is gone, and the robot
+  still fell.
+- *Heading:* within 2.1° before every `imu_full` fall and within 5.3° for
+  the others, except one `imu_tilt` run (14.5°). Heading drift does not
+  explain the falls.
+- *Velocity:* horizontal error up to 0.31 m/s in 12 of 16 falls, but
+  vertical error 0.48–2.2 m/s RMS (true 0.2–0.4) in 10 of 16 (possibly the
+  fall itself). Two pinned `imu_full` falls had every error small
+  (0.015 m/s, 0.15°) right up to the fall.
+- *Latency (receive minus stamp):* typically 30–57 ms p50 and 50–80 ms p95
+  with the default 50-message sensor queues. Pinning added `/odom` gaps of
+  70–310 ms in the last 2 s of 9 of the 10 pinned runs (unpinned Phase 4
+  runs: 13–18 ms).
+
+So with the attitude fixed, a stale state looked like the main remaining
+estimator cause. That is the case for the extra fix.
+
+**The extra fix: `sensor_qos_depth` (verified).** A node parameter (default
+50, unchanged) for the queue depth of the sensor subscriptions. At 2, the
+executor drops stale samples instead of working through a 50 ms backlog;
+the filter's dt spans the dropped samples, like decimation. It was
+verified in the live node (`ros2 param get`: 2, `imu_full`, 2). Result,
+unpinned (pinning had added the gaps): latency 3–4 ms p50 and 8 ms p95,
+and **2 of 6 squares completed**, the first squares ever completed with my
+estimator in the loop:
+
+| Run | Corner distances (2,0) (2,2) (0,2) (0,0) end | Estimator error at the corners | Distance / final xy / vel RMSE |
+|---|---|---|---|
+| cl_full_d2_q2_1 | 0.21 0.12 0.24 0.18 0.16 m | 0.09 0.14 0.08 0.05 m | −0.3 % / 0.06 m / 0.082 m/s |
+| cl_full_d2_q2_5 | 0.20 0.22 0.22 0.26 0.25 m | 0.01 0.02 0.07 0.07 m | −0.5 % / 0.08 m / 0.087 m/s |
+
+With the built-in estimator, the same corners are 0.29–0.91 m off. The other
+four runs fell: two in the first 3–7 s of the walk, one at the first corner
+and one trotting in place. All had low latency (8 ms p95), and one
+(`cl_full_d2_q2_2`) had small errors right up to the fall (0.08 m/s,
+0.4°).
+
+**What remains (diagnosis, not proof).** With attitude and latency fixed,
+the remaining falls look like the same controller stall and fall that the
+built-in estimator showed when my node merely ran next to it unpinned
+(Phase 1: 0 of 4). The Python node's load on this 4-core VM destabilizes
+OCS2 regardless of the estimate. Nothing in these runs separates that load
+from estimator quality.
+
+**Decision: defaults unchanged** (`orientation_source: filter`,
+`imu_decimation: 1`, `sensor_qos_depth: 50`). No setting completes the
+square reliably. The most promising closed-loop setting is
+`orientation_source:=imu_full imu_decimation:=2 sensor_qos_depth:=2`
+(2 of 6, simulated with the true orientation). The next step is the C++
+`StateEstimateBase` port (`docs/team_integration.md`, option B). It removes
+the transport latency and the Python load, the two things left. Failing
+that, these settings should be tested on a faster machine.
+
+Committed: 04174d8 (`orientation_source`, tests, docs) and the commit
+after it (`sensor_qos_depth`, the closed-loop results, this section).

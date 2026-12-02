@@ -5,17 +5,21 @@
 #   on /odom for ESTIMATOR=mine) -> rosbag2 -> stand up / trot (OCS2 keys 2, 3)
 #   -> scenario -> stop everything -> verify no gz / clock publisher left.
 #
-# Usage: ESTIMATOR=builtin|mine [ROLLING=0.02] [DECIMATION=2] scripts/run_ocs2_experiment.sh <scenario> <run_name> [waypoints x,y ...]
+# Usage: ESTIMATOR=builtin|mine|shadow [ROLLING=0.02] [DECIMATION=2] [ORIENTATION_SOURCE=filter] [QOS_DEPTH=50] scripts/run_ocs2_experiment.sh <scenario> <run_name> [waypoints x,y ...]
 #   scenario:  stand     stand for STAND_S (30 s)
 #              straight  trot, then 0.2 m/s forward for 12 s through trajectory_follower's command_adapter
 #              waypoints trajectory_follower's waypoint_follower + command_adapter with go2.yaml, as
 #                        bash-scripts/test_go2_waypoints.sh does (default square 2,0 2,2 0,2 0,0)
-#   RECORD_SENSORS=0|1  record the 1 kHz IMU, joint and foot-force topics too (default: 1 for builtin, 0 for mine)
+#   RECORD_SENSORS=0|1  record the 1 kHz IMU, joint and foot-force topics too (default: 1 for builtin and shadow, 0 for mine)
 #   RECORD_EARLY=1   record from the start of the simulation instead of once the controller is active
+#   SIM_CPUS, AUX_CPUS  optional CPU lists for taskset (e.g. 0-2 and 3): gz, OCS2 and the follower on SIM_CPUS; this
+#                    package's nodes, the bridges and the recorder on AUX_CPUS, so they cannot take CPU from the controller
 #   ESTIMATOR: builtin   the controller's own estimator (estimator_type linear_kalman, the default); this
 #                        package records sensors and ground truth only
 #              mine      estimator_type "odom" (FromOdomTopic) through the spawner's --param-file, and this
 #                        EKF on /odom with twist_frame world
+#              shadow    the controller's own estimator stays in control (linear_kalman); this EKF runs alongside
+#                        on /state_estimation/odom only (base-frame twist, no TF), so it cannot reach the controller
 # Needs: the workspace that holds this package, ocs2_quadruped_controller and trajectory_follower
 # sourced (one workspace only). Bags go to $BAG_ROOT/<run_name> (default ~/state_estimation_runs), outside
 # every repository.
@@ -23,6 +27,11 @@ set -u
 ESTIMATOR="${ESTIMATOR:-builtin}"
 ROLLING="${ROLLING:-0.02}"
 DECIMATION="${DECIMATION:-2}"
+ORIENTATION_SOURCE="${ORIENTATION_SOURCE:-filter}"
+sim_pin=""; [ -n "${SIM_CPUS:-}" ] && sim_pin="taskset -c $SIM_CPUS"
+aux_pin=""; [ -n "${AUX_CPUS:-}" ] && aux_pin="taskset -c $AUX_CPUS"
+orientation_arg=""; [ "$ORIENTATION_SOURCE" != filter ] && orientation_arg=" orientation_source:=$ORIENTATION_SOURCE"
+[ -n "${QOS_DEPTH:-}" ] && orientation_arg="$orientation_arg sensor_qos_depth:=$QOS_DEPTH"   # QOS_DEPTH: the node's sensor queue depth
 STAND_S="${STAND_S:-30}"
 NICE="${NICE:-10}"
 scenario="$1"; run_name="$2"; shift 2
@@ -39,7 +48,8 @@ cleanup() {
     for g in follower adapter cmd bag se sim; do "$scripts/stop_group.sh" "$run_dir/$g.pid" 20; done
 }
 trap cleanup EXIT
-segment() { timeout 10 ros2 topic pub --once -w 1 /drive_robot/segment std_msgs/msg/String "{data: $1}" >/dev/null 2>&1; echo "[$run_name] segment $1 at $(date +%T)"; }
+segment() {   # three times, 0.1 s apart: a single message can be missed by the recorder (bag_reader keeps the first of a repeat)
+    timeout 10 ros2 topic pub -w 1 -r 10 -t 3 /drive_robot/segment std_msgs/msg/String "{data: $1}" >/dev/null 2>&1; echo "[$run_name] segment $1 at $(date +%T)"; }
 press_mode() {   # same as test_go2_waypoints.sh: command for 0.3 s, then released
     ros2 topic pub -w 1 -r 20 -t 6 /control_input control_input_msgs/msg/Inputs "{command: $1}" >/dev/null 2>&1   # -w 1: wait for the controller to match first
     ros2 topic pub -w 1 -r 20 -t 4 /control_input control_input_msgs/msg/Inputs "{command: 0}" >/dev/null 2>&1
@@ -55,20 +65,23 @@ RECORD_SENSORS="${RECORD_SENSORS:-$( [ "$ESTIMATOR" = mine ] && echo 0 || echo 1
 if [ "$ESTIMATOR" = "mine" ]; then
     se_nice=0
     sim_args="controller_params_file:=$share/config/ocs2_from_odom.yaml"
-    se_args="output_topic:=/odom twist_frame:=world imu_decimation:=$DECIMATION rolling_foot_radius:=$ROLLING"
+    se_args="output_topic:=/odom twist_frame:=world imu_decimation:=$DECIMATION rolling_foot_radius:=$ROLLING$orientation_arg"
+elif [ "$ESTIMATOR" = "shadow" ]; then
+    # out of the loop: never /odom, never TF; at the harness's nice level so it cannot starve the controller
+    se_args="output_topic:=/state_estimation/odom twist_frame:=base publish_tf:=false imu_decimation:=$DECIMATION rolling_foot_radius:=$ROLLING$orientation_arg"
 fi
 start_recording() {
     sensors=""   # the 1 kHz sensor topics, for offline replay; about 7000 msg/s more for the recorder
     [ "$RECORD_SENSORS" = 1 ] && sensors="/imu_sensor_broadcaster/imu /joint_states /foot_force/FL /foot_force/FR /foot_force/RL /foot_force/RR"
-    "$scripts/start_group.sh" "$run_dir/bag.pid" "$log_dir/bag.log" nice -n "$NICE" ros2 bag record --use-sim-time -o "$bag_dir" \
-        $sensors /odom /ground_truth/odom /drive_robot/segment /cmd_vel /path   # not /control_input: press_mode waits for its one subscriber, the controller
+    "$scripts/start_group.sh" "$run_dir/bag.pid" "$log_dir/bag.log" $aux_pin nice -n "$NICE" ros2 bag record --use-sim-time -o "$bag_dir" \
+        $sensors /odom /state_estimation/odom /ground_truth/odom /drive_robot/segment /cmd_vel /path   # not /control_input: press_mode waits for its one subscriber, the controller
     sleep 4
 }
 echo "[$run_name] estimator $ESTIMATOR; starting simulation"
-"$scripts/start_group.sh" "$run_dir/sim.pid" "$log_dir/sim.log" ros2 launch state_estimation go2_ocs2_headless.launch.py $sim_args
+"$scripts/start_group.sh" "$run_dir/sim.pid" "$log_dir/sim.log" $sim_pin ros2 launch state_estimation go2_ocs2_headless.launch.py $sim_args
 [ "${RECORD_EARLY:-0}" = 1 ] && start_recording   # RECORD_EARLY=1: record from the start, before the controller is active
 # ground truth, the foot-force bridge, and (mine) the EKF on /odom before the controller starts reading it
-"$scripts/start_group.sh" "$run_dir/se.pid" "$log_dir/state_estimation.log" nice -n "$se_nice" \
+"$scripts/start_group.sh" "$run_dir/se.pid" "$log_dir/state_estimation.log" $aux_pin nice -n "$se_nice" \
     ros2 launch state_estimation state_estimation.launch.py world_name:=empty $se_args
 # the first OCS2 start compiles its CppAD model libraries (a few minutes, about 3.5 min here; cached in ~/ocs2_cpp_ad)
 for _ in $(seq 1 2400); do grep -q "Configured and activated ocs2_quadruped_controller" "$log_dir/sim.log" && break; sleep 1; done
@@ -92,7 +105,7 @@ straight|waypoints)
     press_mode 3; sleep 3
     segment trot_in_place; sleep 3
     "$scripts/start_group.sh" "$run_dir/adapter.pid" "$log_dir/adapter.log" \
-        ros2 run trajectory_follower command_adapter.py --ros-args --params-file "$follower_params" -p use_sim_time:=true
+        $sim_pin ros2 run trajectory_follower command_adapter.py --ros-args --params-file "$follower_params" -p use_sim_time:=true
     sleep 3
     if [ "$scenario" = straight ]; then
         segment walk
@@ -105,7 +118,7 @@ straight|waypoints)
         sleep 2; segment done
     else
         "$scripts/start_group.sh" "$run_dir/follower.pid" "$log_dir/follower.log" \
-            ros2 run trajectory_follower waypoint_follower.py --ros-args --params-file "$follower_params" \
+            $sim_pin ros2 run trajectory_follower waypoint_follower.py --ros-args --params-file "$follower_params" \
             -r model/robot/odometry:=/odom -p use_sim_time:=true
         printf "%s\n" "${waypoints[@]}" > "$log_dir/waypoints.txt"   # the recorder may miss the one /path message
         poses=""
