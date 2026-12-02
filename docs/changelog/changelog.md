@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 2nd, 2026 (commit: none, not yet committed):
+- Dec 2nd, 2026 (commit: 4731d66, "Rename RohitThesis.pdf to its bib key, rajput2023m4.pdf"):
     - `docs/references/pdfs/RohitThesis.pdf` renamed `rajput2023m4.pdf`, after its key in `docs/references/tex/master/references_master.bib` and `eece5550/references_eece5550.bib` (Rajput, M.S. thesis, Northeastern 2023). Nothing linked the old name except the Dec 1st entry below, left as written.
 
 - Dec 1st, 2026 (commit: ad2fcdf, "Add terrain_aware_legged_mpc mixed C++/Python package skeleton"):
