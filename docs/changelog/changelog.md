@@ -2,6 +2,10 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 1st, 2026 (commit: none, uncommitted):
+    - `state_estimation/REPORT.md`: Phase 5 (the package in this repository: standards pass, checks, commits, open questions) and Phase 6 (leg inverse kinematics) sections, and a summary table.
+    - Checked: the copy matches the package's own repository file for file; no code changed.
+
 - Dec 1st, 2026 (commit: 66ac30e, "Add state_estimation: contact-aided EKF for the Go2 base, OCS2 FromOdomTopic integration"):
     - Added `state_estimation/` (`ament_python`, MIT): a contact-aided error-state EKF for the Go2 floating base (IMU prediction, leg-kinematics correction with foot-force contact at 15 N, optional rolling-foot term, no-contact hold while the robot lies down), its nodes (`state_estimation`, `ground_truth`, and the test drivers `drive_robot` and `waypoint_follower`), the robot model as a ROS-independent subpackage (`state_estimation/robot_model/`: URDF loading through Pinocchio, forward kinematics, analytic leg inverse kinematics with the URDF joint limits, rolling-contact geometry), launch files (estimator, headless unitree_guide simulation, headless OCS2 simulation with a controller parameter override), `config/ocs2_from_odom.yaml` (`estimator_type: "odom"`, so `ocs2_quadruped_controller` reads this package's `/odom` through `FromOdomTopic` without editing go2_description's `gazebo.yaml`), offline replay, evaluation and tuning tools, the scripted run harness `scripts/run_ocs2_experiment.sh`, 33 tests, `design.md` files, `docs/` and `REPORT.md`, and `results/` (metrics, plots and summaries of the recorded runs; the rosbags themselves are not included).
     - `README.md`: the package added to Nodes, Build, Usage, Dependencies, File Structure and Key Files; the planned-dependencies sentence now notes that Pinocchio is declared (`state_estimation/package.xml`).

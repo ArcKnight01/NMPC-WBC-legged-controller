@@ -1569,3 +1569,90 @@ filter (default config, rolling on) over exactly the motion the built-in saw:
   first failures were partly CPU starvation that I caused (item 3). The
   remaining falls happened with only 6 `/odom` gaps over 20 ms, so I don't
   think CPU explains them, but I can't rule it out on this machine.
+
+## Phase 5: the package in the team repository (done; branch pushed)
+
+**Where.** `src/NMPC-WBC-legged-controller` on `feat/state-estimation`,
+branched from `origin/main` at e726ea9. `state_estimation/` is a copy of this
+package's tracked files (no `.git`, no rosbags; `results/bags/` stays
+outside every repository). Outside `state_estimation/` only the top-level
+`README.md` (the lines `readme-format.md` asks for: Nodes, Build, Usage,
+Dependencies, File Structure, Key Files) and `docs/changelog/changelog.md`
+changed.
+
+**Standards pass.** The package was checked against the repository's
+`docs/coding-standards/` (`code_format.md`, `design-doc-format.md`,
+`readme-format.md`, `devops.md`) and reviewed as `docs/claude-prompts.md`
+describes. Fixed (master 957b7ca, then copied):
+- the two OCS2 evaluation tools and the launch files: function prefixes,
+  `main()`, NumPy docstrings, aligned constants, sorted imports;
+- full-word names in the inverse kinematics; a missing `Raises` section;
+- `design.md`: one equation per display block (no `\qquad` joins), the IK
+  reference split into mathematical and algorithmic pseudocode, the
+  no-contact hold in the constants, pseudocode and Returns;
+- `package.xml`: `gz_transport_vendor`, `gz_msgs_vendor`,
+  `rosidl_runtime_py` were imported but not declared;
+- logger `.warn` (deprecated) → `.warning`;
+- a docstring for every test, and three new tests (`get_reinitialized_state`,
+  the hold in the replay, hip positions against the URDF): 33 tests;
+- docs: stale statements in `docs/team_integration.md` (OCS2 "never run",
+  the install step), a results claim moved out of README Usage, session
+  notes removed from this report, `docs/restyle_verification.md` removed
+  (its summary is in Phase 1).
+The edited code replays bit-identically (hold off) on the bags checked.
+
+**Not changed, raised as open questions in the PR description** (they change
+interfaces or behaviour): the replay's hold default (0.0) differs from the
+node's (0.5), so old results reproduce; some `get_*` functions that build
+rather than get; absolute default topic names; `use_sim_time` not passed in
+the headless OCS2 launch; `results/` (8.4 MB of metrics and plots) shipped
+in the package; a second Ctrl-C during shutdown prints a `KeyboardInterrupt`
+traceback from `destroy_node()` (pre-existing).
+
+**Checks in the team workspace.** `colcon build --packages-select
+state_estimation` in traversability and in a separate empty workspace;
+`rosdep check`: all satisfied; `pytest`: 33 passed; the three launch files
+load. The OCS2 runs of Phase 4 used this copy as it was before the
+standards pass; the filter's output is unchanged by the pass (replay check).
+
+**Commits and push.** 66ac30e (package, README, changelog entry) and
+9be7d3a (`Changelog: record 66ac30e`), no AI credits. `git fetch`: main still
+at e726ea9, so no merge was needed. Pushed with
+`git push -u origin feat/state-estimation` only (new branch; nothing pushed
+to main, no PR opened). The pull request text is in `~/PR_DESCRIPTION.md`.
+
+**Decisions.**
+- `devops.md` says feature branches start from `devel`, but the repository
+  has only `main`; the branch is off `main` as the task asked.
+- `package.xml` and `setup.py` keep the maintainer e-mail the package
+  already had; `package.xml` format 3 requires one and the other packages in
+  the repository fill it in too.
+
+## Phase 6: inverse kinematics (done, verified)
+
+`state_estimation/robot_model/inverse_kinematics.py` (master 5744fd1, names
+tidied in 957b7ca): analytic IK for one leg and for all four,
+`compute_leg_joint_angles` / `compute_foot_joint_angles`, NumPy only.
+- Returns the branch with the foot below the hip and the knee bent backwards
+  (the only one the calf limits allow); out-of-reach targets and angles past
+  a limit are clipped to the URDF limits and flagged `is_exact = False`.
+- Limits in `go2_constants.py`, checked against the URDF by a test.
+- Tests: round trip through the Pinocchio forward kinematics for 2000 random
+  legs across the joint ranges (angles back to 1e-7 rad) and a foot grid
+  around the standing pose for every leg (1e-9 m); unreachable targets are
+  flagged; hip positions match the URDF.
+- In the team repository it is part of the first branch commit (66ac30e), so
+  it went out with the Phase 5 push; this report's Phase 5 and 6 sections
+  followed in a second commit, pushed the same way.
+
+## Summary
+
+| Phase | Result |
+|---|---|
+| 0 | Preflight recorded; no sudo needed |
+| 1 | Both branches merged on master (kept); 40-bag replay equivalence, worst 2.8e-7 m; live check passed |
+| 2 | Robot model in `state_estimation/robot_model/` (no ROS, no filter imports); replay bit-identical |
+| 3 | Team OCS2 group built (22 packages); one fix outside the team packages (hpipm `TARGET=GENERIC` on aarch64) |
+| 4 | Built-in estimator: stands, straight −12.7 %, square completed. Mine via `FromOdomTopic`: stands, straight −0.4 %, fell on the waypoints. Not ready to replace the built-in |
+| 5 | Package on `feat/state-estimation` in the team repository, standards pass, pushed; PR text in `~/PR_DESCRIPTION.md` |
+| 6 | Leg IK with URDF limits and FK round-trip tests, included in the push |
