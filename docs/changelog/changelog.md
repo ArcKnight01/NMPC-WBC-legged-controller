@@ -2,6 +2,9 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 2nd, 2026 (commit: none, not yet committed):
+    - `docs/references/pdfs/RohitThesis.pdf` renamed `rajput2023m4.pdf`, after its key in `docs/references/tex/master/references_master.bib` and `eece5550/references_eece5550.bib` (Rajput, M.S. thesis, Northeastern 2023). Nothing linked the old name except the Dec 1st entry below, left as written.
+
 - Dec 1st, 2026 (commit: ad2fcdf, "Add terrain_aware_legged_mpc mixed C++/Python package skeleton"):
     - Added `terrain_aware_legged_mpc/`: an empty mixed C++ and Python package for the terrain-aware NMPC (OCP formulation, OCS2 integration with SQP / HPIPM and the MPC-MRT interface, optimized policy generation), with the same layout as `terrain_aware_legged_wbc/`: `package.xml` (`ament_cmake`, `ament_cmake_python`, `rclcpp`, `rclpy`, MIT; OCS2 and Pinocchio not declared yet), `CMakeLists.txt`, the Python module `terrain_aware_legged_mpc/__init__.py` with the file header, `include/terrain_aware_legged_mpc/`, `src/`, `scripts/`, `launch/`, `config/` and `test/` (each with a `.gitkeep`), and a package `README.md` linking `docs/notes/ocs2-options-underactuated.md`.
     - `README.md`: the package added to Nodes, Build, Dependencies, File Structure and Key Files.
