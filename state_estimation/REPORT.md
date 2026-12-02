@@ -1937,3 +1937,50 @@ that, these settings should be tested on a faster machine.
 
 Committed: 04174d8 (`orientation_source`, tests, docs) and the commit
 after it (`sensor_qos_depth`, the closed-loop results, this section).
+
+## Level 2 Phase 3: the pull request branch (done; pushed)
+
+- The package was copied into `src/NMPC-WBC-legged-controller/state_estimation` on `feat/state-estimation` with the
+  sync script (rsync of master, then `colcon build`). The top-level README line for the package now mentions shadow
+  mode, and there is a changelog entry. Commits: 32b7e97, then 31bcc59 ("Changelog: record 32b7e97").
+- `git fetch origin`: `main` had moved to 1556ae6 (bibliography sync, `RohitThesis.pdf` renamed to
+  `rajput2023m4.pdf`). It was merged into the branch without a rebase as 3887b12. The only conflict was
+  `docs/changelog/changelog.md` (both sides add entries at the top). I resolved it by keeping every entry, newest first.
+- After the merge, in the traversability workspace: `colcon build --packages-select state_estimation` succeeded,
+  `pytest` gave 39 passed, and `ros2 launch state_estimation state_estimation.launch.py --show-args` loads.
+- Pushed with `git push origin feat/state-estimation` (7d4548e..3887b12). No other branch was pushed, nothing was
+  force-pushed, and no pull request was opened.
+- `~/PR_DESCRIPTION.md` was updated with:
+  - the new commits;
+  - a "Level 2 results" section: the shadow tables, `orientation_source`, and the closed-loop retry table;
+  - the closed-loop limitation, open question 1, and "How this was checked".
+  The previous version is saved in `~/integration_logs/PR_DESCRIPTION.before_level2.md`.
+
+## Level 2 Phase 4: summary for the team (done)
+
+`~/LEVEL2_SUMMARY.md` (outside every repository, about one page) covers:
+
+- the shadow-mode table;
+- the three figures to show: `results/level2/runs/pin_wp_1_shadow.png`, `runs/pin_straight_1_shadow.png` and
+  `closed_loop/cl_full_d2_q2_5_ocs2_waypoints.png`;
+- the commands to reproduce a shadow waypoint run (`ESTIMATOR=shadow SIM_CPUS=0-2 AUX_CPUS=3
+  scripts/run_ocs2_experiment.sh waypoints <name>`, then `tools/evaluate_shadow_run.py ... --replay-config
+  config/state_estimation.yaml`);
+- the closed-loop status: 2 of 6 with `imu_full`, decimation 2 and `sensor_qos_depth` 2, so the defaults are unchanged;
+- the caveats: simulation only, IMU orientation equal to the truth in Gazebo, Python speed and CPU load on a 4-core VM,
+  slippery ground.
+
+## Level 2 summary
+
+- **Verified:**
+  - In shadow mode, the built-in estimator under-reads distance by 12–19 %. This EKF reads it within 1 % (live on
+    straight walks, and offline on the completed squares).
+  - The `orientation_source` default is bit-identical to the previous code.
+  - `imu_full` cuts the offline corner error to 0.06 m.
+  - `sensor_qos_depth: 2` cuts the `/odom` latency from 30–57 ms to 3–4 ms.
+  - With `imu_full`, decimation 2 and depth 2, this EKF completed 2 of 6 squares in the loop.
+- **Not verified:** whether those settings complete the square reliably on a faster machine, and anything on hardware.
+- Sudo was never needed.
+- Temporary config overrides: none outside this package. Every setting was passed as a launch argument or an
+  environment variable of the run script.
+- After every run, no `gz` process or `/clock` publisher remained.
