@@ -1,0 +1,10 @@
+# Nominal foot position of each leg relative to the body center, in the body frame (meters).
+# From go2_description const.xacro: x = leg_offset_x, y = leg_offset_y + thigh_offset.
+swing_leg_controller:
+  ros__parameters:
+    geometry:
+      nominal_foot_offsets:
+        front_left:  [ 0.1934,  0.142]
+        front_right: [ 0.1934, -0.142]
+        rear_left:   [-0.1934,  0.142]
+        rear_right:  [-0.1934, -0.142]

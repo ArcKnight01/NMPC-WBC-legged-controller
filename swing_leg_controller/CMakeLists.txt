@@ -11,27 +11,52 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)     # writes compile_commands.json so the 
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
+find_package(Eigen3 3.3 REQUIRED NO_MODULE)   # vectors and matrices; headers in /usr/include/eigen3
+# ROS packages, used only by the node wrapper (the core library stays ROS-free)
+find_package(rclcpp REQUIRED)
+find_package(rclcpp_components REQUIRED)
+find_package(rcl_interfaces REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
 
 # the core library: plain C++, no ROS
 # list every .cpp of the library here; headers are found through include/
 add_library(${PROJECT_NAME} STATIC
-  src/GaitScheduler.cpp)
+  src/GaitScheduler.cpp
+  src/RaibertHeuristics.cpp
+  src/SwingTrajectory.cpp)
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
+target_link_libraries(${PROJECT_NAME} PUBLIC Eigen3::Eigen)   # adds the Eigen include path for this library and its users
+
+# the ROS node: a composable node (shared library) plus a standalone executable, swing_leg_node, for debugging
+add_library(swing_leg_node_component SHARED
+  src/SwingLegNode.cpp)
+target_link_libraries(swing_leg_node_component ${PROJECT_NAME})
+ament_target_dependencies(swing_leg_node_component
+  rclcpp rclcpp_components rcl_interfaces geometry_msgs nav_msgs visualization_msgs tf2 tf2_ros)
+rclcpp_components_register_node(swing_leg_node_component
+  PLUGIN "swing_leg_controller::SwingLegNode"
+  EXECUTABLE swing_leg_node)
 
 # install the headers, the library, and the gait configuration, and export the library
 # so that other packages can use it with find_package( swing_leg_controller )
 install(DIRECTORY include/ DESTINATION include)
-install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
 install(TARGETS ${PROJECT_NAME}
   EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib)
+install(TARGETS swing_leg_node_component
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin)
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
+ament_export_dependencies(Eigen3)   # packages that use this library also find Eigen
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
