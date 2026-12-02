@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 1st, 2026 (commit: none, uncommitted):
+- Dec 1st, 2026 (commit: 9283973, "state_estimation REPORT: wording of the Phase 5 review note"):
     - `state_estimation/REPORT.md`: wording of the Phase 5 review note.
 
 - Dec 1st, 2026 (commit: 2b3b5f1, "state_estimation: correct the CppAD compile time in two comments"):
