@@ -1446,4 +1446,4 @@ publish_odometry(message, w)
 
 #### Side Effects
 
-- Publishes `nav_msgs/Odometry`; broadcasts `odom -> base` when `publish_tf` is true.
+- Publishes `nav_msgs/Odometry` on `output_topic` (default `/state_estimation/odom`; `/odom` to feed the OCS2 controller's `FromOdomTopic`); broadcasts `odom -> base` when `publish_tf` is true.

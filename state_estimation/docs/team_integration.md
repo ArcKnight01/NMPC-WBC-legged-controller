@@ -53,7 +53,7 @@ colcon build --symlink-install --packages-up-to state_estimation
 
 | Topic | Type | Notes |
 |---|---|---|
-| `output_topic` (default `/odom`) | `nav_msgs/Odometry` | `frame_id: odom`, `child_frame_id: base`; twist frame set by `twist_frame` |
+| `output_topic` (default `/state_estimation/odom`) | `nav_msgs/Odometry` | `frame_id: odom`, `child_frame_id: base`; twist frame set by `twist_frame` |
 | `/tf` `odom → base` | `tf2_msgs/TFMessage` | only with `publish_tf:=true`; same stamp and pose as the odometry |
 | `/ground_truth/odom` | `nav_msgs/Odometry` | simulation only; Gazebo world frame; never on TF |
 | `/foot_force/*` | `geometry_msgs/WrenchStamped` | only if this package's bridge runs (`bridge_foot_forces:=true`) |
@@ -71,7 +71,7 @@ ros2 launch state_estimation state_estimation.launch.py \
 |---|---|---|
 | `bridge_foot_forces` | `true` | **`false` with the team's sensors-only launch**, which already bridges `/foot_force/*` with the same names and type *[from team docs]*. Two bridges for one topic would publish every message twice. **`true` with the walking launch**, which does not bridge foot forces *[from team docs]*. Without forces the filter waits and logs a warning every 5 s (`assume_stance_without_force: false`). |
 | `use_sim_time` | `true` | `true` in Gazebo |
-| `output_topic` | `/odom` | `/odom` to feed `FromOdomTopic` (option A); `/state_estimation/odom` to run alongside the controller's own estimator for comparison |
+| `output_topic` | `/state_estimation/odom` | **`/odom` to feed `FromOdomTopic` (option A)**; the default `/state_estimation/odom` to run alongside the controller's own estimator for comparison |
 | `twist_frame` | `base` | `world` for `FromOdomTopic` (see option A) |
 | `publish_tf` | `false` | `true` if this node should provide `odom → base` to the planner (see 4.3) |
 | `publish_ground_truth` | `true` | evaluation only |
@@ -122,7 +122,8 @@ Steps:
    (`launch/go2_ocs2_headless.launch.py controller_params_file:=...`)
    *[verified in the team workspace: the controller logs "Using Odom Topic
    Based Estimator"]*.
-2. Launch this node with `output_topic:=/odom twist_frame:=world`.
+2. Launch this node with `output_topic:=/odom twist_frame:=world` (the
+   default `/state_estimation/odom` does not reach the controller).
 3. If the planner needs `odom → base`, add `publish_tf:=true` (4.3).
 
 *[verified in the team workspace, REPORT.md Phase 4 and Level 2]*: with the
@@ -154,7 +155,7 @@ Caveats (the first is *[untested]*):
   republished that output into `FromOdomTopic` would feed it the wrong frame.
   With `estimator_type: linear_kalman` the controller publishes `/odom`
   itself, so do not also run this node on `/odom` then: two publishers would
-  share one topic. Use `output_topic:=/state_estimation/odom` for comparisons ("shadow mode",
+  share one topic. Keep the default `output_topic` `/state_estimation/odom` for comparisons ("shadow mode",
 `ESTIMATOR=shadow scripts/run_ocs2_experiment.sh`). On a 4-core machine pin
 the simulation and this package to different cores (`SIM_CPUS=0-2
 AUX_CPUS=3`): unpinned, the extra load made the controller stall and fall

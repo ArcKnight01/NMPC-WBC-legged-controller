@@ -40,7 +40,7 @@ Runs the contact-aided EKF once per IMU message and publishes the base estimate.
 
 **Publishers:**
 
-- `/odom` (`nav_msgs/msg/Odometry`): Base pose in `odom` and twist in `base` (or in the world frame with `twist_frame: world`); the topic is set by `output_topic`.
+- `/state_estimation/odom` (`nav_msgs/msg/Odometry`): Base pose in `odom` and twist in `base` (or in the world frame with `twist_frame: world`); the topic is set by `output_topic` (`/odom` to feed the OCS2 controller).
 
 **Subscribers:**
 
@@ -144,7 +144,7 @@ Run the estimator next to a running Go2 simulation (foot forces bridged by this 
 ros2 launch state_estimation state_estimation.launch.py
 ```
 
-Feed the OCS2 controller through its `FromOdomTopic` estimator: set the controller's `estimator_type` to a value other than `ground_truth` or `linear_kalman` (for example `"odom"`), and publish world-frame twist on `/odom`. [`config/ocs2_from_odom.yaml`](config/ocs2_from_odom.yaml) sets it through the spawner's `--param-file`, so no controller config is edited:
+Feed the OCS2 controller through its `FromOdomTopic` estimator: set the controller's `estimator_type` to a value other than `ground_truth` or `linear_kalman` (for example `"odom"`), and publish world-frame twist on `/odom` (pass `output_topic:=/odom`; the default `/state_estimation/odom` does not reach the controller). [`config/ocs2_from_odom.yaml`](config/ocs2_from_odom.yaml) sets it through the spawner's `--param-file`, so no controller config is edited:
 
 ```bash
 ros2 launch state_estimation go2_ocs2_headless.launch.py controller_params_file:=$(ros2 pkg prefix state_estimation)/share/state_estimation/config/ocs2_from_odom.yaml
@@ -182,7 +182,7 @@ The full integration procedure, frames and open questions are in [docs/team_inte
 
 Essential parameters:
 
-- `output_topic` (`/odom`): Odometry topic.
+- `output_topic` (`/state_estimation/odom`): Odometry topic; `/odom` (with `twist_frame: world`) to feed `FromOdomTopic`.
 - `twist_frame` (`base`): `base` (REP 105) or `world` (what `FromOdomTopic` expects).
 - `imu_decimation` (`1`): Process every Nth IMU message; `2` keeps latency low in Python.
 - `rolling_foot_radius` (`0.02`): Go2 foot sphere radius for the rolling-foot term, m; `0` turns it off.
