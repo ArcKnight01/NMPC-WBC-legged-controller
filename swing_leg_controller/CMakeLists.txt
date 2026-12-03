@@ -18,16 +18,16 @@ find_package(rclcpp_components REQUIRED)
 find_package(rcl_interfaces REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
-find_package(visualization_msgs REQUIRED)
-find_package(tf2 REQUIRED)
-find_package(tf2_ros REQUIRED)
+find_package(sensor_msgs REQUIRED)
 
 # the core library: plain C++, no ROS
 # list every .cpp of the library here; headers are found through include/
 add_library(${PROJECT_NAME} STATIC
   src/GaitScheduler.cpp
+  src/LegKinematics.cpp
   src/RaibertHeuristics.cpp
-  src/SwingTrajectory.cpp)
+  src/SwingTrajectory.cpp
+  src/SwingLegController.cpp)
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -38,7 +38,7 @@ add_library(swing_leg_node_component SHARED
   src/SwingLegNode.cpp)
 target_link_libraries(swing_leg_node_component ${PROJECT_NAME})
 ament_target_dependencies(swing_leg_node_component
-  rclcpp rclcpp_components rcl_interfaces geometry_msgs nav_msgs visualization_msgs tf2 tf2_ros)
+  rclcpp rclcpp_components rcl_interfaces geometry_msgs nav_msgs sensor_msgs)
 rclcpp_components_register_node(swing_leg_node_component
   PLUGIN "swing_leg_controller::SwingLegNode"
   EXECUTABLE swing_leg_node)

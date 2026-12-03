@@ -1,8 +1,8 @@
 /**
 This node connects the swing leg classes to ROS
 
-It reads the robot's odometry, the commanded velocity and the foot positions, runs the gait scheduler,
-the Raibert heuristic and the swing trajectory, and draws the result in RViz
+It reads the robot's odometry, the commanded velocity and the joint states, runs the gait scheduler, the Raibert
+heuristic, the swing trajectory and the leg inverse kinematics, and publishes the swing legs' joint references
 */
 
 #include "swing_leg_controller/SwingLegNode.h"
@@ -11,13 +11,11 @@ the Raibert heuristic and the swing trajectory, and draws the result in RViz
 
 #include <rcl_interfaces/msg/parameter_descriptor.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
-#include <tf2/exceptions.h>
 
 
 namespace swing_leg_controller{
 
-    constexpr double DEFAULT_CONTROL_PERIOD = 0.02;     // s: 50 Hz is plenty to draw the swing paths
-    constexpr char   DEFAULT_BASE_FRAME[]   = "base";   // the Go2's base link, which the foot transforms are relative to
+    constexpr double DEFAULT_CONTROL_PERIOD = 0.005;    // s: 200 Hz, the rate of the walking controller
 
     constexpr double DEFAULT_GAIT_PERIOD        = 1.2;     // s: same as config/gait.yaml
     constexpr double DEFAULT_DUTY_FACTOR        = 0.75;    // three feet on the ground at all times, same as config/gait.yaml
@@ -29,10 +27,14 @@ namespace swing_leg_controller{
     constexpr double DEFAULT_FOOT_OFFSET_X = 0.1934;    // m: Go2 hip position along x, same as config/geometry.yaml
     constexpr double DEFAULT_FOOT_OFFSET_Y = 0.142;     // m: Go2 hip position along y, same as config/geometry.yaml
 
-    constexpr double DEFAULT_NOMINAL_HEIGHT = 0.35;     // m: the Go2's body height in OCS2 (comHeight in reference.info)
-    constexpr double DEFAULT_SWING_HEIGHT   = 0.08;     // m: the Go2's swing height in OCS2 (swingHeight in task.info)
+    constexpr double DEFAULT_LEG_OFFSET_X  = 0.1934;    // m: Go2 hip joint along x (const.xacro leg_offset_x)
+    constexpr double DEFAULT_LEG_OFFSET_Y  = 0.0465;    // m: Go2 hip joint along y (const.xacro leg_offset_y)
+    constexpr double DEFAULT_THIGH_OFFSET  = 0.0955;    // m: Go2 thigh joint from the hip joint along y (const.xacro thigh_offset)
+    constexpr double DEFAULT_THIGH_LENGTH  = 0.213;     // m: Go2 thigh (const.xacro thigh_length)
+    constexpr double DEFAULT_CALF_LENGTH   = 0.213;     // m: Go2 calf (const.xacro calf_length)
 
-    constexpr int SWING_PATH_SAMPLES = 20;              // points used to draw each swing path
+    constexpr double DEFAULT_NOMINAL_HEIGHT = 0.35;     // m: the Go2's body height in OCS2 (comHeight in reference.info)
+    constexpr double DEFAULT_SWING_HEIGHT   = 0.08;     // m: the Go2's swing height (swingHeight in task.info)
 
 
     SwingLegNode::SwingLegNode( const rclcpp::NodeOptions & options ) : rclcpp::Node( "swing_leg_controller", options )
@@ -40,8 +42,6 @@ namespace swing_leg_controller{
         // setup: parameters
         const double controlPeriod = declare_parameter( "control_period", DEFAULT_CONTROL_PERIOD,
             rcl_interfaces::msg::ParameterDescriptor().set__description( "Time between control steps, s." ) );
-        baseFrame = declare_parameter( "base_frame", std::string( DEFAULT_BASE_FRAME ),
-            rcl_interfaces::msg::ParameterDescriptor().set__description( "Frame the footholds and swing paths are drawn in." ) );
 
 
         GaitParameters gaitParameters;
@@ -61,16 +61,35 @@ namespace swing_leg_controller{
 
         const std::vector<double> frontLeftOffset  = declare_parameter( "geometry.nominal_foot_offsets.front_left",
             std::vector<double>{ DEFAULT_FOOT_OFFSET_X, DEFAULT_FOOT_OFFSET_Y },
-            rcl_interfaces::msg::ParameterDescriptor().set__description( "Front left hip [x, y] in the base frame, m." ) );
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Front left nominal foot [x, y] in the base frame, m." ) );
         const std::vector<double> frontRightOffset = declare_parameter( "geometry.nominal_foot_offsets.front_right",
             std::vector<double>{ DEFAULT_FOOT_OFFSET_X, -DEFAULT_FOOT_OFFSET_Y },
-            rcl_interfaces::msg::ParameterDescriptor().set__description( "Front right hip [x, y] in the base frame, m." ) );
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Front right nominal foot [x, y] in the base frame, m." ) );
         const std::vector<double> rearLeftOffset   = declare_parameter( "geometry.nominal_foot_offsets.rear_left",
             std::vector<double>{ -DEFAULT_FOOT_OFFSET_X, DEFAULT_FOOT_OFFSET_Y },
-            rcl_interfaces::msg::ParameterDescriptor().set__description( "Rear left hip [x, y] in the base frame, m." ) );
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Rear left nominal foot [x, y] in the base frame, m." ) );
         const std::vector<double> rearRightOffset  = declare_parameter( "geometry.nominal_foot_offsets.rear_right",
             std::vector<double>{ -DEFAULT_FOOT_OFFSET_X, -DEFAULT_FOOT_OFFSET_Y },
-            rcl_interfaces::msg::ParameterDescriptor().set__description( "Rear right hip [x, y] in the base frame, m." ) );
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Rear right nominal foot [x, y] in the base frame, m." ) );
+
+
+        const double legOffsetX  = declare_parameter( "geometry.leg_offset_x", DEFAULT_LEG_OFFSET_X,
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Hip joint along x from the base, m." ) );
+        const double legOffsetY  = declare_parameter( "geometry.leg_offset_y", DEFAULT_LEG_OFFSET_Y,
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Hip joint along y from the base, m." ) );
+        const double thighOffset = declare_parameter( "geometry.thigh_offset", DEFAULT_THIGH_OFFSET,
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Thigh joint along y from the hip joint, m." ) );
+        const double thighLength = declare_parameter( "geometry.thigh_length", DEFAULT_THIGH_LENGTH,
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Thigh joint to calf joint, m." ) );
+        const double calfLength  = declare_parameter( "geometry.calf_length", DEFAULT_CALF_LENGTH,
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Calf joint to foot, m." ) );
+
+
+        // the Go2's joints in Leg order (front left, front right, rear left, rear right), each hip, thigh, calf
+        const std::vector<std::string> jointNameList = declare_parameter( "joint_names",
+            std::vector<std::string>{ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+                                      "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint", "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" },
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Joint names, front left, front right, rear left, rear right; hip, thigh, calf each." ) );
 
 
         RaibertParameters raibertParameters;
@@ -92,28 +111,40 @@ namespace swing_leg_controller{
         swingTrajectory   = std::make_unique<SwingTrajectory>( swingHeight );
 
 
-        footFrames = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };    // the Go2's foot links, in Leg order
+        // each leg's geometry: front legs at +x, left legs at +y
+        const std::array<Eigen::Vector2d, NUM_LEGS> legSides = { Eigen::Vector2d( 1.0, 1.0 ), Eigen::Vector2d( 1.0, -1.0 ),
+                                                                 Eigen::Vector2d( -1.0, 1.0 ), Eigen::Vector2d( -1.0, -1.0 ) };
+        for( int i = 0; i < NUM_LEGS; ++i ){
+            LegGeometry legGeometry;
+            legGeometry.hipPosition = Eigen::Vector3d( legSides[ i ].x() * legOffsetX, legSides[ i ].y() * legOffsetY, 0.0 );
+            legGeometry.thighOffset = Eigen::Vector3d( 0.0, legSides[ i ].y() * thighOffset, 0.0 );
+            legGeometry.thighLength = thighLength;
+            legGeometry.calfLength  = calfLength;
+            legKinematics.emplace_back( legGeometry );
+            jointNames[ i ] = { jointNameList[ 3 * i ], jointNameList[ 3 * i + 1 ], jointNameList[ 3 * i + 2 ] };
+        }
+
+
+        hasJointStates = false;
         wasInStance.fill( true );
         hasLiftOffPosition.fill( false );
         liftOffPositions.fill( Eigen::Vector3d::Zero() );
         startTime = now();
 
 
-        // setup: foot positions come from TF (robot_state_publisher publishes base to each foot)
-        transformBuffer   = std::make_shared<tf2_ros::Buffer>( get_clock() );
-        transformListener = std::make_shared<tf2_ros::TransformListener>( *transformBuffer );
-
-
         // setup: subscriptions, publisher and timer
         // reliable with depth 10, the same as the estimator's odom publisher and teleop's cmd_vel publishers; only the latest message is used
-        odometrySubscription = create_subscription<nav_msgs::msg::Odometry>( "odom", rclcpp::QoS( 10 ).reliable(),
+        odometrySubscription    = create_subscription<nav_msgs::msg::Odometry>( "odom", rclcpp::QoS( 10 ).reliable(),
             [ this ]( const nav_msgs::msg::Odometry::SharedPtr message ){ odometryCallback( message ); } );
-        cmdVelSubscription   = create_subscription<geometry_msgs::msg::Twist>( "cmd_vel", rclcpp::QoS( 10 ).reliable(),
+        cmdVelSubscription      = create_subscription<geometry_msgs::msg::Twist>( "cmd_vel", rclcpp::QoS( 10 ).reliable(),
             [ this ]( const geometry_msgs::msg::Twist::SharedPtr message ){ cmdVelCallback( message ); } );
+        // reliable with depth 10, the same as joint_state_broadcaster's publisher
+        jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( "joint_states", rclcpp::QoS( 10 ).reliable(),
+            [ this ]( const sensor_msgs::msg::JointState::SharedPtr message ){ jointStatesCallback( message ); } );
 
 
-        // reliable with depth 10, which RViz subscribes to by default
-        swingMarkersPublisher = create_publisher<visualization_msgs::msg::MarkerArray>( "swing_markers", rclcpp::QoS( 10 ).reliable() );
+        // the node's only output: the swing legs' joint references, reliable with depth 10
+        swingJointReferencesPublisher = create_publisher<sensor_msgs::msg::JointState>( "swing_joint_references", rclcpp::QoS( 10 ).reliable() );
 
 
         // the node clock, so the timer follows simulation time when use_sim_time is set
@@ -134,6 +165,23 @@ namespace swing_leg_controller{
     }
 
 
+    void SwingLegNode::jointStatesCallback( const sensor_msgs::msg::JointState::SharedPtr message )
+    {
+        // joint_states lists the joints by name, in its own order: pick out each leg's hip, thigh and calf
+        for( size_t k = 0; k < message->name.size(); ++k ){
+            for( int i = 0; i < NUM_LEGS; ++i ){
+                for( int j = 0; j < 3; ++j ){
+                    if( message->name[ k ] == jointNames[ i ][ j ] ){
+                        jointStates[ i ].positions( j )  = k < message->position.size() ? message->position[ k ] : 0.0;
+                        jointStates[ i ].velocities( j ) = k < message->velocity.size() ? message->velocity[ k ] : 0.0;
+                    }
+                }
+            }
+        }
+        hasJointStates = true;
+    }
+
+
     void SwingLegNode::controlTimerCallback()
     {
 
@@ -142,21 +190,26 @@ namespace swing_leg_controller{
         // t          = now - start time
         // phases     = gait scheduler( t )
         // footholds  = Raibert( commanded twist, base state, stance duration )
-        // record each foot's position when it lifts off
-        // publish the swing path of every leg in swing
+        // record each foot's position (forward kinematics of its joints) when it lifts off
+        // publish the joint reference of every leg in swing
 
 
-        const double                                time      = ( now() - startTime ).seconds();
-        const std::array<LegPhase, NUM_LEGS>        legPhases = gaitScheduler->buildLegPhases( time );
+        if( !hasJointStates ){
+            return;
+        }
+
+
+        const double                                time           = ( now() - startTime ).seconds();
+        const std::array<LegPhase, NUM_LEGS>        legPhases      = gaitScheduler->buildLegPhases( time );
         const double                                stanceDuration = gaitScheduler->computeStanceDuration();
         const double                                swingDuration  = gaitScheduler->computeSwingDuration();
-        const std::array<Eigen::Vector3d, NUM_LEGS> footholds = raibertHeuristics->getOptimalFootPlacement( targetTwist, baseState, stanceDuration );
+        const std::array<Eigen::Vector3d, NUM_LEGS> footholds      = raibertHeuristics->getOptimalFootPlacement( targetTwist, baseState, stanceDuration );
 
 
         updateLiftOffPositions( legPhases );
 
 
-        swingMarkersPublisher->publish( buildSwingMarkers( legPhases, footholds, swingDuration ) );
+        swingJointReferencesPublisher->publish( buildSwingJointReferences( legPhases, footholds, swingDuration ) );
     }
 
 
@@ -166,16 +219,10 @@ namespace swing_leg_controller{
             const bool isLiftingOff = wasInStance[ i ] && !legPhases[ i ].isInStance;
 
 
-            // the TF lookup throws if the transform is not available yet, so the leg is skipped until it is
+            // the foot's position in the base frame, from its measured joint angles
             if( isLiftingOff ){
-                try{
-                    liftOffPositions[ i ]   = convertTransformToPosition( transformBuffer->lookupTransform( baseFrame, footFrames[ i ], tf2::TimePointZero ) );
-                    hasLiftOffPosition[ i ] = true;
-                }catch( const tf2::TransformException & exception ){
-                    hasLiftOffPosition[ i ] = false;
-                    RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 2000, "No transform from %s to %s: %s",
-                                          baseFrame.c_str(), footFrames[ i ].c_str(), exception.what() );
-                }
+                liftOffPositions[ i ]   = legKinematics[ i ].computeFootPosition( jointStates[ i ].positions );
+                hasLiftOffPosition[ i ] = true;
             }
 
 
@@ -184,18 +231,16 @@ namespace swing_leg_controller{
     }
 
 
-    visualization_msgs::msg::MarkerArray SwingLegNode::buildSwingMarkers( const std::array<LegPhase, NUM_LEGS> &        legPhases,
+    sensor_msgs::msg::JointState SwingLegNode::buildSwingJointReferences( const std::array<LegPhase, NUM_LEGS> &        legPhases,
                                                                           const std::array<Eigen::Vector3d, NUM_LEGS> & footholds,
                                                                           double                                        swingDuration ) const
     {
-        visualization_msgs::msg::MarkerArray markers;
-        const rclcpp::Time                   stamp = now();
+        sensor_msgs::msg::JointState message;
+        message.header.stamp = now();
 
 
-        // clear last step's markers, so legs that went back into stance disappear
-        visualization_msgs::msg::Marker clearMarker;
-        clearMarker.action = visualization_msgs::msg::Marker::DELETEALL;
-        markers.markers.push_back( clearMarker );
+        // the swing reference is in the base frame, so the base state for the inverse kinematics is the identity
+        const BaseState baseFrame;
 
 
         for( int i = 0; i < NUM_LEGS; ++i ){
@@ -204,60 +249,20 @@ namespace swing_leg_controller{
             }
 
 
-            // the whole swing path, from lift-off to the foothold
-            visualization_msgs::msg::Marker pathMarker;
-            pathMarker.header.frame_id    = baseFrame;
-            pathMarker.header.stamp       = stamp;
-            pathMarker.ns                 = "swing_path";
-            pathMarker.id                 = i;
-            pathMarker.type               = visualization_msgs::msg::Marker::LINE_STRIP;
-            pathMarker.action             = visualization_msgs::msg::Marker::ADD;
-            pathMarker.pose.orientation.w = 1.0;
-            pathMarker.scale.x            = 0.01;
-            pathMarker.color.r            = 0.2;
-            pathMarker.color.g            = 0.6;
-            pathMarker.color.b            = 1.0;
-            pathMarker.color.a            = 1.0;
-            for( int k = 0; k < SWING_PATH_SAMPLES; ++k ){
-                const double        sampleTime = swingDuration * k / ( SWING_PATH_SAMPLES - 1 );
-                const FootReference sample     = swingTrajectory->computeFootReference( liftOffPositions[ i ], footholds[ i ], sampleTime, swingDuration );
-                pathMarker.points.push_back( convertPositionToPointMessage( sample.position ) );
+            const double         swingTime      = legPhases[ i ].phase * swingDuration;
+            const FootReference  footReference  = swingTrajectory->computeFootReference( liftOffPositions[ i ], footholds[ i ], swingTime, swingDuration );
+            const JointReference jointReference = buildJointReference( legKinematics[ i ], footReference, baseFrame, jointStates[ i ].positions );
+
+
+            for( int j = 0; j < 3; ++j ){
+                message.name.push_back( jointNames[ i ][ j ] );
+                message.position.push_back( jointReference.positions( j ) );
+                message.velocity.push_back( jointReference.velocities( j ) );
             }
-            markers.markers.push_back( pathMarker );
-
-
-            // where the foot will land
-            visualization_msgs::msg::Marker footholdMarker = pathMarker;
-            footholdMarker.ns            = "foothold";
-            footholdMarker.type          = visualization_msgs::msg::Marker::SPHERE;
-            footholdMarker.points.clear();
-            footholdMarker.pose.position = convertPositionToPointMessage( footholds[ i ] );
-            footholdMarker.scale.x       = 0.04;
-            footholdMarker.scale.y       = 0.04;
-            footholdMarker.scale.z       = 0.04;
-            footholdMarker.color.r       = 1.0;
-            footholdMarker.color.g       = 0.3;
-            footholdMarker.color.b       = 0.2;
-            markers.markers.push_back( footholdMarker );
-
-
-            // where the foot should be right now
-            const double        swingTime = legPhases[ i ].phase * swingDuration;
-            const FootReference reference = swingTrajectory->computeFootReference( liftOffPositions[ i ], footholds[ i ], swingTime, swingDuration );
-            visualization_msgs::msg::Marker referenceMarker = footholdMarker;
-            referenceMarker.ns            = "swing_reference";
-            referenceMarker.pose.position = convertPositionToPointMessage( reference.position );
-            referenceMarker.scale.x       = 0.03;
-            referenceMarker.scale.y       = 0.03;
-            referenceMarker.scale.z       = 0.03;
-            referenceMarker.color.r       = 0.2;
-            referenceMarker.color.g       = 1.0;
-            referenceMarker.color.b       = 0.3;
-            markers.markers.push_back( referenceMarker );
         }
 
 
-        return markers;
+        return message;
     }
 
 
@@ -290,24 +295,6 @@ namespace swing_leg_controller{
 
 
         return twist;
-    }
-
-
-    Eigen::Vector3d SwingLegNode::convertTransformToPosition( const geometry_msgs::msg::TransformStamped & transform )
-    {
-        return Eigen::Vector3d( transform.transform.translation.x, transform.transform.translation.y, transform.transform.translation.z );
-    }
-
-
-    geometry_msgs::msg::Point SwingLegNode::convertPositionToPointMessage( const Eigen::Vector3d & position )
-    {
-        geometry_msgs::msg::Point point;
-        point.x = position.x();
-        point.y = position.y();
-        point.z = position.z();
-
-
-        return point;
     }
 
 }
