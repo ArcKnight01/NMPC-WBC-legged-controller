@@ -1,0 +1,76 @@
+/**
+Swing leg control laws for the whole-body controller's swing leg task.
+
+Each law turns the error between a swing leg's joint reference (from the inverse kinematics) and its measured joint
+motion into commanded joint accelerations. The whole-body controller then finds joint torques that produce them.
+*/
+
+#include "swing_leg_controller/SwingLegController.hpp"
+
+
+namespace swing_leg_controller{
+
+    PdSwingLegController::PdSwingLegController( const SwingLegGains & gains )
+    {
+        this->gains = gains;
+    }
+
+
+    Eigen::Vector3d PdSwingLegController::computeJointAcceleration( const JointReference & desired,
+                                                                    const JointState &     measured ) const
+    {
+
+
+        // pseudo-code:
+        // qddot = qddot_ref + kp ( q_ref - q ) + kd ( qdot_ref - qdot )
+        //
+        // The reference acceleration carries the swing's motion; a spring (kp) and a damper (kd) correct the errors.
+        // Near the reference this is the Cartesian PD law with the same gains, since delta p = J delta q.
+
+
+        return desired.accelerations + gains.kp * ( desired.positions - measured.positions )
+                                     + gains.kd * ( desired.velocities - measured.velocities );
+    }
+
+
+    CustomSwingLegController::CustomSwingLegController( const SwingLegGains & gains )
+    {
+        this->gains = gains;
+    }
+
+
+    Eigen::Vector3d CustomSwingLegController::computeJointAcceleration( const JointReference & desired,
+                                                                        const JointState &     measured ) const
+    {
+
+
+        // pseudo-code:
+        // qddot = qddot_ref + kp ( q_ref - q ) + kd ( qdot_ref - qdot )
+        //
+        // Placeholder: the PD law, until the project's own law replaces it.
+
+
+        return desired.accelerations + gains.kp * ( desired.positions - measured.positions )
+                                     + gains.kd * ( desired.velocities - measured.velocities );
+    }
+
+
+    std::unique_ptr<SwingLegController> buildSwingLegController( const std::string &   name,
+                                                                 const SwingLegGains & gains )
+    {
+
+
+        // pseudo-code:
+        // controller = CustomSwingLegController( gains )   if name is "custom"
+        //              PdSwingLegController( gains )       otherwise
+
+
+        if ( name == "custom" )
+        {
+            return std::make_unique<CustomSwingLegController>( gains );
+        }
+
+
+        return std::make_unique<PdSwingLegController>( gains );
+    }
+}

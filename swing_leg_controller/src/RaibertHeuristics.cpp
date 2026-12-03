@@ -32,7 +32,11 @@ namespace swing_leg_controller{
         // Go through each foothold and figure out where it should be
         for( int i = 0; i < NUM_LEGS; ++i ){
             // Only x and y come from the Raibert formula
-            const Eigen::Vector2d xy = parameters.hipOffsets[i] + (T / 2) * v.head<2>() + gain * ( v - v_cmd ).head<2>();
+            // The (T / 2) term uses the commanded velocity, not the measured one: in a static walk the body sways sideways
+            // at up to about 0.25 m/s to stay over the feet on the ground, and with a long stance (0.9 s) the measured
+            // velocity moved the footholds 6 to 16 cm towards the centre line, so the support shrank and the robot fell.
+            // The measured velocity stays in the feedback term, gain * ( v - v_cmd ), which corrects velocity errors.
+            const Eigen::Vector2d xy = parameters.hipOffsets[i] + (T / 2) * v_cmd.head<2>() + gain * ( v - v_cmd ).head<2>();    // was (T / 2) * v.head<2>()
 
             // In body frame, flat ground is nominalHeight below the body center
             footholds[i] = Eigen::Vector3d( xy.x(), xy.y(), -parameters.nominalHeight );

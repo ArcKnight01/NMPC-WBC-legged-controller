@@ -6,8 +6,9 @@ namespace swing_leg_controller{
 
     // Desired foot motion at one instant of the swing, in the same frame as the start and end positions
     struct FootReference{
-        Eigen::Vector3d position;      // Desired foot position (m)
-        Eigen::Vector3d velocity;      // Desired foot velocity (m/s)
+        Eigen::Vector3d position;                                // Desired foot position (m)
+        Eigen::Vector3d velocity;                                // Desired foot velocity (m/s)
+        Eigen::Vector3d acceleration = Eigen::Vector3d::Zero();  // Desired foot acceleration (m/s^2)
     };
 
 
@@ -27,7 +28,7 @@ namespace swing_leg_controller{
              * @param endPosition    Foot position at touchdown, shape (3), m. Any frame, the same as startPosition.
              * @param swingTime      Time since lift-off, s.
              * @param swingDuration  Time the whole swing takes, s.
-             * @return               Desired foot position (m) and velocity (m/s), in the frame of the inputs.
+             * @return               Desired foot position (m), velocity (m/s) and acceleration (m/s^2), in the frame of the inputs.
              */
             FootReference computeFootReference( const Eigen::Vector3d & startPosition,
                                                 const Eigen::Vector3d & endPosition,
