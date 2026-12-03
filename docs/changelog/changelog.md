@@ -2,6 +2,12 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 3rd, 2026 (commit: 988ef63, "Update the Go2 diagrams to the component hierarchy"):
+    - `docs/diagrams/`: the revised Go2 diagrams from EECE555x_Project_Diagrams (7896023): `high_level/`, `low_level/` (combined sheet), `components/` (one diagram per high-level group, sub-components under `subcomponents/`, alternatives under `alternatives/`, `README.md`, `DATA_DICTIONARY.md`), `diagram_description.md`, and `exports/` (PDF and PNG of every diagram; `all_diagrams.pdf` with one landscape letter page each). The previous flat set moved to `docs/diagrams/archive/pre_hierarchy_revision_2026-12-02/`.
+    - `README.md`: the high-level diagram with an "Implementation differences" note; `swing_leg_controller` (renamed from `swing-leg-controller`, now with code) in Nodes, Build, Dependencies, File Structure and Key Files; the obsolete package-name note replaced.
+    - `terrain_aware_legged_mpc/README.md`, `terrain_aware_legged_wbc/README.md`: the component diagram and a note on what runs instead (legubiao's `ocs2_quadruped_controller`) and where it differs.
+    - Checked: every relative link and image in the three READMEs resolves; each note was verified against the source.
+
 - Dec 2nd, 2026 (commit: 4731d66, "Rename RohitThesis.pdf to its bib key, rajput2023m4.pdf"):
     - `docs/references/pdfs/RohitThesis.pdf` renamed `rajput2023m4.pdf`, after its key in `docs/references/tex/master/references_master.bib` and `eece5550/references_eece5550.bib` (Rajput, M.S. thesis, Northeastern 2023). Nothing linked the old name except the Dec 1st entry below, left as written.
 
