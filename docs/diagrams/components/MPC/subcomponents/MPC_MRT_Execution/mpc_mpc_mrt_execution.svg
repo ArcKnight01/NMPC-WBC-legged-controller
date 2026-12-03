@@ -1,0 +1,1437 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2430" height="1210" viewBox="0 0 2430 1210" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
+<rect x="0" y="0" width="2430" height="1210" fill="#ffffff"/>
+<text data-cell="title" x="60" y="51" font-size="22" font-weight="bold" fill="#000000">MPC: MPC–MRT Execution</text>
+<g data-cell="g_all"><rect x="400" y="90" width="1330" height="990" fill="none" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="407" y="107" font-size="16" font-weight="bold" fill="#000000">MPC–MRT Execution</text></g>
+<g data-cell="g_mpc"><rect x="800" y="170" width="900" height="500" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="807" y="187" font-size="16" font-weight="bold" fill="#000000">MPC Worker Thread (receding horizon)</text></g>
+<g data-cell="g_mrt"><rect x="800" y="710" width="880" height="280" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="807" y="727" font-size="16" font-weight="bold" fill="#000000">MRT — Controller Update</text></g>
+<g data-cell="e21"><path d="M2010,960 L2130,960 L2130,830 L2221,830" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2230,830 2221,834 2221,826" fill="#262626" stroke="none"/></g>
+<g data-cell="e0"><path d="M300,300 L471,300" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="480,300 471,304 471,296" fill="#262626" stroke="none"/></g>
+<g data-cell="e1"><path d="M300,440 L411,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="420,440 411,444 411,436" fill="#262626" stroke="none"/></g>
+<g data-cell="e2"><path d="M260,580 L471,580" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="480,580 471,584 471,576" fill="#262626" stroke="none"/></g>
+<g data-cell="e3"><path d="M260,980 L451,980" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="460,980 451,984 451,976" fill="#262626" stroke="none"/></g>
+<g data-cell="e4"><path d="M680,300 L821,300" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="830,300 821,304 821,296" fill="#262626" stroke="none"/></g>
+<g data-cell="e5"><path d="M1070,300 L1121,300" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1130,300 1121,304 1121,296" fill="#262626" stroke="none"/></g>
+<g data-cell="e6"><path d="M1330,300 L1360,300 L1360,350 L1381,350" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1390,350 1381,354 1381,346" fill="#262626" stroke="none"/></g>
+<g data-cell="e7"><path d="M740,440 L1381,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1390,440 1381,444 1381,436" fill="#262626" stroke="none"/></g>
+<g data-cell="e8"><path d="M1670,440 L1801,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1810,440 1801,444 1801,436" fill="#262626" stroke="none"/></g>
+<g data-cell="e9"><path d="M1990,440 L2201,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2210,440 2201,444 2201,436" fill="#262626" stroke="none"/></g>
+<g data-cell="e10"><path d="M680,580 L871,580" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="880,580 871,584 871,576" fill="#262626" stroke="none"/></g>
+<g data-cell="e11"><path d="M1020,580 L1101,580" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1110,580 1101,584 1101,576" fill="#262626" stroke="none"/></g>
+<g data-cell="e12"><path d="M1350,580 L1380,580 L1380,690 L780,690 L780,870 L821,870" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="830,870 821,874 821,866" fill="#262626" stroke="none"/></g>
+<g data-cell="e13"><path d="M1070,860 L1121,860" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1130,860 1121,864 1121,856" fill="#262626" stroke="none"/></g>
+<g data-cell="e14"><path d="M1330,860 L1401,860" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1410,860 1401,864 1401,856" fill="#262626" stroke="none"/></g>
+<g data-cell="e15"><path d="M700,980 L780,980 L780,1010 L1380,1010 L1380,950 L1401,950" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1410,950 1401,954 1401,946" fill="#262626" stroke="none"/></g>
+<g data-cell="e16"><path d="M1650,790 L1780,790 L1780,740 L1801,740" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1810,740 1801,744 1801,736" fill="#262626" stroke="none"/></g>
+<g data-cell="e17"><path d="M1650,860 L1801,860" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1810,860 1801,864 1801,856" fill="#262626" stroke="none"/></g>
+<g data-cell="e18"><path d="M1650,950 L1781,950" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1790,950 1781,954 1781,946" fill="#262626" stroke="none"/></g>
+<g data-cell="e20"><path d="M1990,860 L2125,860 A5,5 0 0 1 2135,860 L2190,860 L2190,835 A5,5 0 0 0 2190,825 L2190,810 L2221,810" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2230,810 2221,814 2221,806" fill="#262626" stroke="none"/></g>
+<g data-cell="e23"><path d="M1990,860 L2100,860 L2100,955 A5,5 0 0 1 2100,965 L2100,980 L2181,980" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2190,980 2181,984 2181,976" fill="#262626" stroke="none"/></g>
+<g data-cell="e19"><path d="M1990,740 L2221,740" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2230,740 2221,744 2221,736" fill="#262626" stroke="none"/></g>
+<g data-cell="e22"><path d="M1990,740 L2160,740 L2160,825 A5,5 0 0 1 2160,835 L2160,855 A5,5 0 0 1 2160,865 L2160,960 L2181,960" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2190,960 2181,964 2181,956" fill="#262626" stroke="none"/></g>
+<circle data-cell="j0" cx="2100" cy="860" r="3.5" fill="#262626"/>
+<circle data-cell="j1" cx="2160" cy="740" r="3.5" fill="#262626"/>
+<g data-cell="x_obs"><rect x="60" y="280" width="240" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="180.0" y="310.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">References &amp; Observation</text></g>
+<g data-cell="x_ref"><rect x="60" y="420" width="240" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="180.0" y="450.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">References &amp; Observation</text></g>
+<g data-cell="x_sqp"><rect x="100" y="560" width="160" height="50" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="180.0" y="590.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">SQP &amp; HPIPM</text></g>
+<g data-cell="x_se"><rect x="100" y="960" width="160" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="180.0" y="990.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">State Estimation</text></g>
+<g data-cell="obs"><rect x="480" y="280" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="580.0" y="302.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">MPC Observation</text><text x="580.0" y="319.5" font-size="14" text-anchor="middle" fill="#000000">ocs2::SystemObservation</text></g>
+<g data-cell="refs"><rect x="420" y="420" width="320" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="580.0" y="442.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Cost &amp; Constraint References</text><text x="580.0" y="459.5" font-size="14" text-anchor="middle" fill="#000000">Time-indexed references + contact parameters</text></g>
+<g data-cell="newpol"><rect x="480" y="560" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="580.0" y="582.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Optimized Policy</text><text x="580.0" y="599.5" font-size="14" text-anchor="middle" fill="#000000">ocs2::PrimalSolution</text></g>
+<g data-cell="xc"><rect x="460" y="950" width="240" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="580.0" y="972.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Estimated Centroidal State</text><text x="580.0" y="989.5" font-size="14" text-anchor="middle" fill="#000000">Vector (24,)</text><g transform="translate(552.00,994.50)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="ll-10d-xc-m2-0-figure_1">
+  
+  <g id="ll-10d-xc-m2-0-text_1">
+   <!-- $\mathbf{x} \in \mathbb{R}^{24}$ -->
+   <g transform="translate(0 16) scale(0.18 -0.18)">
+    <defs>
+     <path id="ll-10d-xc-m2-0-Cmb10-78" d="M 109 0 
+L 109 325 
+Q 628 325 678 384 
+L 1381 1350 
+L 588 2516 
+L 141 2516 
+L 141 2841 
+L 1606 2841 
+L 1606 2516 
+L 1331 2516 
+L 1766 1881 
+L 2181 2463 
+Q 2181 2491 2072 2503 
+Q 1963 2516 1888 2516 
+L 1888 2841 
+L 3156 2841 
+L 3156 2516 
+Q 2638 2516 2584 2456 
+L 1959 1594 
+L 2816 325 
+L 3272 325 
+L 3272 0 
+L 1797 0 
+L 1797 325 
+L 2075 325 
+L 1575 1063 
+L 1081 378 
+Q 1081 356 1193 340 
+Q 1306 325 1381 325 
+L 1381 0 
+L 109 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xc-m2-0-Cmsy10-32" d="M 1356 403 
+Q 1838 0 2497 0 
+L 3616 0 
+Q 3666 0 3698 -37 
+Q 3731 -75 3731 -128 
+Q 3731 -175 3698 -215 
+Q 3666 -256 3616 -256 
+L 2478 -256 
+Q 1969 -256 1519 -12 
+Q 1069 231 800 657 
+Q 531 1084 531 1600 
+Q 531 2116 800 2542 
+Q 1069 2969 1519 3212 
+Q 1969 3456 2478 3456 
+L 3616 3456 
+Q 3666 3456 3698 3415 
+Q 3731 3375 3731 3328 
+Q 3731 3275 3698 3237 
+Q 3666 3200 3616 3200 
+L 2497 3200 
+Q 2184 3200 1889 3097 
+Q 1594 2994 1356 2797 
+Q 1122 2600 958 2304 
+Q 794 2009 794 1728 
+L 3616 1728 
+Q 3666 1728 3698 1687 
+Q 3731 1647 3731 1600 
+Q 3731 1553 3698 1512 
+Q 3666 1472 3616 1472 
+L 794 1472 
+Q 794 1194 958 897 
+Q 1122 600 1356 403 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xc-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179 
+L 3360 4179 
+Q 3827 4179 4108 3894 
+Q 4390 3610 4390 3142 
+Q 4390 2554 4060 2186 
+Q 3731 1818 3149 1715 
+L 4026 0 
+L 2925 0 
+L 2125 1690 
+L 1549 1690 
+L 1094 0 
+L 109 0 
+L 1229 4179 
+z
+M 3866 3821 
+L 3392 2022 
+Q 3770 2144 3962 2438 
+Q 4154 2733 4154 3136 
+Q 4154 3584 3866 3821 
+z
+M 3142 1978 
+L 3648 3872 
+Q 3450 3942 3296 3942 
+L 2150 3942 
+L 1613 1926 
+L 2630 1926 
+Q 2957 1926 3142 1978 
+z
+M 3629 237 
+L 2899 1696 
+Q 2829 1683 2682 1683 
+Q 2630 1683 2531 1686 
+Q 2432 1690 2387 1690 
+L 3072 237 
+L 3629 237 
+z
+M 1907 3942 
+L 1408 3942 
+L 416 237 
+L 915 237 
+L 1907 3942 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xc-m2-0-Cmr10-32" d="M 319 0 
+L 319 172 
+Q 319 188 331 206 
+L 1325 1306 
+Q 1550 1550 1690 1715 
+Q 1831 1881 1968 2097 
+Q 2106 2313 2186 2536 
+Q 2266 2759 2266 3009 
+Q 2266 3272 2169 3511 
+Q 2072 3750 1880 3894 
+Q 1688 4038 1416 4038 
+Q 1138 4038 916 3870 
+Q 694 3703 603 3438 
+Q 628 3444 672 3444 
+Q 816 3444 917 3347 
+Q 1019 3250 1019 3097 
+Q 1019 2950 917 2848 
+Q 816 2747 672 2747 
+Q 522 2747 420 2851 
+Q 319 2956 319 3097 
+Q 319 3338 409 3548 
+Q 500 3759 670 3923 
+Q 841 4088 1055 4175 
+Q 1269 4263 1509 4263 
+Q 1875 4263 2190 4108 
+Q 2506 3953 2690 3670 
+Q 2875 3388 2875 3009 
+Q 2875 2731 2753 2481 
+Q 2631 2231 2440 2026 
+Q 2250 1822 1953 1562 
+Q 1656 1303 1563 1216 
+L 838 519 
+L 1453 519 
+Q 1906 519 2211 526 
+Q 2516 534 2534 550 
+Q 2609 631 2688 1141 
+L 2875 1141 
+L 2694 0 
+L 319 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xc-m2-0-Cmr10-34" d="M 178 1056 
+L 178 1281 
+L 2156 4231 
+Q 2178 4263 2222 4263 
+L 2316 4263 
+Q 2388 4263 2388 4191 
+L 2388 1281 
+L 3016 1281 
+L 3016 1056 
+L 2388 1056 
+L 2388 428 
+Q 2388 297 2575 261 
+Q 2763 225 3009 225 
+L 3009 0 
+L 1247 0 
+L 1247 225 
+Q 1494 225 1681 261 
+Q 1869 297 1869 428 
+L 1869 1056 
+L 178 1056 
+z
+M 391 1281 
+L 1906 1281 
+L 1906 3547 
+L 391 1281 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#ll-10d-xc-m2-0-Cmb10-78" transform="translate(0 0.109375)"/>
+    <use xlink:href="#ll-10d-xc-m2-0-Cmsy10-32" transform="translate(70.244141 0.109375)"/>
+    <use xlink:href="#ll-10d-xc-m2-0-STIXGeneral-Italic-211d" transform="translate(154.404297 0.109375)"/>
+    <use xlink:href="#ll-10d-xc-m2-0-Cmr10-32" transform="translate(233.840529 38.373438) scale(0.7)"/>
+    <use xlink:href="#ll-10d-xc-m2-0-Cmr10-34" transform="translate(268.840529 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="setobs"><rect x="830" y="210" width="240" height="180" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="950.0" y="305.8" font-size="16" text-anchor="middle" fill="#000000">setCurrentObservation()</text></g>
+<g data-cell="obuf"><rect x="1130" y="280" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1230.0" y="302.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Observation Buffer</text><text x="1230.0" y="319.5" font-size="14" text-anchor="middle" fill="#000000">latest observation</text></g>
+<g data-cell="adv"><rect x="1390" y="340" width="280" height="210" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1530.0" y="442.3" font-size="16" text-anchor="middle" fill="#000000">advanceMpc()</text><text x="1530.0" y="459.5" font-size="14" text-anchor="middle" fill="#000000">update references, run one SQP solve</text></g>
+<g data-cell="solve"><rect x="1810" y="420" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1900.0" y="442.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Solve Request</text><text x="1900.0" y="459.5" font-size="14" text-anchor="middle" fill="#000000">observation + references</text></g>
+<g data-cell="buf"><rect x="880" y="530" width="140" height="110" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="950.0" y="590.8" font-size="16" text-anchor="middle" fill="#000000">Policy Buffering</text></g>
+<g data-cell="bpol"><rect x="1110" y="560" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1230.0" y="582.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Buffered Policy</text><text x="1230.0" y="599.5" font-size="14" text-anchor="middle" fill="#000000">ocs2::PrimalSolution + command</text></g>
+<g data-cell="x_sqp2"><rect x="2210" y="420" width="140" height="50" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2280.0" y="450.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">SQP &amp; HPIPM</text></g>
+<g data-cell="upd"><rect x="830" y="780" width="240" height="180" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="950.0" y="867.3" font-size="16" text-anchor="middle" fill="#000000">updatePolicy()</text><text x="950.0" y="884.5" font-size="14" text-anchor="middle" fill="#000000">adopt latest buffered policy</text></g>
+<g data-cell="apol"><rect x="1130" y="840" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1230.0" y="862.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Active Policy</text><text x="1230.0" y="879.5" font-size="14" text-anchor="middle" fill="#000000">x*(·), u*(·), mode schedule</text></g>
+<g data-cell="ev"><rect x="1410" y="780" width="240" height="180" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1530.0" y="844.8" font-size="16" text-anchor="middle" fill="#000000">evaluatePolicy(t, x)</text><g transform="translate(1440.50,850.00)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="ll-10d-ev-m1-0-figure_1">
+  
+  <g id="ll-10d-ev-m1-0-text_1">
+   <!-- $\alpha = (t - t_k)/(t_{k+1} - t_k)$ -->
+   <g transform="translate(0 14) scale(0.18 -0.18)">
+    <defs>
+     <path id="ll-10d-ev-m1-0-Cmmi10-ae" d="M 1288 -72 
+Q 984 -72 748 72 
+Q 513 216 384 459 
+Q 256 703 256 1013 
+Q 256 1447 498 1872 
+Q 741 2297 1142 2562 
+Q 1544 2828 1984 2828 
+Q 2309 2828 2556 2658 
+Q 2803 2488 2931 2205 
+Q 3059 1922 3059 1600 
+L 3066 1172 
+Q 3284 1475 3436 1801 
+Q 3588 2128 3669 2478 
+Q 3681 2516 3719 2516 
+L 3794 2516 
+Q 3853 2516 3853 2456 
+Q 3853 2450 3847 2438 
+Q 3772 2144 3659 1873 
+Q 3547 1603 3395 1350 
+Q 3244 1097 3066 891 
+Q 3066 97 3250 97 
+Q 3369 97 3445 167 
+Q 3522 238 3580 341 
+Q 3638 444 3653 447 
+L 3731 447 
+Q 3781 447 3781 384 
+Q 3781 225 3598 76 
+Q 3416 -72 3238 -72 
+Q 3006 -72 2853 78 
+Q 2700 228 2644 469 
+Q 2344 213 1994 70 
+Q 1644 -72 1288 -72 
+z
+M 1300 97 
+Q 1984 97 2613 659 
+Q 2609 697 2603 751 
+Q 2597 806 2597 813 
+L 2597 1503 
+Q 2597 2663 1972 2663 
+Q 1597 2663 1315 2342 
+Q 1034 2022 892 1576 
+Q 750 1131 750 763 
+Q 750 484 892 290 
+Q 1034 97 1300 97 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmr10-3d" d="M 481 850 
+Q 428 850 393 890 
+Q 359 931 359 978 
+Q 359 1031 393 1068 
+Q 428 1106 481 1106 
+L 4500 1106 
+Q 4547 1106 4581 1068 
+Q 4616 1031 4616 978 
+Q 4616 931 4581 890 
+Q 4547 850 4500 850 
+L 481 850 
+z
+M 481 2094 
+Q 428 2094 393 2131 
+Q 359 2169 359 2222 
+Q 359 2269 393 2309 
+Q 428 2350 481 2350 
+L 4500 2350 
+Q 4547 2350 4581 2309 
+Q 4616 2269 4616 2222 
+Q 4616 2169 4581 2131 
+Q 4547 2094 4500 2094 
+L 481 2094 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmr10-28" d="M 1984 -1588 
+Q 1628 -1306 1370 -942 
+Q 1113 -578 948 -165 
+Q 784 247 703 697 
+Q 622 1147 622 1600 
+Q 622 2059 703 2509 
+Q 784 2959 951 3375 
+Q 1119 3791 1378 4153 
+Q 1638 4516 1984 4788 
+Q 1984 4800 2016 4800 
+L 2075 4800 
+Q 2094 4800 2109 4783 
+Q 2125 4766 2125 4744 
+Q 2125 4716 2113 4703 
+Q 1800 4397 1592 4047 
+Q 1384 3697 1257 3301 
+Q 1131 2906 1075 2482 
+Q 1019 2059 1019 1600 
+Q 1019 -434 2106 -1491 
+Q 2125 -1509 2125 -1544 
+Q 2125 -1559 2108 -1579 
+Q 2091 -1600 2075 -1600 
+L 2016 -1600 
+Q 1984 -1600 1984 -1588 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmmi10-74" d="M 397 519 
+Q 397 613 416 697 
+L 878 2534 
+L 206 2534 
+Q 141 2534 141 2619 
+Q 166 2759 225 2759 
+L 934 2759 
+L 1191 3803 
+Q 1216 3888 1291 3947 
+Q 1366 4006 1459 4006 
+Q 1541 4006 1595 3957 
+Q 1650 3909 1650 3828 
+Q 1650 3809 1648 3798 
+Q 1647 3788 1644 3775 
+L 1388 2759 
+L 2047 2759 
+Q 2113 2759 2113 2675 
+Q 2109 2659 2100 2621 
+Q 2091 2584 2075 2559 
+Q 2059 2534 2028 2534 
+L 1331 2534 
+L 872 684 
+Q 825 503 825 372 
+Q 825 97 1013 97 
+Q 1294 97 1511 361 
+Q 1728 625 1844 941 
+Q 1869 978 1894 978 
+L 1972 978 
+Q 1997 978 2012 961 
+Q 2028 944 2028 922 
+Q 2028 909 2022 903 
+Q 1881 516 1612 222 
+Q 1344 -72 997 -72 
+Q 744 -72 570 93 
+Q 397 259 397 519 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmsy10-a1" d="M 653 1472 
+Q 600 1472 565 1512 
+Q 531 1553 531 1600 
+Q 531 1647 565 1687 
+Q 600 1728 653 1728 
+L 4325 1728 
+Q 4375 1728 4408 1687 
+Q 4441 1647 4441 1600 
+Q 4441 1553 4408 1512 
+Q 4375 1472 4325 1472 
+L 653 1472 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmmi10-6b" d="M 341 116 
+Q 341 153 347 172 
+L 1275 3872 
+Q 1300 3981 1306 4044 
+Q 1306 4147 891 4147 
+Q 825 4147 825 4231 
+Q 828 4247 839 4287 
+Q 850 4328 867 4350 
+Q 884 4372 916 4372 
+L 1778 4441 
+L 1797 4441 
+Q 1797 4434 1819 4423 
+Q 1841 4413 1844 4409 
+Q 1856 4378 1856 4359 
+L 1184 1684 
+Q 1416 1781 1767 2145 
+Q 2119 2509 2317 2668 
+Q 2516 2828 2816 2828 
+Q 2994 2828 3119 2706 
+Q 3244 2584 3244 2406 
+Q 3244 2294 3197 2198 
+Q 3150 2103 3065 2043 
+Q 2981 1984 2869 1984 
+Q 2766 1984 2695 2048 
+Q 2625 2113 2625 2216 
+Q 2625 2369 2733 2473 
+Q 2841 2578 2994 2578 
+Q 2931 2663 2803 2663 
+Q 2613 2663 2436 2553 
+Q 2259 2444 2054 2239 
+Q 1850 2034 1681 1864 
+Q 1513 1694 1369 1606 
+Q 1747 1563 2025 1408 
+Q 2303 1253 2303 934 
+Q 2303 869 2278 769 
+Q 2222 528 2222 384 
+Q 2222 97 2419 97 
+Q 2650 97 2770 350 
+Q 2891 603 2969 941 
+Q 2981 978 3022 978 
+L 3097 978 
+Q 3122 978 3139 962 
+Q 3156 947 3156 922 
+Q 3156 916 3150 903 
+Q 2909 -72 2406 -72 
+Q 2225 -72 2086 12 
+Q 1947 97 1872 242 
+Q 1797 388 1797 569 
+Q 1797 672 1825 781 
+Q 1844 856 1844 922 
+Q 1844 1169 1625 1297 
+Q 1406 1425 1125 1453 
+L 800 147 
+Q 775 50 703 -11 
+Q 631 -72 538 -72 
+Q 456 -72 398 -17 
+Q 341 38 341 116 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmr10-29" d="M 416 -1600 
+Q 359 -1600 359 -1544 
+Q 359 -1516 372 -1503 
+Q 1466 -434 1466 1600 
+Q 1466 3634 384 4691 
+Q 359 4706 359 4744 
+Q 359 4766 376 4783 
+Q 394 4800 416 4800 
+L 475 4800 
+Q 494 4800 506 4788 
+Q 966 4425 1272 3906 
+Q 1578 3388 1720 2800 
+Q 1863 2213 1863 1600 
+Q 1863 1147 1786 708 
+Q 1709 269 1542 -157 
+Q 1375 -584 1119 -945 
+Q 863 -1306 506 -1588 
+Q 494 -1600 475 -1600 
+L 416 -1600 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmmi10-3d" d="M 359 -1472 
+Q 359 -1453 366 -1447 
+L 2591 4722 
+Q 2603 4759 2634 4779 
+Q 2666 4800 2706 4800 
+Q 2763 4800 2798 4765 
+Q 2834 4731 2834 4672 
+L 2834 4647 
+L 609 -1522 
+Q 572 -1600 488 -1600 
+Q 434 -1600 396 -1562 
+Q 359 -1525 359 -1472 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmr10-2b" d="M 481 1472 
+Q 428 1472 393 1512 
+Q 359 1553 359 1600 
+Q 359 1647 393 1687 
+Q 428 1728 481 1728 
+L 2363 1728 
+L 2363 3616 
+Q 2363 3666 2400 3698 
+Q 2438 3731 2491 3731 
+Q 2538 3731 2578 3698 
+Q 2619 3666 2619 3616 
+L 2619 1728 
+L 4500 1728 
+Q 4547 1728 4581 1687 
+Q 4616 1647 4616 1600 
+Q 4616 1553 4581 1512 
+Q 4547 1472 4500 1472 
+L 2619 1472 
+L 2619 -416 
+Q 2619 -466 2578 -498 
+Q 2538 -531 2491 -531 
+Q 2438 -531 2400 -498 
+Q 2363 -466 2363 -416 
+L 2363 1472 
+L 481 1472 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m1-0-Cmr10-31" d="M 594 0 
+L 594 225 
+Q 1394 225 1394 428 
+L 1394 3788 
+Q 1063 3628 556 3628 
+L 556 3853 
+Q 1341 3853 1741 4263 
+L 1831 4263 
+Q 1853 4263 1873 4245 
+Q 1894 4228 1894 4206 
+L 1894 428 
+Q 1894 225 2694 225 
+L 2694 0 
+L 594 0 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-ae"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmr10-3d" transform="translate(81.474609 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmr10-28" transform="translate(176.71875 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-74" transform="translate(215.537109 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmsy10-a1" transform="translate(269.179688 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-74" transform="translate(364.423828 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-6b" transform="translate(400.507812 -17.00625) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmr10-29" transform="translate(443.286523 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-3d" transform="translate(482.104883 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmr10-28" transform="translate(532.104883 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-74" transform="translate(570.923242 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-6b" transform="translate(607.007227 -17.00625) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmr10-2b" transform="translate(655.699609 -17.00625) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmr10-31" transform="translate(722.370508 -17.00625) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmsy10-a1" transform="translate(781.306445 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-74" transform="translate(876.550586 0)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmmi10-6b" transform="translate(912.63457 -17.00625) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m1-0-Cmr10-29" transform="translate(955.413281 0)"/>
+   </g>
+  </g>
+ </g>
+</g><g transform="translate(1425.55,872.00)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="ll-10d-ev-m2-0-figure_1">
+  
+  <g id="ll-10d-ev-m2-0-text_1">
+   <!-- $\mathbf{x}^{*}(t) = (1 - \alpha)\mathbf{x}^{*}_k + \alpha\,\mathbf{x}^{*}_{k+1}$ -->
+   <g transform="translate(0 14) scale(0.18 -0.18)">
+    <defs>
+     <path id="ll-10d-ev-m2-0-Cmb10-78" d="M 109 0 
+L 109 325 
+Q 628 325 678 384 
+L 1381 1350 
+L 588 2516 
+L 141 2516 
+L 141 2841 
+L 1606 2841 
+L 1606 2516 
+L 1331 2516 
+L 1766 1881 
+L 2181 2463 
+Q 2181 2491 2072 2503 
+Q 1963 2516 1888 2516 
+L 1888 2841 
+L 3156 2841 
+L 3156 2516 
+Q 2638 2516 2584 2456 
+L 1959 1594 
+L 2816 325 
+L 3272 325 
+L 3272 0 
+L 1797 0 
+L 1797 325 
+L 2075 325 
+L 1575 1063 
+L 1081 378 
+Q 1081 356 1193 340 
+Q 1306 325 1381 325 
+L 1381 0 
+L 109 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmsy10-a4" d="M 603 813 
+Q 531 813 473 873 
+Q 416 934 416 1006 
+Q 416 1116 506 1159 
+L 1428 1600 
+L 506 2034 
+Q 416 2072 416 2188 
+Q 416 2259 473 2320 
+Q 531 2381 603 2381 
+Q 650 2381 691 2350 
+L 1509 1753 
+L 1416 2797 
+Q 1416 2875 1469 2925 
+Q 1522 2975 1600 2975 
+Q 1675 2975 1726 2928 
+Q 1778 2881 1778 2809 
+L 1778 2797 
+L 1684 1753 
+L 2503 2350 
+Q 2544 2381 2591 2381 
+Q 2669 2381 2723 2320 
+Q 2778 2259 2778 2188 
+Q 2778 2072 2688 2034 
+L 1766 1600 
+L 2688 1159 
+Q 2778 1116 2778 1006 
+Q 2778 934 2723 873 
+Q 2669 813 2591 813 
+Q 2544 813 2503 844 
+L 1684 1441 
+L 1778 403 
+L 1778 384 
+Q 1778 313 1723 266 
+Q 1669 219 1600 219 
+Q 1525 219 1470 270 
+Q 1416 322 1416 397 
+L 1509 1441 
+L 691 844 
+Q 650 813 603 813 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmr10-28" d="M 1984 -1588 
+Q 1628 -1306 1370 -942 
+Q 1113 -578 948 -165 
+Q 784 247 703 697 
+Q 622 1147 622 1600 
+Q 622 2059 703 2509 
+Q 784 2959 951 3375 
+Q 1119 3791 1378 4153 
+Q 1638 4516 1984 4788 
+Q 1984 4800 2016 4800 
+L 2075 4800 
+Q 2094 4800 2109 4783 
+Q 2125 4766 2125 4744 
+Q 2125 4716 2113 4703 
+Q 1800 4397 1592 4047 
+Q 1384 3697 1257 3301 
+Q 1131 2906 1075 2482 
+Q 1019 2059 1019 1600 
+Q 1019 -434 2106 -1491 
+Q 2125 -1509 2125 -1544 
+Q 2125 -1559 2108 -1579 
+Q 2091 -1600 2075 -1600 
+L 2016 -1600 
+Q 1984 -1600 1984 -1588 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmmi10-74" d="M 397 519 
+Q 397 613 416 697 
+L 878 2534 
+L 206 2534 
+Q 141 2534 141 2619 
+Q 166 2759 225 2759 
+L 934 2759 
+L 1191 3803 
+Q 1216 3888 1291 3947 
+Q 1366 4006 1459 4006 
+Q 1541 4006 1595 3957 
+Q 1650 3909 1650 3828 
+Q 1650 3809 1648 3798 
+Q 1647 3788 1644 3775 
+L 1388 2759 
+L 2047 2759 
+Q 2113 2759 2113 2675 
+Q 2109 2659 2100 2621 
+Q 2091 2584 2075 2559 
+Q 2059 2534 2028 2534 
+L 1331 2534 
+L 872 684 
+Q 825 503 825 372 
+Q 825 97 1013 97 
+Q 1294 97 1511 361 
+Q 1728 625 1844 941 
+Q 1869 978 1894 978 
+L 1972 978 
+Q 1997 978 2012 961 
+Q 2028 944 2028 922 
+Q 2028 909 2022 903 
+Q 1881 516 1612 222 
+Q 1344 -72 997 -72 
+Q 744 -72 570 93 
+Q 397 259 397 519 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmr10-29" d="M 416 -1600 
+Q 359 -1600 359 -1544 
+Q 359 -1516 372 -1503 
+Q 1466 -434 1466 1600 
+Q 1466 3634 384 4691 
+Q 359 4706 359 4744 
+Q 359 4766 376 4783 
+Q 394 4800 416 4800 
+L 475 4800 
+Q 494 4800 506 4788 
+Q 966 4425 1272 3906 
+Q 1578 3388 1720 2800 
+Q 1863 2213 1863 1600 
+Q 1863 1147 1786 708 
+Q 1709 269 1542 -157 
+Q 1375 -584 1119 -945 
+Q 863 -1306 506 -1588 
+Q 494 -1600 475 -1600 
+L 416 -1600 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmr10-3d" d="M 481 850 
+Q 428 850 393 890 
+Q 359 931 359 978 
+Q 359 1031 393 1068 
+Q 428 1106 481 1106 
+L 4500 1106 
+Q 4547 1106 4581 1068 
+Q 4616 1031 4616 978 
+Q 4616 931 4581 890 
+Q 4547 850 4500 850 
+L 481 850 
+z
+M 481 2094 
+Q 428 2094 393 2131 
+Q 359 2169 359 2222 
+Q 359 2269 393 2309 
+Q 428 2350 481 2350 
+L 4500 2350 
+Q 4547 2350 4581 2309 
+Q 4616 2269 4616 2222 
+Q 4616 2169 4581 2131 
+Q 4547 2094 4500 2094 
+L 481 2094 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmr10-31" d="M 594 0 
+L 594 225 
+Q 1394 225 1394 428 
+L 1394 3788 
+Q 1063 3628 556 3628 
+L 556 3853 
+Q 1341 3853 1741 4263 
+L 1831 4263 
+Q 1853 4263 1873 4245 
+Q 1894 4228 1894 4206 
+L 1894 428 
+Q 1894 225 2694 225 
+L 2694 0 
+L 594 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmsy10-a1" d="M 653 1472 
+Q 600 1472 565 1512 
+Q 531 1553 531 1600 
+Q 531 1647 565 1687 
+Q 600 1728 653 1728 
+L 4325 1728 
+Q 4375 1728 4408 1687 
+Q 4441 1647 4441 1600 
+Q 4441 1553 4408 1512 
+Q 4375 1472 4325 1472 
+L 653 1472 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmmi10-ae" d="M 1288 -72 
+Q 984 -72 748 72 
+Q 513 216 384 459 
+Q 256 703 256 1013 
+Q 256 1447 498 1872 
+Q 741 2297 1142 2562 
+Q 1544 2828 1984 2828 
+Q 2309 2828 2556 2658 
+Q 2803 2488 2931 2205 
+Q 3059 1922 3059 1600 
+L 3066 1172 
+Q 3284 1475 3436 1801 
+Q 3588 2128 3669 2478 
+Q 3681 2516 3719 2516 
+L 3794 2516 
+Q 3853 2516 3853 2456 
+Q 3853 2450 3847 2438 
+Q 3772 2144 3659 1873 
+Q 3547 1603 3395 1350 
+Q 3244 1097 3066 891 
+Q 3066 97 3250 97 
+Q 3369 97 3445 167 
+Q 3522 238 3580 341 
+Q 3638 444 3653 447 
+L 3731 447 
+Q 3781 447 3781 384 
+Q 3781 225 3598 76 
+Q 3416 -72 3238 -72 
+Q 3006 -72 2853 78 
+Q 2700 228 2644 469 
+Q 2344 213 1994 70 
+Q 1644 -72 1288 -72 
+z
+M 1300 97 
+Q 1984 97 2613 659 
+Q 2609 697 2603 751 
+Q 2597 806 2597 813 
+L 2597 1503 
+Q 2597 2663 1972 2663 
+Q 1597 2663 1315 2342 
+Q 1034 2022 892 1576 
+Q 750 1131 750 763 
+Q 750 484 892 290 
+Q 1034 97 1300 97 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmmi10-6b" d="M 341 116 
+Q 341 153 347 172 
+L 1275 3872 
+Q 1300 3981 1306 4044 
+Q 1306 4147 891 4147 
+Q 825 4147 825 4231 
+Q 828 4247 839 4287 
+Q 850 4328 867 4350 
+Q 884 4372 916 4372 
+L 1778 4441 
+L 1797 4441 
+Q 1797 4434 1819 4423 
+Q 1841 4413 1844 4409 
+Q 1856 4378 1856 4359 
+L 1184 1684 
+Q 1416 1781 1767 2145 
+Q 2119 2509 2317 2668 
+Q 2516 2828 2816 2828 
+Q 2994 2828 3119 2706 
+Q 3244 2584 3244 2406 
+Q 3244 2294 3197 2198 
+Q 3150 2103 3065 2043 
+Q 2981 1984 2869 1984 
+Q 2766 1984 2695 2048 
+Q 2625 2113 2625 2216 
+Q 2625 2369 2733 2473 
+Q 2841 2578 2994 2578 
+Q 2931 2663 2803 2663 
+Q 2613 2663 2436 2553 
+Q 2259 2444 2054 2239 
+Q 1850 2034 1681 1864 
+Q 1513 1694 1369 1606 
+Q 1747 1563 2025 1408 
+Q 2303 1253 2303 934 
+Q 2303 869 2278 769 
+Q 2222 528 2222 384 
+Q 2222 97 2419 97 
+Q 2650 97 2770 350 
+Q 2891 603 2969 941 
+Q 2981 978 3022 978 
+L 3097 978 
+Q 3122 978 3139 962 
+Q 3156 947 3156 922 
+Q 3156 916 3150 903 
+Q 2909 -72 2406 -72 
+Q 2225 -72 2086 12 
+Q 1947 97 1872 242 
+Q 1797 388 1797 569 
+Q 1797 672 1825 781 
+Q 1844 856 1844 922 
+Q 1844 1169 1625 1297 
+Q 1406 1425 1125 1453 
+L 800 147 
+Q 775 50 703 -11 
+Q 631 -72 538 -72 
+Q 456 -72 398 -17 
+Q 341 38 341 116 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-ev-m2-0-Cmr10-2b" d="M 481 1472 
+Q 428 1472 393 1512 
+Q 359 1553 359 1600 
+Q 359 1647 393 1687 
+Q 428 1728 481 1728 
+L 2363 1728 
+L 2363 3616 
+Q 2363 3666 2400 3698 
+Q 2438 3731 2491 3731 
+Q 2538 3731 2578 3698 
+Q 2619 3666 2619 3616 
+L 2619 1728 
+L 4500 1728 
+Q 4547 1728 4581 1687 
+Q 4616 1647 4616 1600 
+Q 4616 1553 4581 1512 
+Q 4547 1472 4500 1472 
+L 2619 1472 
+L 2619 -416 
+Q 2619 -466 2578 -498 
+Q 2538 -531 2491 -531 
+Q 2438 -531 2400 -498 
+Q 2363 -466 2363 -416 
+L 2363 1472 
+L 481 1472 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmb10-78"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmsy10-a4" transform="translate(57.149687 38.264063) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-28" transform="translate(98.527031 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmmi10-74" transform="translate(137.345391 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-29" transform="translate(173.429375 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-3d" transform="translate(229.806328 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-28" transform="translate(325.050469 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-31" transform="translate(363.868828 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmsy10-a1" transform="translate(431.427422 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmmi10-ae" transform="translate(526.671562 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-29" transform="translate(590.587578 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmb10-78" transform="translate(629.405937 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmsy10-a4" transform="translate(686.555625 38.264062) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmmi10-6b" transform="translate(686.555625 -25.509375) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-2b" transform="translate(746.89293 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmmi10-ae" transform="translate(842.13707 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmb10-78" transform="translate(920.68554 0)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmsy10-a4" transform="translate(977.835228 38.264062) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmmi10-6b" transform="translate(977.835228 -25.509375) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-2b" transform="translate(1026.52761 -25.509375) scale(0.7)"/>
+    <use xlink:href="#ll-10d-ev-m2-0-Cmr10-31" transform="translate(1093.198509 -25.509375) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g><text x="1630.55" y="886.0" font-size="14" fill="#000000" xml:space="preserve">;</text><text x="1530.0" y="907.0" font-size="14" text-anchor="middle" fill="#000000">modes piecewise constant</text></g>
+<g data-cell="xs"><rect x="1810" y="710" width="180" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1900.0" y="732.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Optimized State</text><text x="1900.0" y="749.5" font-size="14" text-anchor="middle" fill="#000000">Vector (24,)</text><g transform="translate(1867.50,754.50)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="ll-10d-xs-m2-0-figure_1">
+  
+  <g id="ll-10d-xs-m2-0-text_1">
+   <!-- $\mathbf{x}^{*} \in \mathbb{R}^{24}$ -->
+   <g transform="translate(0 16) scale(0.18 -0.18)">
+    <defs>
+     <path id="ll-10d-xs-m2-0-Cmb10-78" d="M 109 0 
+L 109 325 
+Q 628 325 678 384 
+L 1381 1350 
+L 588 2516 
+L 141 2516 
+L 141 2841 
+L 1606 2841 
+L 1606 2516 
+L 1331 2516 
+L 1766 1881 
+L 2181 2463 
+Q 2181 2491 2072 2503 
+Q 1963 2516 1888 2516 
+L 1888 2841 
+L 3156 2841 
+L 3156 2516 
+Q 2638 2516 2584 2456 
+L 1959 1594 
+L 2816 325 
+L 3272 325 
+L 3272 0 
+L 1797 0 
+L 1797 325 
+L 2075 325 
+L 1575 1063 
+L 1081 378 
+Q 1081 356 1193 340 
+Q 1306 325 1381 325 
+L 1381 0 
+L 109 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xs-m2-0-Cmsy10-a4" d="M 603 813 
+Q 531 813 473 873 
+Q 416 934 416 1006 
+Q 416 1116 506 1159 
+L 1428 1600 
+L 506 2034 
+Q 416 2072 416 2188 
+Q 416 2259 473 2320 
+Q 531 2381 603 2381 
+Q 650 2381 691 2350 
+L 1509 1753 
+L 1416 2797 
+Q 1416 2875 1469 2925 
+Q 1522 2975 1600 2975 
+Q 1675 2975 1726 2928 
+Q 1778 2881 1778 2809 
+L 1778 2797 
+L 1684 1753 
+L 2503 2350 
+Q 2544 2381 2591 2381 
+Q 2669 2381 2723 2320 
+Q 2778 2259 2778 2188 
+Q 2778 2072 2688 2034 
+L 1766 1600 
+L 2688 1159 
+Q 2778 1116 2778 1006 
+Q 2778 934 2723 873 
+Q 2669 813 2591 813 
+Q 2544 813 2503 844 
+L 1684 1441 
+L 1778 403 
+L 1778 384 
+Q 1778 313 1723 266 
+Q 1669 219 1600 219 
+Q 1525 219 1470 270 
+Q 1416 322 1416 397 
+L 1509 1441 
+L 691 844 
+Q 650 813 603 813 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xs-m2-0-Cmsy10-32" d="M 1356 403 
+Q 1838 0 2497 0 
+L 3616 0 
+Q 3666 0 3698 -37 
+Q 3731 -75 3731 -128 
+Q 3731 -175 3698 -215 
+Q 3666 -256 3616 -256 
+L 2478 -256 
+Q 1969 -256 1519 -12 
+Q 1069 231 800 657 
+Q 531 1084 531 1600 
+Q 531 2116 800 2542 
+Q 1069 2969 1519 3212 
+Q 1969 3456 2478 3456 
+L 3616 3456 
+Q 3666 3456 3698 3415 
+Q 3731 3375 3731 3328 
+Q 3731 3275 3698 3237 
+Q 3666 3200 3616 3200 
+L 2497 3200 
+Q 2184 3200 1889 3097 
+Q 1594 2994 1356 2797 
+Q 1122 2600 958 2304 
+Q 794 2009 794 1728 
+L 3616 1728 
+Q 3666 1728 3698 1687 
+Q 3731 1647 3731 1600 
+Q 3731 1553 3698 1512 
+Q 3666 1472 3616 1472 
+L 794 1472 
+Q 794 1194 958 897 
+Q 1122 600 1356 403 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xs-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179 
+L 3360 4179 
+Q 3827 4179 4108 3894 
+Q 4390 3610 4390 3142 
+Q 4390 2554 4060 2186 
+Q 3731 1818 3149 1715 
+L 4026 0 
+L 2925 0 
+L 2125 1690 
+L 1549 1690 
+L 1094 0 
+L 109 0 
+L 1229 4179 
+z
+M 3866 3821 
+L 3392 2022 
+Q 3770 2144 3962 2438 
+Q 4154 2733 4154 3136 
+Q 4154 3584 3866 3821 
+z
+M 3142 1978 
+L 3648 3872 
+Q 3450 3942 3296 3942 
+L 2150 3942 
+L 1613 1926 
+L 2630 1926 
+Q 2957 1926 3142 1978 
+z
+M 3629 237 
+L 2899 1696 
+Q 2829 1683 2682 1683 
+Q 2630 1683 2531 1686 
+Q 2432 1690 2387 1690 
+L 3072 237 
+L 3629 237 
+z
+M 1907 3942 
+L 1408 3942 
+L 416 237 
+L 915 237 
+L 1907 3942 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xs-m2-0-Cmr10-32" d="M 319 0 
+L 319 172 
+Q 319 188 331 206 
+L 1325 1306 
+Q 1550 1550 1690 1715 
+Q 1831 1881 1968 2097 
+Q 2106 2313 2186 2536 
+Q 2266 2759 2266 3009 
+Q 2266 3272 2169 3511 
+Q 2072 3750 1880 3894 
+Q 1688 4038 1416 4038 
+Q 1138 4038 916 3870 
+Q 694 3703 603 3438 
+Q 628 3444 672 3444 
+Q 816 3444 917 3347 
+Q 1019 3250 1019 3097 
+Q 1019 2950 917 2848 
+Q 816 2747 672 2747 
+Q 522 2747 420 2851 
+Q 319 2956 319 3097 
+Q 319 3338 409 3548 
+Q 500 3759 670 3923 
+Q 841 4088 1055 4175 
+Q 1269 4263 1509 4263 
+Q 1875 4263 2190 4108 
+Q 2506 3953 2690 3670 
+Q 2875 3388 2875 3009 
+Q 2875 2731 2753 2481 
+Q 2631 2231 2440 2026 
+Q 2250 1822 1953 1562 
+Q 1656 1303 1563 1216 
+L 838 519 
+L 1453 519 
+Q 1906 519 2211 526 
+Q 2516 534 2534 550 
+Q 2609 631 2688 1141 
+L 2875 1141 
+L 2694 0 
+L 319 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-xs-m2-0-Cmr10-34" d="M 178 1056 
+L 178 1281 
+L 2156 4231 
+Q 2178 4263 2222 4263 
+L 2316 4263 
+Q 2388 4263 2388 4191 
+L 2388 1281 
+L 3016 1281 
+L 3016 1056 
+L 2388 1056 
+L 2388 428 
+Q 2388 297 2575 261 
+Q 2763 225 3009 225 
+L 3009 0 
+L 1247 0 
+L 1247 225 
+Q 1494 225 1681 261 
+Q 1869 297 1869 428 
+L 1869 1056 
+L 178 1056 
+z
+M 391 1281 
+L 1906 1281 
+L 1906 3547 
+L 391 1281 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#ll-10d-xs-m2-0-Cmb10-78" transform="translate(0 0.109375)"/>
+    <use xlink:href="#ll-10d-xs-m2-0-Cmsy10-a4" transform="translate(57.149687 38.373438) scale(0.7)"/>
+    <use xlink:href="#ll-10d-xs-m2-0-Cmsy10-32" transform="translate(116.085625 0.109375)"/>
+    <use xlink:href="#ll-10d-xs-m2-0-STIXGeneral-Italic-211d" transform="translate(200.245781 0.109375)"/>
+    <use xlink:href="#ll-10d-xs-m2-0-Cmr10-32" transform="translate(279.682013 38.373438) scale(0.7)"/>
+    <use xlink:href="#ll-10d-xs-m2-0-Cmr10-34" transform="translate(314.682013 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="us"><rect x="1810" y="830" width="180" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1900.0" y="852.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Optimized Input</text><text x="1900.0" y="869.5" font-size="14" text-anchor="middle" fill="#000000">Vector (24,)</text><g transform="translate(1867.50,874.50)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="ll-10d-us-m2-0-figure_1">
+  
+  <g id="ll-10d-us-m2-0-text_1">
+   <!-- $\mathbf{u}^{*} \in \mathbb{R}^{24}$ -->
+   <g transform="translate(0 16) scale(0.18 -0.18)">
+    <defs>
+     <path id="ll-10d-us-m2-0-Cmb10-75" d="M 581 744 
+L 581 2322 
+Q 581 2503 141 2503 
+L 141 2828 
+L 1338 2881 
+L 1338 769 
+L 1338 744 
+Q 1338 516 1358 416 
+Q 1378 316 1464 267 
+Q 1550 219 1753 219 
+Q 2038 219 2197 467 
+Q 2356 716 2356 1019 
+L 2356 2322 
+Q 2356 2503 1913 2503 
+L 1913 2828 
+L 3109 2881 
+L 3109 506 
+Q 3109 391 3236 358 
+Q 3363 325 3553 325 
+L 3553 0 
+L 2394 -38 
+L 2394 384 
+Q 2134 -38 1697 -38 
+Q 1369 -38 1130 20 
+Q 891 78 736 250 
+Q 581 422 581 744 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-us-m2-0-Cmsy10-a4" d="M 603 813 
+Q 531 813 473 873 
+Q 416 934 416 1006 
+Q 416 1116 506 1159 
+L 1428 1600 
+L 506 2034 
+Q 416 2072 416 2188 
+Q 416 2259 473 2320 
+Q 531 2381 603 2381 
+Q 650 2381 691 2350 
+L 1509 1753 
+L 1416 2797 
+Q 1416 2875 1469 2925 
+Q 1522 2975 1600 2975 
+Q 1675 2975 1726 2928 
+Q 1778 2881 1778 2809 
+L 1778 2797 
+L 1684 1753 
+L 2503 2350 
+Q 2544 2381 2591 2381 
+Q 2669 2381 2723 2320 
+Q 2778 2259 2778 2188 
+Q 2778 2072 2688 2034 
+L 1766 1600 
+L 2688 1159 
+Q 2778 1116 2778 1006 
+Q 2778 934 2723 873 
+Q 2669 813 2591 813 
+Q 2544 813 2503 844 
+L 1684 1441 
+L 1778 403 
+L 1778 384 
+Q 1778 313 1723 266 
+Q 1669 219 1600 219 
+Q 1525 219 1470 270 
+Q 1416 322 1416 397 
+L 1509 1441 
+L 691 844 
+Q 650 813 603 813 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-us-m2-0-Cmsy10-32" d="M 1356 403 
+Q 1838 0 2497 0 
+L 3616 0 
+Q 3666 0 3698 -37 
+Q 3731 -75 3731 -128 
+Q 3731 -175 3698 -215 
+Q 3666 -256 3616 -256 
+L 2478 -256 
+Q 1969 -256 1519 -12 
+Q 1069 231 800 657 
+Q 531 1084 531 1600 
+Q 531 2116 800 2542 
+Q 1069 2969 1519 3212 
+Q 1969 3456 2478 3456 
+L 3616 3456 
+Q 3666 3456 3698 3415 
+Q 3731 3375 3731 3328 
+Q 3731 3275 3698 3237 
+Q 3666 3200 3616 3200 
+L 2497 3200 
+Q 2184 3200 1889 3097 
+Q 1594 2994 1356 2797 
+Q 1122 2600 958 2304 
+Q 794 2009 794 1728 
+L 3616 1728 
+Q 3666 1728 3698 1687 
+Q 3731 1647 3731 1600 
+Q 3731 1553 3698 1512 
+Q 3666 1472 3616 1472 
+L 794 1472 
+Q 794 1194 958 897 
+Q 1122 600 1356 403 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-us-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179 
+L 3360 4179 
+Q 3827 4179 4108 3894 
+Q 4390 3610 4390 3142 
+Q 4390 2554 4060 2186 
+Q 3731 1818 3149 1715 
+L 4026 0 
+L 2925 0 
+L 2125 1690 
+L 1549 1690 
+L 1094 0 
+L 109 0 
+L 1229 4179 
+z
+M 3866 3821 
+L 3392 2022 
+Q 3770 2144 3962 2438 
+Q 4154 2733 4154 3136 
+Q 4154 3584 3866 3821 
+z
+M 3142 1978 
+L 3648 3872 
+Q 3450 3942 3296 3942 
+L 2150 3942 
+L 1613 1926 
+L 2630 1926 
+Q 2957 1926 3142 1978 
+z
+M 3629 237 
+L 2899 1696 
+Q 2829 1683 2682 1683 
+Q 2630 1683 2531 1686 
+Q 2432 1690 2387 1690 
+L 3072 237 
+L 3629 237 
+z
+M 1907 3942 
+L 1408 3942 
+L 416 237 
+L 915 237 
+L 1907 3942 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-us-m2-0-Cmr10-32" d="M 319 0 
+L 319 172 
+Q 319 188 331 206 
+L 1325 1306 
+Q 1550 1550 1690 1715 
+Q 1831 1881 1968 2097 
+Q 2106 2313 2186 2536 
+Q 2266 2759 2266 3009 
+Q 2266 3272 2169 3511 
+Q 2072 3750 1880 3894 
+Q 1688 4038 1416 4038 
+Q 1138 4038 916 3870 
+Q 694 3703 603 3438 
+Q 628 3444 672 3444 
+Q 816 3444 917 3347 
+Q 1019 3250 1019 3097 
+Q 1019 2950 917 2848 
+Q 816 2747 672 2747 
+Q 522 2747 420 2851 
+Q 319 2956 319 3097 
+Q 319 3338 409 3548 
+Q 500 3759 670 3923 
+Q 841 4088 1055 4175 
+Q 1269 4263 1509 4263 
+Q 1875 4263 2190 4108 
+Q 2506 3953 2690 3670 
+Q 2875 3388 2875 3009 
+Q 2875 2731 2753 2481 
+Q 2631 2231 2440 2026 
+Q 2250 1822 1953 1562 
+Q 1656 1303 1563 1216 
+L 838 519 
+L 1453 519 
+Q 1906 519 2211 526 
+Q 2516 534 2534 550 
+Q 2609 631 2688 1141 
+L 2875 1141 
+L 2694 0 
+L 319 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="ll-10d-us-m2-0-Cmr10-34" d="M 178 1056 
+L 178 1281 
+L 2156 4231 
+Q 2178 4263 2222 4263 
+L 2316 4263 
+Q 2388 4263 2388 4191 
+L 2388 1281 
+L 3016 1281 
+L 3016 1056 
+L 2388 1056 
+L 2388 428 
+Q 2388 297 2575 261 
+Q 2763 225 3009 225 
+L 3009 0 
+L 1247 0 
+L 1247 225 
+Q 1494 225 1681 261 
+Q 1869 297 1869 428 
+L 1869 1056 
+L 178 1056 
+z
+M 391 1281 
+L 1906 1281 
+L 1906 3547 
+L 391 1281 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#ll-10d-us-m2-0-Cmb10-75" transform="translate(0 0.109375)"/>
+    <use xlink:href="#ll-10d-us-m2-0-Cmsy10-a4" transform="translate(59.981719 38.373438) scale(0.7)"/>
+    <use xlink:href="#ll-10d-us-m2-0-Cmsy10-32" transform="translate(118.917656 0.109375)"/>
+    <use xlink:href="#ll-10d-us-m2-0-STIXGeneral-Italic-211d" transform="translate(203.077812 0.109375)"/>
+    <use xlink:href="#ll-10d-us-m2-0-Cmr10-32" transform="translate(282.514044 38.373438) scale(0.7)"/>
+    <use xlink:href="#ll-10d-us-m2-0-Cmr10-34" transform="translate(317.514044 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="mode"><rect x="1790" y="940" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1900.0" y="962.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Planned Contact Mode</text><text x="1900.0" y="979.5" font-size="14" text-anchor="middle" fill="#000000">Integer 0–15 (contact bit mask)</text></g>
+<g data-cell="x_wbc"><rect x="2230" y="670" width="100" height="170" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2280.0" y="760.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">WBC</text></g>
+<g data-cell="x_exe"><rect x="2190" y="950" width="180" height="60" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2280.0" y="985.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Execution Interface</text></g>
+<g data-cell="legend"><rect x="60" y="1130" width="1520" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1154.5" font-size="16" font-weight="bold">Legend</text>
+<rect data-cell="legend_sw0" x="152.9375" y="1142" width="30" height="16" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/>
+<text data-cell="legend_tx0" x="190.9375" y="1154.5" font-size="16">EECE5550 core implementation</text>
+<rect data-cell="legend_sw1" x="444.78125" y="1142" width="30" height="16" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/>
+<text data-cell="legend_tx1" x="482.78125" y="1154.5" font-size="16">Third-party library / driver / framework</text>
+<rect data-cell="legend_sw2" x="775.703125" y="1142" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+<text data-cell="legend_tx2" x="813.703125" y="1154.5" font-size="16">Data object</text>
+<rect data-cell="legend_sw3" x="920.71875" y="1142" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text data-cell="legend_tx3" x="958.71875" y="1154.5" font-size="16">Subsystem boundary (dashed)</text>
+<rect data-cell="legend_sw4" x="1202.75" y="1142" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
+<text data-cell="legend_tx4" x="1240.75" y="1154.5" font-size="16">Adjacent subsystem interface (dashed, titled)</text>
+</g></svg>
