@@ -1,53 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3540" height="1640" viewBox="0 0 3540 1640" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
-<rect x="0" y="0" width="3540" height="1640" fill="#ffffff"/>
-<text data-cell="title" x="60" y="51" font-size="18" font-weight="bold" fill="#000000">Execution Interface: ROS 2 Control</text>
-<g data-cell="g_all"><rect x="300" y="90" width="2880" height="1420" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="307" y="107" font-size="13" font-weight="bold" fill="#000000">ROS 2 Control</text></g>
-<g data-cell="g_loop"><rect x="710" y="400" width="2410" height="1050" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="717" y="417" font-size="13" font-weight="bold" fill="#000000">Controller Manager Loop: read() → update() → write()</text></g>
-<g data-cell="g_upd"><rect x="1610" y="440" width="1480" height="250" fill="none" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="1617" y="457" font-size="13" font-weight="bold" fill="#000000">Hosted Controller update()</text></g>
-<g data-cell="g_plug"><rect x="320" y="570" width="280" height="450" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="327" y="587" font-size="13" font-weight="bold" fill="#000000">Hardware Plugin</text></g>
-<g data-cell="e8"><path d="M1200,820 L1371,820" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1380,820 1371,824 1371,816" fill="#262626" stroke="none"/></g>
-<g data-cell="e16"><path d="M3060,610 L3271,610" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3280,610 3271,614 3271,606" fill="#262626" stroke="none"/></g>
-<g data-cell="e0"><path d="M550,200 L710,200 L710,280 L731,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="740,280 731,284 731,276" fill="#262626" stroke="none"/></g>
-<g data-cell="e1"><path d="M940,280 L1031,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1040,280 1031,284 1031,276" fill="#262626" stroke="none"/></g>
-<g data-cell="e3"><path d="M220,790 L280,790 L280,700 L341,700" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="350,700 341,704 341,696" fill="#262626" stroke="none"/></g>
-<g data-cell="e4"><path d="M220,830 L280,830 L280,920 L341,920" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="350,920 341,924 341,916" fill="#262626" stroke="none"/></g>
-<g data-cell="e5"><path d="M570,700 L690,700 L690,790 L741,790" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="750,790 741,794 741,786" fill="#262626" stroke="none"/></g>
-<g data-cell="e6"><path d="M570,920 L690,920 L690,830 L741,830" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="750,830 741,834 741,826" fill="#262626" stroke="none"/></g>
-<g data-cell="e7"><path d="M930,810 L1111,810" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1120,810 1111,814 1111,806" fill="#262626" stroke="none"/></g>
-<g data-cell="e9"><path d="M1540,820 L1590,820 L1590,580 L1631,580" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1640,580 1631,584 1631,576" fill="#262626" stroke="none"/></g>
-<g data-cell="e10"><path d="M1540,820 L1610,820 L1610,1040 L1631,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1640,1040 1631,1044 1631,1036" fill="#262626" stroke="none"/></g>
-<g data-cell="e11"><path d="M1840,590 L1931,590" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1940,590 1931,594 1931,586" fill="#262626" stroke="none"/></g>
-<g data-cell="e12"><path d="M2140,590 L2231,590" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2240,590 2231,594 2231,586" fill="#262626" stroke="none"/></g>
-<g data-cell="e15"><path d="M2140,590 L2210,590 L2210,480 L2830,480 L2830,590 L2851,590" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2860,590 2851,594 2851,586" fill="#262626" stroke="none"/></g>
-<g data-cell="e13"><path d="M2440,590 L2531,590" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2540,590 2531,594 2531,586" fill="#262626" stroke="none"/></g>
-<g data-cell="e18"><path d="M1840,1040 L1931,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1940,1040 1931,1044 1931,1036" fill="#262626" stroke="none"/></g>
-<g data-cell="e19"><path d="M2140,1040 L3271,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3280,1040 3271,1044 3271,1036" fill="#262626" stroke="none"/></g>
-<g data-cell="e20"><path d="M220,1340 L311,1340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="320,1340 311,1344 311,1336" fill="#262626" stroke="none"/></g>
-<g data-cell="e21"><path d="M600,1340 L731,1340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="740,1340 731,1344 731,1336" fill="#262626" stroke="none"/></g>
-<g data-cell="e22"><path d="M940,1340 L1031,1340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1040,1340 1031,1344 1031,1336" fill="#262626" stroke="none"/></g>
-<g data-cell="e23"><path d="M1280,1340 L1411,1340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1420,1340 1411,1344 1411,1336" fill="#262626" stroke="none"/></g>
-<g data-cell="e24"><path d="M1500,1340 L1641,1340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1650,1340 1641,1344 1641,1336" fill="#262626" stroke="none"/></g>
-<g data-cell="e25"><path d="M1830,1340 L3271,1340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3280,1340 3271,1344 3271,1336" fill="#262626" stroke="none"/></g>
-<g data-cell="e2"><path d="M1280,280 L1310,280 L1310,815 A5,5 0 0 1 1310,825 L1310,1240 L930,1240 L930,1261" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="930,1270 926,1261 934,1261" fill="#262626" stroke="none"/></g>
-<g data-cell="e14"><path d="M2760,590 L2810,590 L2810,610 L2851,610" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2860,610 2851,614 2851,606" fill="#262626" stroke="none"/></g>
-<g data-cell="e17"><path d="M2760,590 L2810,590 L2810,710 L3240,710 L3240,615 A5,5 0 0 0 3240,605 L3240,590 L3271,590" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3280,590 3271,594 3271,586" fill="#262626" stroke="none"/></g>
-<circle data-cell="j0" cx="1590" cy="820" r="3.5" fill="#262626"/>
-<circle data-cell="j1" cx="2210" cy="590" r="3.5" fill="#262626"/>
-<circle data-cell="j2" cx="2810" cy="610" r="3.5" fill="#262626"/>
-<g data-cell="x_robot"><rect x="60" y="780" width="160" height="60" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="140.0" y="814.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Go2 Robot / Gazebo</text></g>
-<g data-cell="x_jc"><rect x="60" y="1330" width="160" height="40" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="140.0" y="1354.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Joint-Level Control</text></g>
-<g data-cell="urdf"><rect x="370" y="170" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="460.0" y="192.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">URDF ros2_control Tag</text><text x="460.0" y="207.3" font-size="12" text-anchor="middle" fill="#000000">XML: joints + interfaces</text></g>
-<g data-cell="rm"><rect x="740" y="200" width="200" height="150" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="840.0" y="264.7" font-size="13" text-anchor="middle" fill="#000000">Resource Manager</text><text x="840.0" y="279.8" font-size="12" text-anchor="middle" fill="#000000">load hardware component, claim</text><text x="840.0" y="294.8" font-size="12" text-anchor="middle" fill="#000000">interfaces</text></g>
-<g data-cell="own"><rect x="1040" y="250" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1160.0" y="272.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Interface Ownership</text><text x="1160.0" y="287.3" font-size="12" text-anchor="middle" fill="#000000">one controller per command interface</text></g>
-<g data-cell="gzhw"><rect x="350" y="610" width="220" height="170" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="460.0" y="692.2" font-size="13" text-anchor="middle" fill="#000000">gz_quadruped_hardware</text><text x="460.0" y="707.3" font-size="12" text-anchor="middle" fill="#000000">Gazebo system plugin</text></g>
-<g data-cell="sdk"><rect x="350" y="860" width="220" height="130" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="460.0" y="922.2" font-size="13" text-anchor="middle" fill="#000000">hardware_unitree_sdk2</text><text x="460.0" y="937.3" font-size="12" text-anchor="middle" fill="#000000">LowState_ / LowCmd_ over DDS</text></g>
-<g data-cell="si"><rect x="750" y="780" width="180" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="840.0" y="799.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">State Interfaces</text><text x="840.0" y="814.8" font-size="12" text-anchor="middle" fill="#000000">joint position, velocity, effort;</text><text x="840.0" y="829.8" font-size="12" text-anchor="middle" fill="#000000">IMU (10); foot force (4)</text></g>
-<g data-cell="rd"><rect x="1120" y="780" width="80" height="60" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1160.0" y="814.7" font-size="13" text-anchor="middle" fill="#000000">read()</text></g>
-<g data-cell="sb"><rect x="1380" y="790" width="160" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1460.0" y="812.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">State Buffers</text><text x="1460.0" y="827.3" font-size="12" text-anchor="middle" fill="#000000">claimed state interfaces</text></g>
-<g data-cell="brd"><rect x="1640" y="960" width="200" height="150" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1740.0" y="1032.2" font-size="13" text-anchor="middle" fill="#000000">Broadcasters</text><text x="1740.0" y="1047.3" font-size="12" text-anchor="middle" fill="#000000">joint_state, imu_sensor</text></g>
-<g data-cell="js"><rect x="1940" y="1010" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2040.0" y="1032.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Joint State &amp; IMU Topics</text><text x="2040.0" y="1047.3" font-size="12" text-anchor="middle" fill="#000000">/joint_states, /imu</text></g>
-<g data-cell="se"><rect x="1640" y="510" width="200" height="150" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1740.0" y="589.7" font-size="13" text-anchor="middle" fill="#000000">State Estimation Update</text></g>
-<g data-cell="xr"><rect x="1940" y="560" width="200" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2040.0" y="577.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Estimated Rigid-Body State</text><text x="2040.0" y="592.8" font-size="12" text-anchor="middle" fill="#000000">Vector (36,)</text><g transform="translate(2008.00,597.50)">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3850" height="1340" viewBox="0 0 3850 1340" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
+<rect x="0" y="0" width="3850" height="1340" fill="#ffffff"/>
+<text data-cell="title" x="60" y="51" font-size="22" font-weight="bold" fill="#000000">Execution Interface: ROS 2 Control</text>
+<g data-cell="g_all"><rect x="320" y="90" width="3030" height="1120" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="327" y="107" font-size="16" font-weight="bold" fill="#000000">ROS 2 Control</text></g>
+<g data-cell="g_loop"><rect x="780" y="410" width="2510" height="740" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="787" y="427" font-size="16" font-weight="bold" fill="#000000">Controller Manager Loop: read() → update() → write()</text></g>
+<g data-cell="g_upd"><rect x="1660" y="450" width="1600" height="280" fill="none" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="1667" y="467" font-size="16" font-weight="bold" fill="#000000">Hosted Controller update()</text></g>
+<g data-cell="g_plug"><rect x="350" y="510" width="300" height="440" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="357" y="527" font-size="16" font-weight="bold" fill="#000000">Hardware Plugin</text></g>
+<g data-cell="e7"><path d="M1030,660 L1201,660" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1210,660 1201,664 1201,656" fill="#262626" stroke="none"/></g>
+<g data-cell="e16"><path d="M3230,620 L3571,620" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3580,620 3571,624 3571,616" fill="#262626" stroke="none"/></g>
+<g data-cell="e0"><path d="M610,240 L801,240" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="810,240 801,244 801,236" fill="#262626" stroke="none"/></g>
+<g data-cell="e1"><path d="M1050,260 L1121,260" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1130,260 1121,264 1121,256" fill="#262626" stroke="none"/></g>
+<g data-cell="e3"><path d="M240,650 L371,650" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="380,650 371,654 371,646" fill="#262626" stroke="none"/></g>
+<g data-cell="e4"><path d="M240,690 L300,690 L300,860 L371,860" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="380,860 371,864 371,856" fill="#262626" stroke="none"/></g>
+<g data-cell="e5"><path d="M620,660 L821,660" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="830,660 821,664 821,656" fill="#262626" stroke="none"/></g>
+<g data-cell="e6"><path d="M620,860 L800,860 L800,690 L821,690" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="830,690 821,694 821,686" fill="#262626" stroke="none"/></g>
+<g data-cell="e8"><path d="M1310,660 L1421,660" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1430,660 1421,664 1421,656" fill="#262626" stroke="none"/></g>
+<g data-cell="e9"><path d="M1610,660 L1681,660" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1690,660 1681,664 1681,656" fill="#262626" stroke="none"/></g>
+<g data-cell="e10"><path d="M1610,660 L1640,660 L1640,880 L1711,880" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1720,880 1711,884 1711,876" fill="#262626" stroke="none"/></g>
+<g data-cell="e11"><path d="M1930,600 L2001,600" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2010,600 2001,604 2001,596" fill="#262626" stroke="none"/></g>
+<g data-cell="e12"><path d="M2250,600 L2321,600" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2330,600 2321,604 2321,596" fill="#262626" stroke="none"/></g>
+<g data-cell="e15"><path d="M2250,600 L2300,600 L2300,490 L2960,490 L2960,600 L2981,600" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2990,600 2981,604 2981,596" fill="#262626" stroke="none"/></g>
+<g data-cell="e13"><path d="M2570,600 L2641,600" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2650,600 2641,604 2641,596" fill="#262626" stroke="none"/></g>
+<g data-cell="e18"><path d="M1900,880 L2001,880" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2010,880 2001,884 2001,876" fill="#262626" stroke="none"/></g>
+<g data-cell="e19"><path d="M2250,880 L3541,880" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3550,880 3541,884 3541,876" fill="#262626" stroke="none"/></g>
+<g data-cell="e20"><path d="M240,1040 L331,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="340,1040 331,1044 331,1036" fill="#262626" stroke="none"/></g>
+<g data-cell="e21"><path d="M660,1040 L801,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="810,1040 801,1044 801,1036" fill="#262626" stroke="none"/></g>
+<g data-cell="e22"><path d="M1050,1040 L1121,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1130,1040 1121,1044 1121,1036" fill="#262626" stroke="none"/></g>
+<g data-cell="e23"><path d="M1390,1040 L1461,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1470,1040 1461,1044 1461,1036" fill="#262626" stroke="none"/></g>
+<g data-cell="e24"><path d="M1570,1040 L1701,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1710,1040 1701,1044 1701,1036" fill="#262626" stroke="none"/></g>
+<g data-cell="e25"><path d="M1910,1040 L3571,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3580,1040 3571,1044 3571,1036" fill="#262626" stroke="none"/></g>
+<g data-cell="e2"><path d="M1390,260 L1420,260 L1420,600 L1070,600 L1070,655 A5,5 0 0 1 1070,665 L1070,910 L1040,910 L1040,931" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1040,940 1036,931 1044,931" fill="#262626" stroke="none"/></g>
+<g data-cell="e14"><path d="M2910,600 L2940,600 L2940,620 L2981,620" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2990,620 2981,624 2981,616" fill="#262626" stroke="none"/></g>
+<g data-cell="e17"><path d="M2910,600 L2940,600 L2940,750 L3540,750 L3540,625 A5,5 0 0 0 3540,615 L3540,600 L3571,600" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3580,600 3571,604 3571,596" fill="#262626" stroke="none"/></g>
+<circle data-cell="j0" cx="1640" cy="660" r="3.5" fill="#262626"/>
+<circle data-cell="j1" cx="2300" cy="600" r="3.5" fill="#262626"/>
+<circle data-cell="j2" cx="2940" cy="620" r="3.5" fill="#262626"/>
+<g data-cell="x_robot"><rect x="60" y="640" width="180" height="60" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="150.0" y="675.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Go2 Robot / Gazebo</text></g>
+<g data-cell="x_jc"><rect x="60" y="1010" width="180" height="50" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="150.0" y="1040.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Joint-Level Control</text></g>
+<g data-cell="urdf"><rect x="390" y="220" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="500.0" y="242.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">URDF ros2_control Tag</text><text x="500.0" y="259.5" font-size="14" text-anchor="middle" fill="#000000">XML: joints + interfaces</text></g>
+<g data-cell="rm"><rect x="810" y="170" width="240" height="180" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="930.0" y="248.8" font-size="16" text-anchor="middle" fill="#000000">Resource Manager</text><text x="930.0" y="266.0" font-size="14" text-anchor="middle" fill="#000000">load hardware component, claim</text><text x="930.0" y="283.0" font-size="14" text-anchor="middle" fill="#000000">interfaces</text></g>
+<g data-cell="own"><rect x="1130" y="230" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1260.0" y="252.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Interface Ownership</text><text x="1260.0" y="269.5" font-size="14" text-anchor="middle" fill="#000000">one controller per command interface</text></g>
+<g data-cell="gzhw"><rect x="380" y="550" width="240" height="180" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="500.0" y="637.3" font-size="16" text-anchor="middle" fill="#000000">gz_quadruped_hardware</text><text x="500.0" y="654.5" font-size="14" text-anchor="middle" fill="#000000">Gazebo system plugin</text></g>
+<g data-cell="sdk"><rect x="380" y="790" width="240" height="130" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="500.0" y="852.3" font-size="16" text-anchor="middle" fill="#000000">hardware_unitree_sdk2</text><text x="500.0" y="869.5" font-size="14" text-anchor="middle" fill="#000000">LowState_ / LowCmd_ over DDS</text></g>
+<g data-cell="si"><rect x="830" y="630" width="200" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="930.0" y="653.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">State Interfaces</text><text x="930.0" y="671.0" font-size="14" text-anchor="middle" fill="#000000">joint position, velocity, effort;</text><text x="930.0" y="688.0" font-size="14" text-anchor="middle" fill="#000000">IMU (10); foot force (4)</text></g>
+<g data-cell="rd"><rect x="1210" y="630" width="100" height="80" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1260.0" y="675.8" font-size="16" text-anchor="middle" fill="#000000">read()</text></g>
+<g data-cell="sb"><rect x="1430" y="640" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1520.0" y="662.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">State Buffers</text><text x="1520.0" y="679.5" font-size="14" text-anchor="middle" fill="#000000">claimed state interfaces</text></g>
+<g data-cell="brd"><rect x="1720" y="810" width="180" height="140" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1810.0" y="877.3" font-size="16" text-anchor="middle" fill="#000000">Broadcasters</text><text x="1810.0" y="894.5" font-size="14" text-anchor="middle" fill="#000000">joint_state, imu_sensor</text></g>
+<g data-cell="js"><rect x="2010" y="850" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2130.0" y="872.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Joint State &amp; IMU Topics</text><text x="2130.0" y="889.5" font-size="14" text-anchor="middle" fill="#000000">/joint_states, /imu</text></g>
+<g data-cell="se"><rect x="1690" y="520" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1810.0" y="615.8" font-size="16" text-anchor="middle" fill="#000000">State Estimation Update</text></g>
+<g data-cell="xr"><rect x="2010" y="570" width="240" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2130.0" y="590.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Estimated Rigid-Body State</text><text x="2130.0" y="608.0" font-size="14" text-anchor="middle" fill="#000000">Vector (36,)</text><g transform="translate(2091.50,613.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -56,7 +56,7 @@
   
   <g id="ll-13-xr-m2-0-text_1">
    <!-- $\mathbf{x}_{\mathrm{rbd}} \in \mathbb{R}^{36}$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="ll-13-xr-m2-0-Cmb10-78" d="M 109 0 
 L 109 325 
@@ -403,8 +403,8 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="mrt"><rect x="2240" y="510" width="200" height="150" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="2340.0" y="573.7" font-size="13" text-anchor="middle" fill="#000000">setCurrentObservation,</text><text x="2340.0" y="589.7" font-size="13" text-anchor="middle" fill="#000000">updatePolicy,</text><text x="2340.0" y="605.7" font-size="13" text-anchor="middle" fill="#000000">evaluatePolicy</text></g>
-<g data-cell="opt"><rect x="2540" y="560" width="220" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2650.0" y="577.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Optimized State, Input &amp; Mode</text><text x="2650.0" y="592.8" font-size="12" text-anchor="middle" fill="#000000">Vector (24,) ×2 + contact mode</text><g transform="translate(2610.00,597.50)">
+<g data-cell="mrt"><rect x="2330" y="520" width="240" height="180" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="2450.0" y="596.8" font-size="16" text-anchor="middle" fill="#000000">setCurrentObservation,</text><text x="2450.0" y="615.8" font-size="16" text-anchor="middle" fill="#000000">updatePolicy,</text><text x="2450.0" y="634.8" font-size="16" text-anchor="middle" fill="#000000">evaluatePolicy</text></g>
+<g data-cell="opt"><rect x="2650" y="570" width="260" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2780.0" y="590.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Optimized State, Input &amp; Mode</text><text x="2780.0" y="608.0" font-size="14" text-anchor="middle" fill="#000000">Vector (24,) ×2 + contact mode</text><g transform="translate(2732.00,613.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -413,7 +413,7 @@ z
   
   <g id="ll-13-opt-m2-0-text_1">
    <!-- $\mathbf{x}^{*},\ \mathbf{u}^{*} \in \mathbb{R}^{24}$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="ll-13-opt-m2-0-Cmb10-78" d="M 109 0 
 L 109 325 
@@ -695,24 +695,24 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="wbc"><rect x="2860" y="510" width="200" height="150" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="2960.0" y="589.7" font-size="13" text-anchor="middle" fill="#000000">Whole-Body Control QP</text></g>
-<g data-cell="hyb"><rect x="320" y="1320" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="460.0" y="1342.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Hybrid Joint Commands</text><text x="460.0" y="1357.3" font-size="12" text-anchor="middle" fill="#000000">Composite ×12: position, velocity, kp, kd, effort</text></g>
-<g data-cell="ci"><rect x="740" y="1270" width="200" height="150" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="840.0" y="1342.2" font-size="13" text-anchor="middle" fill="#000000">Command Interfaces</text><text x="840.0" y="1357.3" font-size="12" text-anchor="middle" fill="#000000">claimed by the hosted controller</text></g>
-<g data-cell="cb"><rect x="1040" y="1320" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1160.0" y="1342.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Command Buffers</text><text x="1160.0" y="1357.3" font-size="12" text-anchor="middle" fill="#000000">position, velocity, kp, kd, effort ×12</text></g>
-<g data-cell="wr"><rect x="1420" y="1310" width="80" height="60" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1460.0" y="1344.7" font-size="13" text-anchor="middle" fill="#000000">write()</text></g>
-<g data-cell="out"><rect x="1650" y="1320" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1740.0" y="1342.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Actuator Commands</text><text x="1740.0" y="1357.3" font-size="12" text-anchor="middle" fill="#000000">joint efforts | LowCmd_ ×12</text></g>
-<g data-cell="x_jc2"><rect x="3280" y="560" width="200" height="60" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3380.0" y="594.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Joint-Level Control</text></g>
-<g data-cell="x_nav"><rect x="3280" y="1020" width="200" height="40" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3380.0" y="1044.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">robot_state_publisher → TF</text></g>
-<g data-cell="x_robot2"><rect x="3280" y="1330" width="200" height="40" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3380.0" y="1354.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Go2 Robot / Gazebo</text></g>
-<g data-cell="legend"><rect x="60" y="1560" width="1300" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1584.5" font-size="13" font-weight="bold">Legend</text>
-<rect data-cell="legend_sw0" x="142.21875" y="1572" width="30" height="16" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/>
-<text data-cell="legend_tx0" x="180.21875" y="1584.5" font-size="13">EECE5550 core implementation</text>
-<rect data-cell="legend_sw1" x="391.265625" y="1572" width="30" height="16" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/>
-<text data-cell="legend_tx1" x="429.265625" y="1584.5" font-size="13">Third-party library / driver / framework</text>
-<rect data-cell="legend_sw2" x="672.0" y="1572" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
-<text data-cell="legend_tx2" x="710.0" y="1584.5" font-size="13">Data object</text>
-<rect data-cell="legend_sw3" x="801.78125" y="1572" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
-<text data-cell="legend_tx3" x="839.78125" y="1584.5" font-size="13">Subsystem boundary (dashed)</text>
-<rect data-cell="legend_sw4" x="1042.875" y="1572" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
-<text data-cell="legend_tx4" x="1080.875" y="1584.5" font-size="13">Adjacent subsystem interface (dashed, titled)</text>
+<g data-cell="wbc"><rect x="2990" y="520" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="3110.0" y="615.8" font-size="16" text-anchor="middle" fill="#000000">Whole-Body Control QP</text></g>
+<g data-cell="hyb"><rect x="340" y="1010" width="320" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="500.0" y="1032.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Hybrid Joint Commands</text><text x="500.0" y="1049.5" font-size="14" text-anchor="middle" fill="#000000">Composite ×12: position, velocity, kp, kd, effort</text></g>
+<g data-cell="ci"><rect x="810" y="940" width="240" height="180" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="930.0" y="1027.3" font-size="16" text-anchor="middle" fill="#000000">Command Interfaces</text><text x="930.0" y="1044.5" font-size="14" text-anchor="middle" fill="#000000">claimed by the hosted controller</text></g>
+<g data-cell="cb"><rect x="1130" y="1010" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1260.0" y="1032.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Command Buffers</text><text x="1260.0" y="1049.5" font-size="14" text-anchor="middle" fill="#000000">position, velocity, kp, kd, effort ×12</text></g>
+<g data-cell="wr"><rect x="1470" y="990" width="100" height="80" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1520.0" y="1035.8" font-size="16" text-anchor="middle" fill="#000000">write()</text></g>
+<g data-cell="out"><rect x="1710" y="1010" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1810.0" y="1032.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Actuator Commands</text><text x="1810.0" y="1049.5" font-size="14" text-anchor="middle" fill="#000000">joint efforts | LowCmd_ ×12</text></g>
+<g data-cell="x_jc2"><rect x="3580" y="580" width="180" height="60" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3670.0" y="615.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Joint-Level Control</text></g>
+<g data-cell="x_nav"><rect x="3550" y="850" width="240" height="50" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3670.0" y="880.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">robot_state_publisher → TF</text></g>
+<g data-cell="x_robot2"><rect x="3580" y="1010" width="180" height="50" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3670.0" y="1040.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Go2 Robot / Gazebo</text></g>
+<g data-cell="legend"><rect x="60" y="1260" width="1520" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1284.5" font-size="16" font-weight="bold">Legend</text>
+<rect data-cell="legend_sw0" x="152.9375" y="1272" width="30" height="16" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/>
+<text data-cell="legend_tx0" x="190.9375" y="1284.5" font-size="16">EECE5550 core implementation</text>
+<rect data-cell="legend_sw1" x="444.78125" y="1272" width="30" height="16" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/>
+<text data-cell="legend_tx1" x="482.78125" y="1284.5" font-size="16">Third-party library / driver / framework</text>
+<rect data-cell="legend_sw2" x="775.703125" y="1272" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+<text data-cell="legend_tx2" x="813.703125" y="1284.5" font-size="16">Data object</text>
+<rect data-cell="legend_sw3" x="920.71875" y="1272" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text data-cell="legend_tx3" x="958.71875" y="1284.5" font-size="16">Subsystem boundary (dashed)</text>
+<rect data-cell="legend_sw4" x="1202.75" y="1272" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
+<text data-cell="legend_tx4" x="1240.75" y="1284.5" font-size="16">Adjacent subsystem interface (dashed, titled)</text>
 </g></svg>

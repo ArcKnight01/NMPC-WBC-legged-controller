@@ -1,40 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3740" height="940" viewBox="0 0 3740 940" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
-<rect x="0" y="0" width="3740" height="940" fill="#ffffff"/>
-<text data-cell="title" x="60" y="51" font-size="18" font-weight="bold" fill="#000000">Locomotion Reference: Gait Scheduler</text>
-<g data-cell="g_all"><rect x="460" y="90" width="2980" height="720" fill="none" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="467" y="107" font-size="13" font-weight="bold" fill="#000000">Gait Scheduler</text></g>
-<g data-cell="e1"><path d="M340,260 L791,260" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="800,260 791,264 791,256" fill="#262626" stroke="none"/></g>
-<g data-cell="e5"><path d="M340,260 L770,260 L770,140 L1490,140 L1490,191" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1490,200 1486,191 1494,191" fill="#262626" stroke="none"/></g>
-<g data-cell="e8"><path d="M340,260 L770,260 L770,140 L2110,140 L2110,211" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2110,220 2106,211 2114,211" fill="#262626" stroke="none"/></g>
-<g data-cell="e10"><path d="M340,260 L740,260 L740,460 L800,460 L800,500 L821,500" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="830,500 821,504 821,496" fill="#262626" stroke="none"/></g>
-<g data-cell="e2"><path d="M260,490 L770,490 L770,465 A5,5 0 0 0 770,455 L770,340 L791,340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="800,340 791,344 791,336" fill="#262626" stroke="none"/></g>
-<g data-cell="e14"><path d="M260,490 L770,490 L770,610 L1560,610 L1560,589" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1560,580 1564,589 1556,589" fill="#262626" stroke="none"/></g>
-<g data-cell="e0"><path d="M270,720 L471,720" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="480,720 471,724 471,716" fill="#262626" stroke="none"/></g>
-<g data-cell="e3"><path d="M1040,270 L1171,270" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1180,270 1171,274 1171,266" fill="#262626" stroke="none"/></g>
-<g data-cell="e4"><path d="M1300,270 L1471,270" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1480,270 1471,274 1471,266" fill="#262626" stroke="none"/></g>
-<g data-cell="e6"><path d="M1640,260 L1811,260" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1820,260 1811,264 1811,256" fill="#262626" stroke="none"/></g>
-<g data-cell="e7"><path d="M1960,260 L2091,260" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2100,260 2091,264 2091,256" fill="#262626" stroke="none"/></g>
-<g data-cell="e13"><path d="M1960,260 L1990,260 L1990,370 L1670,370 L1670,391" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1670,400 1666,391 1674,391" fill="#262626" stroke="none"/></g>
-<g data-cell="e9"><path d="M2220,260 L2311,260" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2320,260 2311,264 2311,256" fill="#262626" stroke="none"/></g>
-<g data-cell="e11"><path d="M1010,490 L1131,490" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1140,490 1131,494 1131,486" fill="#262626" stroke="none"/></g>
-<g data-cell="e12"><path d="M1340,490 L1431,490" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1440,490 1431,494 1431,486" fill="#262626" stroke="none"/></g>
-<g data-cell="e19"><path d="M1340,490 L1380,490 L1380,605 A5,5 0 0 1 1380,615 L1380,640 L2760,640 L2760,499" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2760,490 2764,499 2756,499" fill="#262626" stroke="none"/></g>
-<g data-cell="e16"><path d="M1680,500 L1771,500" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1780,500 1771,504 1771,496" fill="#262626" stroke="none"/></g>
-<g data-cell="e17"><path d="M2540,260 L2610,260 L2610,320 L2631,320" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2640,320 2631,324 2631,316" fill="#262626" stroke="none"/></g>
-<g data-cell="e18"><path d="M2000,500 L2610,500 L2610,480 L2631,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2640,480 2631,484 2631,476" fill="#262626" stroke="none"/></g>
-<g data-cell="e20"><path d="M2880,400 L3091,400" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3100,400 3091,404 3091,396" fill="#262626" stroke="none"/></g>
-<g data-cell="e21"><path d="M3380,400 L3420,400 L3420,270 L3501,270" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3510,270 3501,274 3501,266" fill="#262626" stroke="none"/></g>
-<g data-cell="e22"><path d="M3380,400 L3471,400" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3480,400 3471,404 3471,396" fill="#262626" stroke="none"/></g>
-<g data-cell="e23"><path d="M3380,400 L3420,400 L3420,550 L3471,550" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3480,550 3471,554 3471,546" fill="#262626" stroke="none"/></g>
-<g data-cell="e15"><path d="M640,720 L1410,720 L1410,645 A5,5 0 0 0 1410,635 L1410,615 A5,5 0 0 0 1410,605 L1410,570 L1431,570" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1440,570 1431,574 1431,566" fill="#262626" stroke="none"/></g>
-<circle data-cell="j0" cx="740" cy="260" r="3.5" fill="#262626"/>
-<circle data-cell="j1" cx="770" cy="260" r="3.5" fill="#262626"/>
-<circle data-cell="j2" cx="770" cy="490" r="3.5" fill="#262626"/>
-<circle data-cell="j3" cx="1380" cy="490" r="3.5" fill="#262626"/>
-<circle data-cell="j4" cx="1490" cy="140" r="3.5" fill="#262626"/>
-<circle data-cell="j5" cx="1990" cy="260" r="3.5" fill="#262626"/>
-<circle data-cell="j6" cx="3420" cy="400" r="3.5" fill="#262626"/>
-<g data-cell="gait"><rect x="60" y="240" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="200.0" y="262.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Desired Gait</text><text x="200.0" y="277.3" font-size="12" text-anchor="middle" fill="#000000">Composite: period, duty factors, phase offsets</text></g>
-<g data-cell="th"><rect x="140" y="460" width="120" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="200.0" y="479.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Current Time</text><text x="200.0" y="494.8" font-size="12" text-anchor="middle" fill="#000000">scalar, seconds</text><g transform="translate(184.50,500.00)">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3160" height="860" viewBox="0 0 3160 860" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
+<rect x="0" y="0" width="3160" height="860" fill="#ffffff"/>
+<text data-cell="title" x="60" y="51" font-size="22" font-weight="bold" fill="#000000">Locomotion Reference: Gait Scheduler</text>
+<g data-cell="g_all"><rect x="500" y="90" width="2300" height="640" fill="none" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="507" y="107" font-size="16" font-weight="bold" fill="#000000">Gait Scheduler</text></g>
+<g data-cell="e0"><path d="M300,630 L511,630" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="520,630 511,634 511,626" fill="#262626" stroke="none"/></g>
+<g data-cell="e1"><path d="M380,280 L531,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="540,280 531,284 531,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e5"><path d="M380,280 L480,280 L480,140 L1270,140 L1270,191" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1270,200 1266,191 1274,191" fill="#262626" stroke="none"/></g>
+<g data-cell="e8"><path d="M380,280 L480,280 L480,140 L2010,140 L2010,211" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2010,220 2006,211 2014,211" fill="#262626" stroke="none"/></g>
+<g data-cell="e10"><path d="M380,280 L450,280 L450,450 L550,450 L550,490 L571,490" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="580,490 571,494 571,486" fill="#262626" stroke="none"/></g>
+<g data-cell="e12"><path d="M1120,480 L1191,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1200,480 1191,484 1191,476" fill="#262626" stroke="none"/></g>
+<g data-cell="e19"><path d="M1120,480 L1170,480 L1170,370 L1470,370 L1470,350 L1890,350 L1890,480 L1911,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1920,480 1911,484 1911,476" fill="#262626" stroke="none"/></g>
+<g data-cell="e3"><path d="M840,280 L931,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="940,280 931,284 931,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e4"><path d="M1060,280 L1251,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1260,280 1251,284 1251,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e6"><path d="M1440,280 L1621,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1630,280 1621,284 1621,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e9"><path d="M2140,270 L2411,270" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2420,270 2411,274 2411,266" fill="#262626" stroke="none"/></g>
+<g data-cell="e11"><path d="M800,480 L871,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="880,480 871,484 871,476" fill="#262626" stroke="none"/></g>
+<g data-cell="e15"><path d="M700,630 L1170,630 L1170,560 L1191,560" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1200,560 1191,564 1191,556" fill="#262626" stroke="none"/></g>
+<g data-cell="e16"><path d="M1500,480 L1571,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1580,480 1571,484 1571,476" fill="#262626" stroke="none"/></g>
+<g data-cell="e17"><path d="M2740,270 L2770,270 L2770,360 L2210,360 L2210,381" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2210,390 2206,381 2214,381" fill="#262626" stroke="none"/></g>
+<g data-cell="e18"><path d="M1840,480 L1870,480 L1870,500 L1911,500" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1920,500 1911,504 1911,496" fill="#262626" stroke="none"/></g>
+<g data-cell="e20"><path d="M2220,480 L2411,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2420,480 2411,484 2411,476" fill="#262626" stroke="none"/></g>
+<g data-cell="e21"><path d="M2740,480 L2850,480 L2850,300 L2901,300" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2910,300 2901,304 2901,296" fill="#262626" stroke="none"/></g>
+<g data-cell="e22"><path d="M2740,480 L2871,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2880,480 2871,484 2871,476" fill="#262626" stroke="none"/></g>
+<g data-cell="e23"><path d="M2740,480 L2850,480 L2850,600 L2931,600" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2940,600 2931,604 2931,596" fill="#262626" stroke="none"/></g>
+<g data-cell="e7"><path d="M1790,280 L1991,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2000,280 1991,284 1991,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e13"><path d="M1790,280 L1820,280 L1820,345 A5,5 0 0 1 1820,355 L1820,370 L1490,370 L1490,391" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1490,400 1486,391 1494,391" fill="#262626" stroke="none"/></g>
+<g data-cell="e2"><path d="M290,480 L480,480 L480,455 A5,5 0 0 0 480,445 L480,370 L531,370" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="540,370 531,374 531,366" fill="#262626" stroke="none"/></g>
+<g data-cell="e14"><path d="M290,480 L480,480 L480,625 A5,5 0 0 1 480,635 L480,700 L1350,700 L1350,579" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1350,570 1354,579 1346,579" fill="#262626" stroke="none"/></g>
+<circle data-cell="j0" cx="450" cy="280" r="3.5" fill="#262626"/>
+<circle data-cell="j1" cx="480" cy="280" r="3.5" fill="#262626"/>
+<circle data-cell="j2" cx="480" cy="480" r="3.5" fill="#262626"/>
+<circle data-cell="j3" cx="1170" cy="480" r="3.5" fill="#262626"/>
+<circle data-cell="j4" cx="1270" cy="140" r="3.5" fill="#262626"/>
+<circle data-cell="j5" cx="1820" cy="280" r="3.5" fill="#262626"/>
+<circle data-cell="j6" cx="2850" cy="480" r="3.5" fill="#262626"/>
+<g data-cell="gait"><rect x="60" y="250" width="320" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="220.0" y="272.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Desired Gait</text><text x="220.0" y="289.5" font-size="14" text-anchor="middle" fill="#000000">Composite: period, duty factors, phase offsets</text></g>
+<g data-cell="th"><rect x="150" y="450" width="140" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="220.0" y="473.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Current Time</text><text x="220.0" y="491.0" font-size="14" text-anchor="middle" fill="#000000">scalar, seconds</text><g transform="translate(201.00,496.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -43,7 +43,7 @@
   
   <g id="ll-09a-th-m2-0-text_1">
    <!-- $t \in \mathbb{R}$ -->
-   <g transform="translate(0 10) scale(0.15 -0.15)">
+   <g transform="translate(0 12) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-th-m2-0-Cmmi10-74" d="M 397 519 
 Q 397 613 416 697 
@@ -167,8 +167,8 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="x_se"><rect x="130" y="700" width="140" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="200.0" y="724.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">State Estimation</text></g>
-<g data-cell="cm"><rect x="480" y="680" width="160" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="560.0" y="701.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Measured Contacts</text><text x="560.0" y="716.3" font-size="12" text-anchor="middle" fill="#000000">Boolean array (4,)</text><g transform="translate(513.50,721.00)">
+<g data-cell="x_se"><rect x="140" y="600" width="160" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="220.0" y="630.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">State Estimation</text></g>
+<g data-cell="cm"><rect x="520" y="590" width="180" height="80" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="610.0" y="614.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Measured Contacts</text><text x="610.0" y="631.5" font-size="14" text-anchor="middle" fill="#000000">Boolean array (4,)</text><g transform="translate(554.50,636.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -177,7 +177,7 @@ z
   
   <g id="ll-09a-cm-m2-0-text_1">
    <!-- $\mathbf{c}_{\mathrm{meas}} \in \{0, 1\}^4$ -->
-   <g transform="translate(0 15) scale(0.15 -0.15)">
+   <g transform="translate(0 18) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-cm-m2-0-Cmb10-63" d="M 1594 -38 
 Q 1172 -38 858 150 
@@ -614,7 +614,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="clk"><rect x="800" y="170" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="920.0" y="254.7" font-size="13" text-anchor="middle" fill="#000000">Phase Clock</text><g transform="translate(812.00,259.50)">
+<g data-cell="clk"><rect x="540" y="170" width="300" height="210" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="690.0" y="269.3" font-size="16" text-anchor="middle" fill="#000000">Phase Clock</text><g transform="translate(560.50,274.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -623,7 +623,7 @@ z
   
   <g id="ll-09a-clk-m1-0-text_1">
    <!-- $\phi(t) = ((t - t_{\mathrm{start}})\ \mathrm{mod}\ T_{\mathrm{gait}})/T_{\mathrm{gait}}$ -->
-   <g transform="translate(0 12) scale(0.15 -0.15)">
+   <g transform="translate(0 14) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-clk-m1-0-Cmmi10-c1" d="M 1241 -1247 
 L 1528 -91 
@@ -1267,7 +1267,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="ph"><rect x="1180" y="240" width="120" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1240.0" y="257.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Gait Phase</text><text x="1240.0" y="272.8" font-size="12" text-anchor="middle" fill="#000000">Scalar in [0, 1)</text><g transform="translate(1212.00,277.50)">
+<g data-cell="ph"><rect x="940" y="240" width="120" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1000.0" y="261.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Gait Phase</text><text x="1000.0" y="278.5" font-size="14" text-anchor="middle" fill="#000000">Scalar in [0, 1)</text><g transform="translate(966.00,283.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -1276,7 +1276,7 @@ z
   
   <g id="ll-09a-ph-m2-0-text_1">
    <!-- $\phi \in [0, 1)$ -->
-   <g transform="translate(0 12) scale(0.15 -0.15)">
+   <g transform="translate(0 14) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-ph-m2-0-Cmmi10-c1" d="M 1241 -1247 
 L 1528 -91 
@@ -1473,7 +1473,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="leg"><rect x="1480" y="200" width="160" height="120" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1560.0" y="255.2" font-size="13" text-anchor="middle" fill="#000000">Per-Leg Phase</text><g transform="translate(1498.00,260.00)">
+<g data-cell="leg"><rect x="1260" y="200" width="180" height="140" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1350.0" y="264.8" font-size="16" text-anchor="middle" fill="#000000">Per-Leg Phase</text><g transform="translate(1275.50,270.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -1482,7 +1482,7 @@ z
   
   <g id="ll-09a-leg-m1-0-text_1">
    <!-- $\phi_i = (\phi - \delta_i)\ \mathrm{mod}\ 1$ -->
-   <g transform="translate(0 12) scale(0.15 -0.15)">
+   <g transform="translate(0 14) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-leg-m1-0-Cmmi10-c1" d="M 1241 -1247 
 L 1528 -91 
@@ -1865,7 +1865,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="phs"><rect x="1820" y="230" width="140" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1890.0" y="252.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Per-Leg Phases</text><text x="1890.0" y="267.3" font-size="12" text-anchor="middle" fill="#000000">Vector (4,)</text><g transform="translate(1858.50,272.00)">
+<g data-cell="phs"><rect x="1630" y="240" width="160" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1710.0" y="260.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Per-Leg Phases</text><text x="1710.0" y="277.5" font-size="14" text-anchor="middle" fill="#000000">Vector (4,)</text><g transform="translate(1672.00,282.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -1874,7 +1874,7 @@ z
   
   <g id="ll-09a-phs-m2-0-text_1">
    <!-- $\mathbf{\phi} \in [0, 1)^4$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-phs-m2-0-Cmmi10-c1" d="M 1241 -1247 
 L 1528 -91 
@@ -2099,7 +2099,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="cs"><rect x="2100" y="220" width="120" height="90" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="2160.0" y="260.2" font-size="13" text-anchor="middle" fill="#000000">Contact State</text><g transform="translate(2116.00,265.00)">
+<g data-cell="cs"><rect x="2000" y="220" width="140" height="110" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="2070.0" y="269.8" font-size="16" text-anchor="middle" fill="#000000">Contact State</text><g transform="translate(2017.00,275.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -2108,7 +2108,7 @@ z
   
   <g id="ll-09a-cs-m1-0-text_1">
    <!-- $c_i = \mathbb{1}[\phi_i &lt; \beta_i]$ -->
-   <g transform="translate(0 12) scale(0.15 -0.15)">
+   <g transform="translate(0 14) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-cs-m1-0-Cmmi10-63" d="M 750 763 
 Q 750 484 892 290 
@@ -2391,7 +2391,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="cp"><rect x="2320" y="230" width="220" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2430.0" y="250.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Planned Contact Configuration</text><text x="2430.0" y="265.8" font-size="12" text-anchor="middle" fill="#000000">Boolean array (4,)</text><g transform="translate(2385.00,270.50)">
+<g data-cell="cp"><rect x="2420" y="230" width="320" height="80" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2580.0" y="253.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Planned Contact Configuration</text><text x="2580.0" y="271.0" font-size="14" text-anchor="middle" fill="#000000">Boolean array (4,)</text><g transform="translate(2526.00,276.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -2400,7 +2400,7 @@ z
   
   <g id="ll-09a-cp-m2-0-text_1">
    <!-- $\mathbf{c}_{\mathrm{plan}} \in \{0, 1\}^4$ -->
-   <g transform="translate(0 15) scale(0.15 -0.15)">
+   <g transform="translate(0 18) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-cp-m2-0-Cmb10-63" d="M 1594 -38 
 Q 1172 -38 858 150 
@@ -2794,7 +2794,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="dur"><rect x="830" y="430" width="180" height="130" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="920.0" y="480.2" font-size="13" text-anchor="middle" fill="#000000">Stance &amp; Swing Durations</text><g transform="translate(876.34,485.00)">
+<g data-cell="dur"><rect x="580" y="450" width="220" height="80" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="690.0" y="473.3" font-size="16" text-anchor="middle" fill="#000000">Stance &amp; Swing Durations</text><g transform="translate(637.55,478.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -2803,7 +2803,7 @@ z
   
   <g id="ll-09a-dur-m1-0-text_1">
    <!-- $T_{\mathrm{st},i} = \beta_i T_{\mathrm{gait}}$ -->
-   <g transform="translate(0 11) scale(0.15 -0.15)">
+   <g transform="translate(0 13) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-dur-m1-0-Cmmi10-54" d="M 294 84 
 Q 297 100 308 140 
@@ -3230,7 +3230,7 @@ z
    </g>
   </g>
  </g>
-</g><text x="960.34" y="496.0" font-size="12" fill="#000000" xml:space="preserve">,</text><g transform="translate(858.00,504.00)">
+</g><text x="738.55" y="491.5" font-size="14" fill="#000000" xml:space="preserve">,</text><g transform="translate(616.00,500.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -3239,7 +3239,7 @@ z
   
   <g id="ll-09a-dur-m2-0-text_1">
    <!-- $T_{\mathrm{sw},i} = (1 - \beta_i) T_{\mathrm{gait}}$ -->
-   <g transform="translate(0 12) scale(0.15 -0.15)">
+   <g transform="translate(0 14) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-dur-m2-0-Cmmi10-54" d="M 294 84 
 Q 297 100 308 140 
@@ -3788,7 +3788,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="td_"><rect x="1140" y="460" width="200" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1240.0" y="477.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Stance &amp; Swing Durations</text><text x="1240.0" y="492.8" font-size="12" text-anchor="middle" fill="#000000">Vector (4,) ×2, seconds</text><g transform="translate(1195.50,497.50)">
+<g data-cell="td_"><rect x="880" y="450" width="240" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1000.0" y="470.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Stance &amp; Swing Durations</text><text x="1000.0" y="488.0" font-size="14" text-anchor="middle" fill="#000000">Vector (4,) ×2, seconds</text><g transform="translate(946.50,493.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -3797,7 +3797,7 @@ z
   
   <g id="ll-09a-td_-m2-0-text_1">
    <!-- $\mathbf{T}_{\mathrm{st}},\ \mathbf{T}_{\mathrm{sw}} \in \mathbb{R}^4$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-td_-m2-0-Cmb10-54" d="M 897 0 
 L 897 325 
@@ -4076,7 +4076,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="ev"><rect x="1440" y="400" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1560.0" y="485.2" font-size="13" text-anchor="middle" fill="#000000">Contact Transition Generation</text><text x="1454.60" y="502.0" font-size="12" fill="#000000" xml:space="preserve">lift-off / touchdown events in </text><g transform="translate(1606.40,490.00)">
+<g data-cell="ev"><rect x="1200" y="400" width="300" height="170" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1350.0" y="479.8" font-size="16" text-anchor="middle" fill="#000000">Contact Transition Generation</text><text x="1225.94" y="499.0" font-size="14" fill="#000000" xml:space="preserve">lift-off / touchdown events in </text><g transform="translate(1403.06,485.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -4085,7 +4085,7 @@ z
   
   <g id="ll-09a-ev-m1-1-text_1">
    <!-- $[t, t + T_h]$ -->
-   <g transform="translate(0 12) scale(0.15 -0.15)">
+   <g transform="translate(0 14) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-ev-m1-1-Cmr10-5b" d="M 756 -1600 
 L 756 4800 
@@ -4298,8 +4298,8 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="evs"><rect x="1780" y="470" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1890.0" y="492.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Contact Events</text><text x="1890.0" y="507.3" font-size="12" text-anchor="middle" fill="#000000">lift-off and touchdown times per leg</text></g>
-<g data-cell="asm"><rect x="2640" y="310" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="2760.0" y="388.7" font-size="13" text-anchor="middle" fill="#000000">Horizon Schedule Assembly</text><g transform="translate(2652.50,393.50)">
+<g data-cell="evs"><rect x="1580" y="460" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1710.0" y="482.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Contact Events</text><text x="1710.0" y="499.5" font-size="14" text-anchor="middle" fill="#000000">lift-off and touchdown times per leg</text></g>
+<g data-cell="asm"><rect x="1920" y="390" width="300" height="190" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="2070.0" y="472.3" font-size="16" text-anchor="middle" fill="#000000">Horizon Schedule Assembly</text><g transform="translate(1941.00,477.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -4308,7 +4308,7 @@ z
   
   <g id="ll-09a-asm-m1-0-text_1">
    <!-- $\mathrm{mode} = 8c_{FL} + 4c_{FR} + 2c_{RL} + c_{RR}$ -->
-   <g transform="translate(0 11) scale(0.15 -0.15)">
+   <g transform="translate(0 13) scale(0.18 -0.18)">
     <defs>
      <path id="ll-09a-asm-m1-0-Cmr10-6d" d="M 191 0 
 L 191 225 
@@ -4866,18 +4866,18 @@ z
    </g>
   </g>
  </g>
-</g><text x="2760.0" y="420.8" font-size="12" text-anchor="middle" fill="#000000">|modes| = |event times| + 1</text></g>
-<g data-cell="sch"><rect x="3100" y="380" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="3240.0" y="402.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Planned Contact Schedule</text><text x="3240.0" y="417.3" font-size="12" text-anchor="middle" fill="#000000">Event times, modes, stance / swing durations</text></g>
-<g data-cell="x_fp"><rect x="3510" y="250" width="140" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3580.0" y="274.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Foothold Planner</text></g>
-<g data-cell="x_sw"><rect x="3480" y="390" width="200" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3580.0" y="414.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Swing Trajectory Planner</text></g>
-<g data-cell="x_mpc"><rect x="3480" y="530" width="200" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3580.0" y="554.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Terrain-Aware Legged MPC</text></g>
-<g data-cell="legend"><rect x="60" y="860" width="1020" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="884.5" font-size="13" font-weight="bold">Legend</text>
-<rect data-cell="legend_sw0" x="142.21875" y="872" width="30" height="16" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/>
-<text data-cell="legend_tx0" x="180.21875" y="884.5" font-size="13">EECE5550 core implementation</text>
-<rect data-cell="legend_sw1" x="391.265625" y="872" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
-<text data-cell="legend_tx1" x="429.265625" y="884.5" font-size="13">Data object</text>
-<rect data-cell="legend_sw2" x="521.046875" y="872" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
-<text data-cell="legend_tx2" x="559.046875" y="884.5" font-size="13">Subsystem boundary (dashed)</text>
-<rect data-cell="legend_sw3" x="762.140625" y="872" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
-<text data-cell="legend_tx3" x="800.140625" y="884.5" font-size="13">Adjacent subsystem interface (dashed, titled)</text>
+</g><text x="2070.0" y="509.5" font-size="14" text-anchor="middle" fill="#000000">|modes| = |event times| + 1</text></g>
+<g data-cell="sch"><rect x="2420" y="460" width="320" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2580.0" y="482.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Planned Contact Schedule</text><text x="2580.0" y="499.5" font-size="14" text-anchor="middle" fill="#000000">Event times, modes, stance / swing durations</text></g>
+<g data-cell="x_fp"><rect x="2910" y="270" width="160" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2990.0" y="300.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Foothold Planner</text></g>
+<g data-cell="x_sw"><rect x="2880" y="460" width="220" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2990.0" y="490.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Swing Trajectory Planner</text></g>
+<g data-cell="x_mpc"><rect x="2940" y="570" width="100" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2990.0" y="600.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">MPC</text></g>
+<g data-cell="legend"><rect x="60" y="780" width="1190" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="804.5" font-size="16" font-weight="bold">Legend</text>
+<rect data-cell="legend_sw0" x="152.9375" y="792" width="30" height="16" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/>
+<text data-cell="legend_tx0" x="190.9375" y="804.5" font-size="16">EECE5550 core implementation</text>
+<rect data-cell="legend_sw1" x="444.78125" y="792" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+<text data-cell="legend_tx1" x="482.78125" y="804.5" font-size="16">Data object</text>
+<rect data-cell="legend_sw2" x="589.796875" y="792" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text data-cell="legend_tx2" x="627.796875" y="804.5" font-size="16">Subsystem boundary (dashed)</text>
+<rect data-cell="legend_sw3" x="871.828125" y="792" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
+<text data-cell="legend_tx3" x="909.828125" y="804.5" font-size="16">Adjacent subsystem interface (dashed, titled)</text>
 </g></svg>

@@ -12,7 +12,7 @@ Terrain-aware nonlinear model predictive control for the Unitree Go2: the optima
 
 **Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python)
 
-<p align="center"><img src="../docs/diagrams/components/Terrain_Aware_Legged_MPC/terrain_aware_legged_mpc.svg" width="100%" alt="Terrain-Aware Legged MPC component diagram: centroidal observation, references, the optimal control problem, the OCS2 SQP solver and the MPC-MRT interface" /></p>
+<p align="center"><img src="../docs/diagrams/components/MPC/mpc.svg" width="100%" alt="MPC component diagram: centroidal observation, references, the optimal control problem, the OCS2 SQP solver and the MPC-MRT interface" /></p>
 
 **Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in traversability) differs:
 
