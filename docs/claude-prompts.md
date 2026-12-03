@@ -64,11 +64,12 @@ Treat archived code, historical documentation, and reference implementations as 
 
 Understand the complete locomotion pipeline and its interface to the companion EECE5554 perception and planning stack.
 
-Inspect the high-level, combined low-level, and individual component diagrams in `docs/diagrams/`, including:
+Inspect the system-level, high-level, combined low-level, and individual component diagrams in `docs/diagrams/`, including:
 
 - `docs/diagrams/diagram_description.md`
 - `docs/diagrams/components/README.md`
 - `docs/diagrams/components/DATA_DICTIONARY.md`
+- `docs/diagrams/system_level/`
 - `docs/diagrams/high_level/`
 - `docs/diagrams/low_level/`
 - `docs/diagrams/components/`

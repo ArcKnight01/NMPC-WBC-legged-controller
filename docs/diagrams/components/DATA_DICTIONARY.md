@@ -80,8 +80,8 @@ Component implementation status (separate from mathematical status):
 | `terrgeo` | Terrain Geometry | h, n, plane, σ_h², ρ, Δh | Grid layers: height, normal, slope, roughness, step |  |  | tentative | derived from the elevation GridMap by local plane fitting |
 | `stepp` | Foot Steppability | T_foot | Grid layer, values in [0, 1] | $T_{\mathrm{foot}} \in [0, 1]$ |  | tentative | foot-level suitability; distinct from body traversability |
 | `tquery` | Terrain Query | h(x,y), n(x,y), σ_h², T_foot | Interface: height, normal, plane, validity |  |  | tentative |  |
-| `cgeo_f` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i | Composite ×4: position, normal, frame, μ |  |  | tentative |  |
-| `cgeo_c` | Current Contact Geometry | n_i, R_WC,i, μ_i | Composite ×4: normal, frame, μ |  |  | tentative |  |
+| `cgeo_f` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i | Composite ×4: position, normal, frame, $\mu$ |  |  | tentative |  |
+| `cgeo_c` | Current Contact Geometry | n_i, R_WC,i, μ_i | Composite ×4: normal, frame, $\mu$ |  |  | tentative |  |
 | `RWC` | Contact Frames | R_WC,i = [t_1 t_2 n] | Matrix (3, 3) ×4 | $\mathbf{R}_{WC,i} \in SO(3)$ |  | tentative |  |
 | `matpar` | Granular Material Parameters | RFT coefficients | Calibrated parameter set |  |  | tentative |  |
 | `cmodel` | Terrain Contact Capability | F_terrain,i, validity, covariance scale | Feasible force set, contact validity |  |  | tentative |  |
@@ -93,7 +93,7 @@ Component implementation status (separate from mathematical status):
 | `pnom` | Nominal Footholds | p_nom,i,xy | Matrix (2, 4) | $\mathbf{P}_{\mathrm{nom}} \in \mathbb{R}^{2 \times 4}$ | W | proposed |  |
 | `ptd` | Selected Touchdown Positions | p_td,i | Matrix (3, 4) | $\mathbf{P}_{\mathrm{td}} \in \mathbb{R}^{3 \times 4}$ | W | tentative | plus plan validity per foot |
 | `fvalid` | Foothold Plan Validity |  | Boolean array (4,) | $\{0, 1\}^4$ |  | tentative |  |
-| `swref` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) | Piecewise cubic, R³-valued ×3 per foot |  | W | proposed |  |
+| `swref` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) | Piecewise cubic, $\mathbb{R}^3$-valued ×3 per foot |  | W | proposed |  |
 | `xc` | Estimated Centroidal State | x_est | Vector (24,) | $\mathbf{x} \in \mathbb{R}^{24}$ |  | verified | task.info state layout; CentroidalModelRbdConversions; (l_G/m, k_G/m, p_b, θ_b ZYX, q_j) |
 | `obs` | MPC Observation | (t, x_est, u_last, mode_meas) | ocs2::SystemObservation |  |  | verified | C/src/control/CtrlComponent.cpp |
 | `targets` | Target Trajectories | x_ref(t), u_ref(t) | ocs2::TargetTrajectories |  |  | verified | C/src/control/TargetManager.cpp:63-85 (baseline: two knots) |
@@ -125,9 +125,59 @@ Component implementation status (separate from mathematical status):
 | `tauapp` | Applied Joint Torques | τ_applied | Vector (12,) | $\boldsymbol{\tau}_{\mathrm{app}} \in \mathbb{R}^{12}$ |  | derived | gz_system.cpp:706-713 |
 | `fplan` | Foothold Plan | p_td,i, n_td,i, R_WC,i, valid_i | Composite ×4: touchdown position, normal, validity |  | W | tentative | selected touchdown positions with their future contact geometry (high-level aggregate of ptd, cgeo_f, fvalid) |
 
+## Go2 Terrain-Aware Locomotion: System Level
+
+Files: `system_level/go2_system_level.drawio`, `system_level/go2_system_level.svg`
+
+| Component | Label | Owner | Implementation status |
+|---|---|---|---|
+| `cam` | Depth Camera | third-party | running |
+| `imu_s` | IMU | third-party | running |
+| `enc` | Joint Encoders | third-party | running |
+| `ffs` | Foot Force Sensors | third-party | running |
+| `loc` | Localization | EECE5554 | proposed |
+| `rm` | Robot Model | EECE5550 core | running |
+| `se` | State Estimation | EECE5550 core | proposed |
+| `em` | Elevation Mapping | EECE5554 | proposed |
+| `pp` | Path Planner | EECE5554 | running |
+| `tf` | Trajectory Follower | EECE5554 | running |
+| `terr` | Terrain Processing | EECE5550 tentative | proposed |
+| `lrg` | Locomotion Reference | EECE5550 core | stub |
+| `mpc` | MPC | EECE5550 core | proposed |
+| `wbc` | WBC | EECE5550 core | proposed |
+| `exe` | Execution Interface | third-party | proposed |
+
+| Id | Name | Symbol | Type subtitle (as displayed) | Notation | Status |
+|---|---|---|---|---|---|
+| `goal` | Goal Pose | T_MG | geometry_msgs/msg/PoseStamped |  | verified |
+| `rgbdpc` | RGB-D Point Cloud | P_C | sensor_msgs/msg/PointCloud2 |  | verified |
+| `stereo` | Stereo IR Images | I_L, I_R | sensor_msgs/msg/Image ×2 |  | proposed |
+| `imu` | IMU Measurements | a_m, ω_m | Vector (3,) ×2 | $\mathbf{a}_m,\ \boldsymbol{\omega}_m \in \mathbb{R}^3$ | verified |
+| `jm` | Joint Measurements | q_j, dq_j | Vector (12,) ×2 | $\mathbf{q}_j,\ \dot{\mathbf{q}}_j \in \mathbb{R}^{12}$ | verified |
+| `ff` | Scalar Foot Forces | F_meas | Array (4,) | $\mathbf{F}_{\mathrm{meas}} \in \mathbb{R}^4$ | verified |
+| `urdf` | Robot Description |  | XML / URDF |  | verified |
+| `gait` | Desired Gait | T_gait, β_i, δ_i | Composite: period, duty factors, phase offsets |  | proposed |
+| `extodo` | External Odometry | T_odo, v_odo, Σ_odo | nav_msgs/msg/Odometry |  | proposed |
+| `model` | Robot Model |  | pinocchio::Model |  | verified |
+| `odom` | Odometry | T_WB, v | nav_msgs/msg/Odometry |  | verified |
+| `tfb` | Base Transform | T_WB | TF odom → base | $\mathbf{T}_{WB} \in SE(3)$ | verified |
+| `xrbd` | Estimated Rigid-Body State | x_rbd = (θ_b, p_b, q_j, ω_b, v_b, dq_j) | Vector (36,) | $\mathbf{x}_{\mathrm{rbd}} \in \mathbb{R}^{36}$ | verified |
+| `cmeas` | Measured Contacts | c_meas | Boolean array (4,) | $\mathbf{c}_{\mathrm{meas}} \in \{0, 1\}^4$ | verified |
+| `grid` | Elevation GridMap | h, σ_h², T | grid_map_msgs/msg/GridMap |  | verified |
+| `path` | Planned Path | {w_k} | nav_msgs/msg/Path |  | verified |
+| `twist` | Desired Twist | V_cmd = (v_x, 0, 0, 0, 0, ω_z) | geometry_msgs/msg/Twist | $\mathcal{V}_{\mathrm{cmd}} \in \mathbb{R}^6$ | verified |
+| `terrgeo` | Terrain Geometry | h, n, plane, σ_h², ρ, Δh | Grid layers: height, normal, slope, roughness, step |  | tentative |
+| `cmodel` | Terrain Contact Capability | F_terrain,i, validity, covariance scale | Feasible force set, contact validity |  | tentative |
+| `sched` | Planned Contact Schedule | c_plan(t), t_lo, t_td | Event times, modes, stance / swing durations |  | proposed |
+| `fplan` | Foothold Plan | p_td,i, n_td,i, R_WC,i, valid_i | Composite ×4: touchdown position, normal, validity |  | tentative |
+| `swref` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) |  | Piecewise cubic, $\mathbb{R}^3$-valued ×3 per foot | proposed |
+| `opt` | Optimized State, Input & Mode | x*(t), u*(t), mode*(t) | Vector (24,) ×2 + contact mode | $\mathbf{x}^{*},\ \mathbf{u}^{*} \in \mathbb{R}^{24}$ | verified |
+| `tauff` | Feedforward Joint Torques | τ_ff | Vector (12,) | $\boldsymbol{\tau}_{\mathrm{ff}} \in \mathbb{R}^{12}$ | verified |
+| `tauapp` | Applied Joint Torques | τ_applied | Vector (12,) | $\boldsymbol{\tau}_{\mathrm{app}} \in \mathbb{R}^{12}$ | derived |
+
 ## Go2 Terrain-Aware Locomotion
 
-Files: `high level/go2_highlevel_grouped.drawio`, `high level/go2_highlevel_grouped.svg`
+Files: `high_level/go2_highlevel_grouped.drawio`, `high_level/go2_highlevel_grouped.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
@@ -188,7 +238,7 @@ Files: `high level/go2_highlevel_grouped.drawio`, `high level/go2_highlevel_grou
 | `sched` | Planned Contact Schedule | c_plan(t), t_lo, t_td | Event times, modes, stance / swing durations |  | proposed |
 | `pnom` | Nominal Footholds | p_nom,i,xy | Matrix (2, 4) | $\mathbf{P}_{\mathrm{nom}} \in \mathbb{R}^{2 \times 4}$ | proposed |
 | `fplan` | Foothold Plan | p_td,i, n_td,i, R_WC,i, valid_i | Composite ×4: touchdown position, normal, validity |  | tentative |
-| `swref` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) | Piecewise cubic, R³-valued ×3 per foot |  | proposed |
+| `swref` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) |  | Piecewise cubic, $\mathbb{R}^3$-valued ×3 per foot | proposed |
 | `refs` | Cost & Constraint References | x_ref, u_ref, mode(t), p_ref(t), p_td, R_WC | Time-indexed references + contact parameters |  | proposed |
 | `obs` | MPC Observation | (t, x_est, u_last, mode_meas) | ocs2::SystemObservation |  | verified |
 | `ocp` | Optimal Control Problem |  | ocs2::OptimalControlProblem |  | verified |
@@ -266,9 +316,9 @@ Files: `components/State_Estimation/state_estimation.drawio`, `components/State_
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
+| `pred` | Inertial Prediction | EECE5550 core | implemented |
 | `cont` | Contact Detection | EECE5550 core | implemented |
 | `fk` | Foot Kinematics | EECE5550 core | implemented |
-| `pred` | Inertial Prediction | EECE5550 core | implemented |
 | `kin` | Contact & Kinematic Correction | EECE5550 core | implemented |
 | `fuse` | Odometry Fusion | EECE5550 core | proposed |
 | `out` | State Assembly | EECE5550 core | implemented |
@@ -281,9 +331,9 @@ Files: `components/State_Estimation/state_estimation.drawio`, `components/State_
 | `ff` | Scalar Foot Forces | F_meas | Array (4,) | $\mathbf{F}_{\mathrm{meas}} \in \mathbb{R}^4$ | verified |
 | `model` | Robot Model |  | pinocchio::Model |  | verified |
 | `odo` | External Odometry | T_odo, v_odo, Σ_odo | nav_msgs/msg/Odometry |  | proposed |
+| `xp` | Predicted Filter State | X⁻, P⁻ | Composite state + Matrix (27, 27) |  | proposed |
 | `cm` | Measured Contacts | c_meas | Boolean array (4,) | $\mathbf{c}_{\mathrm{meas}} \in \{0, 1\}^4$ | verified |
 | `pb` | Base-Relative Foot Positions | r_i^B | Matrix (3, 4) | ${}^{B}\mathbf{R}_{f} \in \mathbb{R}^{3 \times 4}$ | derived |
-| `xp` | Predicted Filter State | X⁻, P⁻ | Composite state + Matrix (27, 27) |  | proposed |
 | `xk` | Kinematically Corrected State | X', P' | Composite state + Matrix (27, 27) |  | proposed |
 | `xpost` | Posterior Filter State | X⁺, P⁺ | Composite state + Matrix (27, 27) |  | proposed |
 | `xr` | Estimated Rigid-Body State | x_rbd = (θ_b, p_b, q_j, ω_b, v_b, dq_j) | Vector (36,) | $\mathbf{x}_{\mathrm{rbd}} \in \mathbb{R}^{36}$ | verified |
@@ -348,8 +398,8 @@ Files: `components/State_Estimation/subcomponents/Contact_and_Kinematic_Correcti
 
 | Id | Name | Symbol | Type subtitle (as displayed) | Notation | Status |
 |---|---|---|---|---|---|
-| `xpred` | Predicted Filter State | X⁻, P⁻ | Composite state + Matrix (27, 27) |  | proposed |
 | `ff` | Scalar Foot Forces | F_meas | Array (4,) | $\mathbf{F}_{\mathrm{meas}} \in \mathbb{R}^4$ | verified |
+| `xpred` | Predicted Filter State | X⁻, P⁻ | Composite state + Matrix (27, 27) |  | proposed |
 | `pb` | Base-Relative Foot Positions | r_i^B | Matrix (3, 4) | ${}^{B}\mathbf{R}_{f} \in \mathbb{R}^{3 \times 4}$ | derived |
 | `vb` | Base-Relative Foot Velocities | ṙ_i^B | Matrix (3, 4) | ${}^{B}\dot{\mathbf{R}}_{f} \in \mathbb{R}^{3 \times 4}$ | derived |
 | `sr` | Foot Position Covariances | Σ_r,i | Matrix (3, 3) ×4 | $\boldsymbol{\Sigma}_{r,i} \in \mathbb{R}^{3 \times 3}$ | derived |
@@ -554,7 +604,7 @@ Files: `components/Elevation_Mapping/alternatives/elevation_mapping_cupy/elevati
 | `pts` | Sensor Points | p_S | Array (N, 3) float32 | $\mathbf{P}_S \in \mathbb{R}^{n \times 3}$ | derived |
 | `Rt` | Sensor Pose | R, t | Matrix (3, 3) + Vector (3,) | $\mathbf{T}_{MS} \in SE(3)$ | derived |
 | `map` | Map State (GPU) | M | Array (7, 162, 162) float32 |  | derived |
-| `nm` | Update Buffers | new_map | Array (7, 162, 162): Σh, Σσ², count, / inliers, points, outliers |  | derived |
+| `nm` | Update Buffers | new_map | inliers, points, outliers | Array (7, 162, 162): $\sum h$, $\sum \sigma^2$, count, | derived |
 | `tin` | Traversability Input |  | Array (162, 162) |  | derived |
 | `nml` | Normal Map |  | Array (3, 162, 162) |  | derived |
 | `pl` | Plugin Layers |  | Array (P, 162, 162) |  | derived |
@@ -581,8 +631,8 @@ Files: `components/Terrain_Processing/terrain_processing.drawio`, `components/Te
 | `mp` | Granular Material Parameters |  | Calibrated parameter set |  | tentative |
 | `tg` | Terrain Geometry | h, n, plane, σ_h², ρ, Δh | Grid layers: height, normal, slope, roughness, step |  | tentative |
 | `tq` | Terrain Query | h(x,y), n(x,y), σ_h², T_foot | Interface: height, normal, plane, validity |  | tentative |
-| `cgc` | Current Contact Geometry | n_i, R_WC,i, μ_i | Composite ×4: normal, frame, μ |  | tentative |
-| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i | Composite ×4: position, normal, frame, μ |  | tentative |
+| `cgc` | Current Contact Geometry | n_i, R_WC,i, μ_i |  | Composite ×4: normal, frame, $\mu$ | tentative |
+| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i |  | Composite ×4: position, normal, frame, $\mu$ | tentative |
 | `cmod` | Terrain Contact Capability | F_terrain,i, validity, covariance scale | Feasible force set, contact validity |  | tentative |
 
 ## Terrain Processing: Terrain Geometry
@@ -611,8 +661,8 @@ Files: `components/Terrain_Processing/subcomponents/Terrain_Geometry/terrain_pro
 | `tg` | Terrain Geometry | h, n, plane, σ_h², ρ, Δh | Grid layers: height, normal, slope, roughness, step |  | tentative |
 | `sf` | Foot Steppability | T_foot | Grid layer, values in [0, 1] | $T_{\mathrm{foot}} \in [0, 1]$ | tentative |
 | `tq` | Terrain Query | h(x,y), n(x,y), σ_h², T_foot | Interface: height, normal, plane, validity |  | tentative |
-| `cgc` | Current Contact Geometry | n_i, R_WC,i, μ_i | Composite ×4: normal, frame, μ |  | tentative |
-| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i | Composite ×4: position, normal, frame, μ |  | tentative |
+| `cgc` | Current Contact Geometry | n_i, R_WC,i, μ_i |  | Composite ×4: normal, frame, $\mu$ | tentative |
+| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i |  | Composite ×4: position, normal, frame, $\mu$ | tentative |
 
 ## Terrain Processing: Granular Contact Model
 
@@ -722,8 +772,8 @@ Files: `components/Locomotion_Reference/locomotion_reference.drawio`, `component
 | `hip` | Predicted Hip Positions | p_hip,i(t_td) | Matrix (3, 4) | $\mathbf{P}_{\mathrm{hip}} \in \mathbb{R}^{3 \times 4}$ | proposed |
 | `pn` | Nominal Footholds | p_nom,i,xy | Matrix (2, 4) | $\mathbf{P}_{\mathrm{nom}} \in \mathbb{R}^{2 \times 4}$ | proposed |
 | `ptd` | Selected Touchdown Positions | p_td,i | Matrix (3, 4) | $\mathbf{P}_{\mathrm{td}} \in \mathbb{R}^{3 \times 4}$ | tentative |
-| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i | Composite ×4: position, normal, frame, μ |  | tentative |
-| `swr` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) | Piecewise cubic, R³-valued ×3 per foot |  | proposed |
+| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i |  | Composite ×4: position, normal, frame, $\mu$ | tentative |
+| `swr` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) |  | Piecewise cubic, $\mathbb{R}^3$-valued ×3 per foot | proposed |
 
 ## Locomotion Reference: Gait Scheduler
 
@@ -782,7 +832,7 @@ Files: `components/Locomotion_Reference/subcomponents/Foothold_Planner/locomotio
 | `cc` | Candidate Costs | C_i(p_k) | Vector (K,) per foot | $\mathbf{c} \in \mathbb{R}^k$ | derived |
 | `ps` | Selected Foothold (xy) |  | Vector (2,) + validity | $\mathbf{p}_{\mathrm{sel}} \in \mathbb{R}^2$ | derived |
 | `ptd` | Selected Touchdown Positions | p_td,i | Matrix (3, 4) | $\mathbf{P}_{\mathrm{td}} \in \mathbb{R}^{3 \times 4}$ | tentative |
-| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i | Composite ×4: position, normal, frame, μ |  | tentative |
+| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i |  | Composite ×4: position, normal, frame, $\mu$ | tentative |
 | `fv` | Foothold Plan Validity |  | Boolean array (4,) | $\{0, 1\}^4$ | tentative |
 
 ## Foothold Planner: Terrain-Aware Selection
@@ -816,7 +866,7 @@ Files: `components/Locomotion_Reference/subcomponents/Foothold_Planner/subcompon
 | `ps` | Selected Foothold (xy) |  | Vector (2,) + validity | $\mathbf{p}_{\mathrm{sel}} \in \mathbb{R}^2$ | derived |
 | `ptd` | Selected Touchdown Positions | p_td,i | Matrix (3, 4) | $\mathbf{P}_{\mathrm{td}} \in \mathbb{R}^{3 \times 4}$ | tentative |
 | `fv` | Foothold Plan Validity |  | Boolean array (4,) | $\{0, 1\}^4$ | tentative |
-| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i | Composite ×4: position, normal, frame, μ |  | tentative |
+| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i |  | Composite ×4: position, normal, frame, $\mu$ | tentative |
 
 ## Locomotion Reference: Swing Trajectory Planner
 
@@ -843,11 +893,11 @@ Files: `components/Locomotion_Reference/subcomponents/Swing_Trajectory_Planner/l
 | `ap` | Apex Height | z_apex | scalar per swing | $z_{\mathrm{apex}} \in \mathbb{R}$ | derived |
 | `s` | Swing Phase | s | scalar in [0, 1] | $s \in [0, 1]$ | derived |
 | `pc` | Swing Polynomial Coefficients | a_0..a_3 | Matrix (4, 3) per segment |  | derived |
-| `sw` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) | Piecewise cubic, R³-valued ×3 per foot |  | proposed |
+| `sw` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) |  | Piecewise cubic, $\mathbb{R}^3$-valued ×3 per foot | proposed |
 
-## Terrain-Aware Legged MPC
+## MPC
 
-Files: `components/Terrain_Aware_Legged_MPC/terrain_aware_legged_mpc.drawio`, `components/Terrain_Aware_Legged_MPC/terrain_aware_legged_mpc.svg`
+Files: `components/MPC/mpc.drawio`, `components/MPC/mpc.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
@@ -859,15 +909,15 @@ Files: `components/Terrain_Aware_Legged_MPC/terrain_aware_legged_mpc.drawio`, `c
 
 | Id | Name | Symbol | Type subtitle (as displayed) | Notation | Status |
 |---|---|---|---|---|---|
+| `model` | Robot Model |  | pinocchio::Model |  | verified |
 | `xr` | Estimated Rigid-Body State | x_rbd = (θ_b, p_b, q_j, ω_b, v_b, dq_j) | Vector (36,) | $\mathbf{x}_{\mathrm{rbd}} \in \mathbb{R}^{36}$ | verified |
 | `cm` | Measured Contacts | c_meas | Boolean array (4,) | $\mathbf{c}_{\mathrm{meas}} \in \{0, 1\}^4$ | verified |
 | `tw` | Desired Twist | V_cmd = (v_x, 0, 0, 0, 0, ω_z) | geometry_msgs/msg/Twist | $\mathcal{V}_{\mathrm{cmd}} \in \mathbb{R}^6$ | verified |
 | `sch` | Planned Contact Schedule | c_plan(t), t_lo, t_td | Event times, modes, stance / swing durations |  | proposed |
-| `swr` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) | Piecewise cubic, R³-valued ×3 per foot |  | proposed |
+| `swr` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) |  | Piecewise cubic, $\mathbb{R}^3$-valued ×3 per foot | proposed |
 | `fp` | Foothold Plan | p_td,i, n_td,i, R_WC,i, valid_i | Composite ×4: touchdown position, normal, validity |  | tentative |
 | `tg` | Terrain Geometry | h, n, plane, σ_h², ρ, Δh | Grid layers: height, normal, slope, roughness, step |  | tentative |
 | `cmod` | Terrain Contact Capability | F_terrain,i, validity, covariance scale | Feasible force set, contact validity |  | tentative |
-| `model` | Robot Model |  | pinocchio::Model |  | verified |
 | `obs` | MPC Observation | (t, x_est, u_last, mode_meas) | ocs2::SystemObservation |  | verified |
 | `refs` | Cost & Constraint References | x_ref, u_ref, mode(t), p_ref(t), p_td, R_WC | Time-indexed references + contact parameters |  | proposed |
 | `ocp` | Optimal Control Problem |  | ocs2::OptimalControlProblem |  | verified |
@@ -876,9 +926,9 @@ Files: `components/Terrain_Aware_Legged_MPC/terrain_aware_legged_mpc.drawio`, `c
 | `us` | Optimized Input | u*(t) = (f*, dq_j*) | Vector (24,) | $\mathbf{u}^{*} \in \mathbb{R}^{24}$ | verified |
 | `mode` | Planned Contact Mode | mode*(t) | Integer 0–15 (contact bit mask) |  | verified |
 
-## Terrain-Aware Legged MPC: References & Observation
+## MPC: References & Observation
 
-Files: `components/Terrain_Aware_Legged_MPC/subcomponents/References_and_Observation/terrain_aware_legged_mpc_references_and_observation.drawio`, `components/Terrain_Aware_Legged_MPC/subcomponents/References_and_Observation/terrain_aware_legged_mpc_references_and_observation.svg`
+Files: `components/MPC/subcomponents/References_and_Observation/mpc_references_and_observation.drawio`, `components/MPC/subcomponents/References_and_Observation/mpc_references_and_observation.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
@@ -903,7 +953,7 @@ Files: `components/Terrain_Aware_Legged_MPC/subcomponents/References_and_Observa
 | `model` | Robot Model |  | pinocchio::Model |  | verified |
 | `twist` | Desired Twist | V_cmd = (v_x, 0, 0, 0, 0, ω_z) | geometry_msgs/msg/Twist | $\mathcal{V}_{\mathrm{cmd}} \in \mathbb{R}^6$ | verified |
 | `sched` | Planned Contact Schedule | c_plan(t), t_lo, t_td | Event times, modes, stance / swing durations |  | proposed |
-| `swref` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) | Piecewise cubic, R³-valued ×3 per foot |  | proposed |
+| `swref` | Swing References | p_i^ref(t), v_i^ref(t), a_i^ref(t) |  | Piecewise cubic, $\mathbb{R}^3$-valued ×3 per foot | proposed |
 | `fplan` | Foothold Plan | p_td,i, n_td,i, R_WC,i, valid_i | Composite ×4: touchdown position, normal, validity |  | tentative |
 | `terrgeo` | Terrain Geometry | h, n, plane, σ_h², ρ, Δh | Grid layers: height, normal, slope, roughness, step |  | tentative |
 | `qv` | Generalized Configuration | q = (p_b, θ_b, q_j) | Vector (18,), ZYX Euler base | $\mathbf{q} \in \mathbb{R}^{18}$ | derived |
@@ -917,12 +967,12 @@ Files: `components/Terrain_Aware_Legged_MPC/subcomponents/References_and_Observa
 | `targets` | Target Trajectories | x_ref(t), u_ref(t) | ocs2::TargetTrajectories |  | verified |
 | `ms` | Mode Schedule | event times, modes | ocs2::ModeSchedule |  | verified |
 | `swf` | Swing Reference Functions | p_i^ref(t), v_i^ref(t) | Piecewise cubic ×4, world frame |  | proposed |
-| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i | Composite ×4: position, normal, frame, μ |  | tentative |
+| `cgf` | Future Contact Geometry | p_td,i, n_td,i, R_WC,i, μ_i |  | Composite ×4: position, normal, frame, $\mu$ | tentative |
 | `refs` | Cost & Constraint References | x_ref, u_ref, mode(t), p_ref(t), p_td, R_WC | Time-indexed references + contact parameters |  | proposed |
 
-## Terrain-Aware Legged MPC: Optimal Control Problem
+## MPC: Optimal Control Problem
 
-Files: `components/Terrain_Aware_Legged_MPC/subcomponents/Optimal_Control_Problem/terrain_aware_legged_mpc_optimal_control_problem.drawio`, `components/Terrain_Aware_Legged_MPC/subcomponents/Optimal_Control_Problem/terrain_aware_legged_mpc_optimal_control_problem.svg`
+Files: `components/MPC/subcomponents/Optimal_Control_Problem/mpc_optimal_control_problem.drawio`, `components/MPC/subcomponents/Optimal_Control_Problem/mpc_optimal_control_problem.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
@@ -960,9 +1010,9 @@ Files: `components/Terrain_Aware_Legged_MPC/subcomponents/Optimal_Control_Proble
 | `cset` | Constraint Set | g_eq, h_ineq | Equality, inequality and soft terms |  | derived |
 | `ocp` | Optimal Control Problem |  | ocs2::OptimalControlProblem |  | verified |
 
-## Terrain-Aware Legged MPC: SQP & HPIPM
+## MPC: SQP & HPIPM
 
-Files: `components/Terrain_Aware_Legged_MPC/subcomponents/SQP_and_HPIPM/terrain_aware_legged_mpc_sqp_and_hpipm.drawio`, `components/Terrain_Aware_Legged_MPC/subcomponents/SQP_and_HPIPM/terrain_aware_legged_mpc_sqp_and_hpipm.svg`
+Files: `components/MPC/subcomponents/SQP_and_HPIPM/mpc_sqp_and_hpipm.drawio`, `components/MPC/subcomponents/SQP_and_HPIPM/mpc_sqp_and_hpipm.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
@@ -989,9 +1039,9 @@ Files: `components/Terrain_Aware_Legged_MPC/subcomponents/SQP_and_HPIPM/terrain_
 | `Zi` | SQP Iterate | Z_j | State and input trajectories |  | verified |
 | `pol` | Optimized Policy | x*(·), u*(·), modes | ocs2::PrimalSolution |  | verified |
 
-## Terrain-Aware Legged MPC: MPC–MRT Execution
+## MPC: MPC–MRT Execution
 
-Files: `components/Terrain_Aware_Legged_MPC/subcomponents/MPC_MRT_Execution/terrain_aware_legged_mpc_mpc_mrt_execution.drawio`, `components/Terrain_Aware_Legged_MPC/subcomponents/MPC_MRT_Execution/terrain_aware_legged_mpc_mpc_mrt_execution.svg`
+Files: `components/MPC/subcomponents/MPC_MRT_Execution/mpc_mpc_mrt_execution.drawio`, `components/MPC/subcomponents/MPC_MRT_Execution/mpc_mpc_mrt_execution.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
@@ -1015,9 +1065,9 @@ Files: `components/Terrain_Aware_Legged_MPC/subcomponents/MPC_MRT_Execution/terr
 | `us` | Optimized Input | u*(t) = (f*, dq_j*) | Vector (24,) | $\mathbf{u}^{*} \in \mathbb{R}^{24}$ | verified |
 | `mode` | Planned Contact Mode | mode*(t) | Integer 0–15 (contact bit mask) |  | verified |
 
-## Terrain-Aware Legged WBC
+## WBC
 
-Files: `components/Terrain_Aware_Legged_WBC/terrain_aware_legged_wbc.drawio`, `components/Terrain_Aware_Legged_WBC/terrain_aware_legged_wbc.svg`
+Files: `components/WBC/wbc.drawio`, `components/WBC/wbc.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
@@ -1033,10 +1083,10 @@ Files: `components/Terrain_Aware_Legged_WBC/terrain_aware_legged_wbc.drawio`, `c
 |---|---|---|---|---|---|
 | `xs` | Optimized State | x*(t) | Vector (24,) | $\mathbf{x}^{*} \in \mathbb{R}^{24}$ | verified |
 | `us` | Optimized Input | u*(t) = (f*, dq_j*) | Vector (24,) | $\mathbf{u}^{*} \in \mathbb{R}^{24}$ | verified |
-| `mode` | Planned Contact Mode | mode*(t) | Integer 0–15 (contact bit mask) |  | verified |
-| `xr` | Estimated Rigid-Body State | x_rbd = (θ_b, p_b, q_j, ω_b, v_b, dq_j) | Vector (36,) | $\mathbf{x}_{\mathrm{rbd}} \in \mathbb{R}^{36}$ | verified |
 | `model` | Robot Model |  | pinocchio::Model |  | verified |
-| `cgc` | Current Contact Geometry | n_i, R_WC,i, μ_i | Composite ×4: normal, frame, μ |  | tentative |
+| `xr` | Estimated Rigid-Body State | x_rbd = (θ_b, p_b, q_j, ω_b, v_b, dq_j) | Vector (36,) | $\mathbf{x}_{\mathrm{rbd}} \in \mathbb{R}^{36}$ | verified |
+| `mode` | Planned Contact Mode | mode*(t) | Integer 0–15 (contact bit mask) |  | verified |
+| `cgc` | Current Contact Geometry | n_i, R_WC,i, μ_i |  | Composite ×4: normal, frame, $\mu$ | tentative |
 | `cmod` | Terrain Contact Capability | F_terrain,i, validity, covariance scale | Feasible force set, contact validity |  | tentative |
 | `ps` | Desired Foot Motion | p_i*, ṗ_i* | Matrix (3, 4) ×2, world frame | $\mathbf{P}^{*},\ \dot{\mathbf{P}}^{*} \in \mathbb{R}^{3 \times 4}$ | derived |
 | `fs` | Desired Contact Forces | f* | Vector (12,) | $\mathbf{f}^{*} \in \mathbb{R}^{12}$ | derived |
@@ -1047,9 +1097,9 @@ Files: `components/Terrain_Aware_Legged_WBC/terrain_aware_legged_wbc.drawio`, `c
 | `zs` | Optimal WBC Solution | z* = (v̇*, f*, τ*) | Vector (42,) | $\mathbf{z}^{*} \in \mathbb{R}^{42}$ | verified |
 | `tau` | Feedforward Joint Torques | τ_ff | Vector (12,) | $\boldsymbol{\tau}_{\mathrm{ff}} \in \mathbb{R}^{12}$ | verified |
 
-## Terrain-Aware Legged WBC: Model Evaluation & Constraints
+## WBC: Model Evaluation & Constraints
 
-Files: `components/Terrain_Aware_Legged_WBC/subcomponents/Model_Evaluation_and_Constraints/terrain_aware_legged_wbc_model_evaluation_and_constraints.drawio`, `components/Terrain_Aware_Legged_WBC/subcomponents/Model_Evaluation_and_Constraints/terrain_aware_legged_wbc_model_evaluation_and_constraints.svg`
+Files: `components/WBC/subcomponents/Model_Evaluation_and_Constraints/wbc_model_evaluation_and_constraints.drawio`, `components/WBC/subcomponents/Model_Evaluation_and_Constraints/wbc_model_evaluation_and_constraints.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|
@@ -1075,7 +1125,7 @@ Files: `components/Terrain_Aware_Legged_WBC/subcomponents/Model_Evaluation_and_C
 | `xrbd` | Estimated Rigid-Body State | x_rbd = (θ_b, p_b, q_j, ω_b, v_b, dq_j) | Vector (36,) | $\mathbf{x}_{\mathrm{rbd}} \in \mathbb{R}^{36}$ | verified |
 | `cmeas` | Measured Contacts | c_meas | Boolean array (4,) | $\mathbf{c}_{\mathrm{meas}} \in \{0, 1\}^4$ | verified |
 | `model` | Robot Model |  | pinocchio::Model |  | verified |
-| `cgc` | Current Contact Geometry | n_i, R_WC,i, μ_i | Composite ×4: normal, frame, μ |  | tentative |
+| `cgc` | Current Contact Geometry | n_i, R_WC,i, μ_i |  | Composite ×4: normal, frame, $\mu$ | tentative |
 | `qvs` | Desired Generalized State | q*, v* | Vector (18,) ×2 | $\mathbf{q}^{*},\ \mathbf{v}^{*} \in \mathbb{R}^{18}$ | derived |
 | `Ps` | Desired Foot Motion | p_i*, ṗ_i* | Matrix (3, 4) ×2, world frame | $\mathbf{P}^{*},\ \dot{\mathbf{P}}^{*} \in \mathbb{R}^{3 \times 4}$ | derived |
 | `hds` | Desired Momentum Rate | ḣ_G* | Vector (6,) | $\dot{\mathbf{h}}_G^{*} \in \mathbb{R}^6$ | derived |
@@ -1091,9 +1141,9 @@ Files: `components/Terrain_Aware_Legged_WBC/subcomponents/Model_Evaluation_and_C
 | `iq` | Inequality Constraints | A_in z ≤ b_in | Matrix (N, 42) + bounds | $\mathbf{A}_{\mathrm{in}} \in \mathbb{R}^{n \times 42}$ | derived |
 | `hard` | Hard Constraints | A_eq, b_eq, A_in, b_in | Matrix (M, 42) + bounds |  | derived |
 
-## Terrain-Aware Legged WBC: Tasks & Weighted QP
+## WBC: Tasks & Weighted QP
 
-Files: `components/Terrain_Aware_Legged_WBC/subcomponents/Tasks_and_Weighted_QP/terrain_aware_legged_wbc_tasks_and_weighted_qp.drawio`, `components/Terrain_Aware_Legged_WBC/subcomponents/Tasks_and_Weighted_QP/terrain_aware_legged_wbc_tasks_and_weighted_qp.svg`
+Files: `components/WBC/subcomponents/Tasks_and_Weighted_QP/wbc_tasks_and_weighted_qp.drawio`, `components/WBC/subcomponents/Tasks_and_Weighted_QP/wbc_tasks_and_weighted_qp.svg`
 
 | Component | Label | Owner | Implementation status |
 |---|---|---|---|

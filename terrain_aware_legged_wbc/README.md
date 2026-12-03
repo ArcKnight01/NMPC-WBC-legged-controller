@@ -12,7 +12,7 @@ Terrain-aware nonlinear model predictive control and whole-body control for the 
 
 **Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python)
 
-<p align="center"><img src="../docs/diagrams/components/Terrain_Aware_Legged_WBC/terrain_aware_legged_wbc.svg" width="100%" alt="Terrain-Aware Legged WBC component diagram: model evaluation, hard constraints, tracking tasks, the weighted QP and torque extraction" /></p>
+<p align="center"><img src="../docs/diagrams/components/WBC/wbc.svg" width="100%" alt="WBC component diagram: model evaluation, hard constraints, tracking tasks, the weighted QP and torque extraction" /></p>
 
 **Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in traversability) differs:
 
