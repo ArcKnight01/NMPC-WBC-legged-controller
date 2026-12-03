@@ -1,0 +1,8 @@
+# Extra parameters for ocs2_quadruped_controller, loaded by its spawner (--param-file)
+# in launch/go2_ocs2_headless.launch.py, controller_params_file argument.
+# estimator_type: "ground_truth" -> GroundTruth, "linear_kalman" (the default) ->
+# KalmanFilterEstimate, any other value -> FromOdomTopic, which reads /odom
+# (this package's node with output_topic:=/odom twist_frame:=world).
+ocs2_quadruped_controller:
+  ros__parameters:
+    estimator_type: "odom"

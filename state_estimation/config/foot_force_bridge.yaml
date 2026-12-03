@@ -1,0 +1,24 @@
+# ros_gz_bridge config: Gazebo foot force/torque sensors -> ROS, one way.
+# Gazebo side verified against the running simulation (gz topic -i): topics
+# /FL_foot_force etc., type gz.msgs.Wrench, header frame_id
+# "robot::<leg>_foot_fixed::<leg>_foot_force", force in the child (foot) link.
+- ros_topic_name: /foot_force/FL
+  gz_topic_name: /FL_foot_force
+  ros_type_name: geometry_msgs/msg/WrenchStamped
+  gz_type_name: gz.msgs.Wrench
+  direction: GZ_TO_ROS
+- ros_topic_name: /foot_force/FR
+  gz_topic_name: /FR_foot_force
+  ros_type_name: geometry_msgs/msg/WrenchStamped
+  gz_type_name: gz.msgs.Wrench
+  direction: GZ_TO_ROS
+- ros_topic_name: /foot_force/RL
+  gz_topic_name: /RL_foot_force
+  ros_type_name: geometry_msgs/msg/WrenchStamped
+  gz_type_name: gz.msgs.Wrench
+  direction: GZ_TO_ROS
+- ros_topic_name: /foot_force/RR
+  gz_topic_name: /RR_foot_force
+  ros_type_name: geometry_msgs/msg/WrenchStamped
+  gz_type_name: gz.msgs.Wrench
+  direction: GZ_TO_ROS

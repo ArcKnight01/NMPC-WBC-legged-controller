@@ -1,0 +1,9 @@
+run,feedback,corner,event,wp_x,wp_y,time_s,err_m,along_m,cross_m,estimator_err_m,min_gt_height_m
+wp_gt_1,/ground_truth/odom,1,reached,2.0000,0.0000,9.0410,0.0463,0.0343,0.0311,0.0000,0.3438
+wp_gt_1,/ground_truth/odom,1,dwell_done,2.0000,0.0000,9.0580,0.0406,0.0329,0.0239,0.0000,0.3438
+wp_gt_1,/ground_truth/odom,2,reached,2.0000,2.0000,16.5310,0.0492,-0.0383,-0.0308,0.0000,0.3094
+wp_gt_1,/ground_truth/odom,2,dwell_done,2.0000,2.0000,16.5620,0.0462,-0.0392,-0.0246,0.0000,0.3094
+wp_gt_1,/ground_truth/odom,3,reached,0.0000,2.0000,25.8330,0.0411,-0.0099,0.0399,0.0000,0.3079
+wp_gt_1,/ground_truth/odom,3,dwell_done,0.0000,2.0000,25.8330,0.0411,-0.0099,0.0399,0.0000,0.3079
+wp_gt_1,/ground_truth/odom,4,reached,0.0000,0.0000,34.7670,0.0490,-0.0204,-0.0445,0.0000,0.3079
+wp_gt_1,/ground_truth/odom,4,dwell_done,0.0000,0.0000,34.7820,0.0474,-0.0194,-0.0432,0.0000,0.3079
