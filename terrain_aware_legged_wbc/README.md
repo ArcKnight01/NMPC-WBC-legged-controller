@@ -12,6 +12,17 @@ Terrain-aware nonlinear model predictive control and whole-body control for the 
 
 **Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python)
 
+<p align="center"><img src="../docs/diagrams/components/Terrain_Aware_Legged_WBC/terrain_aware_legged_wbc.svg" width="100%" alt="Terrain-Aware Legged WBC component diagram: model evaluation, hard constraints, tracking tasks, the weighted QP and torque extraction" /></p>
+
+**Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in traversability) differs:
+
+- This package has no code yet. The WBC that runs is legubiao's `WeightedWbc` (qpOASES); its tasks, constraints, torque limits, $\mu = 0.3$, weights and swing gains match the diagram.
+- The measured state comes from OCS2's linear Kalman filter, not the State Estimation component.
+- The friction pyramid uses world $z$ with plain $\mu$, not the terrain normal.
+- Each task's rows are scaled by $w$ before $\mathbf{H} = \mathbf{A}^{\top}\mathbf{A}$, so the effective weight is $w^2$; the diagram stacks $\sqrt{w}\,\mathbf{A}$ (weight $w$).
+- A new cold-started QP is built every tick (nWSR 20), and the return code of `init()` is ignored, so failed solves are not rejected (the Solve Validity Check is proposed).
+- legubiao's `StateOCS2` packs $\boldsymbol{\tau}_{\mathrm{ff}}$ with the MPC's $\mathbf{q}^*$, $\dot{\mathbf{q}}^*$, $k_p = 0$ and $k_d = 5.5$; that is the Joint-Level Control that runs.
+
 ## Nodes
 
 None yet.

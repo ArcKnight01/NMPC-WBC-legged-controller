@@ -1,0 +1,978 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2980" height="1220" viewBox="0 0 2980 1220" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
+<rect x="0" y="0" width="2980" height="1220" fill="#ffffff"/>
+<text data-cell="title" x="60" y="51" font-size="18" font-weight="bold" fill="#000000">Terrain Processing</text>
+<g data-cell="g_all"><rect x="360" y="90" width="2200" height="1000" fill="none" stroke="#b08900" stroke-width="1.5" stroke-dasharray="8 4"/><text x="367" y="107" font-size="13" font-weight="bold" fill="#000000">Terrain Processing</text></g>
+<g data-cell="e11"><path d="M600,760 L1390,760 L1390,650 L1411,650" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1420,650 1411,654 1411,646" fill="#262626" stroke="none"/></g>
+<g data-cell="e15"><path d="M1890,540 L2690,540 L2690,620 L2711,620" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2720,620 2711,624 2711,616" fill="#262626" stroke="none"/></g>
+<g data-cell="e0"><path d="M220,220 L381,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="390,220 381,224 381,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e1"><path d="M220,450 L381,450" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="390,450 381,454 381,446" fill="#262626" stroke="none"/></g>
+<g data-cell="e2"><path d="M220,580 L381,580" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="390,580 381,584 381,576" fill="#262626" stroke="none"/></g>
+<g data-cell="e3"><path d="M240,760 L371,760" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="380,760 371,764 371,756" fill="#262626" stroke="none"/></g>
+<g data-cell="e4"><path d="M590,220 L751,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="760,220 751,224 751,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e5"><path d="M920,220 L1011,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1020,220 1011,224 1011,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e6"><path d="M1320,220 L1411,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1420,220 1411,224 1411,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e9"><path d="M1320,220 L1390,220 L1390,430 L2711,430" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2720,430 2711,434 2711,426" fill="#262626" stroke="none"/></g>
+<g data-cell="e17"><path d="M1320,220 L1390,220 L1390,430 L2010,430 L2010,535 A5,5 0 0 1 2010,545 L2010,881" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2010,890 2006,881 2014,881" fill="#262626" stroke="none"/></g>
+<g data-cell="e7"><path d="M1540,220 L1641,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1650,220 1641,224 1641,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e13"><path d="M1540,580 L1620,580 L1620,540 L1641,540" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1650,540 1641,544 1641,536" fill="#262626" stroke="none"/></g>
+<g data-cell="e14"><path d="M1540,650 L1610,650 L1610,700 L1631,700" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1640,700 1631,704 1631,696" fill="#262626" stroke="none"/></g>
+<g data-cell="e16"><path d="M1900,700 L2005,700 A5,5 0 0 1 2015,700 L2660,700 L2660,545 A5,5 0 0 0 2660,535 L2660,470 L2711,470" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2720,470 2711,474 2711,466" fill="#262626" stroke="none"/></g>
+<g data-cell="e20"><path d="M600,960 L1991,960" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2000,960 1991,964 1991,956" fill="#262626" stroke="none"/></g>
+<g data-cell="e21"><path d="M2180,960 L2271,960" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2280,960 2271,964 2271,956" fill="#262626" stroke="none"/></g>
+<g data-cell="e22"><path d="M2500,960 L2741,960" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2750,960 2741,964 2741,956" fill="#262626" stroke="none"/></g>
+<g data-cell="e10"><path d="M590,450 L1390,450 L1390,580 L1411,580" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1420,580 1411,584 1411,576" fill="#262626" stroke="none"/></g>
+<g data-cell="e18"><path d="M590,450 L1360,450 L1360,755 A5,5 0 0 1 1360,765 L1360,900 L1991,900" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2000,900 1991,904 1991,896" fill="#262626" stroke="none"/></g>
+<g data-cell="e19"><path d="M590,600 L1330,600 L1330,755 A5,5 0 0 1 1330,765 L1330,920 L1991,920" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2000,920 1991,924 1991,916" fill="#262626" stroke="none"/></g>
+<g data-cell="e8"><path d="M1890,220 L2711,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2720,220 2711,224 2711,216" fill="#262626" stroke="none"/></g>
+<g data-cell="e12"><path d="M1890,220 L1920,220 L1920,425 A5,5 0 0 1 1920,435 L1920,480 L1530,480 L1530,561" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1530,570 1526,561 1534,561" fill="#262626" stroke="none"/></g>
+<circle data-cell="j0" cx="1360" cy="450" r="3.5" fill="#262626"/>
+<circle data-cell="j1" cx="1390" cy="220" r="3.5" fill="#262626"/>
+<circle data-cell="j2" cx="1920" cy="220" r="3.5" fill="#262626"/>
+<circle data-cell="j3" cx="2010" cy="430" r="3.5" fill="#262626"/>
+<g data-cell="x_em"><rect x="80" y="210" width="140" height="40" fill="#ffffff" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="150.0" y="234.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Elevation Mapping</text></g>
+<g data-cell="x_se"><rect x="80" y="420" width="140" height="170" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="150.0" y="509.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">State Estimation</text></g>
+<g data-cell="x_lrg"><rect x="60" y="740" width="180" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="150.0" y="764.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Locomotion Reference</text></g>
+<g data-cell="grid"><rect x="390" y="200" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="490.0" y="222.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Elevation GridMap</text><text x="490.0" y="237.3" font-size="12" text-anchor="middle" fill="#000000">grid_map_msgs/msg/GridMap</text></g>
+<g data-cell="pw"><rect x="390" y="420" width="200" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="490.0" y="437.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">World Foot Positions</text><text x="490.0" y="452.8" font-size="12" text-anchor="middle" fill="#000000">Matrix (3, 4)</text><g transform="translate(453.50,457.50)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="c-terr-pw-m2-0-figure_1">
+  
+  <g id="c-terr-pw-m2-0-text_1">
+   <!-- $\mathbf{P}_W \in \mathbb{R}^{3 \times 4}$ -->
+   <g transform="translate(0 13) scale(0.15 -0.15)">
+    <defs>
+     <path id="c-terr-pw-m2-0-Cmb10-50" d="M 219 0 
+L 219 325 
+L 819 325 
+L 819 4063 
+L 219 4063 
+L 219 4391 
+L 2503 4391 
+Q 2909 4391 3251 4252 
+Q 3594 4113 3800 3828 
+Q 4006 3544 4006 3128 
+Q 4006 2722 3797 2447 
+Q 3588 2172 3244 2039 
+Q 2900 1906 2503 1906 
+L 1753 1906 
+L 1753 325 
+L 2356 325 
+L 2356 0 
+L 219 0 
+z
+M 1716 2194 
+L 2253 2194 
+Q 2513 2194 2669 2251 
+Q 2825 2309 2897 2425 
+Q 2969 2541 2986 2692 
+Q 3003 2844 3003 3128 
+Q 3003 3488 2962 3675 
+Q 2922 3863 2764 3963 
+Q 2606 4063 2253 4063 
+L 1716 4063 
+L 1716 2194 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-pw-m2-0-Cmmi10-57" d="M 1141 -72 
+L 844 4006 
+Q 822 4100 703 4123 
+Q 584 4147 409 4147 
+Q 347 4147 347 4231 
+Q 369 4313 381 4342 
+Q 394 4372 453 4372 
+L 1978 4372 
+Q 2041 4372 2041 4288 
+Q 2016 4147 1959 4147 
+Q 1447 4147 1416 3969 
+L 1644 738 
+L 3244 3525 
+L 3213 4006 
+Q 3191 4100 3072 4123 
+Q 2953 4147 2778 4147 
+Q 2713 4147 2713 4231 
+Q 2734 4313 2746 4342 
+Q 2759 4372 2822 4372 
+L 4347 4372 
+Q 4409 4372 4409 4288 
+Q 4406 4272 4397 4234 
+Q 4388 4197 4372 4172 
+Q 4356 4147 4325 4147 
+Q 3809 4147 3781 3969 
+L 3781 3922 
+L 4013 738 
+L 5753 3775 
+Q 5791 3844 5791 3909 
+Q 5791 4041 5662 4094 
+Q 5534 4147 5375 4147 
+Q 5313 4147 5313 4231 
+Q 5325 4281 5333 4309 
+Q 5341 4338 5361 4355 
+Q 5381 4372 5422 4372 
+L 6644 4372 
+Q 6706 4372 6706 4288 
+Q 6703 4272 6693 4233 
+Q 6684 4194 6667 4170 
+Q 6650 4147 6625 4147 
+Q 6169 4147 5931 3731 
+Q 5913 3713 5913 3713 
+L 3744 -72 
+Q 3709 -141 3634 -141 
+L 3584 -141 
+Q 3506 -141 3506 -72 
+L 3263 3225 
+L 1381 -72 
+Q 1334 -141 1269 -141 
+L 1216 -141 
+Q 1141 -141 1141 -72 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-pw-m2-0-Cmsy10-32" d="M 1356 403 
+Q 1838 0 2497 0 
+L 3616 0 
+Q 3666 0 3698 -37 
+Q 3731 -75 3731 -128 
+Q 3731 -175 3698 -215 
+Q 3666 -256 3616 -256 
+L 2478 -256 
+Q 1969 -256 1519 -12 
+Q 1069 231 800 657 
+Q 531 1084 531 1600 
+Q 531 2116 800 2542 
+Q 1069 2969 1519 3212 
+Q 1969 3456 2478 3456 
+L 3616 3456 
+Q 3666 3456 3698 3415 
+Q 3731 3375 3731 3328 
+Q 3731 3275 3698 3237 
+Q 3666 3200 3616 3200 
+L 2497 3200 
+Q 2184 3200 1889 3097 
+Q 1594 2994 1356 2797 
+Q 1122 2600 958 2304 
+Q 794 2009 794 1728 
+L 3616 1728 
+Q 3666 1728 3698 1687 
+Q 3731 1647 3731 1600 
+Q 3731 1553 3698 1512 
+Q 3666 1472 3616 1472 
+L 794 1472 
+Q 794 1194 958 897 
+Q 1122 600 1356 403 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-pw-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179 
+L 3360 4179 
+Q 3827 4179 4108 3894 
+Q 4390 3610 4390 3142 
+Q 4390 2554 4060 2186 
+Q 3731 1818 3149 1715 
+L 4026 0 
+L 2925 0 
+L 2125 1690 
+L 1549 1690 
+L 1094 0 
+L 109 0 
+L 1229 4179 
+z
+M 3866 3821 
+L 3392 2022 
+Q 3770 2144 3962 2438 
+Q 4154 2733 4154 3136 
+Q 4154 3584 3866 3821 
+z
+M 3142 1978 
+L 3648 3872 
+Q 3450 3942 3296 3942 
+L 2150 3942 
+L 1613 1926 
+L 2630 1926 
+Q 2957 1926 3142 1978 
+z
+M 3629 237 
+L 2899 1696 
+Q 2829 1683 2682 1683 
+Q 2630 1683 2531 1686 
+Q 2432 1690 2387 1690 
+L 3072 237 
+L 3629 237 
+z
+M 1907 3942 
+L 1408 3942 
+L 416 237 
+L 915 237 
+L 1907 3942 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-pw-m2-0-Cmr10-33" d="M 609 494 
+Q 759 275 1012 169 
+Q 1266 63 1556 63 
+Q 1928 63 2084 380 
+Q 2241 697 2241 1100 
+Q 2241 1281 2208 1462 
+Q 2175 1644 2097 1800 
+Q 2019 1956 1883 2050 
+Q 1747 2144 1550 2144 
+L 1125 2144 
+Q 1069 2144 1069 2203 
+L 1069 2259 
+Q 1069 2309 1125 2309 
+L 1478 2338 
+Q 1703 2338 1851 2506 
+Q 2000 2675 2069 2917 
+Q 2138 3159 2138 3378 
+Q 2138 3684 1994 3881 
+Q 1850 4078 1556 4078 
+Q 1313 4078 1091 3986 
+Q 869 3894 738 3706 
+Q 750 3709 759 3711 
+Q 769 3713 781 3713 
+Q 925 3713 1022 3613 
+Q 1119 3513 1119 3372 
+Q 1119 3234 1022 3134 
+Q 925 3034 781 3034 
+Q 641 3034 541 3134 
+Q 441 3234 441 3372 
+Q 441 3647 606 3850 
+Q 772 4053 1033 4158 
+Q 1294 4263 1556 4263 
+Q 1750 4263 1965 4205 
+Q 2181 4147 2356 4039 
+Q 2531 3931 2642 3762 
+Q 2753 3594 2753 3378 
+Q 2753 3109 2633 2881 
+Q 2513 2653 2303 2487 
+Q 2094 2322 1844 2241 
+Q 2122 2188 2372 2031 
+Q 2622 1875 2773 1631 
+Q 2925 1388 2925 1106 
+Q 2925 753 2731 467 
+Q 2538 181 2222 20 
+Q 1906 -141 1556 -141 
+Q 1256 -141 954 -26 
+Q 653 88 461 316 
+Q 269 544 269 863 
+Q 269 1022 375 1128 
+Q 481 1234 641 1234 
+Q 744 1234 830 1186 
+Q 916 1138 964 1050 
+Q 1013 963 1013 863 
+Q 1013 706 903 600 
+Q 794 494 641 494 
+L 609 494 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-pw-m2-0-Cmsy10-a3" d="M 941 184 
+Q 941 234 972 275 
+L 2303 1600 
+L 972 2931 
+Q 941 2963 941 3016 
+Q 941 3063 978 3103 
+Q 1016 3144 1069 3144 
+Q 1113 3144 1166 3103 
+L 2491 1778 
+L 3809 3103 
+Q 3863 3144 3903 3144 
+Q 3956 3144 3993 3106 
+Q 4031 3069 4031 3016 
+Q 4031 2963 4000 2931 
+L 2669 1600 
+L 4000 275 
+Q 4031 234 4031 184 
+Q 4031 131 3993 93 
+Q 3956 56 3903 56 
+Q 3856 56 3809 103 
+L 2491 1422 
+L 1166 103 
+Q 1119 56 1069 56 
+Q 1016 56 978 97 
+Q 941 138 941 184 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-pw-m2-0-Cmr10-34" d="M 178 1056 
+L 178 1281 
+L 2156 4231 
+Q 2178 4263 2222 4263 
+L 2316 4263 
+Q 2388 4263 2388 4191 
+L 2388 1281 
+L 3016 1281 
+L 3016 1056 
+L 2388 1056 
+L 2388 428 
+Q 2388 297 2575 261 
+Q 2763 225 3009 225 
+L 3009 0 
+L 1247 0 
+L 1247 225 
+Q 1494 225 1681 261 
+Q 1869 297 1869 428 
+L 1869 1056 
+L 178 1056 
+z
+M 391 1281 
+L 1906 1281 
+L 1906 3547 
+L 391 1281 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#c-terr-pw-m2-0-Cmb10-50" transform="translate(0 0.109375)"/>
+    <use xlink:href="#c-terr-pw-m2-0-Cmmi10-57" transform="translate(72.774687 -16.896875) scale(0.7)"/>
+    <use xlink:href="#c-terr-pw-m2-0-Cmsy10-32" transform="translate(162.779961 0.109375)"/>
+    <use xlink:href="#c-terr-pw-m2-0-STIXGeneral-Italic-211d" transform="translate(246.940117 0.109375)"/>
+    <use xlink:href="#c-terr-pw-m2-0-Cmr10-33" transform="translate(326.376349 38.373438) scale(0.7)"/>
+    <use xlink:href="#c-terr-pw-m2-0-Cmsy10-a3" transform="translate(373.667365 38.373438) scale(0.7)"/>
+    <use xlink:href="#c-terr-pw-m2-0-Cmr10-34" transform="translate(440.338263 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="vw"><rect x="390" y="560" width="200" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="490.0" y="582.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">World Foot Velocities</text><text x="490.0" y="597.3" font-size="12" text-anchor="middle" fill="#000000">Matrix (3, 4)</text><g transform="translate(453.50,602.00)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="c-terr-vw-m2-0-figure_1">
+  
+  <g id="c-terr-vw-m2-0-text_1">
+   <!-- $\dot{\mathbf{P}}_W \in \mathbb{R}^{3 \times 4}$ -->
+   <g transform="translate(0 14) scale(0.15 -0.15)">
+    <defs>
+     <path id="c-terr-vw-m2-0-Cmr10-5f" d="M 538 3928 
+Q 538 4069 644 4175 
+Q 750 4281 891 4281 
+Q 978 4281 1062 4234 
+Q 1147 4188 1194 4103 
+Q 1241 4019 1241 3928 
+Q 1241 3791 1137 3684 
+Q 1034 3578 891 3578 
+Q 750 3578 644 3684 
+Q 538 3791 538 3928 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-vw-m2-0-Cmb10-50" d="M 219 0 
+L 219 325 
+L 819 325 
+L 819 4063 
+L 219 4063 
+L 219 4391 
+L 2503 4391 
+Q 2909 4391 3251 4252 
+Q 3594 4113 3800 3828 
+Q 4006 3544 4006 3128 
+Q 4006 2722 3797 2447 
+Q 3588 2172 3244 2039 
+Q 2900 1906 2503 1906 
+L 1753 1906 
+L 1753 325 
+L 2356 325 
+L 2356 0 
+L 219 0 
+z
+M 1716 2194 
+L 2253 2194 
+Q 2513 2194 2669 2251 
+Q 2825 2309 2897 2425 
+Q 2969 2541 2986 2692 
+Q 3003 2844 3003 3128 
+Q 3003 3488 2962 3675 
+Q 2922 3863 2764 3963 
+Q 2606 4063 2253 4063 
+L 1716 4063 
+L 1716 2194 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-vw-m2-0-Cmmi10-57" d="M 1141 -72 
+L 844 4006 
+Q 822 4100 703 4123 
+Q 584 4147 409 4147 
+Q 347 4147 347 4231 
+Q 369 4313 381 4342 
+Q 394 4372 453 4372 
+L 1978 4372 
+Q 2041 4372 2041 4288 
+Q 2016 4147 1959 4147 
+Q 1447 4147 1416 3969 
+L 1644 738 
+L 3244 3525 
+L 3213 4006 
+Q 3191 4100 3072 4123 
+Q 2953 4147 2778 4147 
+Q 2713 4147 2713 4231 
+Q 2734 4313 2746 4342 
+Q 2759 4372 2822 4372 
+L 4347 4372 
+Q 4409 4372 4409 4288 
+Q 4406 4272 4397 4234 
+Q 4388 4197 4372 4172 
+Q 4356 4147 4325 4147 
+Q 3809 4147 3781 3969 
+L 3781 3922 
+L 4013 738 
+L 5753 3775 
+Q 5791 3844 5791 3909 
+Q 5791 4041 5662 4094 
+Q 5534 4147 5375 4147 
+Q 5313 4147 5313 4231 
+Q 5325 4281 5333 4309 
+Q 5341 4338 5361 4355 
+Q 5381 4372 5422 4372 
+L 6644 4372 
+Q 6706 4372 6706 4288 
+Q 6703 4272 6693 4233 
+Q 6684 4194 6667 4170 
+Q 6650 4147 6625 4147 
+Q 6169 4147 5931 3731 
+Q 5913 3713 5913 3713 
+L 3744 -72 
+Q 3709 -141 3634 -141 
+L 3584 -141 
+Q 3506 -141 3506 -72 
+L 3263 3225 
+L 1381 -72 
+Q 1334 -141 1269 -141 
+L 1216 -141 
+Q 1141 -141 1141 -72 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-vw-m2-0-Cmsy10-32" d="M 1356 403 
+Q 1838 0 2497 0 
+L 3616 0 
+Q 3666 0 3698 -37 
+Q 3731 -75 3731 -128 
+Q 3731 -175 3698 -215 
+Q 3666 -256 3616 -256 
+L 2478 -256 
+Q 1969 -256 1519 -12 
+Q 1069 231 800 657 
+Q 531 1084 531 1600 
+Q 531 2116 800 2542 
+Q 1069 2969 1519 3212 
+Q 1969 3456 2478 3456 
+L 3616 3456 
+Q 3666 3456 3698 3415 
+Q 3731 3375 3731 3328 
+Q 3731 3275 3698 3237 
+Q 3666 3200 3616 3200 
+L 2497 3200 
+Q 2184 3200 1889 3097 
+Q 1594 2994 1356 2797 
+Q 1122 2600 958 2304 
+Q 794 2009 794 1728 
+L 3616 1728 
+Q 3666 1728 3698 1687 
+Q 3731 1647 3731 1600 
+Q 3731 1553 3698 1512 
+Q 3666 1472 3616 1472 
+L 794 1472 
+Q 794 1194 958 897 
+Q 1122 600 1356 403 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-vw-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179 
+L 3360 4179 
+Q 3827 4179 4108 3894 
+Q 4390 3610 4390 3142 
+Q 4390 2554 4060 2186 
+Q 3731 1818 3149 1715 
+L 4026 0 
+L 2925 0 
+L 2125 1690 
+L 1549 1690 
+L 1094 0 
+L 109 0 
+L 1229 4179 
+z
+M 3866 3821 
+L 3392 2022 
+Q 3770 2144 3962 2438 
+Q 4154 2733 4154 3136 
+Q 4154 3584 3866 3821 
+z
+M 3142 1978 
+L 3648 3872 
+Q 3450 3942 3296 3942 
+L 2150 3942 
+L 1613 1926 
+L 2630 1926 
+Q 2957 1926 3142 1978 
+z
+M 3629 237 
+L 2899 1696 
+Q 2829 1683 2682 1683 
+Q 2630 1683 2531 1686 
+Q 2432 1690 2387 1690 
+L 3072 237 
+L 3629 237 
+z
+M 1907 3942 
+L 1408 3942 
+L 416 237 
+L 915 237 
+L 1907 3942 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-vw-m2-0-Cmr10-33" d="M 609 494 
+Q 759 275 1012 169 
+Q 1266 63 1556 63 
+Q 1928 63 2084 380 
+Q 2241 697 2241 1100 
+Q 2241 1281 2208 1462 
+Q 2175 1644 2097 1800 
+Q 2019 1956 1883 2050 
+Q 1747 2144 1550 2144 
+L 1125 2144 
+Q 1069 2144 1069 2203 
+L 1069 2259 
+Q 1069 2309 1125 2309 
+L 1478 2338 
+Q 1703 2338 1851 2506 
+Q 2000 2675 2069 2917 
+Q 2138 3159 2138 3378 
+Q 2138 3684 1994 3881 
+Q 1850 4078 1556 4078 
+Q 1313 4078 1091 3986 
+Q 869 3894 738 3706 
+Q 750 3709 759 3711 
+Q 769 3713 781 3713 
+Q 925 3713 1022 3613 
+Q 1119 3513 1119 3372 
+Q 1119 3234 1022 3134 
+Q 925 3034 781 3034 
+Q 641 3034 541 3134 
+Q 441 3234 441 3372 
+Q 441 3647 606 3850 
+Q 772 4053 1033 4158 
+Q 1294 4263 1556 4263 
+Q 1750 4263 1965 4205 
+Q 2181 4147 2356 4039 
+Q 2531 3931 2642 3762 
+Q 2753 3594 2753 3378 
+Q 2753 3109 2633 2881 
+Q 2513 2653 2303 2487 
+Q 2094 2322 1844 2241 
+Q 2122 2188 2372 2031 
+Q 2622 1875 2773 1631 
+Q 2925 1388 2925 1106 
+Q 2925 753 2731 467 
+Q 2538 181 2222 20 
+Q 1906 -141 1556 -141 
+Q 1256 -141 954 -26 
+Q 653 88 461 316 
+Q 269 544 269 863 
+Q 269 1022 375 1128 
+Q 481 1234 641 1234 
+Q 744 1234 830 1186 
+Q 916 1138 964 1050 
+Q 1013 963 1013 863 
+Q 1013 706 903 600 
+Q 794 494 641 494 
+L 609 494 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-vw-m2-0-Cmsy10-a3" d="M 941 184 
+Q 941 234 972 275 
+L 2303 1600 
+L 972 2931 
+Q 941 2963 941 3016 
+Q 941 3063 978 3103 
+Q 1016 3144 1069 3144 
+Q 1113 3144 1166 3103 
+L 2491 1778 
+L 3809 3103 
+Q 3863 3144 3903 3144 
+Q 3956 3144 3993 3106 
+Q 4031 3069 4031 3016 
+Q 4031 2963 4000 2931 
+L 2669 1600 
+L 4000 275 
+Q 4031 234 4031 184 
+Q 4031 131 3993 93 
+Q 3956 56 3903 56 
+Q 3856 56 3809 103 
+L 2491 1422 
+L 1166 103 
+Q 1119 56 1069 56 
+Q 1016 56 978 97 
+Q 941 138 941 184 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-vw-m2-0-Cmr10-34" d="M 178 1056 
+L 178 1281 
+L 2156 4231 
+Q 2178 4263 2222 4263 
+L 2316 4263 
+Q 2388 4263 2388 4191 
+L 2388 1281 
+L 3016 1281 
+L 3016 1056 
+L 2388 1056 
+L 2388 428 
+Q 2388 297 2575 261 
+Q 2763 225 3009 225 
+L 3009 0 
+L 1247 0 
+L 1247 225 
+Q 1494 225 1681 261 
+Q 1869 297 1869 428 
+L 1869 1056 
+L 178 1056 
+z
+M 391 1281 
+L 1906 1281 
+L 1906 3547 
+L 391 1281 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#c-terr-vw-m2-0-Cmr10-5f" transform="translate(28.671387 26.109375)"/>
+    <use xlink:href="#c-terr-vw-m2-0-Cmb10-50" transform="translate(0 0.90625)"/>
+    <use xlink:href="#c-terr-vw-m2-0-Cmmi10-57" transform="translate(72.774687 -16.1) scale(0.7)"/>
+    <use xlink:href="#c-terr-vw-m2-0-Cmsy10-32" transform="translate(162.779961 0.90625)"/>
+    <use xlink:href="#c-terr-vw-m2-0-STIXGeneral-Italic-211d" transform="translate(246.940117 0.90625)"/>
+    <use xlink:href="#c-terr-vw-m2-0-Cmr10-33" transform="translate(326.376349 39.170313) scale(0.7)"/>
+    <use xlink:href="#c-terr-vw-m2-0-Cmsy10-a3" transform="translate(373.667365 39.170313) scale(0.7)"/>
+    <use xlink:href="#c-terr-vw-m2-0-Cmr10-34" transform="translate(440.338263 39.170313) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="ptd"><rect x="380" y="730" width="220" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="490.0" y="747.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Selected Touchdown Positions</text><text x="490.0" y="762.8" font-size="12" text-anchor="middle" fill="#000000">Matrix (3, 4)</text><g transform="translate(453.50,767.50)">
+ 
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="c-terr-ptd-m2-0-figure_1">
+  
+  <g id="c-terr-ptd-m2-0-text_1">
+   <!-- $\mathbf{P}_{\mathrm{td}} \in \mathbb{R}^{3 \times 4}$ -->
+   <g transform="translate(0 13) scale(0.15 -0.15)">
+    <defs>
+     <path id="c-terr-ptd-m2-0-Cmb10-50" d="M 219 0 
+L 219 325 
+L 819 325 
+L 819 4063 
+L 219 4063 
+L 219 4391 
+L 2503 4391 
+Q 2909 4391 3251 4252 
+Q 3594 4113 3800 3828 
+Q 4006 3544 4006 3128 
+Q 4006 2722 3797 2447 
+Q 3588 2172 3244 2039 
+Q 2900 1906 2503 1906 
+L 1753 1906 
+L 1753 325 
+L 2356 325 
+L 2356 0 
+L 219 0 
+z
+M 1716 2194 
+L 2253 2194 
+Q 2513 2194 2669 2251 
+Q 2825 2309 2897 2425 
+Q 2969 2541 2986 2692 
+Q 3003 2844 3003 3128 
+Q 3003 3488 2962 3675 
+Q 2922 3863 2764 3963 
+Q 2606 4063 2253 4063 
+L 1716 4063 
+L 1716 2194 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-ptd-m2-0-Cmr10-74" d="M 653 769 
+L 653 2534 
+L 122 2534 
+L 122 2700 
+Q 541 2700 737 3090 
+Q 934 3481 934 3938 
+L 1119 3938 
+L 1119 2759 
+L 2022 2759 
+L 2022 2534 
+L 1119 2534 
+L 1119 781 
+Q 1119 516 1208 316 
+Q 1297 116 1528 116 
+Q 1747 116 1844 327 
+Q 1941 538 1941 781 
+L 1941 1159 
+L 2125 1159 
+L 2125 769 
+Q 2125 569 2051 373 
+Q 1978 178 1834 53 
+Q 1691 -72 1484 -72 
+Q 1100 -72 876 158 
+Q 653 388 653 769 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-ptd-m2-0-Cmr10-64" d="M 1563 -72 
+Q 1184 -72 871 133 
+Q 559 338 386 672 
+Q 213 1006 213 1381 
+Q 213 1769 402 2101 
+Q 591 2434 916 2631 
+Q 1241 2828 1631 2828 
+Q 1866 2828 2075 2729 
+Q 2284 2631 2438 2456 
+L 2438 3788 
+Q 2438 3959 2386 4036 
+Q 2334 4113 2239 4130 
+Q 2144 4147 1941 4147 
+L 1941 4372 
+L 2888 4441 
+L 2888 581 
+Q 2888 413 2939 336 
+Q 2991 259 3086 242 
+Q 3181 225 3384 225 
+L 3384 0 
+L 2419 -72 
+L 2419 331 
+Q 2253 141 2025 34 
+Q 1797 -72 1563 -72 
+z
+M 909 556 
+Q 1019 347 1201 222 
+Q 1384 97 1600 97 
+Q 1866 97 2087 250 
+Q 2309 403 2419 647 
+L 2419 2181 
+Q 2344 2322 2230 2433 
+Q 2116 2544 1973 2603 
+Q 1831 2663 1672 2663 
+Q 1338 2663 1134 2473 
+Q 931 2284 850 1990 
+Q 769 1697 769 1375 
+Q 769 1119 795 928 
+Q 822 738 909 556 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-ptd-m2-0-Cmsy10-32" d="M 1356 403 
+Q 1838 0 2497 0 
+L 3616 0 
+Q 3666 0 3698 -37 
+Q 3731 -75 3731 -128 
+Q 3731 -175 3698 -215 
+Q 3666 -256 3616 -256 
+L 2478 -256 
+Q 1969 -256 1519 -12 
+Q 1069 231 800 657 
+Q 531 1084 531 1600 
+Q 531 2116 800 2542 
+Q 1069 2969 1519 3212 
+Q 1969 3456 2478 3456 
+L 3616 3456 
+Q 3666 3456 3698 3415 
+Q 3731 3375 3731 3328 
+Q 3731 3275 3698 3237 
+Q 3666 3200 3616 3200 
+L 2497 3200 
+Q 2184 3200 1889 3097 
+Q 1594 2994 1356 2797 
+Q 1122 2600 958 2304 
+Q 794 2009 794 1728 
+L 3616 1728 
+Q 3666 1728 3698 1687 
+Q 3731 1647 3731 1600 
+Q 3731 1553 3698 1512 
+Q 3666 1472 3616 1472 
+L 794 1472 
+Q 794 1194 958 897 
+Q 1122 600 1356 403 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-ptd-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179 
+L 3360 4179 
+Q 3827 4179 4108 3894 
+Q 4390 3610 4390 3142 
+Q 4390 2554 4060 2186 
+Q 3731 1818 3149 1715 
+L 4026 0 
+L 2925 0 
+L 2125 1690 
+L 1549 1690 
+L 1094 0 
+L 109 0 
+L 1229 4179 
+z
+M 3866 3821 
+L 3392 2022 
+Q 3770 2144 3962 2438 
+Q 4154 2733 4154 3136 
+Q 4154 3584 3866 3821 
+z
+M 3142 1978 
+L 3648 3872 
+Q 3450 3942 3296 3942 
+L 2150 3942 
+L 1613 1926 
+L 2630 1926 
+Q 2957 1926 3142 1978 
+z
+M 3629 237 
+L 2899 1696 
+Q 2829 1683 2682 1683 
+Q 2630 1683 2531 1686 
+Q 2432 1690 2387 1690 
+L 3072 237 
+L 3629 237 
+z
+M 1907 3942 
+L 1408 3942 
+L 416 237 
+L 915 237 
+L 1907 3942 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-ptd-m2-0-Cmr10-33" d="M 609 494 
+Q 759 275 1012 169 
+Q 1266 63 1556 63 
+Q 1928 63 2084 380 
+Q 2241 697 2241 1100 
+Q 2241 1281 2208 1462 
+Q 2175 1644 2097 1800 
+Q 2019 1956 1883 2050 
+Q 1747 2144 1550 2144 
+L 1125 2144 
+Q 1069 2144 1069 2203 
+L 1069 2259 
+Q 1069 2309 1125 2309 
+L 1478 2338 
+Q 1703 2338 1851 2506 
+Q 2000 2675 2069 2917 
+Q 2138 3159 2138 3378 
+Q 2138 3684 1994 3881 
+Q 1850 4078 1556 4078 
+Q 1313 4078 1091 3986 
+Q 869 3894 738 3706 
+Q 750 3709 759 3711 
+Q 769 3713 781 3713 
+Q 925 3713 1022 3613 
+Q 1119 3513 1119 3372 
+Q 1119 3234 1022 3134 
+Q 925 3034 781 3034 
+Q 641 3034 541 3134 
+Q 441 3234 441 3372 
+Q 441 3647 606 3850 
+Q 772 4053 1033 4158 
+Q 1294 4263 1556 4263 
+Q 1750 4263 1965 4205 
+Q 2181 4147 2356 4039 
+Q 2531 3931 2642 3762 
+Q 2753 3594 2753 3378 
+Q 2753 3109 2633 2881 
+Q 2513 2653 2303 2487 
+Q 2094 2322 1844 2241 
+Q 2122 2188 2372 2031 
+Q 2622 1875 2773 1631 
+Q 2925 1388 2925 1106 
+Q 2925 753 2731 467 
+Q 2538 181 2222 20 
+Q 1906 -141 1556 -141 
+Q 1256 -141 954 -26 
+Q 653 88 461 316 
+Q 269 544 269 863 
+Q 269 1022 375 1128 
+Q 481 1234 641 1234 
+Q 744 1234 830 1186 
+Q 916 1138 964 1050 
+Q 1013 963 1013 863 
+Q 1013 706 903 600 
+Q 794 494 641 494 
+L 609 494 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-ptd-m2-0-Cmsy10-a3" d="M 941 184 
+Q 941 234 972 275 
+L 2303 1600 
+L 972 2931 
+Q 941 2963 941 3016 
+Q 941 3063 978 3103 
+Q 1016 3144 1069 3144 
+Q 1113 3144 1166 3103 
+L 2491 1778 
+L 3809 3103 
+Q 3863 3144 3903 3144 
+Q 3956 3144 3993 3106 
+Q 4031 3069 4031 3016 
+Q 4031 2963 4000 2931 
+L 2669 1600 
+L 4000 275 
+Q 4031 234 4031 184 
+Q 4031 131 3993 93 
+Q 3956 56 3903 56 
+Q 3856 56 3809 103 
+L 2491 1422 
+L 1166 103 
+Q 1119 56 1069 56 
+Q 1016 56 978 97 
+Q 941 138 941 184 
+z
+" transform="scale(0.015625)"/>
+     <path id="c-terr-ptd-m2-0-Cmr10-34" d="M 178 1056 
+L 178 1281 
+L 2156 4231 
+Q 2178 4263 2222 4263 
+L 2316 4263 
+Q 2388 4263 2388 4191 
+L 2388 1281 
+L 3016 1281 
+L 3016 1056 
+L 2388 1056 
+L 2388 428 
+Q 2388 297 2575 261 
+Q 2763 225 3009 225 
+L 3009 0 
+L 1247 0 
+L 1247 225 
+Q 1494 225 1681 261 
+Q 1869 297 1869 428 
+L 1869 1056 
+L 178 1056 
+z
+M 391 1281 
+L 1906 1281 
+L 1906 3547 
+L 391 1281 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#c-terr-ptd-m2-0-Cmb10-50" transform="translate(0 0.109375)"/>
+    <use xlink:href="#c-terr-ptd-m2-0-Cmr10-74" transform="translate(72.774687 -16.896875) scale(0.7)"/>
+    <use xlink:href="#c-terr-ptd-m2-0-Cmr10-64" transform="translate(99.947539 -16.896875) scale(0.7)"/>
+    <use xlink:href="#c-terr-ptd-m2-0-Cmsy10-32" transform="translate(162.745781 0.109375)"/>
+    <use xlink:href="#c-terr-ptd-m2-0-STIXGeneral-Italic-211d" transform="translate(246.905937 0.109375)"/>
+    <use xlink:href="#c-terr-ptd-m2-0-Cmr10-33" transform="translate(326.342169 38.373438) scale(0.7)"/>
+    <use xlink:href="#c-terr-ptd-m2-0-Cmsy10-a3" transform="translate(373.633185 38.373438) scale(0.7)"/>
+    <use xlink:href="#c-terr-ptd-m2-0-Cmr10-34" transform="translate(440.304083 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="mp"><rect x="380" y="930" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="490.0" y="952.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Granular Material Parameters</text><text x="490.0" y="967.3" font-size="12" text-anchor="middle" fill="#000000">Calibrated parameter set</text></g>
+<g data-cell="geo"><rect x="760" y="170" width="160" height="120" fill="#fff3bf" stroke="#b08900" stroke-width="1.5"/><text x="840.0" y="219.7" font-size="13" text-anchor="middle" fill="#000000">Terrain Geometry</text><text x="840.0" y="234.8" font-size="12" text-anchor="middle" fill="#000000">plane fit: normal, slope,</text><text x="840.0" y="249.8" font-size="12" text-anchor="middle" fill="#000000">roughness, step height</text></g>
+<g data-cell="tg"><rect x="1020" y="200" width="300" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1170.0" y="222.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Terrain Geometry</text><text x="1170.0" y="237.3" font-size="12" text-anchor="middle" fill="#000000">Grid layers: height, normal, slope, roughness, step</text></g>
+<g data-cell="stp"><rect x="1420" y="180" width="120" height="90" fill="#fff3bf" stroke="#b08900" stroke-width="1.5"/><text x="1480.0" y="221.7" font-size="13" text-anchor="middle" fill="#000000">Steppability &amp;</text><text x="1480.0" y="237.7" font-size="13" text-anchor="middle" fill="#000000">Terrain Query</text></g>
+<g data-cell="tq"><rect x="1650" y="200" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1770.0" y="222.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Terrain Query</text><text x="1770.0" y="237.3" font-size="12" text-anchor="middle" fill="#000000">Interface: height, normal, plane, validity</text></g>
+<g data-cell="cf"><rect x="1420" y="570" width="120" height="90" fill="#fff3bf" stroke="#b08900" stroke-width="1.5"/><text x="1480.0" y="619.7" font-size="13" text-anchor="middle" fill="#000000">Contact Frames</text></g>
+<g data-cell="cgc"><rect x="1650" y="510" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1770.0" y="532.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Current Contact Geometry</text><text x="1770.0" y="547.3" font-size="12" text-anchor="middle" fill="#000000">Composite ×4: normal, frame, μ</text></g>
+<g data-cell="cgf"><rect x="1640" y="680" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1770.0" y="702.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Future Contact Geometry</text><text x="1770.0" y="717.3" font-size="12" text-anchor="middle" fill="#000000">Composite ×4: position, normal, frame, μ</text></g>
+<g data-cell="gran"><rect x="2000" y="890" width="180" height="140" fill="#fff3bf" stroke="#b08900" stroke-width="1.5"/><text x="2090.0" y="957.2" font-size="13" text-anchor="middle" fill="#000000">Granular Contact Model</text><text x="2090.0" y="972.3" font-size="12" text-anchor="middle" fill="#000000">resistive force theory</text></g>
+<g data-cell="cmod"><rect x="2280" y="930" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2390.0" y="952.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Terrain Contact Capability</text><text x="2390.0" y="967.3" font-size="12" text-anchor="middle" fill="#000000">Feasible force set, contact validity</text></g>
+<g data-cell="x_lrg2"><rect x="2720" y="210" width="200" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2820.0" y="234.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Locomotion Reference</text></g>
+<g data-cell="x_mpc"><rect x="2720" y="420" width="200" height="60" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2820.0" y="454.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Terrain-Aware Legged MPC</text></g>
+<g data-cell="x_wbc"><rect x="2720" y="600" width="200" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2820.0" y="624.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Terrain-Aware Legged WBC</text></g>
+<g data-cell="x_ctl"><rect x="2750" y="930" width="140" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2820.0" y="951.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">State Estimation ·</text><text x="2820.0" y="967.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">MPC · WBC</text></g>
+<g data-cell="legend"><rect x="60" y="1140" width="1090" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1164.5" font-size="13" font-weight="bold">Legend</text>
+<rect data-cell="legend_sw0" x="142.21875" y="1152" width="30" height="16" fill="#fff3bf" stroke="#b08900" stroke-width="1.5"/>
+<text data-cell="legend_tx0" x="180.21875" y="1164.5" font-size="13">EECE5550 tentative / experimental extension</text>
+<rect data-cell="legend_sw1" x="467.890625" y="1152" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+<text data-cell="legend_tx1" x="505.890625" y="1164.5" font-size="13">Data object</text>
+<rect data-cell="legend_sw2" x="597.671875" y="1152" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text data-cell="legend_tx2" x="635.671875" y="1164.5" font-size="13">Subsystem boundary (dashed)</text>
+<rect data-cell="legend_sw3" x="838.765625" y="1152" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
+<text data-cell="legend_tx3" x="876.765625" y="1164.5" font-size="13">Adjacent subsystem interface (dashed, titled)</text>
+</g></svg>

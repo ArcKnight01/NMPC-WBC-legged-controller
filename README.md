@@ -13,6 +13,17 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 
 **Documentation:** [docs/](docs/)
 
+<p align="center"><img src="docs/diagrams/high_level/go2_highlevel_grouped.svg" width="100%" alt="High-level dataflow of the Go2 stack: sensors, state estimation, elevation mapping, path planning, trajectory following, locomotion reference, terrain-aware MPC and WBC, and execution" /></p>
+
+**Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in [traversability](https://gitlab.com/eece5554_rsn_project/traversability)) differs:
+
+- **Locomotion:** legubiao's `ocs2_quadruped_controller` runs the MPC (OCS2 SQP + HPIPM), the WBC (`WeightedWbc`, qpOASES) and the joint command packing. The Terrain-Aware Legged MPC and WBC packages have no code yet. Perceptive mode is off, so no terrain data reaches the controller.
+- **State estimation:** OCS2's linear Kalman filter publishes `/odom` and, through its `QuadrupedVisualizer`, the odom → base TF. The error-state EKF is not merged, and no visual-inertial odometry runs.
+- **odom_to_tf_ros2:** only `path_planner.launch.py use_odom_to_tf:=true` starts it; the Go2 planner launch does not.
+- **Elevation mapping:** elevation_mapping_cupy runs (the `elevation_mapping_cupy` alternative diagram), and the planner reads the `traversability` layer of its raw map. `traversability_costmap` is not in the launch.
+- **Trajectory Follower:** the Go2 default is `controller: pd`; curvature feedforward and predictive braking run only with `feedforward_pd`.
+- **Locomotion Reference:** gait and swing come from OCS2's `GaitManager` and `SwingTrajectoryPlanner`, and `/cmd_vel` goes straight to OCS2's `TargetManager`. [`swing_leg_controller`](swing_leg_controller/) has a gait scheduler, Raibert footholds and swing trajectories, but no launch starts it and its foothold selector is empty. Terrain Processing and the granular contact model are not implemented.
+
 ## Table of Contents
 
 - [Nodes](#nodes)
@@ -29,7 +40,9 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 
 ## Nodes
 
-None yet. The repository holds three package skeletons with no nodes, executables, or launch files: `swing-leg-controller` (`ament_cmake`), and [`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md) and [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md) (mixed C++ and Python, `ament_cmake` with `ament_cmake_python`).
+- `swing_leg_controller` (package [`swing_leg_controller`](swing_leg_controller/)): subscribes to `odom`, `cmd_vel` and `joint_states` and publishes the swing legs' joint references on `swing_joint_references` (`sensor_msgs/JointState`) at 200 Hz, from a phase-offset gait scheduler, Raibert footholds and swing trajectories. No Go2 launch starts it yet, and its foothold selector is empty.
+
+[`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md) and [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md) are package skeletons (mixed C++ and Python, `ament_cmake` with `ament_cmake_python`) with no nodes yet.
 
 ## Installation
 
@@ -75,7 +88,7 @@ rosdep install --from-paths src --ignore-src --rosdistro jazzy -y
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd ~/ros2_ws
-colcon build --packages-up-to swing-leg-controller terrain_aware_legged_mpc terrain_aware_legged_wbc
+colcon build --packages-up-to swing_leg_controller terrain_aware_legged_mpc terrain_aware_legged_wbc
 source install/setup.bash
 ```
 
@@ -87,7 +100,7 @@ No executables or launch files yet.
 
 ## Dependencies
 
-- [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html): Build system (`swing-leg-controller/package.xml`).
+- [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html): Build system (`swing_leg_controller/package.xml`).
 - [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python), [rclcpp](https://github.com/ros2/rclcpp) and [rclpy](https://github.com/ros2/rclpy): Python build support and client libraries (`terrain_aware_legged_mpc/package.xml`, `terrain_aware_legged_wbc/package.xml`).
 - [ament_lint_auto](https://github.com/ament/ament_lint) and `ament_lint_common`: Linters, for tests only.
 
@@ -109,9 +122,7 @@ NMPC-WBC-legged-controller/
 │   │   └── tex/              (eece5550/ and master/ bibliographies, each with a .tex listing every entry)
 │   ├── researchpapers.md
 │   └── Useful Information.md
-├── swing-leg-controller/
-│   ├── CMakeLists.txt
-│   └── package.xml
+├── swing_leg_controller/      (C++ package: include/, src/, config/ gait, geometry and swing YAML, launch/)
 ├── terrain_aware_legged_mpc/  (mixed C++ and Python package skeleton: include/, src/, scripts/, Python module, launch/, config/, test/)
 ├── terrain_aware_legged_wbc/  (mixed C++ and Python package skeleton: include/, src/, scripts/, Python module, launch/, config/, test/)
 ├── LICENSE
@@ -120,17 +131,16 @@ NMPC-WBC-legged-controller/
 
 ## Key Files
 
-- [`swing-leg-controller/package.xml`](swing-leg-controller/package.xml): Package manifest of the swing-leg controller.
-- [`swing-leg-controller/CMakeLists.txt`](swing-leg-controller/CMakeLists.txt): Build configuration of the swing-leg controller.
+- [`swing_leg_controller/src/SwingLegNode.cpp`](swing_leg_controller/src/SwingLegNode.cpp): The swing-leg node; [`launch/swing_leg_controller.launch.py`](swing_leg_controller/launch/swing_leg_controller.launch.py) and [`config/`](swing_leg_controller/config/) alongside.
 - [`terrain_aware_legged_mpc/README.md`](terrain_aware_legged_mpc/README.md): Package README of the terrain-aware NMPC (OCP formulation, OCS2 integration with SQP / HPIPM and the MPC-MRT interface, optimized policy generation); [`package.xml`](terrain_aware_legged_mpc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_mpc/CMakeLists.txt) alongside.
 - [`terrain_aware_legged_wbc/README.md`](terrain_aware_legged_wbc/README.md): Package README of the terrain-aware NMPC and whole-body controller; [`package.xml`](terrain_aware_legged_wbc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_wbc/CMakeLists.txt) alongside.
 - [`docs/claude-prompts.md`](docs/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.
 - [`docs/coding-standards/code_format.md`](docs/coding-standards/code_format.md): Code format for Python, C++ and ROS 2; [`example_format.py`](docs/coding-standards/example_format.py) is a short example. The other guides there cover READMEs, design documents, diagrams and DevOps.
-- [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses; `.drawio` source alongside.
+- [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses (shown above); `.drawio` source alongside.
 - [`docs/diagrams/low_level/go2_lowlevel_combined.svg`](docs/diagrams/low_level/go2_lowlevel_combined.svg): All low-level component diagrams combined.
-- [`docs/diagrams/components/`](docs/diagrams/components/): One low-level diagram per component; EECE5550 blocks are peach/orange (see its [`README.md`](docs/diagrams/components/README.md) and [`DATA_DICTIONARY.md`](docs/diagrams/components/DATA_DICTIONARY.md)).
-- [`docs/diagrams/archive/`](docs/diagrams/archive/): Superseded diagrams, not used: the earlier dataflow diagrams and the EECE5550 and EECE5554 proposal diagrams.
-- [`docs/diagrams/exports/`](docs/diagrams/exports/): PDF and PNG exports of every diagram, and `all_diagrams.pdf`.
+- [`docs/diagrams/components/`](docs/diagrams/components/): One diagram per high-level group (Sensors through Execution Interface), named after the group; sub-component diagrams nest under `subcomponents/` and alternative designs under `alternatives/`. Its [`README.md`](docs/diagrams/components/README.md) gives the tree and naming rules; [`DATA_DICTIONARY.md`](docs/diagrams/components/DATA_DICTIONARY.md) lists every box and data object. EECE5550 blocks are orange.
+- [`docs/diagrams/archive/`](docs/diagrams/archive/): Superseded diagrams, not used: the flat per-component set replaced on Dec 3rd, 2026 (`pre_hierarchy_revision_2026-12-02/`), the earlier dataflow diagrams and the EECE5550 and EECE5554 proposal diagrams.
+- [`docs/diagrams/exports/`](docs/diagrams/exports/): PDF and PNG exports of every diagram, and `all_diagrams.pdf` with each diagram on its own landscape letter page.
 - [`docs/diagrams/diagram_description.md`](docs/diagrams/diagram_description.md): What each diagram block does and the open design questions.
 - [`docs/references/tex/eece5550/`](docs/references/tex/eece5550/): EECE5550 bibliography (`references_eece5550.bib`, `reference_eece5550.tex`); [`master/`](docs/references/tex/master/) holds the full project bibliography.
 - [`docs/references/legged_control/docs/architecture.md`](docs/references/legged_control/docs/architecture.md): How qiayuanl/legged_control (the NMPC + WBC stack that `quadruped_ros2_control`'s `ocs2_quadruped_controller` ports to ROS 2) works, its mathematics, a comparison with our diagrams, and which `quadruped_ros2_control` packages to reuse. Per-package [`design.md`](docs/references/legged_control/design.md) files and [diagrams](docs/references/legged_control/docs/diagrams/README.md) alongside.
@@ -162,4 +172,4 @@ This repository is licensed under the [MIT License](LICENSE).
 
 ## Notes
 
-- `swing-leg-controller` uses a hyphen in its package name. colcon builds it, but ROS 2 package names are conventionally lowercase with underscores ([REP 144](https://www.ros.org/reps/rep-0144.html)); `swing_leg_controller` would follow that convention.
+- The diagrams show the target design; the notes under the high-level diagram above list where the running stack differs.
