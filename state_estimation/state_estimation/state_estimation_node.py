@@ -184,7 +184,23 @@ class StateEstimationNode( Node ):
 
 
     def joint_states_callback( self, message : JointState ) -> None:
-        """Store the latest joint angles and rates."""
+        """
+        Store the latest joint angles and rates.
+
+        Parameters
+        ----------
+        message : JointState
+            Joint names, angles (rad), and angular velocities (rad/s).
+
+        Returns
+        -------
+        None
+        """
+
+
+        # pseudo-code:
+        # joint_positions = positions indexed by joint name
+        # joint_velocities = velocities indexed by joint name
 
 
         self.__joint_positions  = convert_joint_state_message_to_positions( message )
@@ -192,7 +208,26 @@ class StateEstimationNode( Node ):
 
 
     def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> None:
-        """Store one foot's force magnitude and stamp, and refresh the contact flags."""
+        """
+        Store one foot's force magnitude and stamp, and refresh the contact flags.
+
+        Parameters
+        ----------
+        message : WrenchStamped
+            Timestamped foot force, N.
+        foot_index : int
+            Index in FL, FR, RL, RR order.
+
+        Returns
+        -------
+        None
+        """
+
+
+        # pseudo-code:
+        # force_magnitude[i] = norm(force)
+        # last_force_time[i] = stamp
+        # contact_flags = force_magnitudes > threshold
 
 
         self.__force_magnitudes[ foot_index ] = compute_force_magnitude( convert_wrench_message_to_force( message ) )
@@ -201,7 +236,32 @@ class StateEstimationNode( Node ):
 
 
     def imu_callback( self, message : Imu ) -> None:
-        """Run one filter step per IMU message and publish the estimate."""
+        """
+        Process an eligible IMU sample, update the filter, and publish the estimate.
+
+        Parameters
+        ----------
+        message : Imu
+            Timestamped orientation, acceleration (m/s^2), and angular velocity (rad/s).
+
+        Returns
+        -------
+        None
+        """
+
+
+        # pseudo-code:
+        # if joint states or contact flags are unavailable: return
+        # if initialized and this sample is decimated: return
+        # foot_body = forward_kinematics(joint_positions)
+        # if uninitialized: initialize state and timestamps; return
+        # dt = stamp - last_imu_time; update last_imu_time
+        # if dt <= 0 or dt > MAX_DT: return
+        # if any foot is in contact: update last_contact_time
+        # if no-contact hold is active: reinitialize state; publish; return
+        # if rolling correction enabled: apply rolling foot motion
+        # update state estimate from IMU, foot kinematics and optional attitude
+        # publish odometry
 
 
         contact = self.__get_contact_flags( convert_stamp_to_seconds( message ) )
@@ -259,7 +319,29 @@ class StateEstimationNode( Node ):
 
 
     def publish_odometry( self, imu_message : Imu, gyro : np.ndarray ) -> None:
-        """Publish the current estimate as nav_msgs/Odometry (and the odom -> base transform if enabled)."""
+        """
+        Publish the current estimate as nav_msgs/Odometry (and the odom -> base transform if enabled).
+
+        Parameters
+        ----------
+        imu_message : Imu
+            IMU sample supplying the estimate timestamp.
+        gyro : np.ndarray
+            Gyroscope measurement in the base frame, rad/s, shape (3,).
+
+        Returns
+        -------
+        None
+        """
+
+
+        # pseudo-code:
+        # odometry stamp = IMU stamp; frames = odom, base
+        # pose = (position, quaternion(rotation))
+        # twist = compute_twist(state, gyro, twist_frame)
+        # pose_cov = block_diag(P_position, P_orientation)
+        # twist_cov = block_diag(P_velocity_in_output_frame, gyro_noise^2 * I)
+        # publish odometry; if TF enabled, publish transform
 
 
         state                = self.__state
