@@ -2,6 +2,9 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 3rd, 2026 (commit: 22a8929, "Sync the corrected diagram description from EECE555x_Project_Diagrams (8f543c9)"):
+    - `docs/diagrams/diagram_description.md`, `docs/diagrams/components/DATA_DICTIONARY.md`: synced from EECE555x_Project_Diagrams (8f543c9). The odom → base TF is now credited to the OCS2 controller's `QuadrupedVisualizer` (`odom_to_tf_ros2` runs only with `use_odom_to_tf:=true`); the follower is described at 20 Hz, `pd` by default, rate limits in every mode, minimum forward speed off.
+
 - Dec 3rd, 2026 (commit: 988ef63, "Update the Go2 diagrams to the component hierarchy"):
     - `docs/diagrams/`: the revised Go2 diagrams from EECE555x_Project_Diagrams (7896023): `high_level/`, `low_level/` (combined sheet), `components/` (one diagram per high-level group, sub-components under `subcomponents/`, alternatives under `alternatives/`, `README.md`, `DATA_DICTIONARY.md`), `diagram_description.md`, and `exports/` (PDF and PNG of every diagram; `all_diagrams.pdf` with one landscape letter page each). The previous flat set moved to `docs/diagrams/archive/pre_hierarchy_revision_2026-12-02/`.
     - `README.md`: the high-level diagram with an "Implementation differences" note; `swing_leg_controller` (renamed from `swing-leg-controller`, now with code) in Nodes, Build, Dependencies, File Structure and Key Files; the obsolete package-name note replaced.
