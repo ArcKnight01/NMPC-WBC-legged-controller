@@ -1,36 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3620" height="1080" viewBox="0 0 3620 1080" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
-<rect x="0" y="0" width="3620" height="1080" fill="#ffffff"/>
-<text data-cell="title" x="60" y="51" font-size="18" font-weight="bold" fill="#000000">Localization</text>
-<g data-cell="g_all"><rect x="260" y="90" width="2950" height="860" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="267" y="107" font-size="13" font-weight="bold" fill="#000000">Localization</text></g>
-<g data-cell="g_be"><rect x="1770" y="170" width="1380" height="720" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="1777" y="187" font-size="13" font-weight="bold" fill="#000000">Back-End</text></g>
-<g data-cell="g_fe"><rect x="590" y="170" width="1060" height="340" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="597" y="187" font-size="13" font-weight="bold" fill="#000000">Front-End</text></g>
-<g data-cell="e15"><path d="M3080,590 L3110,590 L3110,670 L1950,670 L1950,479" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1950,470 1954,479 1946,479" fill="#262626" stroke="none"/></g>
-<g data-cell="e0"><path d="M140,280 L271,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="280,280 271,284 271,276" fill="#262626" stroke="none"/></g>
-<g data-cell="e1"><path d="M140,450 L271,450" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="280,450 271,454 271,446" fill="#262626" stroke="none"/></g>
-<g data-cell="e2"><path d="M460,280 L570,280 L570,300 L611,300" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="620,300 611,304 611,296" fill="#262626" stroke="none"/></g>
-<g data-cell="e3"><path d="M460,450 L570,450 L570,420 L611,420" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="620,420 611,424 611,416" fill="#262626" stroke="none"/></g>
-<g data-cell="e4"><path d="M780,300 L850,300 L850,280 L871,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="880,280 871,284 871,276" fill="#262626" stroke="none"/></g>
-<g data-cell="e5"><path d="M780,420 L850,420 L850,440 L871,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="880,440 871,444 871,436" fill="#262626" stroke="none"/></g>
-<g data-cell="e6"><path d="M1040,280 L1141,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1150,280 1141,284 1141,276" fill="#262626" stroke="none"/></g>
-<g data-cell="e7"><path d="M1040,440 L1131,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1140,440 1131,444 1131,436" fill="#262626" stroke="none"/></g>
-<g data-cell="e8"><path d="M1310,280 L1411,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1420,280 1411,284 1411,276" fill="#262626" stroke="none"/></g>
-<g data-cell="e9"><path d="M1320,440 L1411,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1420,440 1411,444 1411,436" fill="#262626" stroke="none"/></g>
-<g data-cell="e10"><path d="M1620,280 L1791,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1800,280 1791,284 1791,276" fill="#262626" stroke="none"/></g>
-<g data-cell="e11"><path d="M1620,440 L1791,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1800,440 1791,444 1791,436" fill="#262626" stroke="none"/></g>
-<g data-cell="e12"><path d="M2100,360 L2191,360" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2200,360 2191,364 2191,356" fill="#262626" stroke="none"/></g>
-<g data-cell="e14"><path d="M2800,590 L2891,590" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2900,590 2891,594 2891,586" fill="#262626" stroke="none"/></g>
-<g data-cell="e17"><path d="M2800,360 L2891,360" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2900,360 2891,364 2891,356" fill="#262626" stroke="none"/></g>
-<g data-cell="e19"><path d="M2780,780 L2891,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2900,780 2891,784 2891,776" fill="#262626" stroke="none"/></g>
-<g data-cell="e20"><path d="M3080,360 L3371,360" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3380,360 3371,364 3371,356" fill="#262626" stroke="none"/></g>
-<g data-cell="e21"><path d="M3080,780 L3331,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3340,780 3331,784 3331,776" fill="#262626" stroke="none"/></g>
-<g data-cell="e13"><path d="M2460,360 L2610,360 L2610,580 L2631,580" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2640,580 2631,584 2631,576" fill="#262626" stroke="none"/></g>
-<g data-cell="e16"><path d="M2460,360 L2631,360" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2640,360 2631,364 2631,356" fill="#262626" stroke="none"/></g>
-<g data-cell="e18"><path d="M2460,360 L2610,360 L2610,665 A5,5 0 0 1 2610,675 L2610,780 L2651,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2660,780 2651,784 2651,776" fill="#262626" stroke="none"/></g>
-<circle data-cell="j0" cx="2610" cy="360" r="3.5" fill="#262626"/>
-<circle data-cell="j1" cx="2610" cy="580" r="3.5" fill="#262626"/>
-<g data-cell="x_sens"><rect x="60" y="260" width="80" height="200" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="100.0" y="364.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Sensors</text></g>
-<g data-cell="st"><rect x="280" y="250" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="370.0" y="272.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Stereo IR Images</text><text x="370.0" y="287.3" font-size="12" text-anchor="middle" fill="#000000">sensor_msgs/msg/Image ×2</text></g>
-<g data-cell="imu"><rect x="280" y="420" width="180" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="370.0" y="437.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">IMU Measurements</text><text x="370.0" y="452.8" font-size="12" text-anchor="middle" fill="#000000">Vector (3,) ×2</text><g transform="translate(328.50,457.50)">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2450" height="1320" viewBox="0 0 2450 1320" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
+<rect x="0" y="0" width="2450" height="1320" fill="#ffffff"/>
+<text data-cell="title" x="60" y="51" font-size="22" font-weight="bold" fill="#000000">Localization</text>
+<g data-cell="g_all"><rect x="260" y="90" width="1730" height="1100" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="267" y="107" font-size="16" font-weight="bold" fill="#000000">Localization</text></g>
+<g data-cell="g_be"><rect x="550" y="500" width="1380" height="630" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="557" y="517" font-size="16" font-weight="bold" fill="#000000">Back-End</text></g>
+<g data-cell="g_fe"><rect x="620" y="170" width="940" height="290" fill="none" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="627" y="187" font-size="16" font-weight="bold" fill="#000000">Front-End</text></g>
+<g data-cell="e11"><path d="M1860,400 L1950,400 L1950,540 L500,540 L500,600 L571,600" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="580,600 571,604 571,596" fill="#262626" stroke="none"/></g>
+<g data-cell="e21"><path d="M1860,1020 L2121,1020" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2130,1020 2121,1024 2121,1016" fill="#262626" stroke="none"/></g>
+<g data-cell="e0"><path d="M160,280 L271,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="280,280 271,284 271,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e1"><path d="M160,380 L271,380" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="280,380 271,384 271,376" fill="#262626" stroke="none"/></g>
+<g data-cell="e2"><path d="M500,280 L641,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="650,280 641,284 641,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e3"><path d="M500,400 L600,400 L600,350 L641,350" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="650,350 641,354 641,346" fill="#262626" stroke="none"/></g>
+<g data-cell="e4"><path d="M850,280 L1021,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1030,280 1021,284 1021,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e5"><path d="M850,350 L1000,350 L1000,400 L1021,400" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1030,400 1021,404 1021,396" fill="#262626" stroke="none"/></g>
+<g data-cell="e6"><path d="M1210,280 L1311,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1320,280 1311,284 1311,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e7"><path d="M1210,400 L1301,400" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1310,400 1301,404 1301,396" fill="#262626" stroke="none"/></g>
+<g data-cell="e8"><path d="M1520,280 L1611,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1620,280 1611,284 1611,276" fill="#262626" stroke="none"/></g>
+<g data-cell="e9"><path d="M1530,400 L1611,400" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1620,400 1611,404 1611,396" fill="#262626" stroke="none"/></g>
+<g data-cell="e12"><path d="M920,700 L971,700" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="980,700 971,704 971,696" fill="#262626" stroke="none"/></g>
+<g data-cell="e13"><path d="M1260,700 L1290,700 L1290,890 L1311,890" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1320,890 1311,894 1311,886" fill="#262626" stroke="none"/></g>
+<g data-cell="e16"><path d="M1260,700 L1311,700" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1320,700 1311,704 1311,696" fill="#262626" stroke="none"/></g>
+<g data-cell="e18"><path d="M1260,700 L1290,700 L1290,1020 L1351,1020" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1360,1020 1351,1024 1351,1016" fill="#262626" stroke="none"/></g>
+<g data-cell="e14"><path d="M1520,900 L1611,900" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1620,900 1611,904 1611,896" fill="#262626" stroke="none"/></g>
+<g data-cell="e17"><path d="M1520,640 L1611,640" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1620,640 1611,644 1611,636" fill="#262626" stroke="none"/></g>
+<g data-cell="e19"><path d="M1480,1020 L1611,1020" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1620,1020 1611,1024 1611,1016" fill="#262626" stroke="none"/></g>
+<g data-cell="e20"><path d="M1860,640 L2171,640" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2180,640 2171,644 2171,636" fill="#262626" stroke="none"/></g>
+<g data-cell="e15"><path d="M1860,900 L1900,900 L1900,1015 A5,5 0 0 1 1900,1025 L1900,1100 L750,1100 L750,839" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="750,830 754,839 746,839" fill="#262626" stroke="none"/></g>
+<g data-cell="e10"><path d="M1860,280 L1900,280 L1900,395 A5,5 0 0 1 1900,405 L1900,480 L530,480 L530,535 A5,5 0 0 1 530,545 L530,580 L571,580" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="580,580 571,584 571,576" fill="#262626" stroke="none"/></g>
+<circle data-cell="j0" cx="1290" cy="700" r="3.5" fill="#262626"/>
+<circle data-cell="j1" cx="1290" cy="890" r="3.5" fill="#262626"/>
+<g data-cell="x_sens"><rect x="60" y="190" width="100" height="200" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="110.0" y="295.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Sensors</text></g>
+<g data-cell="st"><rect x="280" y="250" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="390.0" y="272.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Stereo IR Images</text><text x="390.0" y="289.5" font-size="14" text-anchor="middle" fill="#000000">sensor_msgs/msg/Image ×2</text></g>
+<g data-cell="imu"><rect x="280" y="370" width="220" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="390.0" y="390.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">IMU Measurements</text><text x="390.0" y="408.0" font-size="14" text-anchor="middle" fill="#000000">Vector (3,) ×2</text><g transform="translate(340.50,413.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -39,7 +39,7 @@
   
   <g id="ll-03-imu-m2-0-text_1">
    <!-- $\mathbf{a}_m,\ \mathbf{\omega}_m \in \mathbb{R}^3$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="ll-03-imu-m2-0-Cmb10-61" d="M 178 716 
 Q 178 1081 468 1304 
@@ -366,11 +366,11 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="sync"><rect x="620" y="290" width="160" height="140" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="700.0" y="356.7" font-size="13" text-anchor="middle" fill="#000000">Time Synchronization</text><text x="700.0" y="372.7" font-size="13" text-anchor="middle" fill="#000000">&amp; Buffering</text></g>
-<g data-cell="fr"><rect x="880" y="250" width="160" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="960.0" y="272.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Stereo Frame</text><text x="960.0" y="287.3" font-size="12" text-anchor="middle" fill="#000000">synchronized image pair</text></g>
-<g data-cell="ib"><rect x="880" y="420" width="160" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="960.0" y="442.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">IMU Batch</text><text x="960.0" y="457.3" font-size="12" text-anchor="middle" fill="#000000">samples between frames</text></g>
-<g data-cell="fe"><rect x="1150" y="210" width="160" height="120" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1230.0" y="266.7" font-size="13" text-anchor="middle" fill="#000000">Feature Detection,</text><text x="1230.0" y="282.7" font-size="13" text-anchor="middle" fill="#000000">Matching &amp; Tracking</text></g>
-<g data-cell="pre"><rect x="1140" y="410" width="180" height="70" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1230.0" y="441.2" font-size="13" text-anchor="middle" fill="#000000">IMU Preintegration</text><g transform="translate(1154.65,446.00)">
+<g data-cell="sync"><rect x="650" y="220" width="200" height="140" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="750.0" y="286.3" font-size="16" text-anchor="middle" fill="#000000">Time Synchronization</text><text x="750.0" y="305.3" font-size="16" text-anchor="middle" fill="#000000">&amp; Buffering</text></g>
+<g data-cell="fr"><rect x="1030" y="250" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1120.0" y="272.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Stereo Frame</text><text x="1120.0" y="289.5" font-size="14" text-anchor="middle" fill="#000000">synchronized image pair</text></g>
+<g data-cell="ib"><rect x="1030" y="380" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1120.0" y="402.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">IMU Batch</text><text x="1120.0" y="419.5" font-size="14" text-anchor="middle" fill="#000000">samples between frames</text></g>
+<g data-cell="fe"><rect x="1320" y="210" width="200" height="120" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1420.0" y="266.3" font-size="16" text-anchor="middle" fill="#000000">Feature Detection,</text><text x="1420.0" y="285.3" font-size="16" text-anchor="middle" fill="#000000">Matching &amp; Tracking</text></g>
+<g data-cell="pre"><rect x="1310" y="370" width="220" height="60" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1420.0" y="395.8" font-size="16" text-anchor="middle" fill="#000000">IMU Preintegration</text><g transform="translate(1330.69,401.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -379,7 +379,7 @@ z
   
   <g id="ll-03-pre-m1-0-text_1">
    <!-- $\Delta\mathbf{R}, \Delta\mathbf{v}, \Delta\mathbf{p}$ -->
-   <g transform="translate(0 11) scale(0.15 -0.15)">
+   <g transform="translate(0 13) scale(0.18 -0.18)">
     <defs>
      <path id="ll-03-pre-m1-0-Cmr10-a2" d="M 347 0 
 Q 294 0 294 50 
@@ -537,10 +537,10 @@ z
    </g>
   </g>
  </g>
-</g><text x="1233.65" y="457.0" font-size="12" fill="#000000" xml:space="preserve"> + covariance</text></g>
-<g data-cell="trk"><rect x="1420" y="250" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1520.0" y="272.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Feature Tracks</text><text x="1520.0" y="287.3" font-size="12" text-anchor="middle" fill="#000000">observations with stereo depth</text></g>
-<g data-cell="pim"><rect x="1420" y="420" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1520.0" y="442.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Preintegrated IMU Factors</text><text x="1520.0" y="457.3" font-size="12" text-anchor="middle" fill="#000000">rotation, velocity, position deltas</text></g>
-<g data-cell="opt"><rect x="1800" y="240" width="300" height="230" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1950.0" y="347.2" font-size="13" text-anchor="middle" fill="#000000">Sliding-Window Estimation</text><g transform="translate(1820.50,352.00)">
+</g><text x="1425.69" y="414.0" font-size="14" fill="#000000" xml:space="preserve"> + covariance</text></g>
+<g data-cell="trk"><rect x="1620" y="250" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1740.0" y="272.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Feature Tracks</text><text x="1740.0" y="289.5" font-size="14" text-anchor="middle" fill="#000000">observations with stereo depth</text></g>
+<g data-cell="pim"><rect x="1620" y="380" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1740.0" y="402.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Preintegrated IMU Factors</text><text x="1740.0" y="419.5" font-size="14" text-anchor="middle" fill="#000000">rotation, velocity, position deltas</text></g>
+<g data-cell="opt"><rect x="580" y="570" width="340" height="260" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="750.0" y="691.3" font-size="16" text-anchor="middle" fill="#000000">Sliding-Window Estimation</text><g transform="translate(594.50,696.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -549,7 +549,7 @@ z
   
   <g id="ll-03-opt-m1-0-text_1">
    <!-- $\min \sum\|\mathbf{r}_{\mathrm{proj}}\|^2_{\Sigma} + \sum\|\mathbf{r}_{\mathrm{IMU}}\|^2_{\Sigma} + \|\mathbf{r}_{\mathrm{prior}}\|^2$ -->
-   <g transform="translate(0 16) scale(0.15 -0.15)">
+   <g transform="translate(0 19) scale(0.18 -0.18)">
     <defs>
      <path id="ll-03-opt-m1-0-Cmr10-6d" d="M 191 0 
 L 191 225 
@@ -1096,9 +1096,9 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="win"><rect x="2200" y="340" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2330.0" y="362.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Window State</text><text x="2330.0" y="377.3" font-size="12" text-anchor="middle" fill="#000000">poses, velocities, IMU biases, landmarks</text></g>
-<g data-cell="marg"><rect x="2640" y="520" width="160" height="120" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="2720.0" y="577.2" font-size="13" text-anchor="middle" fill="#000000">Marginalization</text><text x="2720.0" y="592.3" font-size="12" text-anchor="middle" fill="#000000">Schur complement prior</text></g>
-<g data-cell="pr"><rect x="2900" y="560" width="180" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2990.0" y="579.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Marginal Prior</text><text x="2990.0" y="594.8" font-size="12" text-anchor="middle" fill="#000000">Vector (N,) + Matrix (N, N)</text><g transform="translate(2958.50,599.50)">
+<g data-cell="win"><rect x="980" y="680" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1120.0" y="702.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Window State</text><text x="1120.0" y="719.5" font-size="14" text-anchor="middle" fill="#000000">poses, velocities, IMU biases, landmarks</text></g>
+<g data-cell="marg"><rect x="1320" y="840" width="200" height="100" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1420.0" y="887.3" font-size="16" text-anchor="middle" fill="#000000">Marginalization</text><text x="1420.0" y="904.5" font-size="14" text-anchor="middle" fill="#000000">Schur complement prior</text></g>
+<g data-cell="pr"><rect x="1620" y="860" width="240" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1740.0" y="883.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Marginal Prior</text><text x="1740.0" y="900.5" font-size="14" text-anchor="middle" fill="#000000">Vector (N,) + Matrix (N, N)</text><g transform="translate(1702.00,905.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -1107,7 +1107,7 @@ z
   
   <g id="ll-03-pr-m2-0-text_1">
    <!-- $\mathbf{\Lambda} \in \mathbb{R}^{n \times n}$ -->
-   <g transform="translate(0 11) scale(0.15 -0.15)">
+   <g transform="translate(0 14) scale(0.18 -0.18)">
     <defs>
      <path id="ll-03-pr-m2-0-Cmr10-a4" d="M 206 0 
 L 206 225 
@@ -1302,10 +1302,10 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="out"><rect x="2640" y="300" width="160" height="120" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="2720.0" y="357.2" font-size="13" text-anchor="middle" fill="#000000">Odometry Output</text><text x="2720.0" y="372.3" font-size="12" text-anchor="middle" fill="#000000">frame, stamp, covariance</text></g>
-<g data-cell="odo"><rect x="2900" y="340" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2990.0" y="362.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">External Odometry</text><text x="2990.0" y="377.3" font-size="12" text-anchor="middle" fill="#000000">nav_msgs/msg/Odometry</text></g>
-<g data-cell="loop"><rect x="2660" y="740" width="120" height="90" fill="#dcf2e3" stroke="#2e7d4f" stroke-width="1.5"/><text x="2720.0" y="789.7" font-size="13" text-anchor="middle" fill="#000000">Loop Closure</text></g>
-<g data-cell="gc"><rect x="2900" y="750" width="180" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2990.0" y="767.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Map → Odom Correction</text><text x="2990.0" y="782.8" font-size="12" text-anchor="middle" fill="#000000">Matrix (4, 4)</text><g transform="translate(2947.50,787.50)">
+<g data-cell="out"><rect x="1320" y="570" width="200" height="150" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/><text x="1420.0" y="642.3" font-size="16" text-anchor="middle" fill="#000000">Odometry Output</text><text x="1420.0" y="659.5" font-size="14" text-anchor="middle" fill="#000000">frame, stamp, covariance</text></g>
+<g data-cell="odo"><rect x="1620" y="620" width="240" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1740.0" y="642.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">External Odometry</text><text x="1740.0" y="659.5" font-size="14" text-anchor="middle" fill="#000000">nav_msgs/msg/Odometry</text></g>
+<g data-cell="loop"><rect x="1360" y="980" width="120" height="90" fill="#dcf2e3" stroke="#2e7d4f" stroke-width="1.5"/><text x="1420.0" y="1030.8" font-size="16" text-anchor="middle" fill="#000000">Loop Closure</text></g>
+<g data-cell="gc"><rect x="1620" y="990" width="240" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1740.0" y="1011.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Map → Odom Correction</text><text x="1740.0" y="1028.5" font-size="14" text-anchor="middle" fill="#000000">Matrix (4, 4)</text><g transform="translate(1689.00,1033.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -1314,7 +1314,7 @@ z
   
   <g id="ll-03-gc-m2-0-text_1">
    <!-- $\mathbf{T}_{MO} \in SE(3)$ -->
-   <g transform="translate(0 12) scale(0.15 -0.15)">
+   <g transform="translate(0 14) scale(0.18 -0.18)">
     <defs>
      <path id="ll-03-gc-m2-0-Cmb10-54" d="M 897 0 
 L 897 325 
@@ -1706,17 +1706,17 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="x_se"><rect x="3380" y="340" width="140" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3450.0" y="364.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">State Estimation</text></g>
-<g data-cell="x_glob"><rect x="3340" y="760" width="220" height="40" fill="#ffffff" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3450.0" y="784.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Global Localization / Mapping</text></g>
-<g data-cell="legend"><rect x="60" y="1000" width="1260" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1024.5" font-size="13" font-weight="bold">Legend</text>
-<rect data-cell="legend_sw0" x="142.21875" y="1012" width="30" height="16" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/>
-<text data-cell="legend_tx0" x="180.21875" y="1024.5" font-size="13">EECE5554 implementation</text>
-<rect data-cell="legend_sw1" x="362.359375" y="1012" width="30" height="16" fill="#dcf2e3" stroke="#2e7d4f" stroke-width="1.5"/>
-<text data-cell="legend_tx1" x="400.359375" y="1024.5" font-size="13">EECE5554 conditional / open option</text>
-<rect data-cell="legend_sw2" x="635.3125" y="1012" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
-<text data-cell="legend_tx2" x="673.3125" y="1024.5" font-size="13">Data object</text>
-<rect data-cell="legend_sw3" x="765.09375" y="1012" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
-<text data-cell="legend_tx3" x="803.09375" y="1024.5" font-size="13">Subsystem boundary (dashed)</text>
-<rect data-cell="legend_sw4" x="1006.1875" y="1012" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
-<text data-cell="legend_tx4" x="1044.1875" y="1024.5" font-size="13">Adjacent subsystem interface (dashed, titled)</text>
+<g data-cell="x_se"><rect x="2180" y="620" width="160" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2260.0" y="650.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">State Estimation</text></g>
+<g data-cell="x_glob"><rect x="2130" y="1000" width="260" height="50" fill="#ffffff" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2260.0" y="1030.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Global Localization / Mapping</text></g>
+<g data-cell="legend"><rect x="60" y="1240" width="1470" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1264.5" font-size="16" font-weight="bold">Legend</text>
+<rect data-cell="legend_sw0" x="152.9375" y="1252" width="30" height="16" fill="#ddecff" stroke="#365d9b" stroke-width="1.5"/>
+<text data-cell="legend_tx0" x="190.9375" y="1264.5" font-size="16">EECE5554 implementation</text>
+<rect data-cell="legend_sw1" x="409.1875" y="1252" width="30" height="16" fill="#dcf2e3" stroke="#2e7d4f" stroke-width="1.5"/>
+<text data-cell="legend_tx1" x="447.1875" y="1264.5" font-size="16">EECE5554 conditional / open option</text>
+<rect data-cell="legend_sw2" x="730.5" y="1252" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+<text data-cell="legend_tx2" x="768.5" y="1264.5" font-size="16">Data object</text>
+<rect data-cell="legend_sw3" x="875.515625" y="1252" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text data-cell="legend_tx3" x="913.515625" y="1264.5" font-size="16">Subsystem boundary (dashed)</text>
+<rect data-cell="legend_sw4" x="1157.546875" y="1252" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
+<text data-cell="legend_tx4" x="1195.546875" y="1264.5" font-size="16">Adjacent subsystem interface (dashed, titled)</text>
 </g></svg>

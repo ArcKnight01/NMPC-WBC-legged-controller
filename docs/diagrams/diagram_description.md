@@ -30,7 +30,7 @@ The data objects, symbols and statuses are in `components/DATA_DICTIONARY.md`. T
   - Supplementary sources: Raibert (1986); Dai, Valenzuela & Tedrake (2014); Di Carlo et al. (2018); Bloesch et al. (2012); Hartley et al. (2018); Grandia et al. (2023); Fankhauser et al. (2014, 2018); Miki et al. (2022); Li, Zhang & Goldman (2013); Zhang & Goldman (2014). All of these are in `tex/references.bib`.
   - Where an equation is our simplified adaptation rather than the source's exact formulation, this document says so.
 
-## 2. High-level architecture (`high level/go2_highlevel_grouped`)
+## 2. High-level architecture (`high_level/go2_highlevel_grouped`)
 
 | Group | Owner | Role | Key interface data |
 |---|---|---|---|
@@ -43,11 +43,13 @@ The data objects, symbols and statuses are in `components/DATA_DICTIONARY.md`. T
 | State Estimation | EECE5550 (implemented in draft PR, not merged) | 27-state error-state EKF; `odom_to_tf_ros2` (third-party) turns the odometry into TF | Odometry (`nav_msgs/msg/Odometry`), Base Transform (TF odom → base), Estimated Rigid-Body State (36), Measured Contacts |
 | Robot Model | Pinocchio | shared kinematic and dynamic model | Robot Model (`pinocchio::Model`) |
 | Locomotion Reference | EECE5550 (stubs) | gait (when), footholds (where), swing (how) | Planned Contact Schedule, Nominal Footholds, Foothold Plan, Swing References |
-| Terrain-Aware Legged MPC | EECE5550 formulation + OCS2 | references, observation, OCP, SQP/HPIPM, MRT | Optimized State, Input & Mode (24 + 24 + mode) |
-| Terrain-Aware Legged WBC | EECE5550 + qpOASES | instantaneous inverse-dynamics QP | Feedforward Joint Torques (12) |
+| MPC (`terrain_aware_legged_mpc`) | EECE5550 formulation + OCS2 | references, observation, OCP, SQP/HPIPM, MRT | Optimized State, Input & Mode (24 + 24 + mode) |
+| WBC (`terrain_aware_legged_wbc`) | EECE5550 + qpOASES | instantaneous inverse-dynamics QP | Feedforward Joint Torques (12) |
 | Execution Interface | third-party execution | hybrid command; joint PD applied once in hardware | Hybrid Joint Commands, Applied Joint Torques |
 
-**Print size.** The high-level diagram is 4310 × 1980 px at native size, with 13 px labels. `main.pdf` scales each diagram to its own landscape letter page, which leaves high-level labels at about 3 pt. Use the `.svg`, or a tabloid / A3 / poster print, for legible reading.
+**System level** (`system_level/go2_system_level`). One level above the high-level diagram, each group in the table is a single box, and the four sensors stay separate. Only data passed between groups is drawn. Each box carries the status of its least mature part. Terrain Processing sits in the control row beside its consumers (Locomotion Reference, MPC, WBC).
+
+**Print size.** Diagrams use 16 px labels and are compacted and wrapped into bands; most component diagrams are 2400–3800 px wide. `main.pdf` scales each diagram to its own landscape letter page, which leaves labels at about 3–5 pt (about 2.6 pt on the high-level diagram, 4500 × 2620 px). Use the `.svg`, or a tabloid / A3 / poster print, for comfortable reading.
 
 ## 3. Mathematical dataflow by subsystem
 
@@ -275,7 +277,7 @@ $$\mathbf{p}_{xy}^{\mathrm{ref}} = (1 - \alpha)\,\mathbf{p}_{\mathrm{lo},xy} + \
 
 $$p_z(s) = a_0 + a_1 s + a_2 s^2 + a_3 s^3$$
 
-### 3.5 Terrain-Aware Legged MPC
+### 3.5 MPC (`terrain_aware_legged_mpc`)
 
 **State and input (References & Observation).**
 
@@ -337,7 +339,7 @@ $$\mathbf{Z}_{j+1} = \mathbf{Z}_j + \alpha\,\Delta\mathbf{Z}_j$$
 
 $$\mathbf{x}^{*}(t) = (1 - \alpha)\,\mathbf{x}^{*}_k + \alpha\,\mathbf{x}^{*}_{k+1}$$
 
-### 3.6 Terrain-Aware Legged WBC
+### 3.6 WBC (`terrain_aware_legged_wbc`)
 
 **Decision vector.**
 
@@ -456,7 +458,7 @@ Configuration values are left out of the diagrams so the data flow stays readabl
 | Optimal Control Problem | Q, R, swing weights W_i, friction μ, joint and input limits | task.info Q / R; μ = 0.3 |
 | SQP & HPIPM | time step, integrator, SQP iterations, threads, horizon | 0.015 s, RK2, 1, 3, 1.0 s |
 | MPC–MRT Execution | MPC rate, controller rate | 100 Hz; 200 Hz (controller_manager 1 kHz) |
-| Terrain-Aware Legged WBC | torque limits, friction μ, task weights, swing PD gains, regularization ε | 23.7 / 23.7 / 35.5 N·m; 0.3; 100 / 1 / 0.05; 350 / 37 |
+| WBC | torque limits, friction μ, task weights, swing PD gains, regularization ε | 23.7 / 23.7 / 35.5 N·m; 0.3; 100 / 1 / 0.05; 350 / 37 |
 | Joint-Level Control | joint PD gains k_p, k_d | 0 / 5.5 (simulation) |
 | ROS 2 Control | controller YAML (update rates, interfaces) | `gazebo.yaml` |
 | Terrain Geometry | neighbourhood radius, foot radius, steppability thresholds, configured μ | TBD |

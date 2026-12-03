@@ -13,11 +13,11 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 
 **Documentation:** [docs/](docs/)
 
-<p align="center"><img src="docs/diagrams/high_level/go2_highlevel_grouped.svg" width="100%" alt="High-level dataflow of the Go2 stack: sensors, state estimation, elevation mapping, path planning, trajectory following, locomotion reference, terrain-aware MPC and WBC, and execution" /></p>
+<p align="center"><img src="docs/diagrams/high_level/go2_highlevel_grouped.svg" width="100%" alt="High-level dataflow of the Go2 stack: sensors, state estimation, elevation mapping, path planning, trajectory following, locomotion reference, MPC, WBC and execution" /></p>
 
 **Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in [traversability](https://gitlab.com/eece5554_rsn_project/traversability)) differs:
 
-- **Locomotion:** legubiao's `ocs2_quadruped_controller` runs the MPC (OCS2 SQP + HPIPM), the WBC (`WeightedWbc`, qpOASES) and the joint command packing. The Terrain-Aware Legged MPC and WBC packages have no code yet. Perceptive mode is off, so no terrain data reaches the controller.
+- **Locomotion:** legubiao's `ocs2_quadruped_controller` runs the MPC (OCS2 SQP + HPIPM), the WBC (`WeightedWbc`, qpOASES) and the joint command packing. The MPC (`terrain_aware_legged_mpc`) and WBC (`terrain_aware_legged_wbc`) packages have no code yet. Perceptive mode is off, so no terrain data reaches the controller.
 - **State estimation:** OCS2's linear Kalman filter publishes `/odom` and, through its `QuadrupedVisualizer`, the odom → base TF. The error-state EKF is not merged, and no visual-inertial odometry runs.
 - **odom_to_tf_ros2:** only `path_planner.launch.py use_odom_to_tf:=true` starts it; the Go2 planner launch does not.
 - **Elevation mapping:** elevation_mapping_cupy runs (the `elevation_mapping_cupy` alternative diagram), and the planner reads the `traversability` layer of its raw map. `traversability_costmap` is not in the launch.
@@ -116,7 +116,7 @@ NMPC-WBC-legged-controller/
 │   ├── changelog/            (changelog.md: one entry per change)
 │   ├── claude-prompts.md
 │   ├── coding-standards/     (copy of ArcKnight01/coding-standards: code, README, design-doc, diagram and devops format guides)
-│   ├── diagrams/             (components/, high_level/, low_level/, exports/; archive/ holds superseded diagrams)
+│   ├── diagrams/             (system_level/, high_level/, components/, low_level/, exports/; archive/ holds superseded diagrams)
 │   ├── notes/                (ocs2-options-underactuated.md: OCS2 options mapped to Underactuated Robotics)
 │   ├── references/
 │   │   ├── legged_control/   (study of qiayuanl/legged_control: design.md per package, docs/architecture.md, docs/diagrams/)
@@ -138,6 +138,7 @@ NMPC-WBC-legged-controller/
 - [`terrain_aware_legged_wbc/README.md`](terrain_aware_legged_wbc/README.md): Package README of the terrain-aware NMPC and whole-body controller; [`package.xml`](terrain_aware_legged_wbc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_wbc/CMakeLists.txt) alongside.
 - [`docs/claude-prompts.md`](docs/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.
 - [`docs/coding-standards/code_format.md`](docs/coding-standards/code_format.md): Code format for Python, C++ and ROS 2; [`example_format.py`](docs/coding-standards/example_format.py) is a short example. The other guides there cover READMEs, design documents, diagrams and DevOps.
+- [`docs/diagrams/system_level/go2_system_level.svg`](docs/diagrams/system_level/go2_system_level.svg): System-level Go2 diagram, one box per component with only the data passed between them; `.drawio` source alongside.
 - [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses (shown above); `.drawio` source alongside.
 - [`docs/diagrams/low_level/go2_lowlevel_combined.svg`](docs/diagrams/low_level/go2_lowlevel_combined.svg): All low-level component diagrams combined.
 - [`docs/diagrams/components/`](docs/diagrams/components/): One diagram per high-level group (Sensors through Execution Interface), named after the group; sub-component diagrams nest under `subcomponents/` and alternative designs under `alternatives/`. Its [`README.md`](docs/diagrams/components/README.md) gives the tree and naming rules; [`DATA_DICTIONARY.md`](docs/diagrams/components/DATA_DICTIONARY.md) lists every box and data object. EECE5550 blocks are orange.

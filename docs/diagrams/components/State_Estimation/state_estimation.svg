@@ -1,45 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3460" height="1340" viewBox="0 0 3460 1340" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
-<rect x="0" y="0" width="3460" height="1340" fill="#ffffff"/>
-<text data-cell="title" x="60" y="51" font-size="18" font-weight="bold" fill="#000000">State Estimation</text>
-<g data-cell="g_all"><rect x="300" y="90" width="2740" height="1120" fill="none" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="307" y="107" font-size="13" font-weight="bold" fill="#000000">State Estimation</text></g>
-<g data-cell="e8"><path d="M1170,620 L3191,620" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3200,620 3191,624 3191,616" fill="#262626" stroke="none"/></g>
-<g data-cell="e14"><path d="M1170,620 L1370,620 L1370,329" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1370,320 1374,329 1366,329" fill="#262626" stroke="none"/></g>
-<g data-cell="e18"><path d="M1170,620 L1760,620 L1760,520 L1851,520" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1860,520 1851,524 1851,516" fill="#262626" stroke="none"/></g>
-<g data-cell="e6"><path d="M500,620 L651,620" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="660,620 651,624 651,616" fill="#262626" stroke="none"/></g>
-<g data-cell="e21"><path d="M500,1040 L1790,1040 L1790,800 L2430,800 L2430,750 L2451,750" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2460,750 2451,754 2451,746" fill="#262626" stroke="none"/></g>
-<g data-cell="e0"><path d="M170,200 L311,200" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="320,200 311,204 311,196" fill="#262626" stroke="none"/></g>
-<g data-cell="e1"><path d="M170,340 L331,340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="340,340 331,344 331,336" fill="#262626" stroke="none"/></g>
-<g data-cell="e2"><path d="M170,410 L280,410 L280,480 L311,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="320,480 311,484 311,476" fill="#262626" stroke="none"/></g>
-<g data-cell="e3"><path d="M170,430 L210,430 L210,620 L311,620" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="320,620 311,624 311,616" fill="#262626" stroke="none"/></g>
-<g data-cell="e4"><path d="M180,650 L280,650 L280,760 L331,760" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="340,760 331,764 331,756" fill="#262626" stroke="none"/></g>
-<g data-cell="e5"><path d="M170,1040 L311,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="320,1040 311,1044 311,1036" fill="#262626" stroke="none"/></g>
-<g data-cell="e7"><path d="M880,620 L1001,620" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1010,620 1001,624 1001,616" fill="#262626" stroke="none"/></g>
-<g data-cell="e10"><path d="M480,760 L590,760 L590,790 L651,790" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="660,790 651,794 651,786" fill="#262626" stroke="none"/></g>
-<g data-cell="e11"><path d="M880,780 L971,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="980,780 971,784 971,776" fill="#262626" stroke="none"/></g>
-<g data-cell="e12"><path d="M500,200 L1270,200 L1270,220 L1291,220" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1300,220 1291,224 1291,216" fill="#262626" stroke="none"/></g>
-<g data-cell="e13"><path d="M480,340 L1270,340 L1270,310 L1291,310" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1300,310 1291,314 1291,306" fill="#262626" stroke="none"/></g>
-<g data-cell="e15"><path d="M1440,280 L1531,280" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1540,280 1531,284 1531,276" fill="#262626" stroke="none"/></g>
-<g data-cell="e16"><path d="M1760,280 L1830,280 L1830,420 L1851,420" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1860,420 1851,424 1851,416" fill="#262626" stroke="none"/></g>
-<g data-cell="e17"><path d="M1200,780 L1790,780 L1790,625 A5,5 0 0 0 1790,615 L1790,540 L1851,540" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1860,540 1851,544 1851,536" fill="#262626" stroke="none"/></g>
-<g data-cell="e19"><path d="M2040,480 L2131,480" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2140,480 2131,484 2131,476" fill="#262626" stroke="none"/></g>
-<g data-cell="e22"><path d="M2600,700 L2721,700" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2730,700 2721,704 2721,696" fill="#262626" stroke="none"/></g>
-<g data-cell="e26"><path d="M2600,990 L2700,990 L2700,960 L2721,960" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2730,960 2721,964 2721,956" fill="#262626" stroke="none"/></g>
-<g data-cell="e27"><path d="M2600,1080 L2670,1080 L2670,1120 L2691,1120" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2700,1120 2691,1124 2691,1116" fill="#262626" stroke="none"/></g>
-<g data-cell="e28"><path d="M2950,960 L3191,960" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3200,960 3191,964 3191,956" fill="#262626" stroke="none"/></g>
-<g data-cell="e29"><path d="M2980,1120 L3191,1120" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3200,1120 3191,1124 3191,1116" fill="#262626" stroke="none"/></g>
-<g data-cell="e20"><path d="M2360,480 L2430,480 L2430,615 A5,5 0 0 1 2430,625 L2430,660 L2451,660" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2460,660 2451,664 2451,656" fill="#262626" stroke="none"/></g>
-<g data-cell="e23"><path d="M2950,700 L2980,700 L2980,625 A5,5 0 0 0 2980,615 L2980,180 L1430,180 L1430,201" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1430,210 1426,201 1434,201" fill="#262626" stroke="none"/></g>
-<g data-cell="e24"><path d="M2950,700 L2980,700 L2980,900 L2590,900 L2590,971" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2590,980 2586,971 2594,971" fill="#262626" stroke="none"/></g>
-<g data-cell="e9"><path d="M500,480 L620,480 L620,615 A5,5 0 0 1 620,625 L620,770 L651,770" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="660,770 651,774 651,766" fill="#262626" stroke="none"/></g>
-<g data-cell="e25"><path d="M500,480 L1365,480 A5,5 0 0 1 1375,480 L1820,480 L1820,515 A5,5 0 0 1 1820,525 L1820,535 A5,5 0 0 1 1820,545 L1820,615 A5,5 0 0 1 1820,625 L1820,795 A5,5 0 0 1 1820,805 L1820,1040 L2451,1040" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2460,1040 2451,1044 2451,1036" fill="#262626" stroke="none"/></g>
-<circle data-cell="j0" cx="620" cy="480" r="3.5" fill="#262626"/>
-<circle data-cell="j1" cx="1370" cy="620" r="3.5" fill="#262626"/>
-<circle data-cell="j2" cx="1760" cy="620" r="3.5" fill="#262626"/>
-<circle data-cell="j3" cx="2980" cy="700" r="3.5" fill="#262626"/>
-<g data-cell="x_sens"><rect x="70" y="190" width="100" height="250" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="120.0" y="319.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Sensors</text></g>
-<g data-cell="x_model"><rect x="60" y="630" width="120" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="120.0" y="654.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Robot Model</text></g>
-<g data-cell="x_loc"><rect x="70" y="1020" width="100" height="40" fill="#ffffff" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="120.0" y="1044.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Localization</text></g>
-<g data-cell="imu"><rect x="320" y="170" width="180" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="410.0" y="187.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">IMU Measurements</text><text x="410.0" y="202.8" font-size="12" text-anchor="middle" fill="#000000">Vector (3,) ×2</text><g transform="translate(368.50,207.50)">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2370" height="1260" viewBox="0 0 2370 1260" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
+<rect x="0" y="0" width="2370" height="1260" fill="#ffffff"/>
+<text data-cell="title" x="60" y="51" font-size="22" font-weight="bold" fill="#000000">State Estimation</text>
+<g data-cell="g_all"><rect x="320" y="90" width="1650" height="1040" fill="none" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="327" y="107" font-size="16" font-weight="bold" fill="#000000">State Estimation</text></g>
+<g data-cell="e8"><path d="M1220,500 L2151,500" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2160,500 2151,504 2151,496" fill="#262626" stroke="none"/></g>
+<g data-cell="e14"><path d="M1220,500 L1250,500 L1250,380 L800,380 L800,359" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="800,350 804,359 796,359" fill="#262626" stroke="none"/></g>
+<g data-cell="e18"><path d="M1220,500 L1250,500 L1250,440 L1331,440" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1340,440 1331,444 1331,436" fill="#262626" stroke="none"/></g>
+<g data-cell="e4"><path d="M200,620 L361,620" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="370,620 361,624 361,616" fill="#262626" stroke="none"/></g>
+<g data-cell="e7"><path d="M920,500 L1031,500" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1040,500 1031,504 1031,496" fill="#262626" stroke="none"/></g>
+<g data-cell="e11"><path d="M920,740 L991,740" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1000,740 991,744 991,736" fill="#262626" stroke="none"/></g>
+<g data-cell="e15"><path d="M920,260 L991,260" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1000,260 991,264 991,256" fill="#262626" stroke="none"/></g>
+<g data-cell="e21"><path d="M540,980 L671,980" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,980 671,984 671,976" fill="#262626" stroke="none"/></g>
+<g data-cell="e28"><path d="M1880,780 L2101,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2110,780 2101,784 2101,776" fill="#262626" stroke="none"/></g>
+<g data-cell="e0"><path d="M190,240 L331,240" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="340,240 331,244 331,236" fill="#262626" stroke="none"/></g>
+<g data-cell="e1"><path d="M190,340 L300,340 L300,380 L331,380" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="340,380 331,384 331,376" fill="#262626" stroke="none"/></g>
+<g data-cell="e3"><path d="M190,360 L230,360 L230,500 L331,500" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="340,500 331,504 331,496" fill="#262626" stroke="none"/></g>
+<g data-cell="e5"><path d="M190,980 L331,980" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="340,980 331,984 331,976" fill="#262626" stroke="none"/></g>
+<g data-cell="e6"><path d="M540,500 L671,500" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,500 671,504 671,496" fill="#262626" stroke="none"/></g>
+<g data-cell="e10"><path d="M510,620 L650,620 L650,660 L671,660" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,660 671,664 671,656" fill="#262626" stroke="none"/></g>
+<g data-cell="e12"><path d="M540,240 L671,240" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,240 671,244 671,236" fill="#262626" stroke="none"/></g>
+<g data-cell="e13"><path d="M540,380 L650,380 L650,340 L671,340" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,340 671,344 671,336" fill="#262626" stroke="none"/></g>
+<g data-cell="e16"><path d="M1260,260 L1310,260 L1310,330 L1331,330" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1340,330 1331,334 1331,326" fill="#262626" stroke="none"/></g>
+<g data-cell="e19"><path d="M1540,400 L1611,400" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1620,400 1611,404 1611,396" fill="#262626" stroke="none"/></g>
+<g data-cell="e20"><path d="M1880,400 L1920,400 L1920,495 A5,5 0 0 1 1920,505 L1920,775 A5,5 0 0 1 1920,785 L1920,860 L910,860 L910,881" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="910,890 906,881 914,881" fill="#262626" stroke="none"/></g>
+<g data-cell="e22"><path d="M920,980 L991,980" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1000,980 991,984 991,976" fill="#262626" stroke="none"/></g>
+<g data-cell="e27"><path d="M1510,1000 L1581,1000" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1590,1000 1581,1004 1581,996" fill="#262626" stroke="none"/></g>
+<g data-cell="e29"><path d="M1910,1000 L2101,1000" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2110,1000 2101,1004 2101,996" fill="#262626" stroke="none"/></g>
+<g data-cell="e2"><path d="M190,380 L225,380 A5,5 0 0 1 235,380 L280,380 L280,495 A5,5 0 0 1 280,505 L280,615 A5,5 0 0 1 280,625 L280,770 L331,770" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="340,770 331,774 331,766" fill="#262626" stroke="none"/></g>
+<g data-cell="e17"><path d="M1260,740 L1310,740 L1310,505 A5,5 0 0 0 1310,495 L1310,460 L1331,460" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1340,460 1331,464 1331,456" fill="#262626" stroke="none"/></g>
+<g data-cell="e26"><path d="M1510,940 L1590,940 L1590,865 A5,5 0 0 0 1590,855 L1590,780 L1611,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1620,780 1611,784 1611,776" fill="#262626" stroke="none"/></g>
+<g data-cell="e23"><path d="M1260,980 L1290,980 L1290,865 A5,5 0 0 0 1290,855 L1290,810 L960,810 L960,745 A5,5 0 0 0 960,735 L960,505 A5,5 0 0 0 960,495 L960,385 A5,5 0 0 0 960,375 L960,265 A5,5 0 0 0 960,255 L960,140 L910,140 L910,161" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="910,170 906,161 914,161" fill="#262626" stroke="none"/></g>
+<g data-cell="e24"><path d="M1260,980 L1361,980" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1370,980 1361,984 1361,976" fill="#262626" stroke="none"/></g>
+<g data-cell="e9"><path d="M540,770 L671,770" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="680,770 671,774 671,766" fill="#262626" stroke="none"/></g>
+<g data-cell="e25"><path d="M540,770 L640,770 L640,975 A5,5 0 0 1 640,985 L640,1100 L1330,1100 L1330,985 A5,5 0 0 0 1330,975 L1330,940 L1361,940" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1370,940 1361,944 1361,936" fill="#262626" stroke="none"/></g>
+<circle data-cell="j0" cx="640" cy="770" r="3.5" fill="#262626"/>
+<circle data-cell="j1" cx="1250" cy="440" r="3.5" fill="#262626"/>
+<circle data-cell="j2" cx="1250" cy="500" r="3.5" fill="#262626"/>
+<circle data-cell="j3" cx="1290" cy="980" r="3.5" fill="#262626"/>
+<g data-cell="x_sens"><rect x="70" y="140" width="120" height="250" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="130.0" y="270.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Sensors</text></g>
+<g data-cell="x_model"><rect x="60" y="600" width="140" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="130.0" y="630.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Robot Model</text></g>
+<g data-cell="x_loc"><rect x="70" y="960" width="120" height="50" fill="#ffffff" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="130.0" y="990.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Localization</text></g>
+<g data-cell="imu"><rect x="340" y="210" width="200" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="440.0" y="230.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">IMU Measurements</text><text x="440.0" y="248.0" font-size="14" text-anchor="middle" fill="#000000">Vector (3,) ×2</text><g transform="translate(390.50,253.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -48,7 +48,7 @@
   
   <g id="c-se-imu-m2-0-text_1">
    <!-- $\mathbf{a}_m,\ \mathbf{\omega}_m \in \mathbb{R}^3$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="c-se-imu-m2-0-Cmb10-61" d="M 178 716 
 Q 178 1081 468 1304 
@@ -375,7 +375,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="ori"><rect x="340" y="310" width="140" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="410.0" y="327.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Device Orientation</text><text x="410.0" y="342.8" font-size="12" text-anchor="middle" fill="#000000">Quaternion (4,)</text><g transform="translate(378.00,347.50)">
+<g data-cell="ori"><rect x="340" y="340" width="200" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="440.0" y="360.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Device Orientation</text><text x="440.0" y="378.0" font-size="14" text-anchor="middle" fill="#000000">Quaternion (4,)</text><g transform="translate(402.00,383.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -384,7 +384,7 @@ z
   
   <g id="c-se-ori-m2-0-text_1">
    <!-- $\mathbf{q}_{\mathrm{IMU}} \in S^3$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="c-se-ori-m2-0-Cmb10-71" d="M 1825 -1241 
 L 1825 -916 
@@ -656,7 +656,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="jm"><rect x="320" y="450" width="180" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="410.0" y="471.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Joint Measurements</text><text x="410.0" y="486.8" font-size="12" text-anchor="middle" fill="#000000">Vector (12,) ×2</text><g transform="translate(371.00,491.50)">
+<g data-cell="jm"><rect x="340" y="730" width="200" height="80" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="440.0" y="754.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Joint Measurements</text><text x="440.0" y="772.0" font-size="14" text-anchor="middle" fill="#000000">Vector (12,) ×2</text><g transform="translate(393.50,777.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -665,7 +665,7 @@ z
   
   <g id="c-se-jm-m2-0-text_1">
    <!-- $\mathbf{q}_j,\ \dot{\mathbf{q}}_j \in \mathbb{R}^{12}$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="c-se-jm-m2-0-Cmb10-71" d="M 1825 -1241 
 L 1825 -916 
@@ -922,7 +922,7 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="ff"><rect x="320" y="590" width="180" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="410.0" y="607.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Scalar Foot Forces</text><text x="410.0" y="622.8" font-size="12" text-anchor="middle" fill="#000000">Array (4,)</text><g transform="translate(376.00,627.50)">
+<g data-cell="ff"><rect x="340" y="470" width="200" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="440.0" y="490.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Scalar Foot Forces</text><text x="440.0" y="508.0" font-size="14" text-anchor="middle" fill="#000000">Array (4,)</text><g transform="translate(399.50,513.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -931,7 +931,7 @@ z
   
   <g id="c-se-ff-m2-0-text_1">
    <!-- $\mathbf{F}_{\mathrm{meas}} \in \mathbb{R}^4$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="c-se-ff-m2-0-Cmb10-46" d="M 219 0 
 L 219 325 
@@ -1267,10 +1267,12 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="model"><rect x="340" y="740" width="140" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="410.0" y="762.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Robot Model</text><text x="410.0" y="777.3" font-size="12" text-anchor="middle" fill="#000000">pinocchio::Model</text></g>
-<g data-cell="odo"><rect x="320" y="1020" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="410.0" y="1042.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">External Odometry</text><text x="410.0" y="1057.3" font-size="12" text-anchor="middle" fill="#000000">nav_msgs/msg/Odometry</text></g>
-<g data-cell="cont"><rect x="660" y="560" width="220" height="120" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="770.0" y="609.7" font-size="13" text-anchor="middle" fill="#000000">Contact Detection</text><text x="770.0" y="624.8" font-size="12" text-anchor="middle" fill="#000000">force magnitude threshold,</text><text x="770.0" y="639.8" font-size="12" text-anchor="middle" fill="#000000">stale-sensor check</text></g>
-<g data-cell="cm"><rect x="1010" y="590" width="160" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1090.0" y="611.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Measured Contacts</text><text x="1090.0" y="626.3" font-size="12" text-anchor="middle" fill="#000000">Boolean array (4,)</text><g transform="translate(1043.50,631.00)">
+<g data-cell="model"><rect x="370" y="600" width="140" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="440.0" y="622.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Robot Model</text><text x="440.0" y="639.5" font-size="14" text-anchor="middle" fill="#000000">pinocchio::Model</text></g>
+<g data-cell="odo"><rect x="340" y="960" width="200" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="440.0" y="982.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">External Odometry</text><text x="440.0" y="999.5" font-size="14" text-anchor="middle" fill="#000000">nav_msgs/msg/Odometry</text></g>
+<g data-cell="pred"><rect x="680" y="170" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="800.0" y="265.8" font-size="16" text-anchor="middle" fill="#000000">Inertial Prediction</text></g>
+<g data-cell="xp"><rect x="1000" y="230" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1130.0" y="252.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Predicted Filter State</text><text x="1130.0" y="269.5" font-size="14" text-anchor="middle" fill="#000000">Composite state + Matrix (27, 27)</text></g>
+<g data-cell="cont"><rect x="680" y="410" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="800.0" y="488.8" font-size="16" text-anchor="middle" fill="#000000">Contact Detection</text><text x="800.0" y="506.0" font-size="14" text-anchor="middle" fill="#000000">force magnitude threshold,</text><text x="800.0" y="523.0" font-size="14" text-anchor="middle" fill="#000000">stale-sensor check</text></g>
+<g data-cell="cm"><rect x="1040" y="460" width="180" height="80" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1130.0" y="484.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Measured Contacts</text><text x="1130.0" y="501.5" font-size="14" text-anchor="middle" fill="#000000">Boolean array (4,)</text><g transform="translate(1074.50,506.50)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -1279,7 +1281,7 @@ z
   
   <g id="c-se-cm-m2-0-text_1">
    <!-- $\mathbf{c}_{\mathrm{meas}} \in \{0, 1\}^4$ -->
-   <g transform="translate(0 15) scale(0.15 -0.15)">
+   <g transform="translate(0 18) scale(0.18 -0.18)">
     <defs>
      <path id="c-se-cm-m2-0-Cmb10-63" d="M 1594 -38 
 Q 1172 -38 858 150 
@@ -1716,8 +1718,8 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="fk"><rect x="660" y="760" width="220" height="60" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="770.0" y="787.2" font-size="13" text-anchor="middle" fill="#000000">Foot Kinematics</text><text x="770.0" y="802.3" font-size="12" text-anchor="middle" fill="#000000">forward kinematics, rolling contact</text></g>
-<g data-cell="pb"><rect x="980" y="750" width="220" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1090.0" y="771.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Base-Relative Foot Positions</text><text x="1090.0" y="786.8" font-size="12" text-anchor="middle" fill="#000000">Matrix (3, 4)</text><g transform="translate(1050.50,791.50)">
+<g data-cell="fk"><rect x="680" y="650" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="800.0" y="737.3" font-size="16" text-anchor="middle" fill="#000000">Foot Kinematics</text><text x="800.0" y="754.5" font-size="14" text-anchor="middle" fill="#000000">forward kinematics, rolling contact</text></g>
+<g data-cell="pb"><rect x="1000" y="700" width="260" height="80" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1130.0" y="724.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Base-Relative Foot Positions</text><text x="1130.0" y="742.0" font-size="14" text-anchor="middle" fill="#000000">Matrix (3, 4)</text><g transform="translate(1083.00,747.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -1726,7 +1728,7 @@ z
   
   <g id="c-se-pb-m2-0-text_1">
    <!-- ${}^{B}\mathbf{R}_{f} \in \mathbb{R}^{3 \times 4}$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="c-se-pb-m2-0-Cmmi10-42" d="M 319 0 
 Q 256 0 256 84 
@@ -2091,14 +2093,12 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="pred"><rect x="1300" y="210" width="140" height="110" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1370.0" y="269.7" font-size="13" text-anchor="middle" fill="#000000">Inertial Prediction</text></g>
-<g data-cell="xp"><rect x="1540" y="250" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1650.0" y="272.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Predicted Filter State</text><text x="1650.0" y="287.3" font-size="12" text-anchor="middle" fill="#000000">Composite state + Matrix (27, 27)</text></g>
-<g data-cell="kin"><rect x="1860" y="410" width="180" height="140" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1950.0" y="476.7" font-size="13" text-anchor="middle" fill="#000000">Contact &amp; Kinematic</text><text x="1950.0" y="492.7" font-size="13" text-anchor="middle" fill="#000000">Correction</text></g>
-<g data-cell="xk"><rect x="2140" y="460" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2250.0" y="482.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Kinematically Corrected State</text><text x="2250.0" y="497.3" font-size="12" text-anchor="middle" fill="#000000">Composite state + Matrix (27, 27)</text></g>
-<g data-cell="fuse"><rect x="2460" y="650" width="140" height="110" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="2530.0" y="709.7" font-size="13" text-anchor="middle" fill="#000000">Odometry Fusion</text></g>
-<g data-cell="xpost"><rect x="2730" y="680" width="220" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2840.0" y="702.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Posterior Filter State</text><text x="2840.0" y="717.3" font-size="12" text-anchor="middle" fill="#000000">Composite state + Matrix (27, 27)</text></g>
-<g data-cell="out"><rect x="2460" y="980" width="140" height="110" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="2530.0" y="1039.7" font-size="13" text-anchor="middle" fill="#000000">State Assembly</text></g>
-<g data-cell="xr"><rect x="2730" y="930" width="220" height="60" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2840.0" y="947.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Estimated Rigid-Body State</text><text x="2840.0" y="962.8" font-size="12" text-anchor="middle" fill="#000000">Vector (36,)</text><g transform="translate(2808.00,967.50)">
+<g data-cell="kin"><rect x="1340" y="320" width="200" height="150" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1440.0" y="391.3" font-size="16" text-anchor="middle" fill="#000000">Contact &amp; Kinematic</text><text x="1440.0" y="410.3" font-size="16" text-anchor="middle" fill="#000000">Correction</text></g>
+<g data-cell="xk"><rect x="1620" y="370" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1750.0" y="392.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Kinematically Corrected State</text><text x="1750.0" y="409.5" font-size="14" text-anchor="middle" fill="#000000">Composite state + Matrix (27, 27)</text></g>
+<g data-cell="fuse"><rect x="680" y="890" width="240" height="180" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="800.0" y="985.8" font-size="16" text-anchor="middle" fill="#000000">Odometry Fusion</text></g>
+<g data-cell="xpost"><rect x="1000" y="960" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1130.0" y="982.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Posterior Filter State</text><text x="1130.0" y="999.5" font-size="14" text-anchor="middle" fill="#000000">Composite state + Matrix (27, 27)</text></g>
+<g data-cell="out"><rect x="1370" y="930" width="140" height="110" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="1440.0" y="990.8" font-size="16" text-anchor="middle" fill="#000000">State Assembly</text></g>
+<g data-cell="xr"><rect x="1620" y="750" width="260" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1750.0" y="770.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Estimated Rigid-Body State</text><text x="1750.0" y="788.0" font-size="14" text-anchor="middle" fill="#000000">Vector (36,)</text><g transform="translate(1711.50,793.00)">
  
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
@@ -2107,7 +2107,7 @@ z
   
   <g id="c-se-xr-m2-0-text_1">
    <!-- $\mathbf{x}_{\mathrm{rbd}} \in \mathbb{R}^{36}$ -->
-   <g transform="translate(0 13) scale(0.15 -0.15)">
+   <g transform="translate(0 16) scale(0.18 -0.18)">
     <defs>
      <path id="c-se-xr-m2-0-Cmb10-78" d="M 109 0 
 L 109 325 
@@ -2454,17 +2454,17 @@ z
   </g>
  </g>
 </g></g>
-<g data-cell="od"><rect x="2700" y="1100" width="280" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2840.0" y="1122.2" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Odometry &amp; Base Transform</text><text x="2840.0" y="1137.3" font-size="12" text-anchor="middle" fill="#000000">nav_msgs/msg/Odometry + TF odom → base</text></g>
-<g data-cell="x_ctrl"><rect x="3200" y="930" width="200" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3300.0" y="951.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">MPC · WBC ·</text><text x="3300.0" y="967.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Locomotion Reference</text></g>
-<g data-cell="x_nav"><rect x="3200" y="1100" width="200" height="50" fill="#ffffff" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3300.0" y="1121.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Elevation Mapping ·</text><text x="3300.0" y="1137.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Path Planner</text></g>
-<g data-cell="x_mpc"><rect x="3200" y="600" width="200" height="40" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3300.0" y="624.7" font-size="13" font-weight="bold" text-anchor="middle" fill="#000000">Terrain-Aware Legged MPC</text></g>
-<g data-cell="legend"><rect x="60" y="1260" width="1020" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1284.5" font-size="13" font-weight="bold">Legend</text>
-<rect data-cell="legend_sw0" x="142.21875" y="1272" width="30" height="16" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/>
-<text data-cell="legend_tx0" x="180.21875" y="1284.5" font-size="13">EECE5550 core implementation</text>
-<rect data-cell="legend_sw1" x="391.265625" y="1272" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
-<text data-cell="legend_tx1" x="429.265625" y="1284.5" font-size="13">Data object</text>
-<rect data-cell="legend_sw2" x="521.046875" y="1272" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
-<text data-cell="legend_tx2" x="559.046875" y="1284.5" font-size="13">Subsystem boundary (dashed)</text>
-<rect data-cell="legend_sw3" x="762.140625" y="1272" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
-<text data-cell="legend_tx3" x="800.140625" y="1284.5" font-size="13">Adjacent subsystem interface (dashed, titled)</text>
+<g data-cell="od"><rect x="1590" y="980" width="320" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1750.0" y="1002.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Odometry &amp; Base Transform</text><text x="1750.0" y="1019.5" font-size="14" text-anchor="middle" fill="#000000">nav_msgs/msg/Odometry + TF odom → base</text></g>
+<g data-cell="x_ctrl"><rect x="2110" y="760" width="200" height="60" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2210.0" y="786.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">MPC · WBC ·</text><text x="2210.0" y="805.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Locomotion Reference</text></g>
+<g data-cell="x_nav"><rect x="2110" y="970" width="200" height="60" fill="#ffffff" stroke="#365d9b" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2210.0" y="996.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Elevation Mapping ·</text><text x="2210.0" y="1015.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Path Planner</text></g>
+<g data-cell="x_mpc"><rect x="2160" y="480" width="100" height="50" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="2210.0" y="510.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">MPC</text></g>
+<g data-cell="legend"><rect x="60" y="1180" width="1190" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1204.5" font-size="16" font-weight="bold">Legend</text>
+<rect data-cell="legend_sw0" x="152.9375" y="1192" width="30" height="16" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/>
+<text data-cell="legend_tx0" x="190.9375" y="1204.5" font-size="16">EECE5550 core implementation</text>
+<rect data-cell="legend_sw1" x="444.78125" y="1192" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+<text data-cell="legend_tx1" x="482.78125" y="1204.5" font-size="16">Data object</text>
+<rect data-cell="legend_sw2" x="589.796875" y="1192" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text data-cell="legend_tx2" x="627.796875" y="1204.5" font-size="16">Subsystem boundary (dashed)</text>
+<rect data-cell="legend_sw3" x="871.828125" y="1192" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
+<text data-cell="legend_tx3" x="909.828125" y="1204.5" font-size="16">Adjacent subsystem interface (dashed, titled)</text>
 </g></svg>
