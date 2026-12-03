@@ -1,198 +1,463 @@
-# Go2 — High-Level Diagram Description
+# Go2 Terrain-Aware Locomotion: Diagram Description
 
-## Scope and reading order
+Revision of 2026-12-02. The previous description, generator and diagrams are archived in `archive/pre_mobile_robotics_revision_2026-12-01/`.
 
-This architecture follows the selected groupings for EECE5554 Robot Sensing and Navigation and EECE5550 Mobile Robotics. Read the sensor and model entry points first, then odometry, forward kinematics, contact-aided estimation, elevation mapping, path planning, trajectory following, swing-leg control, MPC, WBC, joint PD control, and ROS 2 Control. These are interacting branches, not one serial chain. Calibration is assumed complete. Granular terrain and sand models are excluded. The design is proposed; implementation, rates, exact estimators, and interface ownership remain to be confirmed.
+This document holds what the diagrams deliberately leave out:
+- derivations
+- the comparison with the running baseline
+- evidence
+- open decisions
 
-The high-level diagram contains only the requested functional groups, their named internal stages, and the data necessary to show their interfaces. Detailed equations, implementation alternatives, and unresolved choices belong here and in the future separate low-level diagrams.
+The data objects, symbols and statuses are in `components/DATA_DICTIONARY.md`. The diagram index and the old-to-new mapping are in `components/README.md`.
 
-# 01  Sensor entry points
+**Evidence base:**
+- `traversability` devel 98ff9e9 (vendored ocs2, quadruped_ros2_control and elevation_mapping_cupy)
+- `NMPC-WBC-legged-controller` main e726ea9
+- the runtime record `traversability/docs/diagrams/rosgraph/rosgraph.svg`. It was captured in the default world during the planner test; Baylands uses the same launch graph.
 
-## RealSense Stereo Camera
+## 1. Scope and reading principle
 
-Outputs: stereo image pair, RGB image, depth image, and driver-generated point cloud. The exact camera model is unspecified. For common RealSense depth cameras, the stereo pair is left/right infrared imagery, not a pair of RGB images; RGB generally comes from a separate color stream. Confirm the actual camera and enabled streams before choosing a visual estimator. Keep “stereo pair” distinct from “RGB image.”
+- **One intended controller architecture.** The diagrams show the EECE5550 terrain-aware NMPC + WBC controller integrated with the EECE5554 perception and navigation stack.
+- **The running controller is a reference, not the design.** The controller running today (legubiao `ocs2_quadruped_controller`, a ROS 2 port of qiayuanl `legged_control`) is an implementation reference only. §4 lists where the target differs from it.
+- **Reading order.** Read each diagram like a page: entry points on the left, terminal consumers on the right, rows from top to bottom (Formatting Requirements §1, §9).
+- **Shannon framing.** Each box is one symbol of a shared codebook:
+  - the same name, type and notation in every diagram;
+  - colour encodes ownership only;
+  - dashed boxes encode hierarchy only;
+  - arrows encode data dependency only.
+- **Mathematical foundation.**
+  - Tedrake, *Underactuated Robotics*: multibody dynamics, simple legged models, highly-articulated legged robots, trajectory optimization, planning through contact.
+  - Supplementary sources: Raibert (1986); Dai, Valenzuela & Tedrake (2014); Di Carlo et al. (2018); Bloesch et al. (2012); Hartley et al. (2018); Grandia et al. (2023); Fankhauser et al. (2014, 2018); Miki et al. (2022); Li, Zhang & Goldman (2013); Zhang & Goldman (2014). All of these are in `tex/references.bib`.
+  - Where an equation is our simplified adaptation rather than the source's exact formulation, this document says so.
 
-Flow: stereo images → VIO/VSLAM/VINS; RGB imagery → Elevation Mapping for color or semantic features; point cloud → Elevation Mapping. Depth remains a published measurement even when downstream mapping uses the driver point cloud. No standalone Depth2PointCloud component is included because the RealSense ROS driver supports point-cloud publication with pointcloud.enable:=true. This is an explicit driver configuration, not an assumption that every camera publishes points by default. If the selected driver cannot publish points, introduce Depth2PointCloud later rather than silently changing the interface.
+## 2. High-level architecture (`high level/go2_highlevel_grouped`)
 
-## 4D LiDAR
+| Group | Owner | Role | Key interface data |
+|---|---|---|---|
+| Sensors | third-party | RGB-D / stereo camera, IMU, encoders, foot-force sensors | RGB-D Point Cloud (`/rgbd_d435/points`), Stereo IR Images (proposed), IMU Measurements, Joint Measurements, Scalar Foot Forces |
+| Elevation Mapping | EECE5554 | registration → probabilistic height fusion → traversability; drawn as our proposed implementation; the alternatives are the Fankhauser reference design and elevation_mapping_cupy (as implemented) | Elevation GridMap (`grid_map_msgs/msg/GridMap`; layers elevation, variance, traversability) |
+| Localization | EECE5554 (proposed) | visual-inertial odometry | External Odometry (`nav_msgs/msg/Odometry`) |
+| Terrain Processing | tentative | geometry and steppability from the GridMap; RFT granular contact model | Terrain Geometry, Contact Model Parameters |
+| Path Planner | EECE5554 (running) | traversability-aware A* | Planned Path (`/path`) |
+| Trajectory Follower | EECE5554 (running; `feedforward_pd` mode implemented) | path → body velocity: feedforward + PD | Desired Twist (`/cmd_vel`) |
+| State Estimation | EECE5550 (implemented in draft PR, not merged) | 27-state error-state EKF; `odom_to_tf_ros2` (third-party) turns the odometry into TF | Odometry (`nav_msgs/msg/Odometry`), Base Transform (TF odom → base), Estimated Rigid-Body State (36), Measured Contacts |
+| Robot Model | Pinocchio | shared kinematic and dynamic model | Robot Model (`pinocchio::Model`) |
+| Locomotion Reference | EECE5550 (stubs) | gait (when), footholds (where), swing (how) | Planned Contact Schedule, Nominal Footholds, Foothold Plan, Swing References |
+| Terrain-Aware Legged MPC | EECE5550 formulation + OCS2 | references, observation, OCP, SQP/HPIPM, MRT | Optimized State, Input & Mode (24 + 24 + mode) |
+| Terrain-Aware Legged WBC | EECE5550 + qpOASES | instantaneous inverse-dynamics QP | Feedforward Joint Torques (12) |
+| Execution Interface | third-party execution | hybrid command; joint PD applied once in hardware | Hybrid Joint Commands, Applied Joint Torques |
 
-Output: point cloud. Flow: point cloud → Elevation Mapping; optional point cloud → the chosen multimodal odometry/SLAM implementation if LiDAR fusion is supported. “4D” is a product designation and does not imply a particular fourth point attribute or automatically provide odometry. Confirm the available point fields, timestamps, frame, and scan organization.
+**Print size.** The high-level diagram is 4310 × 1980 px at native size, with 13 px labels. `main.pdf` scales each diagram to its own landscape letter page, which leaves high-level labels at about 3 pt. Use the `.svg`, or a tabloid / A3 / poster print, for legible reading.
 
-## IMU
+## 3. Mathematical dataflow by subsystem
 
-Outputs: measured acceleration and angular rate; orientation may also be supplied by the device estimator. An IMU alone does not directly measure translational odometry. Flow: inertial measurements → VIO/VSLAM/VINS and Contact-Aided KF prediction. Odometry is the estimated output of the former group. Keep raw measurements and estimated quantities distinct.
+Key equations are shown one per line. Symbols are defined in `components/DATA_DICTIONARY.md`.
 
-## Joint Encoders
+### 3.1 Robot Model and Forward Kinematics
 
-Primary output: measured joint angles q. Flow: q → Forward Kinematics; joint feedback → Joint PD Controller. Joint velocity q\_dot is also needed for derivative feedback and some kinematic observation models; confirm whether telemetry supplies it or it must be estimated. Joint angle is already a joint-coordinate “position.” Forward kinematics computes Cartesian foot/link positions from those angles.
+The generalized coordinates use the OCS2 Euler form. Pinocchio uses a free-flyer quaternion form for the same physical configuration:
 
-## Foot Force Sensors
+$$\mathbf{q} = (\mathbf{p}_b, \boldsymbol{\theta}_b, \mathbf{q}_j) \in \mathbb{R}^{18}$$
 
-Output: scalar foot-force readings per foot in the Go2 low-state interface. Force scale, units, filtering, sensor availability on the actual robot, and contact thresholds require verification. Do not label these as measured 3D contact-force vectors or terrain-normal directions. A scalar load along a known sensing axis is not a measured surface-normal vector.
+$$\mathbf{q}_{\mathrm{pin}} \in \mathbb{R}^{19}, \quad \mathbf{v} \in \mathbb{R}^{18}$$
 
-Flow: foot-force readings → Contact-Aided KF group, where contact classification decides which foot constraints are reliable. A stance foot is approximately fixed relative to the world when it does not slip. Contact detection and slip rejection are internal estimation responsibilities, not additional high-level boxes. The diagram retains “normal direction unverified.”
+Euler-angle derivatives are not the body angular velocity, so the conversion is explicit.
 
-# 02  Additional entry points and Pinocchio
+Kinematics, with the translational foot Jacobian $\mathbf{J}_i \in \mathbb{R}^{3 \times 18}$ (not the $6 \times 18$ spatial Jacobian, and not the $3 \times 3$ joint-space leg Jacobian $\mathbf{J}_{j,i}$):
 
-## Desired Gait
+$$\mathbf{p}_i = FK_i(\mathbf{q})$$
 
-Represents a chosen gait pattern and its scheduling parameters: stance/swing ordering, cycle duration, duty factor, and phase offsets as applicable. Flow: Desired Gait → Gait Scheduler inside Swing Leg Controller. The resulting contact schedule is shared with MPC and WBC. Planned stance and measured contact are different quantities and must retain separate interfaces.
+$$\dot{\mathbf{p}}_i = \mathbf{J}_i(\mathbf{q})\,\mathbf{v}$$
 
-## Pinocchio — robot model
+$$\ddot{\mathbf{p}}_i = \mathbf{J}_i\dot{\mathbf{v}} + \dot{\mathbf{J}}_i\mathbf{v}$$
 
-Input: URDF containing joint structure, geometry offsets, inertial parameters, and joint information. Output: the robot's kinematic and dynamic model representation and algorithms for evaluating it. Pinocchio loads a model; it does not identify unknown inertial parameters from the URDF.
+Rigid-body dynamics (manipulator equation):
 
-Flow: URDF → Pinocchio → Kinematic Model → Forward Kinematics and Numerical IK. Dynamic Model → MPC and WBC. A reduced centroidal MPC model may be derived from the full model; this reduction must be specified rather than assuming MPC and WBC use identical state dimensions.
+$$\mathbf{M}(\mathbf{q})\dot{\mathbf{v}} + \mathbf{b}(\mathbf{q}, \mathbf{v}) = \mathbf{S}^{\top}\boldsymbol{\tau} + \mathbf{J}^{\top}\mathbf{f}$$
 
-Model-dependent evaluated quantities include transforms, foot positions, Jacobians, mass matrix M(q), nonlinear effects h(q,q\_dot), and center of mass. Their evaluation also needs the current configuration and, where applicable, velocity. Distinguish fixed model parameters from evaluated quantities that change with the state. Pinocchio is a third-party library, not a physical input sensor or state estimator.
+Centroidal momentum:
 
-# 03  VIO / VSLAM / VINS
+$$\mathbf{h}_G = \mathbf{A}_G(\mathbf{q})\,\mathbf{v} = \begin{bmatrix}\mathbf{l}_G \\ \mathbf{k}_G\end{bmatrix}$$
 
-Inputs: synchronized stereo images and inertial measurements; LiDAR point cloud only if the selected implementation supports that fusion. These names denote overlapping estimator families or alternative implementations; do not represent them as three sequential algorithms. A purely visual-inertial implementation does not acquire LiDAR support merely because its box receives a LiDAR arrow.
+World-frame foot kinematics and encoder-noise propagation (Forward Kinematics):
 
-Main output: odometry, including pose and velocity as available, with timestamp, reference frame, and uncertainty. Optional output: an estimator map. That map may be sparse landmarks or another representation; it is not automatically the elevation GridMap and is not connected to mapping as if they were interchangeable.
+$$\mathbf{p}_i^W = \mathbf{p}_b + \mathbf{R}_{WB}\,\mathbf{r}_i^B$$
 
-Flow: stereo \+ IMU (+ supported LiDAR) → estimator → Odometry → Contact-Aided KF. Establish whether the estimator publishes continuous odometry, globally corrected pose, or both. Loop-closure jumps must not be fed directly into a continuous locomotion controller without a defined frame interface.
+$$\dot{\mathbf{p}}_i^W = \mathbf{v}_b + \mathbf{R}_{WB}\left(\boldsymbol{\omega}_b \times \mathbf{r}_i^B + \dot{\mathbf{r}}_i^B\right)$$
 
-Open choices: estimator package, input image streams, LiDAR support, odometry frame, covariance availability, latency, and handling of shared IMU information. Naively fusing VIO odometry and the same IMU as independent information can produce an overconfident contact-aided filter; account for correlation or define a justified approximation.
+$$\boldsymbol{\Sigma}_{r,i} = \mathbf{J}_{j,i}\,\boldsymbol{\Sigma}_q\,\mathbf{J}_{j,i}^{\top}$$
 
-# 04  Forward Kinematics
+Each consumer evaluates the model at its own state. The WBC evaluates it at both the measured and the desired state.
 
-Recommended box name: Forward Kinematics. The output should be called Foot Positions Relative to Base, not “joint positions,” which could be confused with joint angles.
+### 3.2 State Estimation: contact-aided error-state EKF (after Bloesch 2012 and Hartley 2018)
 
-Inputs: measured joint angles and the Pinocchio kinematic model. Core relation for foot i: p\_foot\_i\_in\_base \= FK\_i(q). Optional velocity relation: v\_foot\_i\_in\_base \= J\_i(q) q\_dot. Floating-base world positions additionally require the base pose; leg-relative observations can be evaluated without first knowing the world pose.
+The nominal state is $X = (\mathbf{R}_{WB}, \mathbf{p}, \mathbf{v}, \mathbf{b}_a, \mathbf{b}_g, \mathbf{d}_{1..4})$. The error state and its covariance are:
 
-Flow: Joint Encoders → Measured Joint Angles → Forward Kinematics → Foot Positions Relative to Base → Contact-Aided KF. This is a measurement-derived branch. Do not substitute desired IK joint angles for the measured encoder angles used by state estimation.
+$$\delta\mathbf{x} \in \mathbb{R}^{27}, \quad \mathbf{P} \in \mathbb{R}^{27 \times 27}$$
 
-# 05  State Estimation — Contact-Aided KF
+**Prediction (Inertial Prediction).** Bias compensation:
 
-Inputs: IMU measurements, measured foot positions from Forward Kinematics, foot-force/contact observations, and external odometry. Possible additional joint velocities depend on the chosen observation model.
+$$\boldsymbol{\omega}_B = \boldsymbol{\omega}_m - \mathbf{b}_g$$
 
-Internal sequence: inertial prediction → contact classification → stance-foot kinematic corrections → odometry correction → estimated state and covariance. Orientation dynamics make this generally an extended or invariant Kalman filter; “KF” remains the high-level group name until its formulation is selected.
+$$\mathbf{a}_B = \mathbf{a}_m - \mathbf{b}_a$$
 
-Output: estimated base position, orientation, linear velocity, and any chosen IMU biases/contact states, with uncertainty. Joint coordinates and velocities may be carried alongside the base estimate for control; they need not all be stochastic filter states.
+Nominal propagation:
 
-Flow: Estimated State → Elevation Mapping for measurement registration; → Trajectory Follower for waypoint tracking; → Swing Leg Controller for foot-placement feedback; → MPC and WBC. Define frames, timestamp alignment, and the state subset required by each consumer. Contact constraints are valid only while the stance/slip assumptions hold.
+$$\mathbf{R}_{k+1} = \mathbf{R}_k\,\mathrm{Exp}([\boldsymbol{\omega}_B\Delta t]_{\times})$$
 
-# 06  Elevation Mapping
+$$\mathbf{a}_W = \mathbf{R}_{WB}\mathbf{a}_B + \mathbf{g}_W$$
 
-Inputs: RealSense and/or LiDAR point clouds, RGB imagery for registered color or semantic information, and estimated robot pose for transforming measurements into the mapping frame. The point-cloud sources can be alternatives or jointly used; they are not sequential conversions of one another.
+$$\mathbf{v}_{k+1} = \mathbf{v}_k + \mathbf{a}_W\Delta t$$
 
-Requested series chain: Height Map → Terrain Features Calculation → Traversability Estimation (CNN) → Elevation GridMap → Traversability Cost Map. The high-level diagram preserves this sequence. Height variance and color are retained or propagated as map layers while the features and CNN compute traversability.
+$$\mathbf{p}_{k+1} = \mathbf{p}_k + \mathbf{v}_k\Delta t + \tfrac{1}{2}\mathbf{a}_W\Delta t^2$$
 
-Height map: project registered point measurements into a 2.5D grid; maintain per-cell elevation and variance. Terrain features may include slope, roughness, height discontinuities, and uncertainty; select features required by the chosen CNN rather than claiming a particular trained model exists. Traversability CNN: infer a traversability score or cost from the selected local features and any supported appearance inputs.
+$$\dot{\mathbf{d}}_i \approx \mathbf{0}$$
 
-Output: GridMap with elevation/height, variance, traversability/cost, and RGB layers. The planner consumes the traversability layer through a defined cost convention. GridMap is a layered map representation, not a CNN, planning algorithm, or synonym for a point cloud. RGB values alone are color; semantic classes require an actual inference method. Specify registration and the semantic source before claiming semantic mapping.
+Covariance propagation:
 
-Open choices: map frame, extent, resolution, rolling/global behavior, point-cloud fusion policy, unknown-cell policy, feature definitions, CNN training or pretrained source, cost range, and uncertainty treatment. A 2.5D grid cannot represent arbitrary multiple surfaces at one horizontal cell.
+$$\mathbf{P}^{-} = \mathbf{F}_k\mathbf{P}^{+}\mathbf{F}_k^{\top} + \mathbf{Q}_{d,k}$$
 
-# 07  A\* Path Planner
+- The biases follow a random walk.
+- The anchor process noise depends on contact. At touchdown, each anchor is re-initialized from FK together with its cross-covariance.
+- The anchor propagation optionally adds a rolling-foot motion term (`state_estimation`).
 
-Input: Traversability Cost Map. Output: ordered waypoints representing a geometric route. Internally, A\* also requires start and goal, map resolution, neighborhood connectivity, valid-cell policy, and a heuristic; these are documented requirements without adding new high-level entry boxes beyond the requested scope.
+**Contact and slip (Contact & Kinematic Correction).**
 
-Flow: cost map → A\* search → Waypoints → Trajectory Follower. The edge cost must correspond to the map's traversability convention; low versus high traversability scores are not interchangeable with low versus high traversal cost. Choose an admissible heuristic if optimality is required. Waypoints are not automatically time-parameterized trajectories or dynamically feasible legged motions.
+$$c_{\mathrm{meas},i} = \mathbb{1}[F_i > F_{\mathrm{th}}]$$
 
-# 08  Trajectory Follower
+$$\mathbf{r}_{\mathrm{slip},i} = \dot{\mathbf{p}}_i^W$$
 
-Inputs: waypoints and estimated robot pose/state. Output: commanded base Twist, typically planar linear velocity and yaw rate, expressed in a declared frame.
+$$D_i^2 = \mathbf{r}_{\mathrm{slip},i}^{\top}\mathbf{S}_i^{-1}\mathbf{r}_{\mathrm{slip},i}$$
 
-Flow: waypoint selection and pose error → P-control or bang-bang policy → bounded Twist → MPC and Swing Leg Controller. These are alternative policies, not serial stages. P-control is a practical initial candidate; bang-bang control requires switching rules and may produce abrupt commands. Specify waypoint acceptance, turn behavior, command limits, and stopping behavior inside this group.
+Planned contacts never gate measured contacts. In `state_estimation` (draft PR), $F_{\mathrm{th}} = 15$ N. Slip detection is not implemented there yet.
 
-The follower converts a geometric route into base-velocity requests. It does not compute joint torques, contact forces, or a gait. Its velocity request is a reference for the locomotion controller, not a guarantee that the robot can realize the command.
+**Orientation update and reinitialization (Contact & Kinematic Correction).** The IMU device orientation corrects tilt (or the full attitude, by configuration):
 
-# 09  Swing Leg Controller
+$$\mathbf{r}_{\mathrm{ori}} = \mathrm{Log}(\mathbf{R}_{WB}^{\top}\mathbf{R}_{\mathrm{imu}})$$
 
-Keep this as one high-level grouping for now. “Gait and Swing-Leg Reference Generator” is a more encompassing alternative name because the group schedules all contacts as well as producing swing-leg references. Separate its three named internal stages in low-level views, while preserving the requested boundary in the high-level view.
+When no foot has been in contact for 0.5 s, the position and anchor states are held and reinitialized at the next touchdown.
 
-Inputs: Desired Gait, commanded Twist, estimated state, and kinematic model. Main sequence: Gait Scheduler → Raibert Heuristics → Numerical IK → Desired Joint Angles.
+**Kinematic measurement (Contact & Kinematic Correction).** No zero-foot-height assumption is made.
 
-Gait Scheduler: determines each foot's stance/swing phase and time remaining. Its contact schedule also feeds MPC and WBC. Raibert heuristics: select swing-foot touchdown positions using desired velocity, measured velocity, stance time, and nominal geometry. A common conceptual placement term is (stance\_time / 2\) × base\_velocity \+ velocity\_feedback\_gain × (base\_velocity − desired\_velocity), with frame/sign conventions explicitly defined. This is a foot-placement heuristic, not the entire swing trajectory.
+$$\mathbf{z}_i = FK_i(\mathbf{q}_j)$$
 
-Numerical IK: use the kinematic model to solve for joint angles producing the desired swing-foot positions. Conceptually solve FK(q\_desired) ≈ p\_foot\_desired subject to joint limits. Pinocchio supplies kinematics and Jacobians; the numerical IK iteration and convergence policy must still be selected. Desired foot motion through the swing must be defined internally even though no additional high-level stage is introduced.
+$$\hat{\mathbf{z}}_i = \mathbf{R}_{WB}^{\top}(\mathbf{d}_i - \mathbf{p}_b)$$
 
-Outputs: desired joint angles to WBC and Joint PD Controller; contact schedule to MPC and WBC. Foot-space targets may also be useful for WBC; retain that as an unresolved interface rather than replacing the requested joint-angle output. Joint velocity references and stance-leg reference ownership must be defined before complete joint PD control is implemented. Swing-leg angles alone do not specify every stance joint.
+$$\mathbf{r} = \mathbf{z} - \hat{\mathbf{z}}$$
 
-# 10  MPC
+**Kalman correction (Contact & Kinematic Correction).**
 
-Purpose: predict the robot's future motion and choose feasible control actions over a finite horizon while tracking the Twist-derived motion reference. At each update, start from the estimated current state, optimize the horizon, apply the current part of the result, then repeat with new feedback.
+$$\mathbf{S} = \mathbf{H}\mathbf{P}^{-}\mathbf{H}^{\top} + \mathbf{R}_{\mathrm{KF}}$$
 
-Inputs: estimated state, desired motion derived from commanded Twist, scheduled contacts, and the selected dynamic model. Joint/input limits, friction assumptions, objective weights, horizon, and time discretization are internal problem settings. The high-level diagram does not add separate configuration boxes.
+$$\mathbf{K} = \mathbf{P}^{-}\mathbf{H}^{\top}\mathbf{S}^{-1}$$
 
-A representative formulation is minimize Σ tracking\_cost(x\_k, reference\_k) \+ control\_cost(u\_k) \+ terminal\_cost(x\_N), subject to x\_0 \= estimated\_state, x\_(k+1) \= dynamics(x\_k,u\_k), and contact/friction/state/input constraints. The exact definition of x and u remains open. A centroidal formulation often optimizes base/centroidal motion and ground-reaction forces; other formulations include joint motion variables.
+$$\delta\hat{\mathbf{x}} = \mathbf{K}\mathbf{r}$$
 
-Requested solver: SQP/Optimization Solver. In nonlinear MPC, discretization produces a nonlinear program; SQP solves a sequence of local quadratic approximations. SQP is an optimization method, not a separate physical controller and not necessarily the same solver used by WBC.
+$$\mathbf{R}^{+} = \mathbf{R}^{-}\,\mathrm{Exp}([\delta\hat{\boldsymbol{\theta}}]_{\times})$$
 
-Output to WBC: desired motion/state trajectory and optimized contact-force references for the current control time. Label these “Desired Motion / Contact Forces” until the actual formulation determines precise message fields. MPC does not necessarily output joint torques in this architecture. Desired joint angles come from the selected swing-reference branch, while WBC enforces full-body consistency.
+$$\mathbf{P} = (\mathbf{I} - \mathbf{K}\mathbf{H})\mathbf{P}^{-}(\mathbf{I} - \mathbf{K}\mathbf{H})^{\top} + \mathbf{K}\mathbf{R}_{\mathrm{KF}}\mathbf{K}^{\top}$$
 
-Open choices: nonlinear versus convex MPC, model reduction, state/input definitions, horizon, update frequency, exact SQP implementation, interpolation of the optimized plan, and feasibility handling. No specific solver implementation is asserted by naming SQP.
+$$\mathbf{P}^{+} = \mathbf{G}\mathbf{P}\mathbf{G}^{\top}$$
 
-# 11  WBC — Whole-Body Control
+**Odometry fusion (Odometry Fusion & Output).** Covariance intersection is used because the cross-correlation through the shared IMU is unknown. This is our local-linearized adaptation; validate it before implementation.
 
-Inputs: MPC desired motion and contact-force references; estimated robot state; Pinocchio dynamic model; contact schedule; and desired joint/swing references. Purpose: convert task-level requests into joint torques while satisfying whole-body dynamics and contact constraints.
+$$\mathbf{r}_{\mathrm{odo}} = \begin{bmatrix}\mathbf{p}_{\mathrm{odo}} - \mathbf{p} \\ \mathrm{Log}(\mathbf{R}^{\top}\mathbf{R}_{\mathrm{odo}})\end{bmatrix} \in \mathbb{R}^6$$
 
-Core dynamics: M(q) q\_ddot \+ h(q,q\_dot) \= Sᵀ tau \+ J\_contact(q)ᵀ contact\_forces. For stance contacts, acceleration constraints approximately enforce J\_contact q\_ddot \+ J\_dot\_contact q\_dot \= 0 under a no-slip assumption. Friction constraints, force bounds, torque bounds, and task weights or priorities must match the selected formulation.
+$$\boldsymbol{\Lambda} = \omega\mathbf{P}^{-1} + (1 - \omega)\mathbf{H}^{\top}\mathbf{R}_{\mathrm{odo}}^{-1}\mathbf{H}$$
 
-Representative decision variables: generalized accelerations, contact forces, and joint torques, or a reduced equivalent. Objective: track base motion, swing/joint references, and force targets. Constraints establish physically consistent torques; desired joint angles should be an objective/reference, not a replacement for the dynamic model.
+$$\delta\mathbf{x} = \boldsymbol{\Lambda}^{-1}(1 - \omega)\mathbf{H}^{\top}\mathbf{R}_{\mathrm{odo}}^{-1}\mathbf{r}_{\mathrm{odo}}$$
 
-Requested numerical solver: qpOASES. It solves the quadratic program assembled by WBC; it is not itself the whole-body-control formulation. Confirm compatibility and real-time performance in the chosen ROS 2 environment.
+If odometry is missing or rejected, the filter keeps the kinematic state. External odometry fusion is not implemented in `state_estimation` yet; it publishes `/state_estimation/odom`.
 
-Output: joint torques tau\_feedforward → Joint PD Controller. Whether WBC directly tracks foot-space references or desired joint angles, and which references apply during stance, remain interface decisions.
+**Assembly (Odometry Fusion & Output).** The exported state is not the filter state. The posterior $(X^{+}, \mathbf{P}^{+})$ feeds the next prediction.
 
-# 12  Joint PD Controller
+$$\mathbf{x}_{\mathrm{rbd}} = (\boldsymbol{\theta}_b, \mathbf{p}_b, \mathbf{q}_j, \boldsymbol{\omega}_b, \mathbf{v}_b, \dot{\mathbf{q}}_j) \in \mathbb{R}^{36}$$
 
-Inputs: desired joint angles; measured joint angles and velocities; desired joint velocity if specified; and WBC feedforward joint torques. Representative combined command: tau\_command \= tau\_feedforward \+ Kp(q\_desired − q\_measured) \+ Kd(q\_dot\_desired − q\_dot\_measured).
+### 3.3 Elevation Mapping and Terrain Processing
 
-The PD loop stabilizes joint tracking around the feedforward torque. It does not convert an incoming torque into a position error. Derivative feedback requires velocity information; omitting that interface from the implementation would leave the stated PD law incomplete.
+**Reference design (Reference Design), after Fankhauser et al. (2018).** The map frame M follows the robot's yaw with its z-axis aligned to gravity.
 
-Proposed diagram flow: WBC → Joint Torques → Joint PD Controller; Desired Joint Angles → Joint PD Controller; measured joint feedback → Joint PD Controller; result → Joint Torque Command → ROS 2 Control. This represents a software effort-command architecture. If the Go2 motor interface performs PD internally using q, dq, Kp, Kd and feedforward torque fields, move the PD ownership accordingly. Apply PD exactly once. Confirm full-joint reference ownership and torque limits before implementation.
+Range measurement and its variance. $\Sigma_{\Phi_{IS}}$ is the sensor-rotation covariance; sensor position and yaw uncertainty are excluded by design.
 
-# 13  ROS 2 Control
+$$\tilde{p} = \mathbf{P}\left(\Phi_{SM}^{-1}({}_{S}\mathbf{r}_{SP}) - {}_{M}\mathbf{r}_{SM}\right)$$
 
-Role: controller execution and the hardware read/update/write interface. It is not an additional mathematical control law after PD. The high-level output box indicates where the joint command reaches the execution interface; actual controller plugins may host MPC/WBC/PD within the framework.
+$$\sigma_p^2 = \mathbf{J}_S\boldsymbol{\Sigma}_S\mathbf{J}_S^{\top} + \mathbf{J}_{\Phi}\boldsymbol{\Sigma}_{\Phi_{IS}}\mathbf{J}_{\Phi}^{\top}$$
 
-Proposed flow: hardware feedback is read → controller update computes commands → hardware interface writes commands. The diagram retains sensors as their explicit entry points and ends at ROS 2 Control rather than adding unrequested actuator/plant boxes. The physical feedback loop closes through robot motion and the listed sensors.
+Per-cell Kalman fusion. The Mahalanobis rule applies only when several heights fall in one cell: it keeps the highest and drops lower ones beyond the threshold.
 
-Open choices: effort versus hybrid command interface; placement of PD in software or motor firmware; Go2 hardware plugin availability; controller resource ownership; update timing; and transport to the robot. Do not assume a generic ROS 2 Control effort controller automatically exposes every Unitree hybrid command field. Avoid both duplicate PD loops and simultaneous controllers writing conflicting interfaces.
+$$\hat{h}^{+} = \frac{\sigma_p^2\hat{h}^{-} + \sigma_h^{2-}\tilde{p}}{\sigma_p^2 + \sigma_h^{2-}}$$
 
-# 14  Evidence and decisions to resolve
+$$\sigma_h^{2+} = \frac{\sigma_h^{2-}\sigma_p^2}{\sigma_h^{2-} + \sigma_p^2}$$
 
-RealSense point-cloud capability and infrared/color stream distinctions: https\://github.com/realsenseai/realsense-ros
+Spatial covariance initialization ($\sigma_{\min}^2 = (d/2)^2$) and robot-motion update. The motion update propagates position and yaw uncertainty; the map data itself is not moved.
 
-Go2 IMU fields: https\://github.com/unitreerobotics/unitree\_sdk2/blob/main/include/unitree/idl/go2/IMUState\_.hpp
+$$\boldsymbol{\Sigma}_{P} = \mathrm{diag}(\sigma_{x,\min}^2, \sigma_{y,\min}^2, \sigma_h^2)$$
 
-Go2 scalar foot-force interface: https\://github.com/unitreerobotics/unitree\_sdk2/blob/main/include/unitree/idl/go2/LowState\_.hpp
+$$\boldsymbol{\Sigma}_P^{+} = \boldsymbol{\Sigma}_P + \mathbf{J}_r\boldsymbol{\Sigma}_r\mathbf{J}_r^{\top} + \mathbf{J}_{\Phi}\boldsymbol{\Sigma}_{\Phi}\mathbf{J}_{\Phi}^{\top}$$
 
-Pinocchio model and algorithms: https\://github.com/stack-of-tasks/pinocchio
+- **Dynamic environments:** inflate the noise of cells with lower measurements, $\sigma_h^{2+} = \sigma_h^{2-} + \bar{\sigma}^2$, and remove cells that fail a ray-traced visibility check.
+- **Map fusion on request:** a weighted mean inside the 2σ ellipse, with 95% bounds $h_{\min}$ and $h_{\max}$.
+- **Traversability:** $T = 1 - \sum_k w_k c_k / c_{k,\mathrm{crit}}$. This comes from the separate `traversability_estimation` package (Wermelinger et al.), not from the mapping papers.
 
-NMPC/SQP and WBC reference architecture: https\://github.com/qiayuanl/legged\_control — useful precedent, not proof of ROS 2 compatibility or of this project's implementation.
+**elevation_mapping_cupy (elevation_mapping_cupy).** It uses a range-squared noise model and averages its per-point updates. See `components/Elevation_Mapping/README_cupy.md`.
 
-ROS 2 Control command and state interfaces: https\://control.ros.org/humble/doc/ros2\_controllers/joint\_trajectory\_controller/doc/userdoc.html — illustrates supported interface/control-law combinations; it does not prescribe using the Joint Trajectory Controller for this stack.
+$$\sigma^2 = k_s\|\mathbf{p}_S\|^2$$
 
-Priority decisions: actual RealSense model and streams; LiDAR-fusion estimator support; measured foot-force interpretation; estimator frames and shared-information handling; CNN source; MPC state/control formulation; WBC reference contract; complete joint references; and PD/ROS 2 Control ownership. Preserve these as open until verified.
+**The proposed design** keeps the same GridMap interface. From Fankhauser it takes the Jacobian measurement variance, the spatial-covariance motion update and the optional fusion bounds. From Miki (2022) and the cupy code it takes the rolling grid, time variance, drift compensation, visibility cleanup with an upper bound, and learned traversability.
 
-# 15  Prompt for Claude — Separate Low-Level Diagrams
+**Terrain geometry (Terrain Geometry).** Plane fit. Steppability follows Grandia et al. (2023): $\sigma_n \leq 0.02$ and $n_z \geq 0.82$ over $N = 9$ cells.
 
-Use the following prompt together with this document and the new high-level diagram:
+$$\bar{\mathbf{p}} = \tfrac{1}{N}\textstyle\sum_j \mathbf{p}_j$$
 
-Create separate, fully editable low-level Draw.io diagrams for the Unitree Go2 EECE5550 and EECE5554 project. Do not create a combined low-level diagram yet.
+$$\mathbf{C} = \textstyle\sum_j (\mathbf{p}_j - \bar{\mathbf{p}})(\mathbf{p}_j - \bar{\mathbf{p}})^{\top}$$
 
-First read “Formatting Requirements” pdf attached, as well as the Diagram Description pdf attached. Use the attached go2\_highlevel\_grouped.drawio and its SVG as the subsystem boundary and interface reference. If any source is inaccessible, identify it explicitly and request the missing content; do not claim to have read it.
+$$\mathbf{n} = \mathbf{v}_{\min}(\mathbf{C})$$
 
-The current Diagram Description and selected high-level diagram supersede previous combined diagrams. Assume sensors are already calibrated. Exclude calibration procedures, granular-terrain/sand models, and unrelated components. Do not silently change group boundaries or decide open architectural choices. Research uncertain technical interfaces using primary sources and distinguish verified capabilities, proposed design, and unresolved implementation.
+Slope, roughness and step height:
 
-Produce one separate .drawio file and one matching SVG for each group: (1) sensor interfaces and measurements, (2) Pinocchio robot model, (3) VIO/VSLAM/VINS, (4) Forward Kinematics, (5) Contact-Aided State Estimation, (6) Elevation Mapping, (7) A\* Path Planner, (8) Trajectory Follower, (9) Swing Leg Controller, (10) MPC, (11) WBC, (12) Joint PD Controller, and (13) ROS 2 Control. Desired Gait is an input to the swing-leg diagram, not an invented independent processing algorithm. Sensor interfaces may be delivered as one interface sheet with a separate box per sensor. Keep all processing decomposition within the corresponding group. Show external producer/consumer interfaces as concise boundary data boxes, without expanding adjacent groups.
+$$\theta = \arccos(\mathbf{n}^{\top}\mathbf{e}_z)$$
 
-For each diagram, decompose the group from first principles into the calculations, algorithm stages, optimization problem, numerical solver, and data needed to understand implementation. Show series chains in sequence and parallel branches explicitly. Use individual editable native boxes and connectors, not embedded flattened images. Maintain identical interface names, measured/estimated/desired distinctions, reference frames, and notation across all files. Place configuration and sensor inputs at the beginning. Keep assumptions and explanatory prose in a companion explanation rather than descriptive paragraphs inside diagrams.
+$$\rho = \mathrm{std}_j\left(\mathbf{n}^{\top}(\mathbf{p}_j - \bar{\mathbf{p}})\right)$$
 
-Preserve these specific contracts: RealSense driver-generated point cloud means no separate Depth2PointCloud; stereo imagery is not automatically RGB stereo; raw IMU measurements are not odometry; scalar foot-force values are not measured terrain normals; FK uses measured angles and produces Cartesian foot positions; odometry feeds contact-aided estimation; its estimated state feeds mapping, following, swing reference generation, MPC, and WBC. Treat LiDAR fusion as conditional on estimator support and a SLAM map as distinct from an elevation GridMap.
+$$\Delta h = h_{\max} - h_{\min}$$
 
-Elevation Mapping must retain Height Map → Terrain Features Calculation → Traversability Estimation (CNN), producing GridMap height, variance, traversability/cost and RGB layers. A\* outputs geometric waypoints; the follower converts them to a Twist using P-control or bang-bang as alternatives. Swing Leg Controller contains Gait Scheduler → Raibert foot-placement heuristics → Numerical IK using the Pinocchio kinematic model, and outputs desired joint angles. Identify the internal swing-motion requirement and share the contact schedule with MPC/WBC. Do not conflate planned contact with measured contact.
+Contact frame:
 
-MPC receives estimated state, desired motion from Twist, scheduled contacts and a chosen dynamic model; explain the model, discretization, objective and constraints before the SQP/optimization solver. Output desired motion and contact-force references to WBC; preserve open state/input definitions. WBC uses state, dynamic quantities, motion/force targets, gait contacts and swing/joint references, formulates the quadratic program and solves it using qpOASES to output joint torques. Distinguish the WBC QP from MPC's SQP subproblems.
+$$\mathbf{R}_{WC,i} = [\mathbf{t}_{1,i}\ \mathbf{t}_{2,i}\ \mathbf{n}_i]$$
 
-The PD diagram must show measured and desired joint coordinates/velocities, feedforward WBC torque, proportional and derivative terms, and the resulting command. Do not implement PD twice. ROS 2 Control must show read/update/write and resource/interface ownership, distinguish effort and hybrid alternatives, and preserve the open question of software versus motor-firmware PD. Pinocchio provides models and evaluated algorithms, not an independent controller.
+$$\mathbf{f}^C = \mathbf{R}_{WC}^{\top}\mathbf{f}^W$$
 
-Apply every formatting rule in the Formatting Requirements document, including left-to-right (primarily things should flow left to right, very rarely top-down)/downward flow, right-angle connectors, solid dataflow arrows, semicircular line jumps at independent crossings, no connectors through unrelated boxes, dashed subsystem boundaries, concise rectangular labels, white thick black bold data boxes, prescribed ownership/library colors, and a compact legend. Arrange each separate diagram on a legible page rather than making an excessively wide chain.
+- Foot steppability is distinct from body traversability.
+- Current and future contact geometry are separate data objects.
+- Friction is configured, not measured.
 
-Validate each XML file, unique IDs, edge endpoints, diagram/SVG equivalence, label fit, absence of overlapping boxes, and connector routing. Provide each .drawio and SVG as downloadable files with an inline SVG preview, plus concise per-group inputs, outputs, internal sequence, equations and unresolved decisions. Finish with an interface consistency table across the separate diagrams. Never generate a combined low-level diagram.
+**Granular contact (Granular Contact Model).** Calibrated coefficients only. The model supplies $\mathbf{f}_i \in \mathcal{F}_{\mathrm{terrain},i}$, contact validity and a covariance scale. It never adds a second ground-reaction force to the balance equations.
+
+$$d\mathbf{F} = \boldsymbol{\sigma}_{\mathrm{RFT}}(|z|, \beta, \gamma;\ \mathrm{material})\,dA$$
+
+$$\mathbf{F}_{\mathrm{RFT}} = \int d\mathbf{F}$$
+
+### 3.4 Locomotion Reference
+
+**Gait (Gait Scheduler).**
+
+$$\phi(t) = \frac{(t - t_{\mathrm{start}}) \bmod T}{T}$$
+
+$$\phi_i = (\phi - \delta_i) \bmod 1$$
+
+$$c_i = \mathbb{1}[\phi_i < \beta_i]$$
+
+$$\mathrm{mode} = 8c_{FL} + 4c_{FR} + 2c_{RL} + c_{RR}$$
+
+For a trot, the event times $\{0.3, 0.6, 0.9\}$ give the modes $\{9, 6, 9, 6\}$; there is always one more mode than there are event times. The schedule branches directly to the foothold planner, the swing planner and the NMPC.
+
+**Footholds (Foothold Planner).** The nominal body prediction is shared with the NMPC body reference.
+
+$$\mathbf{p}_{\mathrm{hip},i} = \mathbf{p}_b^{\mathrm{pred}}(t_{\mathrm{td}}) + \mathbf{R}^{\mathrm{pred}}_{WB}\,\mathbf{r}^B_{\mathrm{hip},i}$$
+
+$$\mathbf{p}_{\mathrm{nom},i} = \mathbf{p}_{\mathrm{hip},i,xy} + \frac{T_{\mathrm{st},i}}{2}\mathbf{v}_{xy} + \mathbf{K}_v(\mathbf{v}_{xy} - \mathbf{v}_{xy}^{\mathrm{ref}})$$
+
+$$\mathcal{F}_i = \mathrm{Reachable}_i \cap \mathrm{Observed} \cap \mathrm{Steppable}$$
+
+$$C_i(\mathbf{p}) = w_d\|\mathbf{p} - \mathbf{p}_{\mathrm{nom},i}\|^2 + w_T(1 - T_{\mathrm{foot}}) + w_\sigma\sigma_h^2$$
+
+$$\mathbf{p}_{\mathrm{td},i} = (x, y, h(x, y))$$
+
+An empty feasible set is reported as a plan failure.
+
+**Swing (Swing Trajectory Planner).** The vertical motion uses two cubic Hermite segments (lift-off → apex → touchdown), continuous in position and velocity at the apex. There is no inverse kinematics.
+
+$$s = \frac{t - t_{\mathrm{lo}}}{t_{\mathrm{td}} - t_{\mathrm{lo}}}$$
+
+$$\alpha(s) = 3s^2 - 2s^3$$
+
+$$\mathbf{p}_{xy}^{\mathrm{ref}} = (1 - \alpha)\,\mathbf{p}_{\mathrm{lo},xy} + \alpha\,\mathbf{p}_{\mathrm{td},xy}$$
+
+$$p_z(s) = a_0 + a_1 s + a_2 s^2 + a_3 s^3$$
+
+### 3.5 Terrain-Aware Legged MPC
+
+**State and input (References & Observation).**
+
+$$\mathbf{x} = (\mathbf{l}_G/m,\ \mathbf{k}_G/m,\ \mathbf{p}_b,\ \boldsymbol{\theta}_b,\ \mathbf{q}_j) \in \mathbb{R}^{24}$$
+
+$$\mathbf{u} = (\mathbf{f}_{FL}, \mathbf{f}_{FR}, \mathbf{f}_{RL}, \mathbf{f}_{RR}, \dot{\mathbf{q}}_j) \in \mathbb{R}^{24}$$
+
+**References (References & Observation).** The body reference is the integrated command, with a tentative terrain-relative height. Each solve uses one terrain snapshot.
+
+$$z_b^{\mathrm{ref}} = h_{\mathrm{support}} + z_{\mathrm{nom}}$$
+
+$$\mathbf{f}_{\mathrm{ref},i} = -m\mathbf{g}/N_{\mathrm{st}} \ \ \text{(stance)}, \qquad \mathbf{0}\ \ \text{(swing)}$$
+
+**Prediction dynamics (Optimal Control Problem).** The momentum state is divided by mass exactly once.
+
+$$\dot{\mathbf{l}}_G = m\mathbf{g} + \textstyle\sum_i \mathbf{f}_i$$
+
+$$\dot{\mathbf{k}}_G = \textstyle\sum_i (\mathbf{p}_i - \mathbf{p}_G) \times \mathbf{f}_i$$
+
+$$\mathbf{v}_b = \mathbf{A}_b^{-1}(\mathbf{h}_G - \mathbf{A}_j\dot{\mathbf{q}}_j)$$
+
+$$\dot{\mathbf{x}} = \mathbf{f}(\mathbf{x}, \mathbf{u})$$
+
+**Running cost (Optimal Control Problem).**
+
+$$\ell = \tfrac{1}{2}\|\mathbf{x} - \mathbf{x}_{\mathrm{ref}}\|_{\mathbf{Q}}^2 + \tfrac{1}{2}\|\mathbf{u} - \mathbf{u}_{\mathrm{ref}}\|_{\mathbf{R}}^2 + \tfrac{1}{2}\textstyle\sum_{\mathrm{swing}}\mathbf{e}_i^{\top}\mathbf{W}_i\mathbf{e}_i$$
+
+$$\mathbf{e}_i = FK_i(\mathbf{q}) - \mathbf{p}_i^{\mathrm{ref}}(t)$$
+
+**Constraints (Optimal Control Problem),** activated by the mode schedule:
+
+$$\mathbf{J}_i\mathbf{v} = \mathbf{0} \ \ \text{(stance)}$$
+
+$$\mathbf{f}_i = \mathbf{0} \ \ \text{(swing)}$$
+
+$$\|\mathbf{f}^C_{i,xy}\| \leq \mu_i f^C_{i,z}$$
+
+$$\mathbf{p}_i(\mathbf{x}(t_{\mathrm{td}})) = \mathbf{p}_{\mathrm{td},i}$$
+
+$$p_{i,z} - h(\mathbf{p}_{i,xy}) \geq d(t)$$
+
+**OCP (Optimal Control Problem).** `ocs2::OptimalControlProblem`:
+
+$$\min_{\mathbf{x}(\cdot), \mathbf{u}(\cdot)} \int_{t_0}^{t_0 + T_h} \ell\,dt$$
+
+$$\text{s.t.}\ \ \mathbf{x}(t_0) = \mathbf{x}_{\mathrm{est}}, \ \ \dot{\mathbf{x}} = \mathbf{f}(\mathbf{x}, \mathbf{u}), \ \ \mathbf{g}_{\mathrm{eq}} = \mathbf{0}, \ \ \mathbf{h}_{\mathrm{ineq}} \geq \mathbf{0}$$
+
+**OCS2 numerics (SQP & HPIPM).** RK2 integration on an event-aligned mesh; Gauss-Newton Hessian; HPIPM on BLASFEO. The baseline runs one iteration per MPC call.
+
+$$\mathbf{x}_{k+1} = \mathbf{F}_k(\mathbf{x}_k, \mathbf{u}_k)$$
+
+$$\mathbf{r}_k = \mathbf{x}_{k+1} - \mathbf{F}_k(\mathbf{x}_k, \mathbf{u}_k) = \mathbf{0}$$
+
+$$\Delta\mathbf{x}_{k+1} - \mathbf{A}_k\Delta\mathbf{x}_k - \mathbf{B}_k\Delta\mathbf{u}_k = -\mathbf{r}_k$$
+
+$$\mathbf{Z}_{j+1} = \mathbf{Z}_j + \alpha\,\Delta\mathbf{Z}_j$$
+
+**MPC–MRT (MPC–MRT Execution).** `advanceMpc()` runs on the worker thread at 100 Hz. The control update calls `updatePolicy()` and `evaluatePolicy()` and never waits for a solve. Modes are piecewise constant.
+
+$$\mathbf{x}^{*}(t) = (1 - \alpha)\,\mathbf{x}^{*}_k + \alpha\,\mathbf{x}^{*}_{k+1}$$
+
+### 3.6 Terrain-Aware Legged WBC
+
+**Decision vector.**
+
+$$\mathbf{z} = (\dot{\mathbf{v}}, \mathbf{f}, \boldsymbol{\tau}) \in \mathbb{R}^{18 + 12 + 12}$$
+
+**Hard constraints (Model Evaluation & Constraints).** The planned mode fixes the active set; measured contacts are used for a consistency check.
+
+$$[\mathbf{M}\ \ {-\mathbf{J}^{\top}}\ \ {-\mathbf{S}^{\top}}]\,\mathbf{z} = -\mathbf{b}$$
+
+$$[\mathbf{J}_i\ \ \mathbf{0}\ \ \mathbf{0}]\,\mathbf{z} = -\dot{\mathbf{J}}_i\mathbf{v}$$
+
+$$\mathbf{D}_i\mathbf{R}_{WC,i}^{\top}\mathbf{f}_i \leq \mathbf{0}, \quad \tilde{\mu} = \mu/\sqrt{2}$$
+
+$$\boldsymbol{\tau}_{\min} \leq \boldsymbol{\tau} \leq \boldsymbol{\tau}_{\max}$$
+
+**Tasks (Tasks & Weighted QP).** The swing task tracks the *optimized* MPC foot motion, not the nominal spline.
+
+$$\dot{\mathbf{v}}_b^{*} = \mathbf{A}_b^{-1}\left[\dot{\mathbf{h}}_G^{*} - \dot{\mathbf{A}}_G\mathbf{v}^{*} - \mathbf{A}_j\dot{\mathbf{v}}_j^{*}\right]$$
+
+$$\mathbf{a}_i^{\mathrm{cmd}} = \mathbf{K}_p(\mathbf{p}_i^{*} - \mathbf{p}_i) + \mathbf{K}_d(\dot{\mathbf{p}}_i^{*} - \dot{\mathbf{p}}_i)$$
+
+$$[\mathbf{J}_i\ \ \mathbf{0}\ \ \mathbf{0}]\,\mathbf{z} \approx \mathbf{a}_i^{\mathrm{cmd}} - \dot{\mathbf{J}}_i\mathbf{v}$$
+
+$$[\mathbf{0}\ \ \mathbf{I}_{12}\ \ \mathbf{0}]\,\mathbf{z} \approx \mathbf{f}^{*}$$
+
+**QP and solution (Tasks & Weighted QP).** Solved by qpOASES; failed solves are rejected.
+
+$$\mathbf{A}_w = \mathrm{stack}_i\sqrt{w_i}\,\mathbf{A}_i$$
+
+$$\mathbf{H} = \mathbf{A}_w^{\top}\mathbf{A}_w + \epsilon\mathbf{I}$$
+
+$$\mathbf{g} = -\mathbf{A}_w^{\top}\mathbf{b}_w$$
+
+$$\boldsymbol{\tau}_{\mathrm{ff}} = \mathbf{z}^{*}[30{:}42]$$
+
+### 3.7 Execution Interface
+
+$$\mathbf{q}_{\mathrm{des}} = \mathbf{x}^{*}[12{:}24]$$
+
+$$\dot{\mathbf{q}}_{\mathrm{des}} = \mathbf{u}^{*}[12{:}24]$$
+
+$$\boldsymbol{\tau} = \boldsymbol{\tau}_{\mathrm{ff}} + \mathbf{k}_p(\mathbf{q}_{\mathrm{des}} - \mathbf{q}) + \mathbf{k}_d(\dot{\mathbf{q}}_{\mathrm{des}} - \dot{\mathbf{q}})$$
+
+- **PD is applied once**: in `gz_quadruped_hardware` (simulation, $k_p = 0$, $k_d = 5.5$) or in the motor driver through LowCmd_ (hardware).
+- **Rates**: `controller_manager` is configured at 1 kHz and the hosted controller at 200 Hz. Confirm the effective rate at runtime.
+
+## 4. Differences between the running baseline and the target
+
+| Topic | Running baseline (legubiao / legged_control) | Target design |
+|---|---|---|
+| State estimator | Linear KF, 18 states; IMU orientation passed through; contact = force > 4.0 | Error-state EKF, 27 error states, with biases, slip/confidence, Joseph update and covariance-intersection odometry fusion |
+| Footholds | Implicit: the NMPC optimizes horizontal foot motion; no Raibert | Raibert nominal plus terrain-aware selection; touchdown constraint |
+| Swing | OCS2 SwingTrajectoryPlanner vertical z-spline (0.08 m) as a normal-velocity equality constraint | Cartesian cubic swing references tracked by a soft cost, plus clearance constraints |
+| Gait | GaitManager templates from `gait.info`, selected by `/control_input` command (2 = stance, 3 = trot) | Gait scheduler component (package TBD) producing the mode schedule |
+| Body reference | TargetManager: two knots from `/cmd_vel`, CoM height 0.35 m, flat | Shared nominal body prediction; terrain-relative height (tentative) |
+| NMPC costs / constraints | Quadratic tracking (no terminal cost); soft relaxed-barrier friction (μ = 0.3); zero force, zero velocity, normal-velocity equalities; soft self-collision; flat terrain; perceptive mode disabled | Same core plus swing tracking cost, terrain contact frames, touchdown and clearance constraints |
+| Solver | SqpMpc, 1 iteration, dt 0.015 s, horizon 1 s, 3 threads, HPIPM, no feedback policy | Unchanged (OCS2) |
+| WBC | WeightedWbc with weights applied to rows directly (effective weight w²); base task from the centroidal momentum rate; cold-started QProblem, nWSR 20, return code unchecked | √w weighting; terrain-oriented conservative pyramid; solver-status check |
+| Joint PD | kp = 0, kd = 5.5 in the Gazebo plugin | Unchanged placement; gains to be tuned |
+| Mapping | elevation_mapping_cupy, D435 cloud only | Own package (proposed design) with the same GridMap interface |
+
+## 5. Verified facts used by the diagrams
+
+- **Running ROS graph** (planner test):
+  - `/rgbd_d435/points` → elevation_mapping_node
+  - `/elevation_mapping_node/elevation_map_raw` → path_planner
+  - `/goal_pose` → path_planner → `/path` → waypoint_follower and path_markers
+  - `/cmd_vel` → ocs2_quadruped_controller and command_adapter
+  - `/control_input` (FSM / gait command) → controller
+  - `/odom` from the controller's estimator; TF odom → base from `odom_to_tf_ros2` (launched by `path_planner` with `use_odom_to_tf:=true`, since the OCS2 controller publishes no TF)
+  - `/joint_states` → robot_state_publisher
+- **Unused topics:** LiDAR (`/scan/points`) is bridged but has no consumer.
+- **A\*:** 8-connected with no corner cutting. Cells are unknown (NaN), lethal (T ≤ 0) or traversable (0 < T ≤ 1); unknown and lethal starts and goals are refused. The step cost is $D_{\mathrm{octile}}(n, n')\,[1 + w_T(1 - T(n'))]$ with $w_T = 10$ and an octile heuristic; ties break by lowest flat index. The path is reconstructed from parents, then collinear cells are pruned, the end cells are replaced by the exact start and goal poses, and the waypoints are oriented. Obstacles are not inflated. Replans at 1 Hz on the `traversability` layer. Sources: `TraversabilityAStar.cpp`, `path_planner/docs/notes/homework4_comparison.md`.
+- **Follower:** PD on distance and heading, with acceleration rate limits and a minimum forward speed. A bang-bang mode exists but is not drawn. Feedforward is planned.
+- **Contact-mode encoding** is verified in `ocs2_legged_robot/gait/MotionPhaseDefinition.h` ({LF, RF, LH, RH} = {FL, FR, RL, RR}).
+
+## 6. Open decisions (recorded, not decided)
+
+1. **Gait / foothold packaging:** independent `gait_scheduler` + `foothold_planner` + `swing_leg_controller`, or a combined contact or locomotion planner. The interfaces stay independent either way.
+2. **Terrain processing location:** elevation-mapping plugins, a shared terrain-query library, or a separate package.
+3. **Controller orchestration:** adapt the legubiao plugin or write a new controller plugin. There is no `legged_controller` package yet.
+4. **ROS vs in-process boundaries** between the gait, foothold, swing, MPC and WBC components.
+5. **State estimator details:** owned by a teammate; the EKF design here is the proposed reference.
+6. **Whether to rename `swing_leg_controller`.** The NMPC repository README uses `swing-leg-controller`; the directory and package are `swing_leg_controller`.
+7. **WBC options:** hierarchical vs weighted (weighted is drawn), acceleration feedforward, warm start, regularization.
+8. **Staging of terrain constraints:** a flat-ground baseline first, then terrain height and normals, touchdown, clearance and granular feasibility.
+9. **Terrain features computed twice.** Elevation Mapping's Traversability Estimation derives slope, roughness and step height, and Terrain Processing's Terrain Analysis computes them again from the same GridMap. Options: Terrain Processing reads the mapping's feature layers, or Elevation Mapping publishes only elevation and traversability.
+10. **Traversability cost map.** `traversability_costmap` is implemented but not wired; `path_planner` plans on the raw `traversability` layer. Decide whether the planner should consume the cost map.
+11. **Odometry → TF owner.** Today `odom_to_tf_ros2` broadcasts TF odom → base from `/odom`; whether `state_estimation` should broadcast it instead is open (draft PR question).
+
+## 7. Known issues and risks
+
+- **Foot-force order:** possible FL/RL/FR/RR vs FL/FR/RL/RR mismatch between the foot-force interfaces and the feet. If real, the FR and RL contact flags swap in the baseline KF. Not confirmed at runtime.
+- **Touchdown feasibility:** a hard selected-touchdown equality combined with stationary-stance and swing constraints makes the OCP infeasible when the selected foothold is unreachable. Plan validity in the Foothold Planner must gate it.
+- **Differentiability:** clearance and touchdown constraints need a local differentiable terrain model. A raw GridMap lookup is not suitable inside SQP.
+- **Diagram gaps:**
+  - ChatGPT's spec quoted a 500 Hz controller rate; the source configures 200 Hz.
+  - The rosgraph was not captured in Baylands itself.
+- **Print legibility:** the high-level diagram is too large for 9 pt labels on a letter page (§2).
+
+## 8. Parameters and configuration (not drawn)
+
+Configuration values are left out of the diagrams so the data flow stays readable. Only inputs with physical meaning are drawn: robot description, desired gait, goal pose, material parameters, foot geometry and time. Baseline values come from `go2_description/config/ocs2/task.info`, `gazebo.yaml`, and the elevation-mapping and planner YAML files. TBD marks values still to be chosen for the target design.
+
+| Diagram | Parameters | Baseline / current value |
+|---|---|---|
+| State Estimation | IMU noise and bias random-walk densities, IMU extrinsics, contact force threshold, slip gate, kinematic noise, covariance-intersection weight ω, odom → world transform | stance threshold 15 N (`state_estimation`), 4.0 (baseline); no-contact reinitialization after 0.5 s; others TBD |
+| Forward Kinematics | encoder noise covariance Σ_q | TBD |
+| elevation_mapping_cupy | resolution, map length, sensor noise factor, Mahalanobis threshold, outlier variance, initial / max variance, time variance | 0.05 m, 8 m, 0.05, 2.0, 0.01, 1000 / 100, 1e-4 at 5 Hz |
+| Elevation Mapping (reference, proposed) | sensor noise model, map extent and resolution, gates | TBD (proposed design) |
+| Path Planner | traversability layer, validity layers, traversability weight w_T, planning rate | `traversability`, `[elevation]`, 10, 1 Hz |
+| Trajectory Follower | PD gains, forward / turn speed, distance tolerance, acceleration and braking limits, braking deceleration, minimum forward speed, rate | 0.5 m/s, 0.15 rad/s, 0.2 m, 10 Hz |
+| Gait Scheduler | gait period, duty factors, phase offsets, horizon | baseline trot 0.6 s period; horizon 1.0 s |
+| Foothold Planner | Raibert gain K_v, candidate cost weights, search radius, reachability bounds | TBD |
+| Swing Trajectory Planner | clearance margin, foot radius, sampling | TBD (baseline swing height 0.08 m) |
+| Optimal Control Problem | Q, R, swing weights W_i, friction μ, joint and input limits | task.info Q / R; μ = 0.3 |
+| SQP & HPIPM | time step, integrator, SQP iterations, threads, horizon | 0.015 s, RK2, 1, 3, 1.0 s |
+| MPC–MRT Execution | MPC rate, controller rate | 100 Hz; 200 Hz (controller_manager 1 kHz) |
+| Terrain-Aware Legged WBC | torque limits, friction μ, task weights, swing PD gains, regularization ε | 23.7 / 23.7 / 35.5 N·m; 0.3; 100 / 1 / 0.05; 350 / 37 |
+| Joint-Level Control | joint PD gains k_p, k_d | 0 / 5.5 (simulation) |
+| ROS 2 Control | controller YAML (update rates, interfaces) | `gazebo.yaml` |
+| Terrain Geometry | neighbourhood radius, foot radius, steppability thresholds, configured μ | TBD |
 
