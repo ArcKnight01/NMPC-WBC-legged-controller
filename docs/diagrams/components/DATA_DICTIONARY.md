@@ -72,10 +72,10 @@ Component implementation status (separate from mathematical status):
 | `odom` | Odometry & Base Transform | T_WB, v | nav_msgs/msg/Odometry + TF odom → base |  |  | verified | /odom (StateEstimateBase.cpp:86-87); TF broadcast by QuadrupedVisualizer.cpp |
 | `odomt` | Odometry | T_WB, v | nav_msgs/msg/Odometry |  |  | verified | /odom (StateEstimateBase.cpp:86-87); odom → base pose and twist; read by trajectory_follower and odom_to_tf_ros2 |
 | `mapstate` | Map State | M | Array (L, N, N): elevation, variance, / valid, upper bound, time |  |  | proposed | robot-centric rolling grid after the motion and time variance update |
-| `tfbase` | Base Transform | T_WB | TF odom → base | $\mathbf{T}_{WB} \in SE(3)$ |  | verified | odom_to_tf_ros2 (path_planner/config/odom_to_tf.yaml; launched with use_odom_to_tf:=true); looked up by path_planner (robot pose) and elevation mapping (sensor pose) |
+| `tfbase` | Base Transform | T_WB | TF odom → base | $\mathbf{T}_{WB} \in SE(3)$ |  | verified | running: QuadrupedVisualizer::publishBaseTransform (odom → base); odom_to_tf_ros2 only with path_planner.launch.py use_odom_to_tf:=true; looked up by path_planner (robot pose) and elevation mapping (sensor pose) |
 | `grid` | Elevation GridMap | h, σ_h², T | grid_map_msgs/msg/GridMap |  |  | verified | /elevation_mapping_node/elevation_map_raw; go2_elevation_mapping.yaml:41 layers elevation, traversability, variance; frame odom, 8 m, 0.05 m resolution, 5 Hz |
 | `path` | Planned Path | {w_k} | nav_msgs/msg/Path |  |  | verified | /path (reliable, transient_local); path_planner PathPlannerNode.cpp |
-| `twist` | Desired Twist | V_cmd = (v_x, 0, 0, 0, 0, ω_z) | geometry_msgs/msg/Twist | $\mathcal{V}_{\mathrm{cmd}} \in \mathbb{R}^6$ | B | verified | /cmd_vel waypoint_follower.py:471 → TargetManager.cpp:30 |
+| `twist` | Desired Twist | V_cmd = (v_x, 0, 0, 0, 0, ω_z) | geometry_msgs/msg/Twist | $\mathcal{V}_{\mathrm{cmd}} \in \mathbb{R}^6$ | B | verified | /cmd_vel waypoint_follower.py:547 → TargetManager.cpp:30 |
 | `ctrlin` | Control Input |  | control_input_msgs/msg/Inputs |  |  | verified | /control_input (command_adapter, scripts); GaitManager / FSM command |
 | `terrgeo` | Terrain Geometry | h, n, plane, σ_h², ρ, Δh | Grid layers: height, normal, slope, roughness, step |  |  | tentative | derived from the elevation GridMap by local plane fitting |
 | `stepp` | Foot Steppability | T_foot | Grid layer, values in [0, 1] | $T_{\mathrm{foot}} \in [0, 1]$ |  | tentative | foot-level suitability; distinct from body traversability |
