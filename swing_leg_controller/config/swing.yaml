@@ -1,11 +1,8 @@
 # Settings for the swing leg node that are not part of the gait or the robot geometry
 swing_leg_controller:
   ros__parameters:
-    # Time between control steps (s)
-    control_period: 0.02
-
-    # Frame the footholds and swing paths are drawn in: the Go2's base link
-    base_frame: base
+    # Time between control steps (s): 200 Hz, the rate of the walking controller
+    control_period: 0.005
 
     raibert:
       # Body height used for the Raibert gain sqrt( h / g ) (m): the Go2's comHeight in OCS2's reference.info
