@@ -39,7 +39,7 @@ The data objects, symbols and statuses are in `components/DATA_DICTIONARY.md`. T
 | Localization | EECE5554 (proposed) | visual-inertial odometry | External Odometry (`nav_msgs/msg/Odometry`) |
 | Terrain Processing | tentative | geometry and steppability from the GridMap; RFT granular contact model | Terrain Geometry, Contact Model Parameters |
 | Path Planner | EECE5554 (running) | traversability-aware A* | Planned Path (`/path`) |
-| Trajectory Follower | EECE5554 (running; `feedforward_pd` mode implemented) | path → body velocity: feedforward + PD | Desired Twist (`/cmd_vel`) |
+| Trajectory Follower | EECE5554 (running in `pd` mode; `feedforward_pd` implemented, not the default) | path → body velocity: feedforward + PD | Desired Twist (`/cmd_vel`) |
 | State Estimation | EECE5550 (implemented in draft PR, not merged) | 27-state error-state EKF; `odom_to_tf_ros2` (third-party) turns the odometry into TF | Odometry (`nav_msgs/msg/Odometry`), Base Transform (TF odom → base), Estimated Rigid-Body State (36), Measured Contacts |
 | Robot Model | Pinocchio | shared kinematic and dynamic model | Robot Model (`pinocchio::Model`) |
 | Locomotion Reference | EECE5550 (stubs) | gait (when), footholds (where), swing (how) | Planned Contact Schedule, Nominal Footholds, Foothold Plan, Swing References |
@@ -407,11 +407,11 @@ $$\boldsymbol{\tau} = \boldsymbol{\tau}_{\mathrm{ff}} + \mathbf{k}_p(\mathbf{q}_
   - `/goal_pose` → path_planner → `/path` → waypoint_follower and path_markers
   - `/cmd_vel` → ocs2_quadruped_controller and command_adapter
   - `/control_input` (FSM / gait command) → controller
-  - `/odom` from the controller's estimator; TF odom → base from `odom_to_tf_ros2` (launched by `path_planner` with `use_odom_to_tf:=true`, since the OCS2 controller publishes no TF)
+  - `/odom` from the controller's estimator (OCS2 `LinearKalmanFilter`); TF odom → base from the controller's `QuadrupedVisualizer::publishBaseTransform`. `odom_to_tf_ros2` is not started by the Go2 planner launch; it runs only with `path_planner.launch.py use_odom_to_tf:=true` (default false). The high-level diagram keeps it as the intended TF source.
   - `/joint_states` → robot_state_publisher
 - **Unused topics:** LiDAR (`/scan/points`) is bridged but has no consumer.
 - **A\*:** 8-connected with no corner cutting. Cells are unknown (NaN), lethal (T ≤ 0) or traversable (0 < T ≤ 1); unknown and lethal starts and goals are refused. The step cost is $D_{\mathrm{octile}}(n, n')\,[1 + w_T(1 - T(n'))]$ with $w_T = 10$ and an octile heuristic; ties break by lowest flat index. The path is reconstructed from parents, then collinear cells are pruned, the end cells are replaced by the exact start and goal poses, and the waypoints are oriented. Obstacles are not inflated. Replans at 1 Hz on the `traversability` layer. Sources: `TraversabilityAStar.cpp`, `path_planner/docs/notes/homework4_comparison.md`.
-- **Follower:** PD on distance and heading, with acceleration rate limits and a minimum forward speed. A bang-bang mode exists but is not drawn. Feedforward is planned.
+- **Follower:** runs at 20 Hz. Three controllers: `pd` (the Go2 default in `go2.yaml`), `feedforward_pd` (curvature feedforward plus braking; drawn) and `bang_bang` (not drawn). Acceleration rate limits apply in every mode. The minimum forward speed is off by default (0 m/s). Sources: `waypoint_follower.py`, `trajectory_follower/config/go2.yaml`.
 - **Contact-mode encoding** is verified in `ocs2_legged_robot/gait/MotionPhaseDefinition.h` ({LF, RF, LH, RH} = {FL, FR, RL, RR}).
 
 ## 6. Open decisions (recorded, not decided)
@@ -426,7 +426,7 @@ $$\boldsymbol{\tau} = \boldsymbol{\tau}_{\mathrm{ff}} + \mathbf{k}_p(\mathbf{q}_
 8. **Staging of terrain constraints:** a flat-ground baseline first, then terrain height and normals, touchdown, clearance and granular feasibility.
 9. **Terrain features computed twice.** Elevation Mapping's Traversability Estimation derives slope, roughness and step height, and Terrain Processing's Terrain Analysis computes them again from the same GridMap. Options: Terrain Processing reads the mapping's feature layers, or Elevation Mapping publishes only elevation and traversability.
 10. **Traversability cost map.** `traversability_costmap` is implemented but not wired; `path_planner` plans on the raw `traversability` layer. Decide whether the planner should consume the cost map.
-11. **Odometry → TF owner.** Today `odom_to_tf_ros2` broadcasts TF odom → base from `/odom`; whether `state_estimation` should broadcast it instead is open (draft PR question).
+11. **Odometry → TF owner.** Today the OCS2 controller's `QuadrupedVisualizer` broadcasts TF odom → base; the diagram shows `odom_to_tf_ros2` broadcasting it from `/odom`. Whether `odom_to_tf_ros2` or `state_estimation` should own it is open (draft PR question).
 
 ## 7. Known issues and risks
 
@@ -449,7 +449,7 @@ Configuration values are left out of the diagrams so the data flow stays readabl
 | elevation_mapping_cupy | resolution, map length, sensor noise factor, Mahalanobis threshold, outlier variance, initial / max variance, time variance | 0.05 m, 8 m, 0.05, 2.0, 0.01, 1000 / 100, 1e-4 at 5 Hz |
 | Elevation Mapping (reference, proposed) | sensor noise model, map extent and resolution, gates | TBD (proposed design) |
 | Path Planner | traversability layer, validity layers, traversability weight w_T, planning rate | `traversability`, `[elevation]`, 10, 1 Hz |
-| Trajectory Follower | PD gains, forward / turn speed, distance tolerance, acceleration and braking limits, braking deceleration, minimum forward speed, rate | 0.5 m/s, 0.15 rad/s, 0.2 m, 10 Hz |
+| Trajectory Follower | controller mode, PD gains, forward / turn speed, distance tolerance, acceleration limits, braking deceleration, minimum forward speed, rate | `pd`; 0.5 m/s, 0.15 rad/s, 0.2 m; 0.05 m/s², 0.1 rad/s²; 0.05 m/s²; 0 (off); 20 Hz |
 | Gait Scheduler | gait period, duty factors, phase offsets, horizon | baseline trot 0.6 s period; horizon 1.0 s |
 | Foothold Planner | Raibert gain K_v, candidate cost weights, search radius, reachability bounds | TBD |
 | Swing Trajectory Planner | clearance margin, foot radius, sampling | TBD (baseline swing height 0.08 m) |
