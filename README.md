@@ -42,7 +42,9 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 
 - `swing_leg_controller` (package [`swing_leg_controller`](swing_leg_controller/)): subscribes to `odom`, `cmd_vel` and `joint_states` and publishes the swing legs' joint references on `swing_joint_references` (`sensor_msgs/JointState`) at 200 Hz, from a phase-offset gait scheduler, Raibert footholds and swing trajectories. No Go2 launch starts it yet, and its foothold selector is empty.
 
-[`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md) and [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md) are package skeletons (mixed C++ and Python, `ament_cmake` with `ament_cmake_python`) with no nodes yet.
+- `mpc_reference` (package [`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md), executable `mpc_reference_node`): subscribes to `odometry` (`/state_estimation/odom` in its launch file) and `cmd_vel`, and publishes the MPC target trajectories (`ocs2_msgs/MpcTargetTrajectories`), the mode schedule (`ocs2_msgs/ModeSchedule`) and the reference path at 100 Hz. No Go2 launch starts it yet.
+
+[`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md) and [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md) are package skeletons (mixed C++ and Python, `ament_cmake` with `ament_cmake_python`); apart from the MPC reference node they have no nodes yet.
 
 ## Installation
 
