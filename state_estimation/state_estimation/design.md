@@ -66,6 +66,83 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 
 ### Functions
 
+### StateEstimationNode.imu_callback
+
+Processes an eligible IMU sample using the latest joint positions and foot-contact flags.
+
+**File:** [state_estimation_node.py](state_estimation_node.py)
+
+**Declaration:**
+
+```python
+def imu_callback( self, message : Imu ) -> None:
+```
+
+#### Parameters
+
+- `message` (`Imu`): Timestamped acceleration, angular velocity and orientation.
+
+#### Returns
+
+- `None`: Updates the node state and publishes odometry when a filter step completes.
+
+#### Algorithmic Pseudocode
+
+```text
+if joint states or contact flags unavailable: return
+increment eligible sample counter; if decimated: return
+compute foot positions from latest joint angles
+if state uninitialized: initialize state and timestamps; return
+dt = current stamp - last IMU stamp
+update last IMU stamp; if dt invalid: return
+if any foot in stance: update last contact time
+if no-contact hold active: rebuild state; publish; return
+if rolling correction enabled: apply rolling foot motion
+update EKF with IMU, leg kinematics and optional attitude measurement
+publish odometry
+```
+
+#### Assumptions and Limitations
+
+The current implementation uses the latest cached joint states, not synchronized measurements. Decimation drops samples rather than accumulating them. The no-contact hold assumes feet at ground height. These behaviors require further closed-loop validation.
+
+### StateEstimationNode.publish_odometry
+
+Publishes the state, timestamp, frame identifiers and covariance blocks.
+
+**File:** [state_estimation_node.py](state_estimation_node.py)
+
+**Declaration:**
+
+```python
+def publish_odometry( self, imu_message : Imu, gyro : np.ndarray ) -> None:
+```
+
+#### Parameters
+
+- `imu_message` (`Imu`): Source of the estimate timestamp.
+- `gyro` (`np.ndarray`): Body-frame gyroscope measurement, rad/s, shape (3,).
+
+#### Returns
+
+- `None`: Publishes odometry and, if configured, the transform.
+
+#### Algorithmic Pseudocode
+
+```text
+set stamp and frame identifiers
+pose = position, quaternion(rotation)
+twist = compute_twist(state, gyro, twist_frame)
+copy position and attitude covariance blocks
+copy velocity covariance in selected frame and gyro-noise variance
+publish odometry; if TF enabled: publish transform
+```
+
+#### Assumptions and Limitations
+
+The default child-frame twist follows the Odometry message contract. World-frame twist is a nonstandard compatibility option for FromOdomTopic. The published covariance currently omits cross-covariances and gyroscope-bias uncertainty; the attitude error is right-local. Do not treat it as a fully validated covariance interface for downstream fusion.
+
+
 **[bag_reader.py](bag_reader.py)**
 
 - `convert_odometry_messages_to_log(messages: list)` → `OdometryLog | None`: Convert a list of nav_msgs/Odometry messages to an OdometryLog sorted by stamp.
@@ -331,49 +408,53 @@ Name-mangled (`self.__name`); not enforced privacy.
 
 Wire ROS topics to the ROS-independent EKF functions.
 
+**Declaration:** `class StateEstimationNode( Node )`
+
 **File:** [state_estimation_node.py](state_estimation_node.py)
+
+**Inherits from:** `Node`
 
 #### Initializers
 
 - `__init__(self)`: Declare parameters, load the kinematics, and create subscriptions and publishers.
 
-#### Instance Attributes
+#### Private Properties
 
 Name-mangled (`self.__name`); not enforced privacy.
-- `__odom_frame`
-- `__base_frame`
-- `__foot_force_threshold`
-- `__foot_force_timeout`
-- `__assume_stance_without_force`
-- `__imu_decimation`
-- `__publish_tf`
-- `__twist_frame`
-- `__rolling_foot_radius`
-- `__no_contact_hold_time`
-- `__orientation_source`
-- `__noise`
-- `__kinematics`
-- `__state`
-- `__last_imu_time`
-- `__last_contact_time`
-- `__joint_positions`
-- `__joint_velocities`
-- `__contact_flags`
-- `__force_magnitudes`
-- `__last_force_times`
-- `__imu_count`
-- `__imu_subscription`
-- `__joint_states_subscription`
-- `__foot_force_subscriptions`
-- `__odometry_publisher`
-- `__transform_broadcaster`
+- `__odom_frame`: `str`: Parent frame of the estimated pose.
+- `__base_frame`: `str`: Robot base frame.
+- `__foot_force_threshold`: `float`: Stance threshold, N.
+- `__foot_force_timeout`: `float`: Maximum accepted force-sample age, s.
+- `__assume_stance_without_force`: `bool`: Whether missing forces imply all feet in stance.
+- `__imu_decimation`: `int`: Process every Nth eligible IMU sample.
+- `__publish_tf`: `bool`: Whether to broadcast the estimated transform.
+- `__twist_frame`: `TwistFrame`: Output velocity convention.
+- `__rolling_foot_radius`: `float`: Rolling-contact sphere radius, m.
+- `__no_contact_hold_time`: `float`: No-contact interval before hold, s.
+- `__orientation_source`: `OrientationSource`: Attitude measurement policy.
+- `__noise`: `EkfNoise`: Filter noise parameters.
+- `__kinematics`: `LegKinematicsModel`: Pinocchio leg model.
+- `__state`: `EkfState | None`: Current filter estimate.
+- `__last_imu_time`: `float | None`: Previous processed IMU timestamp, s.
+- `__last_contact_time`: `float | None`: Most recent detected stance timestamp, s.
+- `__joint_positions`: `dict | None`: Latest joint angles indexed by name.
+- `__joint_velocities`: `dict`: Latest joint angular velocities indexed by name.
+- `__contact_flags`: `np.ndarray`: Latest stance flags.
+- `__force_magnitudes`: `np.ndarray`: Latest force magnitudes, N.
+- `__last_force_times`: `np.ndarray`: Latest force timestamps, s.
+- `__imu_count`: `int`: Eligible IMU sample counter.
+- `__imu_subscription`: ROS 2 IMU subscription.
+- `__joint_states_subscription`: ROS 2 joint-state subscription.
+- `__foot_force_subscriptions`: ROS 2 per-foot force subscriptions.
+- `__odometry_publisher`: ROS 2 odometry publisher.
+- `__transform_broadcaster`: Optional TF broadcaster.
 
-#### Instance Methods
+#### Public Methods
 
 - `joint_states_callback(self, message: JointState)` → `None`: Store the latest joint angles and rates.
 - `foot_force_callback(self, message: WrenchStamped, foot_index: int)` → `None`: Store one foot's force magnitude and stamp, and refresh the contact flags.
-- `imu_callback(self, message: Imu)` → `None`: Run one filter step per IMU message and publish the estimate.
-- `publish_odometry(self, imu_message: Imu, gyro: np.ndarray)` → `None`: Publish the current estimate as nav_msgs/Odometry (and the odom -> base transform if enabled).
+- [`imu_callback(self, message: Imu)`](#stateestimationnodeimu_callback) → `None`: Process an eligible IMU sample and publish the estimate.
+- [`publish_odometry(self, imu_message: Imu, gyro: np.ndarray)`](#stateestimationnodepublish_odometry) → `None`: Publish the estimate and optional transform.
 - `publish_transform(self, odom: Odometry)` → `None`: Broadcast odom_frame -> base_frame from the estimate's pose.
 
 #### Private Methods
