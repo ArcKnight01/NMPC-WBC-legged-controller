@@ -29,7 +29,9 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 
 ## Nodes
 
-None yet. The repository holds three package skeletons with no nodes, executables, or launch files: `swing-leg-controller` (`ament_cmake`), and [`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md) and [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md) (mixed C++ and Python, `ament_cmake` with `ament_cmake_python`).
+- [`state_estimation`](state_estimation/README.md#nodes): `state_estimation` (contact-aided EKF for the floating base; publishes `nav_msgs/Odometry` on `/odom` for the OCS2 controller's `FromOdomTopic`), `ground_truth` (Gazebo base pose as `/ground_truth/odom`), and the test drivers `drive_robot` and `waypoint_follower`.
+
+The other packages are skeletons with no nodes, executables, or launch files: `swing-leg-controller` (`ament_cmake`), and [`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md) and [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md) (mixed C++ and Python, `ament_cmake` with `ament_cmake_python`).
 
 ## Installation
 
@@ -81,17 +83,24 @@ source install/setup.bash
 
 In the traversability workspace, run the same `colcon build` command from the root of the traversability clone.
 
+`state_estimation` needs `go2_description` from [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control) (vendored in the traversability workspace); from the root of the traversability clone:
+
+```bash
+colcon build --symlink-install --packages-up-to state_estimation
+```
+
 ## Usage
 
-No executables or launch files yet.
+- `state_estimation`: running the estimator, feeding the OCS2 controller (`estimator_type`), the shadow-mode comparison with the controller's own estimator and the scripted simulation runs are in [`state_estimation/README.md`](state_estimation/README.md#usage).
 
 ## Dependencies
 
 - [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html): Build system (`swing-leg-controller/package.xml`).
 - [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python), [rclcpp](https://github.com/ros2/rclcpp) and [rclpy](https://github.com/ros2/rclpy): Python build support and client libraries (`terrain_aware_legged_mpc/package.xml`, `terrain_aware_legged_wbc/package.xml`).
 - [ament_lint_auto](https://github.com/ament/ament_lint) and `ament_lint_common`: Linters, for tests only.
+- [ament_python](https://docs.ros.org/en/jazzy/How-To-Guides/Developing-a-ROS-2-Package.html), [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [NumPy](https://numpy.org/), `go2_description` and `ros_gz_bridge`: Build type and main dependencies of `state_estimation`; the full list is in [`state_estimation/README.md`](state_estimation/README.md#dependencies) and [`state_estimation/package.xml`](state_estimation/package.xml).
 
-The EECE5550 proposal plans for [OCS2](https://github.com/leggedrobotics/ocs2), [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [qpOASES](https://github.com/coin-or/qpOASES) and ROS 2 Control; none of them is declared in a manifest yet.
+The EECE5550 proposal plans for [OCS2](https://github.com/leggedrobotics/ocs2), [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [qpOASES](https://github.com/coin-or/qpOASES) and ROS 2 Control; of these only Pinocchio is declared in a manifest yet (`state_estimation/package.xml`).
 
 ## File Structure
 
@@ -109,6 +118,7 @@ NMPC-WBC-legged-controller/
 │   │   └── tex/              (eece5550/ and master/ bibliographies, each with a .tex listing every entry)
 │   ├── researchpapers.md
 │   └── Useful Information.md
+├── state_estimation/          (contact-aided EKF for the Go2 base, ament_python: robot model, filter, nodes, launch, tools, tests)
 ├── swing-leg-controller/
 │   ├── CMakeLists.txt
 │   └── package.xml
@@ -120,6 +130,7 @@ NMPC-WBC-legged-controller/
 
 ## Key Files
 
+- [`state_estimation/README.md`](state_estimation/README.md): Package README of the state estimator (nodes, `FromOdomTopic` integration, configuration); its robot model (URDF loading, forward and inverse kinematics) is in [`state_estimation/state_estimation/robot_model/`](state_estimation/state_estimation/robot_model/design.md).
 - [`swing-leg-controller/package.xml`](swing-leg-controller/package.xml): Package manifest of the swing-leg controller.
 - [`swing-leg-controller/CMakeLists.txt`](swing-leg-controller/CMakeLists.txt): Build configuration of the swing-leg controller.
 - [`terrain_aware_legged_mpc/README.md`](terrain_aware_legged_mpc/README.md): Package README of the terrain-aware NMPC (OCP formulation, OCS2 integration with SQP / HPIPM and the MPC-MRT interface, optimized policy generation); [`package.xml`](terrain_aware_legged_mpc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_mpc/CMakeLists.txt) alongside.

@@ -1,0 +1,46 @@
+{
+  "imu_decimation": 1,
+  "receive_only": true,
+  "wall_s": 20.000092267990112,
+  "sim_s": 17.988,
+  "real_time_factor": 0.8993958507276268,
+  "imu_delivered_per_sim_s": 989.9377362686236,
+  "odom_published_per_sim_s": 0.0,
+  "imu_delivered_fraction_of_1kHz": 0.9899377362686236,
+  "cpu_percent_of_one_core": 84.24961132288479,
+  "callback": {
+    "n": 17807,
+    "mean_ms": 0.0005363001136431982,
+    "p50_ms": 0.00037500285543501377,
+    "p95_ms": 0.0009580035111866891,
+    "max_ms": 0.2202059986302629
+  },
+  "prediction": {
+    "n": 0,
+    "mean_ms": null,
+    "p50_ms": null,
+    "p95_ms": null,
+    "max_ms": null
+  },
+  "correction": {
+    "n": 0,
+    "mean_ms": null,
+    "p50_ms": null,
+    "p95_ms": null,
+    "max_ms": null
+  },
+  "kinematics": {
+    "n": 0,
+    "mean_ms": null,
+    "p50_ms": null,
+    "p95_ms": null,
+    "max_ms": null
+  },
+  "latency": {
+    "n": 0,
+    "mean_ms": null,
+    "p50_ms": null,
+    "p95_ms": null,
+    "max_ms": null
+  }
+}
