@@ -2,6 +2,11 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 4th, 2026 (commit: b4f6e4b, "Add the WbcNode component scaffold to terrain_aware_legged_wbc"):
+    - `terrain_aware_legged_wbc/`: `include/terrain_aware_legged_wbc/WbcNode.hpp` and `src/WbcNode.cpp`, a composable node `wbc_node` scaffolded like `MpcNode`. Subscribes to `mpc_policy` (`ocs2_msgs/msg/MpcFlattenedController`, the MRT input: optimized state, optimized input and mode schedule; reliable, transient local, depth 1), `odom` and `joint_states`; advertises `ctrl_msgs/torque_output` (`std_msgs/msg/Float64MultiArray`, the 12 feedforward torques; best effort, depth 1, as `execution_interface` subscribes). A `control_rate` parameter (200 Hz) drives an empty `controlUpdate()`; all callbacks are empty. Inputs and outputs follow the WBC component diagram and its data dictionary; the terrain contact geometry and measured-contact inputs are TODOs.
+    - `CMakeLists.txt` builds and registers `wbc_node_component`; `package.xml` adds `rclcpp_components`, `nav_msgs`, `sensor_msgs`, `std_msgs` and `ocs2_msgs`; `README.md` documents the node.
+    - Checked: builds with colcon on Jazzy (no warnings) against the traversability workspace's `ocs2_msgs`; `ros2 component standalone` loads it, and `ros2 node info` lists the three subscriptions and the torque publisher; `control_rate` reads 200.0.
+
 - Dec 4th, 2026 (no commit):
     - Added `interfaces/traversability_aware_legged_interfaces/`: an interface-only `ament_cmake` package created with `ros2 pkg create` and set up as in the Jazzy "Creating custom msg and srv files" tutorial. `package.xml` has `rosidl_default_generators` (buildtool), `rosidl_default_runtime` (exec) and `member_of_group rosidl_interface_packages`, MIT. `CMakeLists.txt` lists the interface files explicitly for `rosidl_generate_interfaces` and exports `rosidl_default_runtime`. The package has a `README.md`.
     - Added `msg/RigidBodyState.msg`: a placeholder `float64[36] state` vector. Its comments give the layout of legged_control's `rbdState` (`legged_estimation/StateEstimateBase`) for 12 joints: base ZYX orientation, base position, joint positions, then base angular velocity, base linear velocity and joint velocities.
