@@ -19,11 +19,14 @@ find_package(rcl_interfaces REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(control_input_msgs REQUIRED)                 # the operator's walk and stand commands
+find_package(swing_leg_controller_interfaces REQUIRED)    # the gait schedule and swing references the node publishes
 
 # the core library: plain C++, no ROS
 # list every .cpp of the library here; headers are found through include/
 add_library(${PROJECT_NAME} STATIC
   src/GaitScheduler.cpp
+  src/GaitSwitcher.cpp
   src/LegKinematics.cpp
   src/RaibertHeuristics.cpp
   src/SwingTrajectory.cpp
@@ -40,7 +43,8 @@ add_library(swing_leg_node_component SHARED
   src/SwingLegNode.cpp)
 target_link_libraries(swing_leg_node_component ${PROJECT_NAME})
 ament_target_dependencies(swing_leg_node_component
-  rclcpp rclcpp_components rcl_interfaces geometry_msgs nav_msgs sensor_msgs)
+  rclcpp rclcpp_components rcl_interfaces geometry_msgs nav_msgs sensor_msgs
+  control_input_msgs swing_leg_controller_interfaces)
 rclcpp_components_register_node(swing_leg_node_component
   PLUGIN "swing_leg_controller::SwingLegNode"
   EXECUTABLE swing_leg_node)
@@ -79,6 +83,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_foothold_selector ${PROJECT_NAME})
   ament_add_gtest(test_swing_trajectory test/test_swing_trajectory.cpp)
   target_link_libraries(test_swing_trajectory ${PROJECT_NAME})
+  ament_add_gtest(test_gait_switcher test/test_gait_switcher.cpp)
+  target_link_libraries(test_gait_switcher ${PROJECT_NAME})
 endif()
 
 ament_package()
