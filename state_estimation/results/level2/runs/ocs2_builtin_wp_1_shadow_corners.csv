@@ -1,0 +1,6 @@
+run,waypoint,event,wp_x,wp_y,time_s,corner_dist_m,builtin_err_m,replay_err_m
+ocs2_builtin_wp_1,1,reached,2,0,10.881,0.4373,0.47006,0.13125
+ocs2_builtin_wp_1,2,reached,2,2,34.29,0.61177,0.58166,0.39196
+ocs2_builtin_wp_1,3,reached,0,2,47.114,0.67084,0.4948,0.57889
+ocs2_builtin_wp_1,4,reached,0,0,59.189,0.2837,0.12976,0.5614
+ocs2_builtin_wp_1,4,end,0,0,74.987,0.31415,0.14238,0.54947

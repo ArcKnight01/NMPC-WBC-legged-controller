@@ -1,0 +1,295 @@
+<h1 align="center">state_estimation</h1>
+
+<p align="center">
+  <a href="https://docs.ros.org/en/jazzy/"><img src="https://img.shields.io/badge/ROS%202-Jazzy-22314E" alt="ROS 2 Jazzy" /></a>
+  <a href="https://releases.ubuntu.com/24.04/"><img src="https://img.shields.io/badge/Ubuntu-24.04-E95420" alt="Ubuntu 24.04" /></a>
+  <a href="https://docs.python.org/3.12/"><img src="https://img.shields.io/badge/Python-3.12-3776AB" alt="Python 3.12" /></a>
+  <a href="docs/"><img src="https://img.shields.io/badge/docs-view-brightgreen" alt="Documentation" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
+</p>
+
+Contact-aided extended Kalman filter for the Unitree Go2: fuses the IMU with Pinocchio leg kinematics and foot contact to estimate the base pose and velocity, published as `nav_msgs/Odometry` for the OCS2 / NMPC controller.
+
+**Key Dependencies:** [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [NumPy](https://numpy.org/), [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control) (`go2_description`, Gazebo simulation), [ros_gz](https://github.com/gazebosim/ros_gz)
+
+**Documentation:** [docs/](docs/)
+
+## Table of Contents
+
+- [Nodes](#nodes)
+- [Installation](#installation)
+- [Build](#build)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Launch Files](#launch-files)
+- [Dependencies](#dependencies)
+- [File Structure](#file-structure)
+- [Key Files](#key-files)
+- [References](#references)
+- [Authors and Contributors](#authors-and-contributors)
+- [License](#license)
+- [Notes](#notes)
+
+## Nodes
+
+### `state_estimation`
+
+Runs the contact-aided EKF once per IMU message and publishes the base estimate.
+
+**Executable:** `state_estimation_node`
+
+**Publishers:**
+
+- `/state_estimation/odom` (`nav_msgs/msg/Odometry`): Base pose in `odom` and twist in `base` (or in the world frame with `twist_frame: world`); the topic is set by `output_topic` (`/odom` to feed the OCS2 controller).
+
+**Subscribers:**
+
+- `/imu_sensor_broadcaster/imu` (`sensor_msgs/msg/Imu`): IMU at about 1 kHz; best effort, depth 50.
+- `/joint_states` (`sensor_msgs/msg/JointState`): Joint angles and rates, matched by name; best effort, depth 50.
+- `/foot_force/FL`, `/foot_force/FR`, `/foot_force/RL`, `/foot_force/RR` (`geometry_msgs/msg/WrenchStamped`): Foot forces; stance when the magnitude exceeds `foot_force_threshold`.
+
+**TF:**
+
+- Published: `odom` → `base`: The estimated pose, only with `publish_tf: true`.
+
+### `ground_truth`
+
+Republishes the Gazebo base pose with a finite-difference twist, for evaluation in simulation only.
+
+**Executable:** `ground_truth_node`
+
+**Publishers:**
+
+- `/ground_truth/odom` (`nav_msgs/msg/Odometry`): Simulator truth in the Gazebo world frame; never on TF.
+
+**Subscribers:**
+
+- Gazebo topic `/world/<world_name>/dynamic_pose/info` (`gz.msgs.Pose_V`, through gz-transport, not ROS).
+
+### `drive_robot`
+
+Test tool: walks the `unitree_guide_controller` state machine and plays a stand, straight, square or box schedule on sim time.
+
+**Executable:** `drive_robot`
+
+**Publishers:**
+
+- `/control_input` (`control_input_msgs/msg/Inputs`): Controller commands.
+- `/drive_robot/segment` (`std_msgs/msg/String`): Name of the active schedule segment.
+
+**Subscribers:**
+
+- `/joint_states` (`sensor_msgs/msg/JointState`): Confirms the controller has started moving the legs.
+
+### `waypoint_follower`
+
+Test tool: walks a 2 m square of waypoints with proportional velocity commands on an odometry feedback topic.
+
+**Executable:** `waypoint_follower`
+
+**Publishers:**
+
+- `/control_input` (`control_input_msgs/msg/Inputs`): Velocity commands to the controller.
+- `/waypoint_follower/events` (`std_msgs/msg/String`): JSON events (start, waypoint reached, done).
+
+**Subscribers:**
+
+- `/state_estimation/odom` (`nav_msgs/msg/Odometry`): Feedback; set by `feedback_topic`.
+
+## Installation
+
+### Requirements
+
+- Ubuntu 24.04
+- [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/) with [Gazebo Harmonic](https://gazebosim.org/home) for simulation
+- [colcon](https://colcon.readthedocs.io/) and [rosdep](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Rosdep.html) (initialized before use)
+- A colcon workspace that also builds `go2_description` from [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control) (the [traversability](https://gitlab.com/eece5554_rsn_project/traversability) workspace does)
+
+### Clone Repository
+
+The package is part of [NMPC-WBC-legged-controller](https://github.com/ArcKnight01/NMPC-WBC-legged-controller). In the traversability workspace it arrives with `vcs import`; otherwise clone it into a workspace that contains `quadruped_ros2_control`:
+
+```bash
+cd ~/ros2_ws/src
+git clone git@github.com:ArcKnight01/NMPC-WBC-legged-controller.git
+```
+
+### Install Dependencies
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/ros2_ws
+rosdep update
+rosdep install --from-paths src --ignore-src --rosdistro jazzy -r -y
+```
+
+Pinocchio comes from apt (`ros-jazzy-pinocchio`) through rosdep; do not also install the pip package `pin`.
+
+## Build
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/ros2_ws
+colcon build --symlink-install --packages-up-to state_estimation
+source install/setup.bash
+```
+
+`--packages-up-to` also builds `go2_description` and `control_input_msgs`; in the traversability workspace use `--packages-select state_estimation` once the OCS2 group is built.
+
+## Usage
+
+Run the estimator next to a running Go2 simulation (foot forces bridged by this launch, ground truth on):
+
+```bash
+ros2 launch state_estimation state_estimation.launch.py
+```
+
+Feed the OCS2 controller through its `FromOdomTopic` estimator: set the controller's `estimator_type` to a value other than `ground_truth` or `linear_kalman` (for example `"odom"`), and publish world-frame twist on `/odom` (pass `output_topic:=/odom`; the default `/state_estimation/odom` does not reach the controller). [`config/ocs2_from_odom.yaml`](config/ocs2_from_odom.yaml) sets it through the spawner's `--param-file`, so no controller config is edited:
+
+```bash
+ros2 launch state_estimation go2_ocs2_headless.launch.py controller_params_file:=$(ros2 pkg prefix state_estimation)/share/state_estimation/config/ocs2_from_odom.yaml
+ros2 launch state_estimation state_estimation.launch.py output_topic:=/odom twist_frame:=world imu_decimation:=2
+```
+
+Read the OCS2 results in [docs/overview.md](docs/overview.md#results-with-the-ocs2-controller) before relying on this loop. One scripted, recorded run with either estimator, scored against ground truth:
+
+```bash
+ESTIMATOR=builtin scripts/run_ocs2_experiment.sh waypoints ocs2_builtin_wp   # or ESTIMATOR=mine; scenarios stand, straight, waypoints
+python3 tools/evaluate_run.py ~/state_estimation_runs/ocs2_builtin_wp ocs2_builtin_wp results --estimate-topic /odom --twist-frame base
+python3 tools/evaluate_ocs2_waypoints.py ~/state_estimation_runs/ocs2_builtin_wp ocs2_builtin_wp results
+```
+
+Run alongside the controller's own estimator for comparison ("shadow mode": the controller keeps `linear_kalman`, this node publishes only `/state_estimation/odom`, no TF). On a 4-core machine pin the simulation and this package to separate cores, or the extra load destabilizes the controller (REPORT.md, Level 2 Phase 1):
+
+```bash
+ESTIMATOR=shadow DECIMATION=1 SIM_CPUS=0-2 AUX_CPUS=3 scripts/run_ocs2_experiment.sh waypoints shadow_wp_1
+python3 tools/evaluate_shadow_run.py ~/state_estimation_runs/shadow_wp_1 shadow_wp_1 results/level2 --replay-config config/state_estimation.yaml
+```
+
+Tests run without ROS:
+
+```bash
+cd <workspace>/src/NMPC-WBC-legged-controller/state_estimation
+python3 -m pytest test/
+```
+
+The full integration procedure, frames and open questions are in [docs/team_integration.md](docs/team_integration.md); the method, results and evaluation workflow are in [docs/overview.md](docs/overview.md).
+
+## Configuration
+
+- [`config/state_estimation.yaml`](config/state_estimation.yaml): Topics, contact threshold, `imu_decimation`, `twist_frame`, `rolling_foot_radius`, `no_contact_hold_time`, `orientation_source` and the tuned noise parameters.
+- [`config/foot_force_bridge.yaml`](config/foot_force_bridge.yaml): `ros_gz_bridge` mapping of the four Gazebo foot force sensors to `/foot_force/*`.
+
+Essential parameters:
+
+- `output_topic` (`/state_estimation/odom`): Odometry topic; `/odom` (with `twist_frame: world`) to feed `FromOdomTopic`.
+- `twist_frame` (`base`): `base` (REP 105) or `world` (what `FromOdomTopic` expects).
+- `imu_decimation` (`1`): Process every Nth IMU message; `2` keeps latency low in Python.
+- `rolling_foot_radius` (`0.02`): Go2 foot sphere radius for the rolling-foot term, m; `0` turns it off.
+- `no_contact_hold_time` (`0.5`): With no stance foot for longer than this, s, the state is rebuilt every sample from the IMU orientation and the kinematics instead of integrating the IMU alone (the robot lying before it stands up); `0` turns it off.
+- `orientation_source` (`filter`): `filter` uses the IMU orientation only at start-up; `imu_tilt` adds the IMU's roll and pitch as a measurement update, `imu_full` its full orientation (noise `noise.orientation_noise`, 0.01 rad). In Gazebo the IMU orientation is the true orientation, so simulated results with `imu_*` are optimistic.
+- `sensor_qos_depth` (`50`): Queue depth of the sensor subscriptions. `2` drops stale samples instead of queueing them, which cut the `/odom` latency from 30–57 ms to 3–4 ms (p50) in the OCS2 loop.
+- `foot_force_threshold` (`15.0`): Stance threshold, N.
+- `publish_tf` (`false`): Broadcast `odom` → `base`.
+
+## Launch Files
+
+- [`launch/state_estimation.launch.py`](launch/state_estimation.launch.py): The EKF node with the Go2 URDF, the foot-force bridge and ground truth. Arguments: `output_topic`, `twist_frame`, `imu_decimation`, `rolling_foot_radius`, `orientation_source`, `sensor_qos_depth`, `publish_tf`, `config_file`, `bridge_foot_forces`, `publish_ground_truth`, `world_name`, `run_estimator`, `urdf_path`, `use_sim_time`.
+- [`launch/sim_headless.launch.py`](launch/sim_headless.launch.py): The `unitree_guide_controller` Gazebo simulation without GUI or RViz, for the evaluation scripts.
+- [`launch/go2_ocs2_headless.launch.py`](launch/go2_ocs2_headless.launch.py): The Go2 with `ocs2_quadruped_controller` in Gazebo, server only and without RViz (the chain of the workspace's `go2_sim.launch.py`). Arguments: `controller_params_file` (extra controller parameters, for example `estimator_type`), `spawner_timeout` (default 1800 s; the first start compiles CppAD), `world`, `height`, `external_sensors`, `gz_verbosity`, `pkg_description`.
+
+## Dependencies
+
+- [Pinocchio](https://github.com/stack-of-tasks/pinocchio): URDF loading and leg forward kinematics.
+- [NumPy](https://numpy.org/): The filter, replay and evaluation.
+- [`rclpy`](https://docs.ros.org/en/jazzy/p/rclpy/), `sensor_msgs`, `geometry_msgs`, `nav_msgs`, `std_msgs`, `tf2_ros`, `tf2_msgs`, `rcl_interfaces`, `builtin_interfaces`: The nodes.
+- [`go2_description`](https://github.com/legubiao/quadruped_ros2_control): The Go2 URDF.
+- `control_input_msgs` ([quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control)): Commands for the test tools `drive_robot` and `waypoint_follower`.
+- [`ros_gz_bridge`](https://github.com/gazebosim/ros_gz) and the Gazebo Python bindings (`gz.transport13`, `gz.msgs10`): Foot-force bridge and ground truth.
+- `rosbag2_py`, PyYAML, Matplotlib: The offline replay, evaluation and tuning tools.
+- `gz_quadruped_playground` ([quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control)), [`ros_gz_sim`](https://github.com/gazebosim/ros_gz), `robot_state_publisher`, `controller_manager`, `xacro`: The headless simulation launch files. The controllers they spawn (`unitree_guide_controller`, `ocs2_quadruped_controller`) and `trajectory_follower` (waypoint runs) are needed only for those runs and are not declared.
+
+## File Structure
+
+```text
+state_estimation/
+├── config/
+│   ├── foot_force_bridge.yaml
+│   ├── ocs2_from_odom.yaml
+│   └── state_estimation.yaml
+├── docs/
+│   ├── overview.md
+│   └── team_integration.md
+├── launch/
+│   ├── go2_ocs2_headless.launch.py
+│   ├── sim_headless.launch.py
+│   └── state_estimation.launch.py
+├── resource/
+├── results/
+├── scripts/
+├── state_estimation/
+│   ├── robot_model/
+│   │   ├── design.md
+│   │   ├── forward_kinematics.py
+│   │   ├── go2_constants.py
+│   │   ├── inverse_kinematics.py
+│   │   ├── rolling_contact.py
+│   │   └── urdf_model.py
+│   ├── design.md
+│   ├── ekf_core.py
+│   ├── replay.py
+│   ├── state_estimation_node.py
+│   └── ...
+├── test/
+├── tools/
+├── worlds/
+├── .gitignore
+├── ekf_synthetic_results.png
+├── LICENSE
+├── package.xml
+├── README.md
+├── REPORT.md
+├── setup.cfg
+└── setup.py
+```
+
+## Key Files
+
+Robot model ([`state_estimation/robot_model/`](state_estimation/robot_model/design.md)); nothing here imports ROS or the filter:
+
+- [`go2_constants.py`](state_estimation/robot_model/go2_constants.py): Leg, joint and frame names, leg dimensions, joint limits, foot radius, and where the URDF lives.
+- [`urdf_model.py`](state_estimation/robot_model/urdf_model.py): Loads the URDF into a fixed-base Pinocchio model.
+- [`forward_kinematics.py`](state_estimation/robot_model/forward_kinematics.py): Joint angles to foot positions, joint rates to foot angular velocities, in the base frame.
+- [`inverse_kinematics.py`](state_estimation/robot_model/inverse_kinematics.py): Analytic leg inverse kinematics: a base-frame foot position to hip, thigh and calf angles within the URDF joint limits (NumPy only).
+- [`rolling_contact.py`](state_estimation/robot_model/rolling_contact.py): Pure-rolling velocity of the foot-sphere centres.
+
+Filter and nodes ([`state_estimation/`](state_estimation/design.md)):
+
+- [`ekf_core.py`](state_estimation/ekf_core.py): The error-state EKF (prediction, rolling-foot adjustment, kinematics correction, optional IMU orientation correction); NumPy only.
+- [`state_estimation_node.py`](state_estimation/state_estimation_node.py): The ROS 2 node.
+- [`ros_conversions.py`](state_estimation/ros_conversions.py): Message conversions for the nodes.
+- [`replay.py`](state_estimation/replay.py), [`bag_reader.py`](state_estimation/bag_reader.py), [`evaluation.py`](state_estimation/evaluation.py): Offline replay and scoring against ground truth.
+- [`config/ocs2_from_odom.yaml`](config/ocs2_from_odom.yaml): `estimator_type: "odom"` for `ocs2_quadruped_controller`, loaded by its spawner.
+- [`tools/`](tools/), [`scripts/`](scripts/): Evaluation, replay, tuning and scripted simulation runs (`scripts/run_ocs2_experiment.sh`, `tools/evaluate_ocs2_waypoints.py`, and for shadow mode `tools/evaluate_shadow_run.py` and `tools/summarize_level2.py`).
+- [`results/level2/`](results/level2/): The Level 2 shadow-mode comparison (tables and plots).
+- [`package.xml`](package.xml), [`setup.py`](setup.py): Package manifest and build configuration.
+
+## References
+
+- [State Estimation for Legged Robots: Consistent Fusion of Leg Kinematics and IMU — Bloesch et al. (RSS 2012)](https://www.roboticsproceedings.org/rss08/p03.pdf)
+- [Pinocchio](https://github.com/stack-of-tasks/pinocchio)
+- [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control)
+
+## Authors and Contributors
+
+- Andrew Schwebel: Author and maintainer.
+
+## License
+
+This package is licensed under the [MIT License](LICENSE).
+
+## Notes
+
+- The node is Python: at full IMU rate it holds one core and has p95 latency of about 45 ms; use `imu_decimation: 2` (about 480 Hz out, p95 2–4 ms). See [REPORT.md](REPORT.md), Task D.
+- Yaw and horizontal position are unobservable and drift by a few degrees and centimetres per minute; on slippery ground distance is under-read by 8–10 %.
+- `FromOdomTopic` uses the latest `/odom` message with no staleness check; if this node stops, the controller keeps the last state.

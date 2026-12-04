@@ -1,12 +1,16 @@
 /**
-This node connects the swing leg classes to ROS
+This node connects the swing leg classes to ROS, and is the gait-timing master of the walking controller
 
-It reads the robot's odometry, the commanded velocity and the joint states, runs the gait scheduler, the Raibert
-heuristic, the swing trajectory and the leg inverse kinematics, and publishes the swing legs' joint references
+It switches between walking and standing on the operator's command, always a lead time in the future, and publishes
+the gait schedule for the controller's MPC to follow. Every control period it reads the robot's odometry, the commanded
+velocity and the joint states, runs the gait scheduler, the Raibert heuristic, the swing trajectory and the leg inverse
+kinematics, and publishes the swing legs' joint references for the controller's whole-body controller to track
 */
 
 #include "swing_leg_controller/SwingLegNode.h"
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include <rcl_interfaces/msg/parameter_descriptor.hpp>
@@ -36,15 +40,25 @@ namespace swing_leg_controller{
     constexpr double DEFAULT_NOMINAL_HEIGHT = 0.35;     // m: the Go2's body height in OCS2 (comHeight in reference.info)
     constexpr double DEFAULT_SWING_HEIGHT   = 0.08;     // m: the Go2's swing height (swingHeight in task.info)
 
+    constexpr double DEFAULT_SWITCH_LEAD_TIME       = 1.2;     // s: longer than the MPC's 1.0 s horizon, so the MPC sees every switch before it happens
+    constexpr double DEFAULT_SWING_TIME_FRACTION    = 0.85;    // the trajectory ends early and holds the foothold, so the foot is down by touchdown (swingTimeFraction in task.info)
+    constexpr double DEFAULT_VELOCITY_FILTER_TIME   = 0.5;     // s: low-pass of the base velocity in the Raibert feedback term (velocityFilterTime in task.info)
+    constexpr double GAIT_SCHEDULE_REPUBLISH_PERIOD = 1.0;     // s: the gait schedule is published again at 1 Hz for late or restarted listeners
+
+    constexpr int COMMAND_PASSIVE  = 1;    // control_input command: passive (joints limp); the node stands
+    constexpr int COMMAND_STAND_UP = 2;    // control_input command: stand up; the node stands
+    constexpr int COMMAND_TROT     = 3;    // control_input command: the walking controller; the node walks with its gait
+
 
     SwingLegNode::SwingLegNode( const rclcpp::NodeOptions & options ) : rclcpp::Node( "swing_leg_controller", options )
     {
         // setup: parameters
-        const double controlPeriod = declare_parameter( "control_period", DEFAULT_CONTROL_PERIOD,
+        controlPeriod = declare_parameter( "control_period", DEFAULT_CONTROL_PERIOD,
             rcl_interfaces::msg::ParameterDescriptor().set__description( "Time between control steps, s." ) );
+        const double switchLeadTime = declare_parameter( "switch_lead_time", DEFAULT_SWITCH_LEAD_TIME,
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Time from a walk or stand command to the switch it schedules, s; longer than the MPC horizon." ) );
 
 
-        GaitParameters gaitParameters;
         gaitParameters.period     = declare_parameter( "gait.period", DEFAULT_GAIT_PERIOD,
             rcl_interfaces::msg::ParameterDescriptor().set__description( "Time for one full gait cycle, s." ) );
         gaitParameters.dutyFactor = declare_parameter( "gait.duty_factor", DEFAULT_DUTY_FACTOR,
@@ -103,10 +117,16 @@ namespace swing_leg_controller{
 
         const double swingHeight = declare_parameter( "swing.height", DEFAULT_SWING_HEIGHT,
             rcl_interfaces::msg::ParameterDescriptor().set__description( "How high the foot rises at mid-swing, m." ) );
+        swingTimeFraction = declare_parameter( "swing_time_fraction", DEFAULT_SWING_TIME_FRACTION,
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Fraction of the swing the trajectory takes; after it the foot holds the foothold." ) );
+        velocityFilterTime = declare_parameter( "raibert.velocity_filter_time", DEFAULT_VELOCITY_FILTER_TIME,
+            rcl_interfaces::msg::ParameterDescriptor().set__description( "Time constant of the low-pass on the base velocity in the Raibert feedback term, s." ) );
 
 
         // setup: core objects
+        startTime         = now();
         gaitScheduler     = std::make_unique<GaitScheduler>( gaitParameters );
+        gaitSwitcher      = std::make_unique<GaitSwitcher>( gaitScheduler.get(), switchLeadTime, 0.0 );    // standing from the start
         raibertHeuristics = std::make_unique<RaibertHeuristics>( raibertParameters );
         swingTrajectory   = std::make_unique<SwingTrajectory>( swingHeight );
 
@@ -125,37 +145,53 @@ namespace swing_leg_controller{
         }
 
 
-        hasJointStates = false;
-        wasInStance.fill( true );
+        filteredBaseVelocity = Eigen::Vector3d::Zero();
+        hasOdometry          = false;
+        hasJointStates       = false;
         hasLiftOffPosition.fill( false );
         liftOffPositions.fill( Eigen::Vector3d::Zero() );
-        startTime = now();
 
 
-        // setup: subscriptions, publisher and timer
+        // setup: subscriptions, publishers and timers
         // reliable with depth 10, the same as the estimator's odom publisher and teleop's cmd_vel publishers; only the latest message is used
-        odometrySubscription    = create_subscription<nav_msgs::msg::Odometry>( "odom", rclcpp::QoS( 10 ).reliable(),
+        odometrySubscription    = create_subscription<nav_msgs::msg::Odometry>( "/odom", rclcpp::QoS( 10 ).reliable(),
             [ this ]( const nav_msgs::msg::Odometry::SharedPtr message ){ odometryCallback( message ); } );
-        cmdVelSubscription      = create_subscription<geometry_msgs::msg::Twist>( "cmd_vel", rclcpp::QoS( 10 ).reliable(),
+        cmdVelSubscription      = create_subscription<geometry_msgs::msg::Twist>( "/cmd_vel", rclcpp::QoS( 10 ).reliable(),
             [ this ]( const geometry_msgs::msg::Twist::SharedPtr message ){ cmdVelCallback( message ); } );
         // reliable with depth 10, the same as joint_state_broadcaster's publisher
-        jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( "joint_states", rclcpp::QoS( 10 ).reliable(),
+        jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( "/joint_states", rclcpp::QoS( 10 ).reliable(),
             [ this ]( const sensor_msgs::msg::JointState::SharedPtr message ){ jointStatesCallback( message ); } );
+        // reliable with depth 10, the same as the keyboard and joystick input publishers; a command must not be lost
+        controlInputSubscription = create_subscription<control_input_msgs::msg::Inputs>( "/control_input", rclcpp::QoS( 10 ).reliable(),
+            [ this ]( const control_input_msgs::msg::Inputs::SharedPtr message ){ controlInputCallback( message ); } );
 
 
-        // the node's only output: the swing legs' joint references, reliable with depth 10
-        swingJointReferencesPublisher = create_publisher<sensor_msgs::msg::JointState>( "swing_joint_references", rclcpp::QoS( 10 ).reliable() );
+        // the gait schedule: reliable, and transient local so a controller that starts later still receives the
+        // latest one; depth 1, since only the latest schedule matters
+        gaitSchedulePublisher    = create_publisher<swing_leg_controller_interfaces::msg::GaitSchedule>( "/swing_leg_controller/gait_schedule",
+            rclcpp::QoS( 1 ).reliable().transient_local() );
+        // the swing references: reliable with depth 1, since only the latest reference is tracked
+        swingReferencesPublisher = create_publisher<swing_leg_controller_interfaces::msg::SwingLegReferences>( "/swing_leg_controller/swing_references",
+            rclcpp::QoS( 1 ).reliable() );
 
 
-        // the node clock, so the timer follows simulation time when use_sim_time is set
-        controlTimer = rclcpp::create_timer( this, get_clock(), rclcpp::Duration::from_seconds( controlPeriod ),
+        // the node clock, so the timers follow simulation time when use_sim_time is set
+        controlTimer      = rclcpp::create_timer( this, get_clock(), rclcpp::Duration::from_seconds( controlPeriod ),
             [ this ](){ controlTimerCallback(); } );
+        gaitScheduleTimer = rclcpp::create_timer( this, get_clock(), rclcpp::Duration::from_seconds( GAIT_SCHEDULE_REPUBLISH_PERIOD ),
+            [ this ](){ gaitScheduleTimerCallback(); } );
+
+
+        // the initial schedule: standing
+        publishGaitSchedule();
     }
 
 
     void SwingLegNode::odometryCallback( const nav_msgs::msg::Odometry::SharedPtr message )
     {
-        baseState = convertOdometryMessageToBaseState( *message );
+        baseState     = convertOdometryMessageToBaseState( *message );
+        odometryStamp = rclcpp::Time( message->header.stamp, RCL_ROS_TIME );
+        hasOdometry   = true;
     }
 
 
@@ -182,87 +218,251 @@ namespace swing_leg_controller{
     }
 
 
+    void SwingLegNode::controlInputCallback( const control_input_msgs::msg::Inputs::SharedPtr message )
+    {
+
+
+        // pseudo-code:
+        // request = walk (command 3), stand (commands 1, 2), or nothing
+        // a request for a state other than the last scheduled one is scheduled at now + lead time
+        // a new schedule is published at once, long before it takes effect
+
+
+        const WalkingRequest walkingRequest     = parseControlInputMessage( *message );
+        const double         time               = ( now() - startTime ).seconds();
+        const bool           hasScheduleChanged = gaitSwitcher->updateWalkingRequest( walkingRequest, time );
+
+
+        if( hasScheduleChanged ){
+            const ScheduledGait latestGait = gaitSwitcher->getLatestGait();
+
+            RCLCPP_INFO( get_logger(), "Scheduled %s from %.3f s (in %.3f s)", latestGait.isWalking ? "walking" : "standing",
+                         ( startTime + rclcpp::Duration::from_seconds( latestGait.phaseZeroTime ) ).seconds(), latestGait.phaseZeroTime - time );
+
+            publishGaitSchedule();
+        }
+    }
+
+
     void SwingLegNode::controlTimerCallback()
     {
 
 
         // pseudo-code:
         // t          = now - start time
-        // phases     = gait scheduler( t )
-        // footholds  = Raibert( commanded twist, base state, stance duration )
-        // record each foot's position (forward kinematics of its joints) when it lifts off
+        // phases     = gait switcher( t ): the gait of the active schedule, or every leg in stance when standing
+        // low-pass the base's horizontal velocity
+        // record each foot's position (forward kinematics of its joints, then into the odom frame) at the first step of its swing
+        // footholds  = p_base + R_yaw Raibert( commanded twist, heading base state, stance duration ), at the lift-off height
         // publish the joint reference of every leg in swing
 
 
-        if( !hasJointStates ){
+        if( !hasOdometry || !hasJointStates ){
             return;
         }
 
 
-        const double                                time           = ( now() - startTime ).seconds();
-        const std::array<LegPhase, NUM_LEGS>        legPhases      = gaitScheduler->buildLegPhases( time );
-        const double                                stanceDuration = gaitScheduler->computeStanceDuration();
-        const double                                swingDuration  = gaitScheduler->computeSwingDuration();
-        const std::array<Eigen::Vector3d, NUM_LEGS> footholds      = raibertHeuristics->getOptimalFootPlacement( targetTwist, baseState, stanceDuration );
+        const double                         time      = ( now() - startTime ).seconds();
+        const std::array<LegPhase, NUM_LEGS> legPhases = gaitSwitcher->buildLegPhases( time );
 
 
+        updateFilteredBaseVelocity();
         updateLiftOffPositions( legPhases );
 
 
-        swingJointReferencesPublisher->publish( buildSwingJointReferences( legPhases, footholds, swingDuration ) );
+        const std::array<Eigen::Vector3d, NUM_LEGS> footholds = buildFootholds();
+
+
+        swingReferencesPublisher->publish( buildSwingLegReferencesMessage( legPhases, footholds ) );
+    }
+
+
+    void SwingLegNode::gaitScheduleTimerCallback()
+    {
+        publishGaitSchedule();
+    }
+
+
+    void SwingLegNode::updateFilteredBaseVelocity()
+    {
+
+
+        // pseudo-code:
+        // v_h  = ( v_x, v_y, 0 )                                   horizontal base velocity, odom frame
+        // v_f += min( dt / tau, 1 ) ( v_h - v_f )                  first-order low-pass, dt the control period
+
+
+        const Eigen::Vector3d horizontalVelocity( baseState.v.x(), baseState.v.y(), 0.0 );
+        const double          blend = std::min( controlPeriod / velocityFilterTime, 1.0 );
+
+
+        filteredBaseVelocity += blend * ( horizontalVelocity - filteredBaseVelocity );
     }
 
 
     void SwingLegNode::updateLiftOffPositions( const std::array<LegPhase, NUM_LEGS> & legPhases )
     {
-        for( int i = 0; i < NUM_LEGS; ++i ){
-            const bool isLiftingOff = wasInStance[ i ] && !legPhases[ i ].isInStance;
 
 
-            // the foot's position in the base frame, from its measured joint angles
-            if( isLiftingOff ){
-                liftOffPositions[ i ]   = legKinematics[ i ].computeFootPosition( jointStates[ i ].positions );
-                hasLiftOffPosition[ i ] = true;
-            }
-
-
-            wasInStance[ i ] = legPhases[ i ].isInStance;
-        }
-    }
-
-
-    sensor_msgs::msg::JointState SwingLegNode::buildSwingJointReferences( const std::array<LegPhase, NUM_LEGS> &        legPhases,
-                                                                          const std::array<Eigen::Vector3d, NUM_LEGS> & footholds,
-                                                                          double                                        swingDuration ) const
-    {
-        sensor_msgs::msg::JointState message;
-        message.header.stamp = now();
-
-
-        // the swing reference is in the base frame, so the base state for the inverse kinematics is the identity
-        const BaseState baseFrame;
+        // pseudo-code:
+        // stance:                      forget the lift-off position
+        // first control step of swing: p_lift_off = p_base + R r_foot( q_measured )     odom frame
 
 
         for( int i = 0; i < NUM_LEGS; ++i ){
-            if( legPhases[ i ].isInStance || !hasLiftOffPosition[ i ] ){
+            if( legPhases[ i ].isInStance ){
+                hasLiftOffPosition[ i ] = false;
                 continue;
             }
 
 
-            const double         swingTime      = legPhases[ i ].phase * swingDuration;
-            const FootReference  footReference  = swingTrajectory->computeFootReference( liftOffPositions[ i ], footholds[ i ], swingTime, swingDuration );
-            const JointReference jointReference = buildJointReference( legKinematics[ i ], footReference, baseFrame, jointStates[ i ].positions );
-
-
-            for( int j = 0; j < 3; ++j ){
-                message.name.push_back( jointNames[ i ][ j ] );
-                message.position.push_back( jointReference.positions( j ) );
-                message.velocity.push_back( jointReference.velocities( j ) );
+            // in the odom frame, so the lift-off point stays fixed on the ground while the body moves on
+            if( !hasLiftOffPosition[ i ] ){
+                liftOffPositions[ i ]   = baseState.p + baseState.q * legKinematics[ i ].computeFootPosition( jointStates[ i ].positions );
+                hasLiftOffPosition[ i ] = true;
             }
+        }
+    }
+
+
+    std::array<Eigen::Vector3d, NUM_LEGS> SwingLegNode::buildFootholds() const
+    {
+
+
+        // pseudo-code:
+        // yaw         = atan2( R( 1, 0 ), R( 0, 0 ) )                          heading of the base (ZYX Euler angles)
+        // heading     = base position, orientation R_yaw, low-passed velocity
+        // r_i         = Raibert( commanded twist, heading, stance duration )   heading frame, z = -nominal height
+        // foothold_i  = p_base + R_yaw r_i, with z = lift-off z                odom frame; flat ground: the foot lands at the height it left
+        //
+        // The heading frame is level: in the body frame a roll or pitch would tilt the footholds sideways and into the
+        // ground. The commanded twist is given in the body frame, which matches the heading frame on level ground.
+
+
+        const Eigen::Matrix3d R   = baseState.q.toRotationMatrix();
+        const double          yaw = std::atan2( R( 1, 0 ), R( 0, 0 ) );
+
+
+        BaseState headingBaseState;
+        headingBaseState.p = baseState.p;
+        headingBaseState.q = Eigen::Quaterniond( Eigen::AngleAxisd( yaw, Eigen::Vector3d::UnitZ() ) );
+        headingBaseState.v = filteredBaseVelocity;
+
+
+        const std::array<Eigen::Vector3d, NUM_LEGS> footholdsInHeading = raibertHeuristics->getOptimalFootPlacement(
+            targetTwist, headingBaseState, gaitScheduler->computeStanceDuration() );
+
+
+        std::array<Eigen::Vector3d, NUM_LEGS> footholds;
+        for( int i = 0; i < NUM_LEGS; ++i ){
+            footholds[ i ]     = headingBaseState.p + headingBaseState.q * footholdsInHeading[ i ];
+            footholds[ i ].z() = liftOffPositions[ i ].z();
+        }
+
+
+        return footholds;
+    }
+
+
+    swing_leg_controller_interfaces::msg::SwingLegReferences SwingLegNode::buildSwingLegReferencesMessage(
+        const std::array<LegPhase, NUM_LEGS> &        legPhases,
+        const std::array<Eigen::Vector3d, NUM_LEGS> & footholds ) const
+    {
+
+
+        // pseudo-code, for every leg in swing:
+        // t               = phase * T_swing                                 time since lift-off
+        // T_trajectory    = swing time fraction * T_swing
+        // p, v, a         = SwingTrajectory( p_lift_off, foothold, min( t, T_trajectory ), T_trajectory )     odom frame
+        // after T_trajectory the foot holds the foothold: v = a = 0
+        // q, qdot, qddot  = buildJointReference( leg kinematics, reference, measured base, measured q )
+        // legs in stance: is_in_swing false, every other field zero
+
+
+        swing_leg_controller_interfaces::msg::SwingLegReferences message;
+        message.header.stamp    = odometryStamp;    // the state the references were computed from
+        message.header.frame_id = "odom";
+
+
+        const double swingDuration      = gaitScheduler->computeSwingDuration();
+        const double trajectoryDuration = swingTimeFraction * swingDuration;
+
+
+        for( int i = 0; i < NUM_LEGS; ++i ){
+            swing_leg_controller_interfaces::msg::LegSwingReference & legReference = message.legs[ i ];
+            legReference.is_in_swing = !legPhases[ i ].isInStance;
+            if( !legReference.is_in_swing ){
+                continue;
+            }
+
+
+            const double  swingTime         = legPhases[ i ].phase * swingDuration;
+            const bool    isHoldingFoothold = swingTime >= trajectoryDuration;
+            FootReference footReference     = swingTrajectory->computeFootReference( liftOffPositions[ i ], footholds[ i ],
+                                                                                     std::min( swingTime, trajectoryDuration ), trajectoryDuration );
+
+            // holding the foothold, the reference is at rest (the trajectory's acceleration at its end is not zero)
+            if( isHoldingFoothold ){
+                footReference.velocity.setZero();
+                footReference.acceleration.setZero();
+            }
+
+
+            // the numerical inverse kinematics, seeded with the measured angles so it stays on the same knee branch
+            const JointReference jointReference = buildJointReference( legKinematics[ i ], footReference, baseState, jointStates[ i ].positions );
+
+
+            legReference.swing_progress = legPhases[ i ].phase;
+            for( int j = 0; j < 3; ++j ){
+                legReference.positions[ j ]     = jointReference.positions( j );
+                legReference.velocities[ j ]    = jointReference.velocities( j );
+                legReference.accelerations[ j ] = jointReference.accelerations( j );
+            }
+            legReference.foothold.x = footholds[ i ].x();
+            legReference.foothold.y = footholds[ i ].y();
+            legReference.foothold.z = footholds[ i ].z();
         }
 
 
         return message;
+    }
+
+
+    void SwingLegNode::publishGaitSchedule()
+    {
+        gaitSchedulePublisher->publish( convertScheduledGaitToGaitScheduleMessage( gaitSwitcher->getLatestGait() ) );
+    }
+
+
+    swing_leg_controller_interfaces::msg::GaitSchedule SwingLegNode::convertScheduledGaitToGaitScheduleMessage(
+        const ScheduledGait & scheduledGait ) const
+    {
+        swing_leg_controller_interfaces::msg::GaitSchedule message;
+        message.header.stamp    = now();
+        message.is_walking      = scheduledGait.isWalking;
+        message.phase_zero_time = startTime + rclcpp::Duration::from_seconds( scheduledGait.phaseZeroTime );
+        message.period          = gaitParameters.period;
+        message.duty_factor     = gaitParameters.dutyFactor;
+        for( int i = 0; i < NUM_LEGS; ++i ){
+            message.phase_offsets[ i ] = gaitParameters.phaseOffsets[ i ];
+        }
+
+
+        return message;
+    }
+
+
+    WalkingRequest SwingLegNode::parseControlInputMessage( const control_input_msgs::msg::Inputs & message )
+    {
+        switch( message.command ){
+            case COMMAND_TROT:
+                return WalkingRequest::Walk;
+            case COMMAND_STAND_UP:
+            case COMMAND_PASSIVE:
+                return WalkingRequest::Stand;
+            default:
+                return WalkingRequest::None;
+        }
     }
 
 

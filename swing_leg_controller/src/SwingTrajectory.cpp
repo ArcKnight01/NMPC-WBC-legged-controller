@@ -23,6 +23,22 @@ namespace swing_leg_controller{
 
 
         // pseudo-code:
+        // reference = computeFootReference( p0, p1, t, T, stored swing height )
+
+
+        return computeFootReference( startPosition, endPosition, swingTime, swingDuration, swingHeight );
+    }
+
+
+    FootReference SwingTrajectory::computeFootReference( const Eigen::Vector3d & startPosition,
+                                                         const Eigen::Vector3d & endPosition,
+                                                         double                  swingTime,
+                                                         double                  swingDuration,
+                                                         double                  swingHeight ) const
+    {
+
+
+        // pseudo-code:
         // s        = swingTime / swingDuration                      progress through the swing, 0 to 1
         //
         // b        = 3 s^2 - 2 s^3                                  smooth blend from start to end, zero slope at both ends

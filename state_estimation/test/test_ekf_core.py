@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""
+Created on Tue Dec 01 05:49:15 2026
+
+Tests for the contact-aided EKF on synthetic trotting data.
+
+Run with ``pytest`` or directly with ``python3 test/test_ekf_core.py``.
+
+@author: Andrew Schwebel
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert( 0, os.path.join( os.path.dirname( __file__ ), ".." ) )
+
+from state_estimation.ekf_core import (  # noqa: E402
+    EkfNoise,
+    compute_quaternion_from_rotation,
+    compute_rotation_from_quaternion,
+    compute_so3_exp,
+    get_initial_state,
+    get_reinitialized_state,
+    update_state_estimate,
+)
+from state_estimation.synthetic_data import (  # noqa: E402
+    compute_rotation_from_euler_zyx,
+    compute_so3_log,
+    run_imu_dead_reckoning,
+    run_synthetic_trot,
+)
+
+
+WARMUP_S                       = 1.0
+DEFAULT_INITIAL_ATTITUDE_ERROR = ( 0.05, -0.04, 0.0 )   # rad (roll, pitch, yaw) added to the true initial orientation
+
+
+def run_filter_on_log( log, noise : EkfNoise | None = None, initial_attitude_error : tuple = DEFAULT_INITIAL_ATTITUDE_ERROR ):
+    """
+    Run the EKF over a synthetic log and return per-step estimates.
+
+    Parameters
+    ----------
+    log : SyntheticLog
+        Synthetic run.
+    noise : EkfNoise, optional
+        Filter noise; defaults to EkfNoise().
+    initial_attitude_error : tuple[ float, float, float ]
+        (roll, pitch, yaw) error added to the initial orientation, rad.
+
+    Returns
+    -------
+    tuple of ndarray
+        Positions (N, 3), velocities (N, 3), rotations (N, 3, 3), gyro biases (N, 3).
+    """
+
+
+    noise = noise or EkfNoise()
+    rot0  = log.rotations[ 0 ] @ compute_rotation_from_euler_zyx( initial_attitude_error[ 2 ], initial_attitude_error[ 1 ], initial_attitude_error[ 0 ] )
+    state = get_initial_state( rot0, log.foot_positions_body_measured[ 0 ], noise )
+    # Align the estimate's arbitrary origin with the truth for comparison
+    origin_shift = log.positions[ 0 ] - state.position
+
+
+    est_pos       = [ state.position + origin_shift ]
+    est_vel       = [ state.velocity ]
+    est_rot       = [ state.rotation ]
+    est_gyro_bias = [ state.gyro_bias ]
+    for k in range( len( log.times ) - 1 ):
+        dt    = log.times[ k + 1 ] - log.times[ k ]
+        state = update_state_estimate( state,
+                                       log.accel_measured[ k ],
+                                       log.gyro_measured[ k ],
+                                       log.foot_positions_body_measured[ k + 1 ],
+                                       log.contact_flags[ k ],
+                                       dt,
+                                       noise )
+        est_pos.append( state.position + origin_shift )
+        est_vel.append( state.velocity )
+        est_rot.append( state.rotation )
+        est_gyro_bias.append( state.gyro_bias )
+
+
+    return np.array( est_pos ), np.array( est_vel ), np.array( est_rot ), np.array( est_gyro_bias )
+
+
+def compute_attitude_errors( est_rot, true_rot ):
+    """Compute roll/pitch/yaw-ish errors as the rotation vector of R_true^T R_est."""
+
+
+    # pseudo-code:
+    # e_k = Log( R_true,k^T R_est,k )
+
+
+    return np.array( [ compute_so3_log( rt.T @ re ) for re, rt in zip( est_rot, true_rot ) ] )
+
+
+def compute_metrics( log, est_pos, est_vel, est_rot ):
+    """Compute the estimation error summary after the warm-up period."""
+
+
+    mask    = log.times >= WARMUP_S
+    vel_err = est_vel - log.velocities
+    att_err = compute_attitude_errors( est_rot, log.rotations )
+
+
+    return { "velocity_rmse"      : float( np.sqrt( np.mean( np.sum( vel_err[ mask ] ** 2, axis = 1 ) ) ) ),
+             "roll_pitch_max_err" : float( np.max( np.abs( att_err[ mask, :2 ] ) ) ),
+             "final_xy_err"       : float( np.linalg.norm( est_pos[ -1, :2 ] - log.positions[ -1, :2 ] ) ),
+             "final_z_err"        : float( abs( est_pos[ -1, 2 ] - log.positions[ -1, 2 ] ) ),
+             "final_yaw_err"      : float( abs( att_err[ -1, 2 ] ) ) }
+
+
+def test_quaternion_round_trip():
+    """
+    Rotation -> quaternion -> rotation returns the original rotation.
+    """
+
+
+    rot = compute_so3_exp( np.array( [ 0.3, -0.2, 1.1 ] ) )
+    q   = compute_quaternion_from_rotation( rot )
+    assert np.allclose( compute_rotation_from_quaternion( q ), rot, atol = 1e-10 )
+
+
+def test_ekf_tracks_synthetic_trot():
+    """
+    The EKF follows a synthetic trot with known contacts to centimetre accuracy.
+    """
+
+
+    log                               = run_synthetic_trot( duration = 10.0 )
+    est_pos, est_vel, est_rot, _      = run_filter_on_log( log )
+    metrics                           = compute_metrics( log, est_pos, est_vel, est_rot )
+    assert metrics[ "velocity_rmse" ] < 0.05, metrics
+    assert metrics[ "roll_pitch_max_err" ] < 0.02, metrics
+    assert metrics[ "final_z_err" ] < 0.05, metrics
+    assert metrics[ "final_xy_err" ] < 0.2, metrics
+
+
+def test_ekf_beats_imu_dead_reckoning():
+    """
+    The leg-kinematics correction keeps the error far below IMU-only integration.
+    """
+
+
+    log             = run_synthetic_trot( duration = 10.0 )
+    _, est_vel, _, _ = run_filter_on_log( log )
+    imu_vel         = run_imu_dead_reckoning( log )
+    mask            = log.times >= WARMUP_S
+    ekf_rmse        = np.sqrt( np.mean( np.sum( ( est_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) )
+    imu_rmse        = np.sqrt( np.mean( np.sum( ( imu_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) )
+    assert ekf_rmse < 0.2 * imu_rmse, ( ekf_rmse, imu_rmse )
+
+
+def main() -> None:
+    """Print the synthetic-trot metrics and run the tests."""
+
+
+    test_quaternion_round_trip()
+    log                                  = run_synthetic_trot( duration = 10.0 )
+    est_pos, est_vel, est_rot, est_bg    = run_filter_on_log( log )
+    metrics                              = compute_metrics( log, est_pos, est_vel, est_rot )
+    imu_vel                              = run_imu_dead_reckoning( log )
+    mask                                 = log.times >= WARMUP_S
+    metrics[ "imu_only_velocity_rmse" ]  = float( np.sqrt( np.mean( np.sum( ( imu_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) ) )
+    metrics[ "final_gyro_bias_estimate" ] = est_bg[ -1 ].round( 4 ).tolist()
+
+
+    for key, value in metrics.items():
+
+        print( f"{key}: {value}" )
+
+    test_ekf_tracks_synthetic_trot()
+    test_ekf_beats_imu_dead_reckoning()
+
+    print( "All tests passed." )
+
+
+
+def test_reinitialized_state_keeps_position_xy_and_biases():
+    """
+    get_reinitialized_state keeps p_x, p_y and the biases, and resets everything else as get_initial_state.
+    """
+
+
+    noise    = EkfNoise()
+    feet     = np.array( [ [ 0.19, 0.14, -0.3 ], [ 0.19, -0.14, -0.3 ], [ -0.19, 0.14, -0.3 ], [ -0.19, -0.14, -0.3 ] ] )
+    rotation = compute_so3_exp( np.array( [ 0.02, -0.03, 0.4 ] ) )
+    initial  = get_initial_state( rotation, feet, noise )
+    drifted  = initial.__class__( **{ **initial.__dict__,
+                                      "position"   : np.array( [ 1.5, -0.7, 3.0 ] ),
+                                      "velocity"   : np.array( [ 2.0, 1.0, -4.0 ] ),
+                                      "accel_bias" : np.array( [ 0.1, -0.05, 0.02 ] ),
+                                      "gyro_bias"  : np.array( [ 0.001, 0.002, -0.003 ] ),
+                                      "covariance" : 10.0 * initial.covariance } )
+
+
+    held  = get_reinitialized_state( drifted, rotation, feet, noise )
+    shift = np.array( [ 1.5, -0.7, 0.0 ] )
+
+
+    assert np.allclose( held.position, initial.position + shift )
+    assert np.allclose( held.velocity, 0.0 )
+    assert np.allclose( held.rotation, rotation )
+    assert np.allclose( held.foot_positions, initial.foot_positions + shift )
+    assert np.allclose( held.accel_bias, drifted.accel_bias )
+    assert np.allclose( held.gyro_bias, drifted.gyro_bias )
+    assert np.allclose( held.covariance, initial.covariance )
+
+
+if __name__ == "__main__":
+    test_reinitialized_state_keeps_position_xy_and_biases()
+    main()

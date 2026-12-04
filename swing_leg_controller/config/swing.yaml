@@ -4,9 +4,21 @@ swing_leg_controller:
     # Time between control steps (s): 200 Hz, the rate of the walking controller
     control_period: 0.005
 
+    # Time from a walk or stand command to the switch it schedules (s): longer than the MPC's 1.0 s horizon,
+    # so the MPC sees the new gait schedule before it takes effect
+    switch_lead_time: 1.2
+
+    # Fraction of the swing the foot trajectory takes, after which the foot holds the foothold:
+    # swingTimeFraction in OCS2's task.info
+    swing_time_fraction: 0.85
+
     raibert:
       # Body height used for the Raibert gain sqrt( h / g ) (m): the Go2's comHeight in OCS2's reference.info
       nominal_height: 0.35
+
+      # Time constant of the low-pass on the base velocity in the Raibert feedback term (s):
+      # velocityFilterTime in OCS2's task.info
+      velocity_filter_time: 0.5
 
     swing:
       # How high the foot rises at mid-swing (m): the Go2's swingHeight in OCS2's task.info
