@@ -8,7 +8,7 @@
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
-Terrain-aware nonlinear model predictive control and whole-body control for the Unitree Go2. The package is an empty mixed C++ and Python skeleton.
+Terrain-aware nonlinear model predictive control and whole-body control for the Unitree Go2. The package is a mixed C++ and Python skeleton with a ROS 2 component scaffold, `WbcNode`.
 
 **Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python)
 
@@ -16,7 +16,7 @@ Terrain-aware nonlinear model predictive control and whole-body control for the 
 
 **Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in traversability) differs:
 
-- This package has no code yet. The WBC that runs is legubiao's `WeightedWbc` (qpOASES); its tasks, constraints, torque limits, $\mu = 0.3$, weights and swing gains match the diagram.
+- This package has only the node scaffold below; no WBC is computed yet. The WBC that runs is legubiao's `WeightedWbc` (qpOASES); its tasks, constraints, torque limits, $\mu = 0.3$, weights and swing gains match the diagram.
 - The measured state comes from OCS2's linear Kalman filter, not the State Estimation component.
 - The friction pyramid uses world $z$ with plain $\mu$, not the terrain normal.
 - Each task's rows are scaled by $w$ before $\mathbf{H} = \mathbf{A}^{\top}\mathbf{A}$, so the effective weight is $w^2$; the diagram stacks $\sqrt{w}\,\mathbf{A}$ (weight $w$).
@@ -25,7 +25,15 @@ Terrain-aware nonlinear model predictive control and whole-body control for the 
 
 ## Nodes
 
-None yet.
+`terrain_aware_legged_wbc::WbcNode` is a composable `rclcpp` node named `wbc_node`. The topic names below are relative and can be remapped.
+
+- Subscribes to `mpc_policy` (`ocs2_msgs/msg/MpcFlattenedController`), the MRT side of the MPC: the optimized state $\mathbf{x}^{*}$, the optimized input $\mathbf{u}^{*} = (\mathbf{f}^{*}, \dot{\mathbf{q}}_j^{*})$ and the mode schedule. Reliable, transient local, depth 1, matching `MpcNode`'s publisher.
+- Subscribes to `odom` (`nav_msgs/msg/Odometry`) for the base estimate.
+- Subscribes to `joint_states` (`sensor_msgs/msg/JointState`) for joint positions and velocities.
+- Advertises `ctrl_msgs/torque_output` (`std_msgs/msg/Float64MultiArray`) for the 12 feedforward joint torques $\boldsymbol{\tau}_{\mathrm{ff}} = \mathbf{z}^{*}[30{:}42]$. Best effort, depth 1, matching the subscription in `execution_interface`.
+- Parameter `control_rate` (default 200.0 Hz, the Gazebo controller rate) sets the timer that runs the control update.
+
+Callbacks and the control update are empty: the scaffold does not evaluate the policy, solve the QP or publish torques yet. The terrain contact geometry input (normals, contact frames, $\mu$) and the measured-contact input for the consistency check are deferred until their message contracts are defined.
 
 ## Build
 
@@ -38,7 +46,8 @@ source install/setup.bash
 ## Dependencies
 
 - [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html) and [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python): build system for the C++ and Python parts.
-- [rclcpp](https://github.com/ros2/rclcpp) and [rclpy](https://github.com/ros2/rclpy): ROS 2 client libraries.
+- [rclcpp](https://github.com/ros2/rclcpp), [rclcpp_components](https://github.com/ros2/rclcpp/tree/jazzy/rclcpp_components) and [rclpy](https://github.com/ros2/rclpy): ROS 2 client libraries and component registration.
+- `nav_msgs`, `sensor_msgs`, `std_msgs` and `ocs2_msgs`: the node's message types. OCS2 solver libraries, Pinocchio and qpOASES are not linked yet.
 
 ## File Structure
 
@@ -50,8 +59,8 @@ terrain_aware_legged_wbc/
 ├── terrain_aware_legged_wbc/     (Python core module, no ROS imports)
 │   └── __init__.py
 ├── scripts/                      (Python node scripts)
-├── include/terrain_aware_legged_wbc/   (C++ headers)
-├── src/                          (C++ sources)
+├── include/terrain_aware_legged_wbc/   (C++ headers: WbcNode.hpp)
+├── src/                          (C++ sources: WbcNode.cpp)
 ├── launch/
 ├── config/
 └── test/
@@ -61,6 +70,7 @@ Empty directories hold a `.gitkeep` so that git tracks them.
 
 ## Key Files
 
+- [`src/WbcNode.cpp`](src/WbcNode.cpp): The WBC component scaffold; [`include/terrain_aware_legged_wbc/WbcNode.hpp`](include/terrain_aware_legged_wbc/WbcNode.hpp) alongside.
 - [`package.xml`](package.xml): Package manifest.
 - [`CMakeLists.txt`](CMakeLists.txt): Builds and installs the C++ and Python parts; commented lines show where nodes and tests are added.
 
