@@ -1,6 +1,7 @@
+#!/usr/bin/env bash
+
 # This script sets the Gazebo controller to this Node
 # Run AFTER GAZEBO IS UP
-
 set -e
 
 # Make paths relative to this script, so it works from any directory
@@ -10,7 +11,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 CONFIG="${SCRIPT_DIR}/../config/execution_interface.yaml"
 
 # Source ros2
-source install/setup.bash
+source /home/mgeisel/traversability/install/setup.bash
 
 # If Gazebo isn't running, this will keep running forever
 echo "Checking if Gazebo is Up..."
