@@ -27,7 +27,9 @@ add_library(${PROJECT_NAME} STATIC
   src/LegKinematics.cpp
   src/RaibertHeuristics.cpp
   src/SwingTrajectory.cpp
-  src/SwingLegController.cpp)
+  src/SwingLegController.cpp
+  src/TerrainMap.cpp
+  src/FootholdSelector.cpp)
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -68,6 +70,15 @@ if(BUILD_TESTING)
   # a copyright and license is added to all source files
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  # unit tests of the ROS-free library (gtest, no ROS running)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_terrain_map test/test_terrain_map.cpp)
+  target_link_libraries(test_terrain_map ${PROJECT_NAME})
+  ament_add_gtest(test_foothold_selector test/test_foothold_selector.cpp)
+  target_link_libraries(test_foothold_selector ${PROJECT_NAME})
+  ament_add_gtest(test_swing_trajectory test/test_swing_trajectory.cpp)
+  target_link_libraries(test_swing_trajectory ${PROJECT_NAME})
 endif()
 
 ament_package()
