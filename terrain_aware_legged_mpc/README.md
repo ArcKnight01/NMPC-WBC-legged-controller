@@ -8,7 +8,7 @@
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
-Terrain-aware nonlinear model predictive control for the Unitree Go2: the optimal control problem formulation, its integration with OCS2 (SQP with HPIPM, the MPC-MRT interface) and generation of the optimized policy. The package is an empty mixed C++ and Python skeleton.
+Terrain-aware nonlinear model predictive control for the Unitree Go2: the optimal control problem formulation, its integration with OCS2 (SQP with HPIPM, the MPC-MRT interface) and generation of the optimized policy. The package contains a C++ ROS 2 component scaffold. It does not solve or publish policies yet.
 
 **Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python)
 
@@ -16,7 +16,7 @@ Terrain-aware nonlinear model predictive control for the Unitree Go2: the optima
 
 **Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in traversability) differs:
 
-- This package has no code yet. The MPC that runs is legubiao's `ocs2_quadruped_controller` (OCS2 `SqpMpc` + HPIPM); its settings match the diagram (dt 0.015 s, 1 SQP iteration, RK2, 1 s horizon, 100 Hz).
+- This package has no solver implementation yet. The MPC that runs is legubiao's `ocs2_quadruped_controller` (OCS2 `SqpMpc` + HPIPM); its settings match the diagram (dt 0.015 s, 1 SQP iteration, RK2, 1 s horizon, 100 Hz).
 - The observation comes from OCS2's linear Kalman filter, not the State Estimation component.
 - The mode schedule comes from `GaitManager`'s `gait.info` templates, selected through `/control_input`; swing is vertical only (`SwingTrajectoryPlanner`, 0.08 m) and there is no foothold input.
 - Perceptive mode is off, so the terrain inputs are unused and the OCP is flat-ground.
@@ -24,7 +24,15 @@ Terrain-aware nonlinear model predictive control for the Unitree Go2: the optima
 
 ## Nodes
 
-None yet.
+`terrain_aware_legged_mpc::MpcNode` is a composable `rclcpp` node named `mpc_node`. The topic names below are relative and can be remapped.
+
+- Subscribes to `odom` (`nav_msgs/msg/Odometry`) for the base estimate.
+- Subscribes to `joint_states` (`sensor_msgs/msg/JointState`) for joint positions and velocities.
+- Subscribes to `cmd_vel` (`geometry_msgs/msg/Twist`) for the velocity command.
+- Subscribes to `mpc_mode_schedule` (`ocs2_msgs/msg/ModeSchedule`) for planned contacts.
+- Advertises `mpc_policy` (`ocs2_msgs/msg/MpcFlattenedController`) for the whole policy.
+
+Callbacks are empty. This scaffold does not create a timer, solve MPC, send torques, or publish placeholder policies. The measured-contact and foothold/swing subscriptions are deferred until their message contracts are defined. Planned contact mode is not a substitute for measured contact.
 
 ## Build
 
@@ -39,7 +47,7 @@ source install/setup.bash
 - [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html) and [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python): build system for the C++ and Python parts.
 - [rclcpp](https://github.com/ros2/rclcpp) and [rclpy](https://github.com/ros2/rclpy): ROS 2 client libraries.
 
-[OCS2](https://github.com/leggedrobotics/ocs2) and [Pinocchio](https://github.com/stack-of-tasks/pinocchio) are planned and not yet declared in `package.xml`.
+Only the ROS message package `ocs2_msgs` is required by the scaffold. OCS2 solver libraries and Pinocchio are not linked.
 
 ## File Structure
 

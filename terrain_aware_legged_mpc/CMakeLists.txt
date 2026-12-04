@@ -12,14 +12,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_python REQUIRED)
 find_package(rclcpp REQUIRED)
-find_package(rclpy REQUIRED)
+find_package(rclcpp_components REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(ocs2_msgs REQUIRED)
 
-# --- C++: headers in include/terrain_aware_legged_mpc/*.hpp, sources in src/*.cpp.
-# A C++ node gets its own lines here:
-#   include_directories(include)
-#   add_executable(cpp_executable src/cpp_node.cpp)
-#   ament_target_dependencies(cpp_executable rclcpp)
-#   install(TARGETS cpp_executable DESTINATION lib/${PROJECT_NAME})
+# --- C++ ROS 2 component
+add_library(mpc_node_component SHARED src/MpcNode.cpp)
+target_include_directories(mpc_node_component PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+ament_target_dependencies(mpc_node_component
+  rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs ocs2_msgs)
+rclcpp_components_register_nodes(mpc_node_component "terrain_aware_legged_mpc::MpcNode")
+install(TARGETS mpc_node_component
+  EXPORT export_mpc_node_component
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin)
 install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
 
@@ -35,5 +46,8 @@ ament_python_install_package(${PROJECT_NAME})
 #     find_package(ament_cmake_pytest REQUIRED)
 #     ament_add_pytest_test(test_core test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 #   endif()
+
+ament_export_targets(export_mpc_node_component HAS_LIBRARY_TARGET)
+ament_export_dependencies(rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs ocs2_msgs)
 
 ament_package()
