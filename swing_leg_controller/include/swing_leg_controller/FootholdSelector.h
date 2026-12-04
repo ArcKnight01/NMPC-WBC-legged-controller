@@ -1,0 +1,96 @@
+#pragma once
+#include <optional>
+#include <Eigen/Dense>
+#include "swing_leg_controller/TerrainMap.h"
+
+namespace swing_leg_controller{
+
+    /**
+     * Tuning of the foothold search. Defaults are starting values for the Go2 on the rough course.
+     */
+    struct FootholdSelectorParameters{
+        double searchRadius          = 0.10;    // m, candidates within this distance of the nominal foothold
+        double distanceWeight        = 100.0;   // cost per m^2 of distance from the nominal foothold
+        double stickinessWeight      = 50.0;    // cost per m^2 of distance from the previous selection
+        double edgeRadius            = 0.05;    // m, neighbourhood used to detect step edges
+        double edgeSpreadThreshold   = 0.015;   // m, height spread above which a candidate counts as near an edge
+        double edgeWeight            = 20.0;    // cost per m of spread above the threshold
+        double traversabilityWeight  = 1.0;     // cost per unit of ( 1 - traversability )
+        double varianceWeight        = 100.0;   // cost per m^2 of height variance
+        double footHeightOffset      = 0.0;     // m, added to the terrain height (foot frame above the contact point)
+    };
+
+
+    /**
+     * The chosen touchdown point.
+     */
+    struct FootholdResult{
+        Eigen::Vector3d position;   // world x, y, z, m
+        bool            isFromMap;  // false when the map had no data and the fallback height was used
+        double          cost;       // score of the chosen candidate; 0 when not from the map
+    };
+
+
+    /**
+     * Moves a nominal (Raibert) foothold to the best nearby spot on the terrain map and sets its height.
+     * Pure C++, no ROS.
+     */
+    class FootholdSelector{
+        public:
+            explicit FootholdSelector( const FootholdSelectorParameters & parameters );
+
+
+            /**
+             * Score every map cell within searchRadius of the nominal foothold (plus the nominal point itself) by
+             *     distanceWeight * |p - nominal|^2
+             *   + stickinessWeight * |p - previous|^2           (only when previousSelection is given)
+             *   + edgeWeight * max( 0, spread( p, edgeRadius ) - edgeSpreadThreshold )
+             *   + traversabilityWeight * ( 1 - traversability( p ) )     (when available)
+             *   + varianceWeight * variance( p )                         (when available)
+             * skip candidates whose elevation is unknown, and return the cheapest, with
+             *     z = elevation( p ) + footHeightOffset.
+             * When no candidate has a valid elevation (empty map, unmapped area), return the nominal x, y with
+             *     z = fallbackHeight, isFromMap = false.
+             *
+             * @param nominal            Raibert foothold, world x, y, m.
+             * @param terrain            Height map, world frame.
+             * @param previousSelection  Last tick's selection for this leg, world x, y, m, or std::nullopt at lift-off.
+             * @param fallbackHeight     World z to use when the map cannot answer, m (for example the lift-off height).
+             */
+            FootholdResult selectFoothold( const Eigen::Vector2d &                 nominal,
+                                           const TerrainMap &                      terrain,
+                                           const std::optional<Eigen::Vector2d> & previousSelection,
+                                           double                                  fallbackHeight ) const;
+
+        private:
+            FootholdSelectorParameters parameters;
+    };
+
+
+    /**
+     * Swing apex height that keeps the foot above the terrain along the whole swing.
+     *
+     * The swing curve (SwingTrajectory) is the straight line from start to end, blended with
+     * b( s ) = 3 s^2 - 2 s^3, plus h * 16 s^2 ( 1 - s )^2 on z. For samples s in [ 0.15, 0.85 ] this returns the
+     * smallest h >= minimumSwingHeight such that
+     *     line_z( s ) + h * bump( s ) >= terrain( line_xy( s ) ) + footHeightOffset + clearance * bump( s ),
+     * clamped to maximumSwingHeight. The clearance fades toward lift-off and touchdown, so flat ground returns the
+     * minimum whenever clearance <= minimumSwingHeight. Unknown terrain samples are ignored.
+     *
+     * @param terrain             Height map, world frame.
+     * @param start               Lift-off foot position, world, m.
+     * @param end                 Touchdown foot position, world, m.
+     * @param minimumSwingHeight  Nominal apex height, m (the old fixed swing height).
+     * @param maximumSwingHeight  Upper limit, m.
+     * @param clearance           Required gap between foot and terrain, m.
+     * @param footHeightOffset    Same meaning as FootholdSelectorParameters::footHeightOffset, m.
+     * @return                    Apex height h, m.
+     */
+    double computeSwingApexHeight( const TerrainMap &      terrain,
+                                   const Eigen::Vector3d & start,
+                                   const Eigen::Vector3d & end,
+                                   double                  minimumSwingHeight,
+                                   double                  maximumSwingHeight,
+                                   double                  clearance,
+                                   double                  footHeightOffset );
+}

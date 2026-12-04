@@ -1,0 +1,360 @@
+"""
+Created on Tue Dec 01 10:50:10 2026
+
+Scripted command schedules for driving the unitree_guide_controller.
+
+ROS-independent. The controller reads ``control_input_msgs/Inputs`` on
+``/control_input`` (the keyboard_input node publishes the same message):
+
+* ``command`` selects FSM transitions and is *sticky* in the controller (it
+  keeps the last value received), so a transition command is sent briefly and
+  then reset to 0. From the controller source:
+  Passive --2--> FixedDown --2--> FixedStand --4--> Trotting --2--> FixedStand.
+  FixedDown and FixedStand each take 1.8 s to finish before they accept the
+  next command.
+* In Trotting, ``ly`` in [-1, 1] maps linearly to forward velocity
+  [-0.4, 0.4] m/s, ``lx`` to lateral velocity [0.3, -0.3] m/s (sign flipped),
+  and ``rx`` to yaw rate [0.5, -0.5] rad/s (sign flipped: rx = -1 turns left).
+* The trot FSM only steps while |v_cmd| > 0.03 m/s, |yaw cmd| > 0.2 rad/s or
+  its tracking errors exceed 0.05 m/s / 0.08 m (``checkStepOrNot``), with no
+  hysteresis. A zero command right after walking makes it toggle between
+  stepping and all-stance, and the robot stumbles or falls (seen twice in
+  simulation). Schedules therefore never command zero velocity mid-run: turns
+  happen in place at full yaw rate (keeps stepping), and runs end with a slow
+  walk before the final stop.
+
+@author: Andrew Schwebel
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import IntEnum, StrEnum
+
+import numpy as np
+
+
+COMMAND_HOLD_S    = 0.3    # s; how long a transition command is held before resetting to 0
+MAX_FORWARD_SPEED = 0.4    # m/s at ly = 1
+MAX_YAW_RATE      = 0.5    # rad/s at |rx| = 1
+MAX_LATERAL_SPEED = 0.3    # m/s at |lx| = 1
+SLOW_SPEED        = 0.05   # m/s; above the 0.03 m/s stepping threshold
+QUARTER_TURN      = 0.5 * 3.141592653589793   # rad
+
+
+class ControllerCommand( IntEnum ):
+    NONE          = 0   # no transition
+    PASSIVE       = 1   # any state -> Passive
+    DOWN_OR_STAND = 2   # Passive -> FixedDown, FixedDown -> FixedStand, FixedStand -> FixedDown, Trotting -> FixedStand
+    TROT          = 4   # FixedStand -> Trotting
+
+
+class Scenario( StrEnum ):
+    STAND      = "stand"        # stand still for stand_time
+    STAND_TROT = "stand_trot"   # stand up and enter Trotting, then end (hand-over to a closed-loop tool)
+    TROT_TEST  = "trot_test"    # stand, trot in place, walk briefly
+    STRAIGHT   = "straight"     # walk forward side_length
+    TURN_TEST  = "turn_test"    # forward, one arc turn of turn_angle_deg, forward
+    BOX        = "box"          # square at constant heading: forward, strafe left, backward, strafe right
+    SQUARE     = "square"       # four sides with 90 degree left turns
+
+
+class TurnMode( StrEnum ):
+    ARC      = "arc"        # keep walking forward while turning (radius about v / w)
+    IN_PLACE = "in_place"   # stop and turn on the spot
+
+
+@dataclass( frozen = True )
+class CommandSegment:
+    """One constant-command stretch of a schedule.
+
+    Attributes
+    ----------
+    name : str
+        Label used in logs and results (e.g. "forward_1").
+    duration : float
+        Length, s (simulation time).
+    command : ControllerCommand
+        FSM command sent for the first COMMAND_HOLD_S of the segment, NONE for none.
+    lx, ly, rx : float
+        Stick values held for the whole segment, each in [-1, 1].
+    """
+
+    name     : str
+    duration : float
+    command  : ControllerCommand = ControllerCommand.NONE
+    lx       : float             = 0.0
+    ly       : float             = 0.0
+    rx       : float             = 0.0
+
+
+def build_stand_up_segments() -> list[ CommandSegment ]:
+    """
+    Build the segments that take the robot from Passive to FixedStand.
+
+    Returns
+    -------
+    list[ CommandSegment ]
+        FixedDown, then FixedStand.
+    """
+
+
+    return [ CommandSegment( "fixed_down", 3.0, ControllerCommand.DOWN_OR_STAND ),
+             CommandSegment( "fixed_stand", 4.0, ControllerCommand.DOWN_OR_STAND ) ]
+
+
+def compute_ly_for_speed( speed : float ) -> float:
+    """
+    Compute the ly stick value for a forward speed command.
+
+    Parameters
+    ----------
+    speed : float
+        Desired forward speed, m/s, in [-0.4, 0.4].
+
+    Returns
+    -------
+    float
+        ly = speed / 0.4 (invNormalize is linear and symmetric about 0), clipped to [-1, 1].
+    """
+
+
+    # pseudo-code:
+    # ly = clip( speed / v_max, -1, 1 )
+
+
+    return max( -1.0, min( 1.0, speed / MAX_FORWARD_SPEED ) )
+
+
+def build_schedule( scenario       : Scenario,
+                    speed          : float    = 0.2,
+                    side_length    : float    = 2.0,
+                    stand_time     : float    = 30.0,
+                    speed_scale    : float    = 1.0,
+                    turn_scale     : float    = 1.0,
+                    turn_mode      : TurnMode = TurnMode.ARC,
+                    turn_rx        : float    = -1.0,
+                    ramp_time      : float    = 0.0,
+                    turn_angle_deg : float    = 45.0 ) -> list[ CommandSegment ]:
+    """
+    Build a named command schedule.
+
+    Parameters
+    ----------
+    scenario : Scenario
+        Which schedule (see Scenario).
+    speed : float
+        Commanded forward speed, m/s.
+    side_length : float
+        Distance per straight segment, m (open loop: duration = length / speed).
+    stand_time : float
+        Standing duration for STAND, s.
+    speed_scale : float
+        Correction for the controller's own speed tracking: walking segments
+        last side_length / (speed * speed_scale). Measured against ground truth.
+    turn_scale : float
+        Same correction for turns: a 90 degree turn lasts (pi/2) / (0.5 * turn_scale).
+    turn_mode : TurnMode
+        ARC keeps walking while turning; IN_PLACE stops first. In simulation,
+        the robot fell right after an in-place turn, so ARC is the default.
+    turn_rx : float
+        Stick value during turns; -1 = 0.5 rad/s left, -0.5 = 0.25 rad/s left.
+    ramp_time : float
+        If > 0, the turn's yaw rate is ramped in and out over this time in
+        three steps (abrupt command changes preceded every fall we saw).
+    turn_angle_deg : float
+        Turn angle for TURN_TEST, deg.
+
+    Returns
+    -------
+    list[ CommandSegment ]
+        The schedule, starting from Passive.
+
+    Raises
+    ------
+    ValueError
+        If scenario is not a Scenario value (from Scenario).
+    """
+
+
+    # pseudo-code:
+    # stand-up segments ; then the scenario's walking segments
+    # walk_time = L / ( v * speed_scale ) ; turn_time = (pi/2) / ( w_max |rx| turn_scale )
+    # end: slow walk, stop, stand down
+
+
+    segments = build_stand_up_segments()
+    scenario = Scenario( scenario )
+    if scenario == Scenario.STAND:
+        segments.append( CommandSegment( "stand", stand_time ) )
+        return segments
+
+
+    ly        = compute_ly_for_speed( speed )
+    walk_time = side_length / ( speed * speed_scale )
+    yaw_rate  = MAX_YAW_RATE * abs( turn_rx ) * turn_scale
+    turn_time = QUARTER_TURN / yaw_rate
+    segments.append( CommandSegment( "trot_in_place", 4.0, ControllerCommand.TROT ) )
+
+
+    match scenario:
+        case Scenario.STAND_TROT:
+            # Hand-over point for a closed-loop tool (waypoint_follower): the robot
+            # is up and in Trotting with a zero command when the schedule ends
+            return segments
+        case Scenario.TROT_TEST:
+            segments += [ CommandSegment( "trot_hold", 6.0 ), CommandSegment( "forward", 6.0, ly = ly ) ]
+        case Scenario.STRAIGHT:
+            segments.append( CommandSegment( "forward", walk_time, ly = ly ) )
+        case Scenario.TURN_TEST:
+            segments += [ CommandSegment( "forward_1", walk_time, ly = ly ),
+                          *build_turn_segments( "turn_1", turn_time * turn_angle_deg / 90.0, ly, turn_rx, ramp_time ),
+                          CommandSegment( "forward_2", walk_time, ly = ly ) ]
+        case Scenario.BOX:
+            lx          = -min( 1.0, speed / MAX_LATERAL_SPEED )  # lx < 0 walks left
+            strafe_time = side_length / ( min( speed, MAX_LATERAL_SPEED ) * speed_scale )
+            segments   += [ CommandSegment( "forward_1", walk_time, ly = ly ),
+                            CommandSegment( "left_2", strafe_time, lx = lx ),
+                            CommandSegment( "back_3", walk_time, ly = -ly ),
+                            CommandSegment( "right_4", strafe_time, lx = -lx ) ]
+        case Scenario.SQUARE:
+            for side in range( 4 ):
+                segments.append( CommandSegment( f"forward_{side + 1}", walk_time, ly = ly ) )
+                turn_ly   = ly if TurnMode( turn_mode ) == TurnMode.ARC else 0.0
+                segments += build_turn_segments( f"turn_{side + 1}", turn_time, turn_ly, turn_rx, ramp_time )
+
+
+    segments += [ CommandSegment( "slow", 2.0, ly = compute_ly_for_speed( SLOW_SPEED ) ),
+                  CommandSegment( "trot_stop", 3.0 ),
+                  CommandSegment( "stand_end", 4.0, ControllerCommand.DOWN_OR_STAND ) ]
+
+
+    return segments
+
+
+def build_turn_segments( name : str, turn_time : float, ly : float, rx : float, ramp_time : float ) -> list[ CommandSegment ]:
+    """
+    Build one turn, optionally with stepped ramps in and out.
+
+    The ramps use rx/3 and 2rx/3 steps; the hold is shortened so the integral
+    of the yaw-rate command (and so the nominal turn angle) is unchanged.
+
+    Parameters
+    ----------
+    name : str
+        Segment name of the hold; ramps get "_in0", "_in1", "_out0", "_out1".
+    turn_time : float
+        Turn duration at full rate, s.
+    ly, rx : float
+        Stick values during the turn.
+    ramp_time : float
+        Ramp time, s; 0 for an abrupt turn.
+
+    Returns
+    -------
+    list[ CommandSegment ]
+        Turn segments.
+    """
+
+
+    # pseudo-code:
+    # angle ~ rx * T  ->  ramp in + ramp out contribute rx * ramp_time in total
+
+
+    if ramp_time <= 0.0:
+        return [ CommandSegment( name, turn_time, ly = ly, rx = rx ) ]
+
+
+    step         = ramp_time / 3.0
+    hold         = max( 0.0, turn_time - ramp_time )
+    fractions_in = ( 1.0 / 3.0, 2.0 / 3.0 )
+    ramp_in      = [ CommandSegment( f"{name}_in{k}", step, ly = ly, rx = rx * f ) for k, f in enumerate( fractions_in ) ]
+    ramp_out     = [ CommandSegment( f"{name}_out{k}", step, ly = ly, rx = rx * f ) for k, f in enumerate( fractions_in[ ::-1 ] ) ]
+    # in + out = step * (1/3 + 2/3) * 2 = 2 step = 2/3 ramp_time of full rate; pad the hold with the rest
+    hold        += ramp_time - 2.0 * step
+
+
+    return ramp_in + [ CommandSegment( name, hold, ly = ly, rx = rx ) ] + ramp_out
+
+
+def compute_schedule_duration( segments : list[ CommandSegment ] ) -> float:
+    """
+    Compute the total schedule length.
+
+    Parameters
+    ----------
+    segments : list[ CommandSegment ]
+        Schedule.
+
+    Returns
+    -------
+    float
+        Sum of segment durations, s.
+    """
+
+
+    # pseudo-code:
+    # T = sum_k duration_k
+
+
+    return float( sum( segment.duration for segment in segments ) )
+
+
+def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tuple[ CommandSegment | None, ControllerCommand ]:
+    """
+    Get the active segment and the command value at a time.
+
+    Parameters
+    ----------
+    segments : list[ CommandSegment ]
+        Schedule.
+    elapsed : float
+        Time since the schedule started, s.
+
+    Returns
+    -------
+    tuple[ CommandSegment | None, ControllerCommand ]
+        (active segment or None once finished, command to publish now).
+    """
+
+
+    # pseudo-code:
+    # segment k is active on [T_k, T_k + duration_k); command only while t - T_k < hold
+
+
+    start = 0.0
+    for segment in segments:
+        if elapsed < start + segment.duration:
+            command = segment.command if elapsed - start < COMMAND_HOLD_S else ControllerCommand.NONE
+            return segment, command
+        start += segment.duration
+
+
+    return None, ControllerCommand.NONE
+
+
+def has_joints_moved( joint_positions : np.ndarray, initial_joint_positions : np.ndarray, threshold : float ) -> bool:
+    """
+    Determine whether any joint has moved more than a threshold from its initial angle.
+
+    Parameters
+    ----------
+    joint_positions : array_like, shape (J,)
+        Current joint angles, rad.
+    initial_joint_positions : array_like, shape (J,)
+        Joint angles when the driver started, rad.
+    threshold : float
+        Motion that counts as moved, rad.
+
+    Returns
+    -------
+    bool
+        max_j | q_j - q0_j | > threshold.
+    """
+
+
+    # pseudo-code:
+    # moved = max_j | q_j - q0_j | > threshold
+
+
+    return bool( np.max( np.abs( np.asarray( joint_positions, dtype = float ) - initial_joint_positions ) ) > threshold )

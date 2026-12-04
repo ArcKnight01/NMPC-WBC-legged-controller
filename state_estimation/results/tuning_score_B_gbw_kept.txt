@@ -1,0 +1,34 @@
+initial train cost 4.809
+
+best parameters:
+  accel_noise: 0.00625 -> 0.00625
+  gyro_noise: 0.000625 -> 0.000625
+  foot_stance_walk: 0.000625 -> 0.000625
+  kinematics_noise: 0.02 -> 0.02
+  accel_bias_walk: 0.008 -> 0.008
+  gyro_bias_walk: 0.0001 -> 0.0001
+  init_gyro_bias: 0.004687 -> 0.004687
+
+train / initial: mean cost 4.809
+  stand_1: cost 4.75 speed_error_pct=nan dist_error_pct=nan yaw_rms_deg=0.9913 final_xy_err_m=0.009534 vel_rmse_mps=0.0006825 roll_rms_deg=0.4585 pitch_rms_deg=0.415 yaw_final_deg=0.9824
+  straight_1: cost 4.85 speed_error_pct=-2.457 dist_error_pct=-7.74 yaw_rms_deg=0.9429 final_xy_err_m=0.1248 vel_rmse_mps=0.02957 roll_rms_deg=0.357 pitch_rms_deg=0.6686 yaw_final_deg=1.864
+  square_1: cost 4.84 speed_error_pct=-3.225 dist_error_pct=-5.365 yaw_rms_deg=0.5803 final_xy_err_m=0.1096 vel_rmse_mps=0.03952 roll_rms_deg=0.4826 pitch_rms_deg=0.5277 yaw_final_deg=-0.09054
+  box_1: cost 4.79 speed_error_pct=-2.336 dist_error_pct=-6.124 yaw_rms_deg=0.8974 final_xy_err_m=0.1222 vel_rmse_mps=0.02967 roll_rms_deg=0.3698 pitch_rms_deg=0.6593 yaw_final_deg=1.767
+
+train / tuned: mean cost 4.809
+  stand_1: cost 4.75 speed_error_pct=nan dist_error_pct=nan yaw_rms_deg=0.9913 final_xy_err_m=0.009534 vel_rmse_mps=0.0006825 roll_rms_deg=0.4585 pitch_rms_deg=0.415 yaw_final_deg=0.9824
+  straight_1: cost 4.85 speed_error_pct=-2.457 dist_error_pct=-7.74 yaw_rms_deg=0.9429 final_xy_err_m=0.1248 vel_rmse_mps=0.02957 roll_rms_deg=0.357 pitch_rms_deg=0.6686 yaw_final_deg=1.864
+  square_1: cost 4.84 speed_error_pct=-3.225 dist_error_pct=-5.365 yaw_rms_deg=0.5803 final_xy_err_m=0.1096 vel_rmse_mps=0.03952 roll_rms_deg=0.4826 pitch_rms_deg=0.5277 yaw_final_deg=-0.09054
+  box_1: cost 4.79 speed_error_pct=-2.336 dist_error_pct=-6.124 yaw_rms_deg=0.8974 final_xy_err_m=0.1222 vel_rmse_mps=0.02967 roll_rms_deg=0.3698 pitch_rms_deg=0.6593 yaw_final_deg=1.767
+
+check / initial: mean cost 4.671
+  stand_2: cost 5.15 speed_error_pct=nan dist_error_pct=nan yaw_rms_deg=0.9808 final_xy_err_m=0.01303 vel_rmse_mps=0.0006185 roll_rms_deg=0.4454 pitch_rms_deg=0.4641 yaw_final_deg=-1.067
+  straight_2: cost 4.52 speed_error_pct=-2.997 dist_error_pct=-6.586 yaw_rms_deg=0.1649 final_xy_err_m=0.1469 vel_rmse_mps=0.02538 roll_rms_deg=0.3155 pitch_rms_deg=0.6137 yaw_final_deg=-0.3142
+  square_2: cost 4.17 speed_error_pct=-2.465 dist_error_pct=-8.062 yaw_rms_deg=0.2911 final_xy_err_m=0.1134 vel_rmse_mps=0.03072 roll_rms_deg=0.291 pitch_rms_deg=0.6008 yaw_final_deg=0.6402
+  box_2: cost 4.85 speed_error_pct=-1.72 dist_error_pct=-6.021 yaw_rms_deg=2.722 final_xy_err_m=0.07357 vel_rmse_mps=0.03489 roll_rms_deg=0.4085 pitch_rms_deg=0.4484 yaw_final_deg=4.963
+
+check / tuned: mean cost 4.671
+  stand_2: cost 5.15 speed_error_pct=nan dist_error_pct=nan yaw_rms_deg=0.9808 final_xy_err_m=0.01303 vel_rmse_mps=0.0006185 roll_rms_deg=0.4454 pitch_rms_deg=0.4641 yaw_final_deg=-1.067
+  straight_2: cost 4.52 speed_error_pct=-2.997 dist_error_pct=-6.586 yaw_rms_deg=0.1649 final_xy_err_m=0.1469 vel_rmse_mps=0.02538 roll_rms_deg=0.3155 pitch_rms_deg=0.6137 yaw_final_deg=-0.3142
+  square_2: cost 4.17 speed_error_pct=-2.465 dist_error_pct=-8.062 yaw_rms_deg=0.2911 final_xy_err_m=0.1134 vel_rmse_mps=0.03072 roll_rms_deg=0.291 pitch_rms_deg=0.6008 yaw_final_deg=0.6402
+  box_2: cost 4.85 speed_error_pct=-1.72 dist_error_pct=-6.021 yaw_rms_deg=2.722 final_xy_err_m=0.07357 vel_rmse_mps=0.03489 roll_rms_deg=0.4085 pitch_rms_deg=0.4484 yaw_final_deg=4.963

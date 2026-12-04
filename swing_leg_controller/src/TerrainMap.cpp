@@ -1,0 +1,328 @@
+/**
+This class holds the terrain height map that the foothold selector and the swing height planner query
+
+It takes in a regular grid of heights (plus optional variance and traversability layers) and answers
+height, roughness and clearance questions at arbitrary world positions
+*/
+
+#include "swing_leg_controller/TerrainMap.h"
+
+#include <algorithm>
+#include <cmath>
+
+
+namespace swing_leg_controller{
+
+    // Slack on distance and index comparisons, so cell centres lying exactly on a radius are not lost to rounding
+    constexpr double TOLERANCE = 1e-9;
+
+
+    TerrainMap::TerrainMap()
+        : TerrainMap( Eigen::Vector2d::Zero(), 0.0, Eigen::MatrixXf(), Eigen::MatrixXf(), Eigen::MatrixXf() )
+    {
+    }
+
+
+    TerrainMap::TerrainMap( const Eigen::Vector2d & origin,
+                            double                  resolution,
+                            const Eigen::MatrixXf & elevation,
+                            const Eigen::MatrixXf & variance,
+                            const Eigen::MatrixXf & traversability )
+    {
+        this->origin         = origin;
+        this->resolution     = resolution;
+        this->elevation      = elevation;
+        this->variance       = variance;
+        this->traversability = traversability;
+    }
+
+
+    bool TerrainMap::isEmpty() const
+    {
+
+
+        // pseudo-code:
+        // empty = no elevation cells
+
+
+        return elevation.size() == 0;
+    }
+
+
+    bool TerrainMap::isInside( const Eigen::Vector2d & position ) const
+    {
+
+
+        // pseudo-code:
+        // ( u, v ) = ( position - origin ) / resolution                 continuous cell index, cell centres at integers
+        // inside   = -1/2 <= u <= rows - 1/2  and  -1/2 <= v <= cols - 1/2
+
+
+        if( isEmpty() ){
+            return false;
+        }
+
+
+        const double rowCoordinate = ( position.x() - origin.x() ) / resolution;
+        const double colCoordinate = ( position.y() - origin.y() ) / resolution;
+
+
+        return rowCoordinate >= -0.5 && rowCoordinate <= getRows() - 0.5
+            && colCoordinate >= -0.5 && colCoordinate <= getCols() - 0.5;
+    }
+
+
+    std::optional<double> TerrainMap::computeElevation( const Eigen::Vector2d & position ) const
+    {
+
+
+        // pseudo-code:
+        // ( u, v )   = ( position - origin ) / resolution, clamped to the outermost cell centres
+        // ( i, j )   = lower corner of the 2 x 2 block of cell centres around ( u, v ), ( fu, fv ) = fractions inside it
+        // if all four heights are valid:
+        //     z = ( 1 - fu )( 1 - fv ) z_ij + fu ( 1 - fv ) z_i+1,j + ( 1 - fu ) fv z_i,j+1 + fu fv z_i+1,j+1
+        // else:
+        //     z = height of the nearest valid cell among the containing cell and its 8 neighbours
+
+
+        if( !isInside( position ) ){
+            return std::nullopt;
+        }
+
+
+        const int    rows          = getRows();
+        const int    cols          = getCols();
+        const double rowCoordinate = ( position.x() - origin.x() ) / resolution;
+        const double colCoordinate = ( position.y() - origin.y() ) / resolution;
+
+
+        // bilinear interpolation; positions in the half cell beyond the outermost centres take the edge value
+        const double clampedRow    = std::clamp( rowCoordinate, 0.0, static_cast<double>( rows - 1 ) );
+        const double clampedCol    = std::clamp( colCoordinate, 0.0, static_cast<double>( cols - 1 ) );
+        const int    lowerRow      = std::min( static_cast<int>( std::floor( clampedRow ) ), std::max( rows - 2, 0 ) );
+        const int    lowerCol      = std::min( static_cast<int>( std::floor( clampedCol ) ), std::max( cols - 2, 0 ) );
+        const int    upperRow      = std::min( lowerRow + 1, rows - 1 );
+        const int    upperCol      = std::min( lowerCol + 1, cols - 1 );
+        const double rowFraction   = clampedRow - lowerRow;
+        const double colFraction   = clampedCol - lowerCol;
+
+        const double heightLowerLower = elevation( lowerRow, lowerCol );
+        const double heightUpperLower = elevation( upperRow, lowerCol );
+        const double heightLowerUpper = elevation( lowerRow, upperCol );
+        const double heightUpperUpper = elevation( upperRow, upperCol );
+
+        if( std::isfinite( heightLowerLower ) && std::isfinite( heightUpperLower )
+            && std::isfinite( heightLowerUpper ) && std::isfinite( heightUpperUpper ) ){
+            return ( 1.0 - rowFraction ) * ( 1.0 - colFraction ) * heightLowerLower
+                 + rowFraction           * ( 1.0 - colFraction ) * heightUpperLower
+                 + ( 1.0 - rowFraction ) * colFraction           * heightLowerUpper
+                 + rowFraction           * colFraction           * heightUpperUpper;
+        }
+
+
+        // some neighbours unknown: nearest valid cell within one cell of the containing cell
+        const int containingRow = std::clamp( static_cast<int>( std::lround( rowCoordinate ) ), 0, rows - 1 );
+        const int containingCol = std::clamp( static_cast<int>( std::lround( colCoordinate ) ), 0, cols - 1 );
+
+        std::optional<double> nearestHeight;
+        double                nearestSquaredDistance = 0.0;
+
+        for( int i = std::max( containingRow - 1, 0 ); i <= std::min( containingRow + 1, rows - 1 ); ++i ){
+            for( int j = std::max( containingCol - 1, 0 ); j <= std::min( containingCol + 1, cols - 1 ); ++j ){
+                const double height = elevation( i, j );
+
+                if( !std::isfinite( height ) ){
+                    continue;
+                }
+
+                const Eigen::Vector2d cellCentre      = origin + resolution * Eigen::Vector2d( i, j );
+                const double          squaredDistance = ( cellCentre - position ).squaredNorm();
+
+                if( !nearestHeight || squaredDistance < nearestSquaredDistance ){
+                    nearestHeight          = height;
+                    nearestSquaredDistance = squaredDistance;
+                }
+            }
+        }
+
+
+        return nearestHeight;
+    }
+
+
+    std::optional<double> TerrainMap::getVariance( const Eigen::Vector2d & position ) const
+    {
+
+
+        // pseudo-code:
+        // ( i, j )  = round( ( position - origin ) / resolution )      the containing cell
+        // variance  = variance_ij, or nothing when outside, NaN or the layer is missing
+
+
+        if( !isInside( position ) || variance.rows() != elevation.rows() || variance.cols() != elevation.cols() ){
+            return std::nullopt;
+        }
+
+
+        const int    containingRow = std::clamp( static_cast<int>( std::lround( ( position.x() - origin.x() ) / resolution ) ), 0, getRows() - 1 );
+        const int    containingCol = std::clamp( static_cast<int>( std::lround( ( position.y() - origin.y() ) / resolution ) ), 0, getCols() - 1 );
+        const double value         = variance( containingRow, containingCol );
+
+
+        return std::isfinite( value ) ? std::optional<double>( value ) : std::nullopt;
+    }
+
+
+    std::optional<double> TerrainMap::getTraversability( const Eigen::Vector2d & position ) const
+    {
+
+
+        // pseudo-code:
+        // ( i, j )        = round( ( position - origin ) / resolution )      the containing cell
+        // traversability  = traversability_ij, or nothing when outside, NaN or the layer is missing
+
+
+        if( !isInside( position ) || traversability.rows() != elevation.rows() || traversability.cols() != elevation.cols() ){
+            return std::nullopt;
+        }
+
+
+        const int    containingRow = std::clamp( static_cast<int>( std::lround( ( position.x() - origin.x() ) / resolution ) ), 0, getRows() - 1 );
+        const int    containingCol = std::clamp( static_cast<int>( std::lround( ( position.y() - origin.y() ) / resolution ) ), 0, getCols() - 1 );
+        const double value         = traversability( containingRow, containingCol );
+
+
+        return std::isfinite( value ) ? std::optional<double>( value ) : std::nullopt;
+    }
+
+
+    std::optional<double> TerrainMap::computeElevationSpread( const Eigen::Vector2d & position, double radius ) const
+    {
+
+
+        // pseudo-code:
+        // cells  = { valid cells whose centre c has |c - position| <= radius }  plus the cell containing position
+        // spread = max( z over cells ) - min( z over cells ), or nothing when cells is empty
+
+
+        if( isEmpty() ){
+            return std::nullopt;
+        }
+
+
+        const int rows = getRows();
+        const int cols = getCols();
+
+        double minimumHeight = 0.0;
+        double maximumHeight = 0.0;
+        bool   hasValidCell  = false;
+
+
+        // the containing cell counts even when the radius is smaller than half a cell
+        if( isInside( position ) ){
+            const int    containingRow = std::clamp( static_cast<int>( std::lround( ( position.x() - origin.x() ) / resolution ) ), 0, rows - 1 );
+            const int    containingCol = std::clamp( static_cast<int>( std::lround( ( position.y() - origin.y() ) / resolution ) ), 0, cols - 1 );
+            const double height        = elevation( containingRow, containingCol );
+
+            if( std::isfinite( height ) ){
+                minimumHeight = height;
+                maximumHeight = height;
+                hasValidCell  = true;
+            }
+        }
+
+
+        // index box around the disc, clamped to the map before converting to int
+        const double radiusInCells = radius / resolution;
+        const double rowCoordinate = ( position.x() - origin.x() ) / resolution;
+        const double colCoordinate = ( position.y() - origin.y() ) / resolution;
+        const int    rowMinimum    = static_cast<int>( std::clamp( std::ceil( rowCoordinate - radiusInCells - TOLERANCE ), 0.0, static_cast<double>( rows ) ) );
+        const int    rowMaximum    = static_cast<int>( std::clamp( std::floor( rowCoordinate + radiusInCells + TOLERANCE ), -1.0, static_cast<double>( rows - 1 ) ) );
+        const int    colMinimum    = static_cast<int>( std::clamp( std::ceil( colCoordinate - radiusInCells - TOLERANCE ), 0.0, static_cast<double>( cols ) ) );
+        const int    colMaximum    = static_cast<int>( std::clamp( std::floor( colCoordinate + radiusInCells + TOLERANCE ), -1.0, static_cast<double>( cols - 1 ) ) );
+        const double squaredRadius = ( radius + TOLERANCE ) * ( radius + TOLERANCE );
+
+        for( int i = rowMinimum; i <= rowMaximum; ++i ){
+            for( int j = colMinimum; j <= colMaximum; ++j ){
+                const double height = elevation( i, j );
+
+                if( !std::isfinite( height ) ){
+                    continue;
+                }
+
+                const Eigen::Vector2d cellCentre = origin + resolution * Eigen::Vector2d( i, j );
+
+                if( ( cellCentre - position ).squaredNorm() > squaredRadius ){
+                    continue;
+                }
+
+                minimumHeight = hasValidCell ? std::min( minimumHeight, height ) : height;
+                maximumHeight = hasValidCell ? std::max( maximumHeight, height ) : height;
+                hasValidCell  = true;
+            }
+        }
+
+
+        return hasValidCell ? std::optional<double>( maximumHeight - minimumHeight ) : std::nullopt;
+    }
+
+
+    std::optional<double> TerrainMap::computeMaximumElevationAlongSegment( const Eigen::Vector2d & start,
+                                                                            const Eigen::Vector2d & end ) const
+    {
+
+
+        // pseudo-code:
+        // n       = max( 1, ceil( |end - start| / ( resolution / 2 ) ) )     samples at most half a cell apart
+        // p_k     = start + ( end - start ) k / n,  k = 0 .. n              both ends included
+        // maximum = max over k of computeElevation( p_k ), skipping unknown samples
+
+
+        if( isEmpty() ){
+            return std::nullopt;
+        }
+
+
+        const double segmentLength = ( end - start ).norm();
+        const int    intervalCount = std::max( 1, static_cast<int>( std::ceil( segmentLength / ( 0.5 * resolution ) ) ) );
+
+        std::optional<double> maximumHeight;
+
+        for( int k = 0; k <= intervalCount; ++k ){
+            const Eigen::Vector2d       sample = start + ( end - start ) * ( static_cast<double>( k ) / intervalCount );
+            const std::optional<double> height = computeElevation( sample );
+
+            if( height && ( !maximumHeight || *height > *maximumHeight ) ){
+                maximumHeight = height;
+            }
+        }
+
+
+        return maximumHeight;
+    }
+
+
+    double TerrainMap::getResolution() const
+    {
+        return resolution;
+    }
+
+
+    Eigen::Vector2d TerrainMap::getOrigin() const
+    {
+        return origin;
+    }
+
+
+    int TerrainMap::getRows() const
+    {
+        return static_cast<int>( elevation.rows() );
+    }
+
+
+    int TerrainMap::getCols() const
+    {
+        return static_cast<int>( elevation.cols() );
+    }
+
+}

@@ -1,0 +1,3 @@
+run,waypoint,event,wp_x,wp_y,time_s,corner_dist_m,builtin_err_m,mine_err_m
+pin_wp_2,1,not_reached,2,0,681.42,2.2445,0.67753,4.3806
+pin_wp_2,4,end,0,0,681.42,2.2331,0.67752,4.3807
