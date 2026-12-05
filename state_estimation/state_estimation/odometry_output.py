@@ -159,3 +159,98 @@ def compute_twist_covariance( state : EkfState, twist_frame : TwistFrame, gyro_n
 
 
     return twist_covariance
+
+
+# ---------------------------------------------------------------------------
+# Proposed stubs (review): rigid-body state and covariance export.
+# Not called by the node; each raises NotImplementedError.
+# ---------------------------------------------------------------------------
+
+
+# PROPOSED STUB (review): 03_state_estimation/03_odometry_fusion_and_output.md, "Output assembly" (exported state, Euler angles, world angular velocity); diagram block "Assemble Rigid-Body State"
+def build_rigid_body_state( state : EkfState, gyro_measured : np.ndarray, joint_positions : np.ndarray, joint_velocities : np.ndarray ) -> np.ndarray:
+    """
+    Proposed stub. Build OCS2's 36-entry rigid-body state from the estimate and the joint states.
+
+    Parameters
+    ----------
+    state : EkfState
+        Posterior estimate X+.
+    gyro_measured : array_like, shape (3,)
+        Latest gyroscope sample, body frame, rad/s.
+    joint_positions : array_like, shape (12,)
+        q_j, FL, FR, RL, RR x ( hip, thigh, calf ), rad.
+    joint_velocities : array_like, shape (12,)
+        q_dot_j, same order, rad/s.
+
+    Returns
+    -------
+    ndarray, shape (36,)
+        x_rbd = ( theta_b, p_b, q_j, omega_b, v_b, q_dot_j ).
+
+    Raises
+    ------
+    NotImplementedError
+        Always: proposed stub, needs review.
+
+    Notes
+    -----
+    theta_b = zyx( R ) = ( yaw, pitch, roll ) ; p_b = p ;
+    omega_b = R ( w_m - b_g ) (world) ; v_b = v (world).
+    Layout as RigidBodyState.msg (traversability_aware_legged_interfaces).
+    Review: state_output_review.md recommends not exporting x_rbd (the MPC
+    builds it from Odometry and JointState); keep or drop.
+    """
+
+
+    # pseudo-code:
+    # ( roll, pitch, yaw ) = compute_euler_zyx( R )   (evaluation module) ; theta_b = ( yaw, pitch, roll )
+    # ( v_W, omega_W )     = compute_twist( x, w_m, WORLD )
+    # x_rbd = [ theta_b, p, q_j, omega_W, v_W, q_dot_j ]
+
+
+    raise NotImplementedError( "proposed stub: needs review" )
+
+
+# PROPOSED STUB (review): odometry-fusion-and-output diagram block "Export Covariance" (Sigma_b, 12 x 12; no equation in the reference, see code_vs_design_review.md item C4)
+def compute_base_state_covariance( state : EkfState, gyro_noise : float, dt : float ) -> np.ndarray:
+    """
+    Proposed stub. Compute the covariance of the base state x_b = ( theta_b, p_b, omega_b, v_b ).
+
+    Parameters
+    ----------
+    state : EkfState
+        Posterior estimate.
+    gyro_noise : float
+        sigma_g, gyroscope white-noise density, rad/s/sqrt(Hz).
+    dt : float
+        IMU sample period, s (turns the density into a per-sample variance).
+
+    Returns
+    -------
+    ndarray, shape (12, 12)
+        Sigma_b, block diagonal in the order ( theta_b ZYX, p, omega_W, v_W ).
+
+    Raises
+    ------
+    NotImplementedError
+        Always: proposed stub, needs review.
+
+    Notes
+    -----
+    Sigma_theta = E P_thth E^T with E = d zyx / d dtheta at R (right error);
+    Sigma_p = P_pp ; Sigma_omega = R ( sigma_g^2 / dt I + P_bgbg ) R^T ;
+    Sigma_v = P_vv. Cross terms omitted.
+    Review: the reference gives no equation; keep the cross terms (P_p theta,
+    P_v theta) or not; who consumes Sigma_b.
+    """
+
+
+    # pseudo-code:
+    # E           = Jacobian of the ZYX angles with respect to the right rotation error at R
+    # Sigma_theta = E P_thth E^T ; Sigma_p = P_pp ; Sigma_v = P_vv
+    # Sigma_omega = R ( sigma_g^2 / dt I3 + P_bgbg ) R^T
+    # Sigma_b     = blockdiag( Sigma_theta, Sigma_p, Sigma_omega, Sigma_v )
+
+
+    raise NotImplementedError( "proposed stub: needs review" )

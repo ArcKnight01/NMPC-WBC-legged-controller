@@ -221,6 +221,7 @@ state_estimation/
 │   ├── contact_and_kinematic_correction.md
 │   ├── odometry_fusion_and_output.md
 │   ├── code_vs_design_review.md
+│   ├── proposed_stubs.md
 │   ├── overview.md
 │   └── team_integration.md
 ├── launch/
@@ -278,6 +279,7 @@ Filter and nodes ([`state_estimation/`](state_estimation/design.md)):
 
 - [`ekf_core.py`](state_estimation/ekf_core.py): The error-state EKF (prediction, rolling-foot adjustment, kinematics correction, optional IMU orientation correction); NumPy only.
 - [`state_estimation_node.py`](state_estimation/state_estimation_node.py): The ROS 2 node.
+- [`odometry_fusion.py`](state_estimation/odometry_fusion.py): Proposed stubs (needs review) for covariance-intersection fusion of an external odometry; not called by the node ([docs/proposed_stubs.md](docs/proposed_stubs.md)).
 - [`ros_conversions.py`](state_estimation/ros_conversions.py): Message conversions for the nodes.
 - [`replay.py`](state_estimation/replay.py), [`bag_reader.py`](state_estimation/bag_reader.py), [`evaluation.py`](state_estimation/evaluation.py): Offline replay and scoring against ground truth.
 - [`config/ocs2_from_odom.yaml`](config/ocs2_from_odom.yaml): `estimator_type: "odom"` for `ocs2_quadruped_controller`, loaded by its spawner.
@@ -305,3 +307,4 @@ This package is licensed under the [MIT License](LICENSE).
 - The node is Python: at full IMU rate it holds one core and has p95 latency of about 45 ms; use `imu_decimation: 2` (about 480 Hz out, p95 2–4 ms). See [REPORT.md](REPORT.md), Task D.
 - Yaw and horizontal position are unobservable and drift by a few degrees and centimetres per minute; on slippery ground distance is under-read by 8–10 %.
 - `FromOdomTopic` uses the latest `/odom` message with no staleness check; if this node stops, the controller keeps the last state.
+- Proposed stubs (needs review) for the unimplemented parts of the design (slip test and contact confidence, stance-only update, error reset, touchdown and flight handling, odometry fusion in `odometry_fusion.py`, rigid-body state and contact output) are indexed in [docs/proposed_stubs.md](docs/proposed_stubs.md). They raise `NotImplementedError` and the node does not call them.
