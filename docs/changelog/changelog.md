@@ -2,6 +2,12 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 4th, 2026 (commit: 9b35784, merge of origin/devel ebe4be0 into local devel 0b317a8):
+    - Merged without conflicts; the two sides touch different files.
+    - ebe4be0 (geisel-m), "Add locomotion_reference: gait scheduler, footholds planner, swing leg controller": `swing_leg_controller/` replaced by `locomotion_reference/` with three nodes (`gait_scheduler`, `footholds_planner`, `swing_leg_controller`); new `traversability_aware_legged_interfaces/msg/GaitSchedule.msg`; `execution_interface` forwards only 12 finite torques and sends zero torques once if the WBC goes silent; `docs/notes/ros_topics.md` added.
+    - 0b317a8, "mpc": `docs/references/pdfs/qpOASES_user_manual.pdf`; empty MPC headers (`CentroidalObservation`, `OptimalControlProblem`, `ReferenceManager`, `TrajectoryReferenceGeneration`) and a commented `ConstraintsManager.hpp` (friction-cone outline); `terrain_aware_legged_mpc/pseudocode/old_traj_ref`; `terrain_aware_legged_wbc/pseudocode/wbc_pseudo.md` and `wbc_pseudo.py`; comment-only TODOs in `MpcNode.cpp` and `WbcNode.cpp`.
+    - Not built or tested after the merge.
+
 - Dec 4th, 2026 (commit: b4f6e4b, "Add the WbcNode component scaffold to terrain_aware_legged_wbc"):
     - `terrain_aware_legged_wbc/`: `include/terrain_aware_legged_wbc/WbcNode.hpp` and `src/WbcNode.cpp`, a composable node `wbc_node` scaffolded like `MpcNode`. Subscribes to `mpc_policy` (`ocs2_msgs/msg/MpcFlattenedController`, the MRT input: optimized state, optimized input and mode schedule; reliable, transient local, depth 1), `odom` and `joint_states`; advertises `ctrl_msgs/torque_output` (`std_msgs/msg/Float64MultiArray`, the 12 feedforward torques; best effort, depth 1, as `execution_interface` subscribes). A `control_rate` parameter (200 Hz) drives an empty `controlUpdate()`; all callbacks are empty. Inputs and outputs follow the WBC component diagram and its data dictionary; the terrain contact geometry and measured-contact inputs are TODOs.
     - `CMakeLists.txt` builds and registers `wbc_node_component`; `package.xml` adds `rclcpp_components`, `nav_msgs`, `sensor_msgs`, `std_msgs` and `ocs2_msgs`; `README.md` documents the node.
