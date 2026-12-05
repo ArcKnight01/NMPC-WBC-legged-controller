@@ -8,8 +8,8 @@ $$
 \text{parameters} \mapsto \mathcal N = \big(\mathcal S = \operatorname{build\_schedule}(\dots),\ t_0 = \varnothing,\ \text{joint state subscription},\ \text{two publishers},\ \text{50 Hz timer}\big)
 $$
 
-- Inputs: The ROS parameters `scenario`, `speed` (m/s), `side_length` (m), `stand_time` (s), `speed_scale`, `turn_scale`, `turn_mode`, `turn_rx`, `ramp_time` (s) and `turn_angle_deg` (deg).
-- Outputs: $\mathcal N$, the node: the schedule $\mathcal S$ ([gait_commands](gait_commands.md)), a `sensor_msgs/JointState` subscription (best effort), the `control_input_msgs/Inputs` and `std_msgs/String` segment publishers (reliable) and a 0.02 s timer on the steady clock.
+- Inputs: The ROS parameters `scenario`, `speed` (m/s), `side_length` (m), `stand_time` (s), `speed_scale`, `turn_scale`, `turn_mode`, `turn_rx`, `ramp_time` (s) and `turn_angle_deg` (deg); the timing parameters `publish_period_s` $T_{\mathrm{pub}}$ (s), `discovery_margin_s` $T_{\mathrm{disc}}$ (s), `joint_motion_rad` $\epsilon$ (rad), `first_command_timeout_s` $T_{\mathrm{out}}$ (s) and `command_hold_s` $T_{\mathrm{hold}}$ (s) ([config/drive_robot.yaml](../config/drive_robot.yaml)).
+- Outputs: $\mathcal N$, the node: the schedule $\mathcal S$ ([gait_commands](gait_commands.md)), a `sensor_msgs/JointState` subscription (best effort), the `control_input_msgs/Inputs` and `std_msgs/String` segment publishers (reliable) and a timer of period $T_{\mathrm{pub}}$ (0.02 s) on the steady clock.
 
 <!-- CODE state_estimation/drive_robot_node.py DriveRobotNode.__init__ -->
 
@@ -19,7 +19,7 @@ def __init__( self ) -> None:
 
 
     # pseudo-code:
-    # segments = build_schedule( scenario and its parameters )
+    # segments = build_schedule( scenario and its parameters ) ; timing and detection settings from the parameters
     # start time, subscription time and initial joints = none until the controller is ready
     # subscribe to the joint states ; create the control input and segment publishers and the steady-clock command timer
 
@@ -40,6 +40,13 @@ def __init__( self ) -> None:
                                       turn_angle_deg = float( self.declare_parameter( "turn_angle_deg", DEFAULT_TURN_ANGLE_DEG, ParameterDescriptor( description = "Turn angle for turn_test, deg." ) ).value ) )
 
 
+    publish_period_s               = float( self.declare_parameter( "publish_period_s", PUBLISH_PERIOD_S, ParameterDescriptor( description = "Time between published commands, s (steady clock)." ) ).value )
+    self.__discovery_margin_s      = float( self.declare_parameter( "discovery_margin_s", DISCOVERY_MARGIN_S, ParameterDescriptor( description = "Sim time after the controller subscribes before the schedule starts, s." ) ).value )
+    self.__joint_motion_rad        = float( self.declare_parameter( "joint_motion_rad", JOINT_MOTION_RAD, ParameterDescriptor( description = "Joint change that confirms the first transition, rad." ) ).value )
+    self.__first_command_timeout_s = float( self.declare_parameter( "first_command_timeout_s", FIRST_COMMAND_TIMEOUT_S, ParameterDescriptor( description = "Give up if the legs have not moved this long after the controller subscribed, s." ) ).value )
+    self.__command_hold_s          = float( self.declare_parameter( "command_hold_s", COMMAND_HOLD_S, ParameterDescriptor( description = "How long each transition command is sent before it resets to 0, s." ) ).value )
+
+
     self.__start_time        = None
     self.__subscribed_time   = None
     self.__initial_joints    = None
@@ -51,7 +58,7 @@ def __init__( self ) -> None:
     self.__joint_states_subscription = self.create_subscription( JointState, "joint_states", self.joint_states_callback, SENSOR_QOS )
     self.__control_input_publisher   = self.create_publisher( Inputs, "control_input", COMMAND_QOS )
     self.__segment_publisher         = self.create_publisher( String, "drive_robot/segment", COMMAND_QOS )
-    self.__command_timer             = self.create_timer( PUBLISH_PERIOD_S, self.command_timer_callback,
+    self.__command_timer             = self.create_timer( publish_period_s, self.command_timer_callback,
                                                           clock = Clock( clock_type = ClockType.STEADY_TIME ) )
 
 
@@ -104,10 +111,10 @@ $$
 **Later messages.**
 
 $$
-\text{moved} \leftarrow \max_j \lvert q_j - q_{0,j}\rvert > 0.05\ \text{rad}
+\text{moved} \leftarrow \max_j \lvert q_j - q_{0,j}\rvert > \epsilon
 $$
 
-- Inputs: $m$, the `sensor_msgs/JointState`; $\mathbf q \in \mathbb R^J$ (rad), its angles in message order.
+- Inputs: $m$, the `sensor_msgs/JointState`; $\mathbf q \in \mathbb R^J$ (rad), its angles in message order; $\epsilon$ (rad), `joint_motion_rad`, 0.05.
 - Outputs: $\mathbf q_0$ (rad), the stored initial angles, reset when the joint count changes; the moved flag, set once.
 
 <!-- CODE state_estimation/drive_robot_node.py DriveRobotNode.joint_states_callback -->
@@ -132,7 +139,7 @@ def joint_states_callback( self, message : JointState ) -> None:
     joint_positions = convert_joint_state_message_to_position_array( message )
     if self.__initial_joints is None or len( self.__initial_joints ) != len( joint_positions ):
         self.__initial_joints = joint_positions
-    elif has_joints_moved( joint_positions, self.__initial_joints, JOINT_MOTION_RAD ):
+    elif has_joints_moved( joint_positions, self.__initial_joints, self.__joint_motion_rad ):
         self.__has_joints_moved = True
 ```
 
@@ -141,14 +148,14 @@ Leg motion is the only evidence that the controller accepted the first transitio
 ## 4. Publish the command for the current schedule time
 
 $$
-(k,\ c) = \operatorname{get\_command\_at}(\mathcal S,\ t - t_0)
+(k,\ c) = \operatorname{get\_command\_at}(\mathcal S,\ t - t_0,\ T_{\mathrm{hold}})
 $$
 
 $$
 (c,\ l_{x,k},\ l_{y,k},\ r_{x,k}) \mapsto m
 $$
 
-- Inputs: $t$ (s), the simulation time; $t_0$ (s), the schedule start, or none; the schedule $\mathcal S$.
+- Inputs: $t$ (s), the simulation time; $t_0$ (s), the schedule start, or none; the schedule $\mathcal S$; $T_{\mathrm{hold}}$ (s), `command_hold_s`, 0.3.
 - Outputs: $m$, the `control_input_msgs/Inputs` on `/control_input`, and the segment name on `/drive_robot/segment`; one zero input and done after the last segment; nothing before `/clock` arrives.
 
 <!-- CODE state_estimation/drive_robot_node.py DriveRobotNode.command_timer_callback -->
@@ -161,7 +168,7 @@ def command_timer_callback( self ) -> None:
     # pseudo-code:
     # t = sim time ; return before /clock arrives
     # not started: wait for the controller and the first transition, then start
-    # ( segment, command ) = get_command_at( segments, t - t_start )
+    # ( segment, command ) = get_command_at( segments, t - t_start, hold )
     # past the end: publish a zero input and finish ; otherwise publish ( command, lx, ly, rx ) and the segment name
 
 
@@ -173,7 +180,7 @@ def command_timer_callback( self ) -> None:
         return
 
 
-    segment, command = get_command_at( self.__segments, now - self.__start_time )
+    segment, command = get_command_at( self.__segments, now - self.__start_time, self.__command_hold_s )
     if segment is None:
         self.__control_input_publisher.publish( convert_sticks_to_inputs_message() )
 
@@ -196,14 +203,14 @@ Before $t_0$ is set the tick goes to [block 5](#5-wait-for-the-controller-then-s
 ## 5. Wait for the controller, then start the schedule clock
 
 $$
-\text{waiting} \xrightarrow{\ n_{\mathrm{sub}} > 0,\ t_{\mathrm{sub}} = t\ } \text{discovery} \xrightarrow{\ t - t_{\mathrm{sub}} \ge 2\ \text{s}\ } \text{first command} \xrightarrow{\ \text{moved},\ t_0 = t\ } \text{running}
+\text{waiting} \xrightarrow{\ n_{\mathrm{sub}} > 0,\ t_{\mathrm{sub}} = t\ } \text{discovery} \xrightarrow{\ t - t_{\mathrm{sub}} \ge T_{\mathrm{disc}}\ } \text{first command} \xrightarrow{\ \text{moved},\ t_0 = t\ } \text{running}
 $$
 
 $$
-\text{first command} \xrightarrow{\ t - t_{\mathrm{sub}} > 60\ \text{s}\ } \text{done}
+\text{first command} \xrightarrow{\ t - t_{\mathrm{sub}} > T_{\mathrm{out}}\ } \text{done}
 $$
 
-- Inputs: $t$ (s), the simulation time; $n_{\mathrm{sub}}$, the subscriber count of `/control_input`; the moved flag of [block 3](#3-record-the-initial-joints-and-detect-leg-motion).
+- Inputs: $t$ (s), the simulation time; $n_{\mathrm{sub}}$, the subscriber count of `/control_input`; the moved flag of [block 3](#3-record-the-initial-joints-and-detect-leg-motion); $T_{\mathrm{disc}}$ (s), `discovery_margin_s`, 2; $T_{\mathrm{out}}$ (s), `first_command_timeout_s`, 60.
 - Outputs: Zero inputs during discovery; the first segment's command $c_0$, resent every tick, in the first-command state; $t_0$ (s), the schedule start; or done after the timeout.
 
 <!-- CODE state_estimation/drive_robot_node.py DriveRobotNode.__initialize_schedule_when_ready -->
@@ -235,7 +242,7 @@ def __initialize_schedule_when_ready( self, now : float ) -> None:
         self.__subscribed_time = now
 
         self.get_logger().info( "Controller subscribed to /control_input" )
-    if now - self.__subscribed_time < DISCOVERY_MARGIN_S:
+    if now - self.__subscribed_time < self.__discovery_margin_s:
         self.__control_input_publisher.publish( convert_sticks_to_inputs_message() )
         return
 
@@ -244,7 +251,7 @@ def __initialize_schedule_when_ready( self, now : float ) -> None:
     # short pulse can be missed: keep sending the first transition
     # command until the legs start moving, then start the schedule
     if not self.__has_joints_moved:
-        if now - self.__subscribed_time > FIRST_COMMAND_TIMEOUT_S:
+        if now - self.__subscribed_time > self.__first_command_timeout_s:
             self.get_logger().error( "Robot never left Passive; giving up." )
 
             self.__is_done = True

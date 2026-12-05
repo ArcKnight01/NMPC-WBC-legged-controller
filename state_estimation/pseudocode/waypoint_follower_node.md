@@ -8,8 +8,8 @@ $$
 \text{parameters} \mapsto \mathcal N = \big(\mathbf w_{1:4},\ \text{FollowerGains},\ k = 0,\ \text{MOVE},\ \text{feedback subscription},\ \text{two publishers},\ \text{50 Hz timer}\big)
 $$
 
-- Inputs: The ROS parameters `feedback_topic`, `side_length` $s$ (m), `gain` $k$ (1/s), `max_speed` and `min_speed` (m/s), `tolerance` $d_{\mathrm{tol}}$ (m), `yaw_gain` $k_\psi$ (1/s), `max_yaw_rate` $\omega_{\max}$ (rad/s), `dwell_s` $T_{\mathrm{dwell}}$ (s) and `waypoint_timeout_s` $T_{\mathrm{out}}$ (s).
-- Outputs: $\mathcal N$, the node: the square's corners ([waypoint_follower](waypoint_follower.md)), the gains, a `nav_msgs/Odometry` feedback subscription, the `control_input_msgs/Inputs` and `std_msgs/String` event publishers (all reliable, depth 10) and a 0.02 s timer on the steady clock.
+- Inputs: The ROS parameters `feedback_topic`, `side_length` $s$ (m), `gain` $k$ (1/s), `max_speed` and `min_speed` (m/s), `tolerance` $d_{\mathrm{tol}}$ (m), `yaw_gain` $k_\psi$ (1/s), `max_yaw_rate` $\omega_{\max}$ (rad/s), `dwell_s` $T_{\mathrm{dwell}}$ (s), `waypoint_timeout_s` $T_{\mathrm{out}}$ (s), `publish_period_s` $T_{\mathrm{pub}}$ (s) and `event_subscriber_wait_s` $T_{\mathrm{wait}}$ (s) ([config/waypoint_follower.yaml](../config/waypoint_follower.yaml)).
+- Outputs: $\mathcal N$, the node: the square's corners ([waypoint_follower](waypoint_follower.md)), the gains, a `nav_msgs/Odometry` feedback subscription, the `control_input_msgs/Inputs` and `std_msgs/String` event publishers (all reliable, depth 10) and a timer of period $T_{\mathrm{pub}}$ (0.02 s) on the steady clock.
 
 <!-- CODE state_estimation/waypoint_follower_node.py WaypointFollowerNode.__init__ -->
 
@@ -19,7 +19,7 @@ def __init__( self ) -> None:
 
 
     # pseudo-code:
-    # waypoints = get_square_waypoints( side ) ; gains, dwell and timeout from the parameters
+    # waypoints = get_square_waypoints( side ) ; gains, dwell, timeout, command period and events wait from the parameters
     # pose and origin = none until feedback arrives ; corner 0, phase MOVE
     # subscribe to the feedback ; create the control input and events publishers and the steady-clock control timer
 
@@ -39,6 +39,10 @@ def __init__( self ) -> None:
     self.__waypoint_timeout_s = float( self.declare_parameter( "waypoint_timeout_s", DEFAULT_WAYPOINT_TIMEOUT_S, ParameterDescriptor( description = "Time limit per corner, s." ) ).value )
 
 
+    publish_period_s               = float( self.declare_parameter( "publish_period_s", PUBLISH_PERIOD_S, ParameterDescriptor( description = "Time between published commands, s (steady clock)." ) ).value )
+    self.__event_subscriber_wait_s = float( self.declare_parameter( "event_subscriber_wait_s", EVENT_SUBSCRIBER_WAIT_S, ParameterDescriptor( description = "Sim time to wait for an events subscriber before fixing the origin, s." ) ).value )
+
+
     self.__pose        = None
     self.__origin      = None
     self.__index       = 0
@@ -50,7 +54,7 @@ def __init__( self ) -> None:
     self.__feedback_subscription   = self.create_subscription( Odometry, self.__feedback_topic, self.feedback_callback, FEEDBACK_QOS )
     self.__control_input_publisher = self.create_publisher( Inputs, "control_input", COMMAND_QOS )
     self.__events_publisher        = self.create_publisher( String, "waypoint_follower/events", COMMAND_QOS )
-    self.__control_timer           = self.create_timer( PUBLISH_PERIOD_S, self.control_timer_callback,
+    self.__control_timer           = self.create_timer( publish_period_s, self.control_timer_callback,
                                                         clock = Clock( clock_type = ClockType.STEADY_TIME ) )
 
 
@@ -295,7 +299,7 @@ $$
 (\mathbf p_0,\ \psi_0) = (\mathbf p,\ \psi)
 $$
 
-This happens once $n_{\mathrm{ev}} > 0$ or $t - t_{\mathrm{first}} \ge 5$ s, with $n_{\mathrm{ev}}$ the subscriber count of the events topic and $t_{\mathrm{first}}$ the first stamp seen.
+This happens once $n_{\mathrm{ev}} > 0$ or $t - t_{\mathrm{first}} \ge T_{\mathrm{wait}}$ (`event_subscriber_wait_s`, 5 s), with $n_{\mathrm{ev}}$ the subscriber count of the events topic and $t_{\mathrm{first}}$ the first stamp seen.
 
 - Inputs: $(t, \mathbf p, \psi)$, the feedback stamp (s), position (m) and yaw (rad); $n_{\mathrm{ev}}$.
 - Outputs: $(\mathbf p_0, \psi_0)$, the start pose in the feedback frame; $t_{\mathrm{ph}} = t$; the start event with the waypoints.
@@ -328,7 +332,7 @@ def __set_origin_when_recorded( self, stamp : float, xy : np.ndarray, yaw : floa
     if self.__events_publisher.get_subscription_count() == 0:
         if self.__phase_start is None:
             self.__phase_start = stamp
-        if stamp - self.__phase_start < EVENT_SUBSCRIBER_WAIT_S:
+        if stamp - self.__phase_start < self.__event_subscriber_wait_s:
             return
 
 

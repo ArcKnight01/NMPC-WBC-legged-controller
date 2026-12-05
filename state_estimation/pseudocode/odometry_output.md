@@ -214,6 +214,129 @@ def compute_twist_covariance( state : EkfState, twist_frame : TwistFrame, gyro_n
 
 $\sigma_g^2\mathbf I_3$ is isotropic and so the same in both twist frames; the gyroscope-bias uncertainty $\mathbf P_{b_g b_g}$ is not added.
 
+## 5. Assemble the rigid-body state
+
+**Status:** proposed stub, needs review.
+
+$$
+\mathbf x_{\mathrm{rbd}} = (\boldsymbol\theta_b,\ \mathbf p_b,\ \mathbf q_j,\ \boldsymbol\omega_b,\ \mathbf v_b,\ \dot{\mathbf q}_j) \in \mathbb R^{36}
+$$
+
+$$
+\boldsymbol\theta_b = \mathrm{zyx}(\hat{\mathbf R}_{WB}),\qquad \boldsymbol\omega_b = \hat{\mathbf R}_{WB}(\tilde{\boldsymbol\omega} - \hat{\mathbf b}_g),\qquad \mathbf v_b = \hat{\mathbf v}
+$$
+
+- Inputs: $\hat X^+$; $\tilde{\boldsymbol\omega}$, (3,), rad/s; $\mathbf q_j$, $\dot{\mathbf q}_j$, (12,) each, FL FR RL RR × (hip, thigh, calf).
+- Outputs: $\mathbf x_{\mathrm{rbd}}$, (36,): ZYX (yaw, pitch, roll) rad, position m, joints rad, world angular rad/s, world linear m/s, joint rates rad/s.
+
+<!-- CODE state_estimation/odometry_output.py build_rigid_body_state -->
+
+```python
+def build_rigid_body_state( state : EkfState, gyro_measured : np.ndarray, joint_positions : np.ndarray, joint_velocities : np.ndarray ) -> np.ndarray:
+    """
+    Proposed stub. Build OCS2's 36-entry rigid-body state from the estimate and the joint states.
+
+    Parameters
+    ----------
+    state : EkfState
+        Posterior estimate X+.
+    gyro_measured : array_like, shape (3,)
+        Latest gyroscope sample, body frame, rad/s.
+    joint_positions : array_like, shape (12,)
+        q_j, FL, FR, RL, RR x ( hip, thigh, calf ), rad.
+    joint_velocities : array_like, shape (12,)
+        q_dot_j, same order, rad/s.
+
+    Returns
+    -------
+    ndarray, shape (36,)
+        x_rbd = ( theta_b, p_b, q_j, omega_b, v_b, q_dot_j ).
+
+    Raises
+    ------
+    NotImplementedError
+        Always: proposed stub, needs review.
+
+    Notes
+    -----
+    theta_b = zyx( R ) = ( yaw, pitch, roll ) ; p_b = p ;
+    omega_b = R ( w_m - b_g ) (world) ; v_b = v (world).
+    Layout as RigidBodyState.msg (traversability_aware_legged_interfaces).
+    Review: state_output_review.md recommends not exporting x_rbd (the MPC
+    builds it from Odometry and JointState); keep or drop.
+    """
+
+
+    # pseudo-code:
+    # ( roll, pitch, yaw ) = compute_euler_zyx( R )   (evaluation module) ; theta_b = ( yaw, pitch, roll )
+    # ( v_W, omega_W )     = compute_twist( x, w_m, WORLD )
+    # x_rbd = [ theta_b, p, q_j, omega_W, v_W, q_dot_j ]
+
+
+    raise NotImplementedError( "proposed stub: needs review" )
+```
+
+Layout of `RigidBodyState.msg`; `state_output_review.md` recommends not exporting it. Source: `03_odometry_fusion_and_output.md`, \"Output assembly\".
+
+## 6. Export the base-state covariance
+
+**Status:** proposed stub, needs review.
+
+$$
+\boldsymbol\Sigma_b = \operatorname{blockdiag}\big(\mathbf E\,\mathbf P_{\theta\theta}\mathbf E^\top,\ \mathbf P_{pp},\ \hat{\mathbf R}(\sigma_g^2/\Delta t\,\mathbf I + \mathbf P_{b_gb_g})\hat{\mathbf R}^\top,\ \mathbf P_{vv}\big)
+$$
+
+- Inputs: $\mathbf P$, (27, 27); $\hat{\mathbf R}$; $\sigma_g$, rad/s/√Hz; $\Delta t$, s; $\mathbf E = \partial\,\mathrm{zyx}/\partial\delta\boldsymbol\theta$.
+- Outputs: $\boldsymbol\Sigma_b$, (12, 12), order $(\boldsymbol\theta_b, \mathbf p, \boldsymbol\omega_W, \mathbf v_W)$.
+
+<!-- CODE state_estimation/odometry_output.py compute_base_state_covariance -->
+
+```python
+def compute_base_state_covariance( state : EkfState, gyro_noise : float, dt : float ) -> np.ndarray:
+    """
+    Proposed stub. Compute the covariance of the base state x_b = ( theta_b, p_b, omega_b, v_b ).
+
+    Parameters
+    ----------
+    state : EkfState
+        Posterior estimate.
+    gyro_noise : float
+        sigma_g, gyroscope white-noise density, rad/s/sqrt(Hz).
+    dt : float
+        IMU sample period, s (turns the density into a per-sample variance).
+
+    Returns
+    -------
+    ndarray, shape (12, 12)
+        Sigma_b, block diagonal in the order ( theta_b ZYX, p, omega_W, v_W ).
+
+    Raises
+    ------
+    NotImplementedError
+        Always: proposed stub, needs review.
+
+    Notes
+    -----
+    Sigma_theta = E P_thth E^T with E = d zyx / d dtheta at R (right error);
+    Sigma_p = P_pp ; Sigma_omega = R ( sigma_g^2 / dt I + P_bgbg ) R^T ;
+    Sigma_v = P_vv. Cross terms omitted.
+    Review: the reference gives no equation; keep the cross terms (P_p theta,
+    P_v theta) or not; who consumes Sigma_b.
+    """
+
+
+    # pseudo-code:
+    # E           = Jacobian of the ZYX angles with respect to the right rotation error at R
+    # Sigma_theta = E P_thth E^T ; Sigma_p = P_pp ; Sigma_v = P_vv
+    # Sigma_omega = R ( sigma_g^2 / dt I3 + P_bgbg ) R^T
+    # Sigma_b     = blockdiag( Sigma_theta, Sigma_p, Sigma_omega, Sigma_v )
+
+
+    raise NotImplementedError( "proposed stub: needs review" )
+```
+
+Proposed form: the reference gives no equation (see `code_vs_design_review.md` C4). Source: diagram block \"Export Covariance\".
+
 ## Sources
 
 - W. Meeussen, "REP 105: Coordinate Frames for Mobile Platforms", ROS Enhancement Proposal, 2010, https://www.ros.org/reps/rep-0105.html.
@@ -223,9 +346,11 @@ $\sigma_g^2\mathbf I_3$ is isotropic and so the same in both twist frames; the g
 - Go2 equation reference, 03_state_estimation/03_odometry_fusion_and_output.md (target design: output and proposed odometry fusion).
 - Go2 equation reference, 03_state_estimation/implementation/01_our_ekf.md (output twist as coded).
 - [overview.md](../docs/overview.md), [README.md](../README.md) and [ekf_core.md](ekf_core.md), the velocity-frame convention and the filter state.
+- Go2 equation reference, 03_state_estimation/03_odometry_fusion_and_output.md, "Output assembly", and the Odometry Fusion & Output diagram block "Export Covariance" (proposed stubs).
 
 ## Notes
 
 - `nav_msgs/Odometry` documents the orientation covariance about fixed axes, which would be $\hat{\mathbf R}\,\mathbf P_{\theta\theta}\,\hat{\mathbf R}^\top$, not the base-axis $\mathbf P_{\theta\theta}$ of [block 3](#3-assemble-the-pose-covariance); the base-frame $\boldsymbol\Sigma_v$ of [block 2](#2-express-the-linear-velocity-covariance-in-the-twist-frame) also omits $[{}^{B}\mathbf v]_\times\mathbf P_{\theta\theta}[{}^{B}\mathbf v]_\times^\top$ and the cross terms.
 - `EkfNoise.gyro_noise` is a white-noise density in rad/s/√Hz, so $\sigma_g^2$ in [block 4](#4-assemble-the-twist-covariance) has units rad²/s rather than the rad²/s² of a per-sample variance; the angular covariance is off by the sample-rate factor.
 - The target design fuses external odometry by covariance intersection; this file only formats the filter output, with no fusion.
+- Blocks 5-6 are proposed stubs (they raise `NotImplementedError` and are not called); see [proposed_stubs.md](../docs/proposed_stubs.md).

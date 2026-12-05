@@ -390,3 +390,90 @@ def convert_ground_truth_sample_to_odometry_message( sample : GroundTruthSample,
 
 
     return odometry
+
+
+# ---------------------------------------------------------------------------
+# Proposed stubs (review): contact output and external odometry input.
+# Not called by any node; each raises NotImplementedError.
+# ---------------------------------------------------------------------------
+
+
+# PROPOSED STUB (review): 03_state_estimation/03_odometry_fusion_and_output.md, "Output assembly" (contact flags and mode); docs/state_output_review.md section 5, gap 1
+def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode : int, stamp : Time ) -> object:
+    """
+    Proposed stub. Convert the measured contact flags and mode to a contact message.
+
+    The message type does not exist yet. Proposed:
+    traversability_aware_legged_interfaces/msg/ContactFlags with
+    std_msgs/Header header, bool[4] contact (FL, FR, RL, RR) and uint8 mode
+    (8 c_FL + 4 c_FR + 2 c_RL + c_RR), published per processed IMU sample on
+    a proposed topic state_estimation/contact_flags.
+
+    Parameters
+    ----------
+    contact_flags : array_like of bool, shape (4,)
+        c_meas (or c_valid), order FL, FR, RL, RR.
+    contact_mode : int
+        mode_meas from contact.compute_contact_mode.
+    stamp : builtin_interfaces.msg.Time
+        Stamp of the estimate (the IMU sample's).
+
+    Returns
+    -------
+    object
+        The proposed ContactFlags message.
+
+    Raises
+    ------
+    NotImplementedError
+        Always: proposed stub, needs review.
+
+    Notes
+    -----
+    message = ( header.stamp = t, contact = c_meas, mode = mode_meas ).
+    Review: the message design (add float64[4] confidence?), measured or
+    valid flags, the topic name, and adding the interfaces package to package.xml.
+    """
+
+
+    # pseudo-code:
+    # message = ( header.stamp = stamp, contact = ( c_FL, c_FR, c_RL, c_RR ), mode = mode_meas )
+
+
+    raise NotImplementedError( "proposed stub: needs review" )
+
+
+# PROPOSED STUB (review): odometry-fusion diagram data object "External Odometry" (nav_msgs/msg/Odometry (?), T_odo and Sigma_odo)
+def convert_odometry_message_to_pose( message : Odometry ) -> tuple[ float, np.ndarray, np.ndarray, np.ndarray ]:
+    """
+    Proposed stub. Convert an external odometry message to its stamp, pose and pose covariance.
+
+    Parameters
+    ----------
+    message : nav_msgs.msg.Odometry
+        External (visual- or lidar-inertial) odometry.
+
+    Returns
+    -------
+    tuple[ float, np.ndarray, np.ndarray, np.ndarray ]
+        Stamp (s); position (3,) in header.frame_id, m; rotation (3, 3),
+        header.frame_id <- child_frame_id; pose covariance (6, 6) as in the message.
+
+    Raises
+    ------
+    NotImplementedError
+        Always: proposed stub, needs review.
+
+    Notes
+    -----
+    ( t, p_odo, R( q_odo ), Sigma_odo ) with q in (w, x, y, z) order and
+    Sigma_odo the row-major 36-entry pose.covariance.
+    Review: the input topic and the proposed callback name (external_odometry_callback in the node).
+    """
+
+
+    # pseudo-code:
+    # t = stamp( message ) ; p = pose.position ; R = rotation( pose.orientation ) ; Sigma = reshape( pose.covariance, 6, 6 )
+
+
+    raise NotImplementedError( "proposed stub: needs review" )
