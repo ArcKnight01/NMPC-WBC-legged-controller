@@ -29,16 +29,16 @@ namespace terrain_aware_legged_mpc{
         modeScheduleSubscription = create_subscription<ocs2_msgs::msg::ModeSchedule>( "mpc_mode_schedule", latestQos, std::bind( &MpcNode::modeScheduleCallback, this, std::placeholders::_1 ) );
         
         policyPublisher = create_publisher<ocs2_msgs::msg::MpcFlattenedController>( "mpc_policy", policyQos );
+        
     }
 
 
     // Subscribers:
     
-    // State
+    // State Vector (36,) from state estimation
     void MpcNode::odometryCallback( nav_msgs::msg::Odometry::ConstSharedPtr ) {}
 
     void MpcNode::jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr ) {}
-
 
     // Twist command input
     void MpcNode::cmdVelCallback( geometry_msgs::msg::Twist::ConstSharedPtr ) {}

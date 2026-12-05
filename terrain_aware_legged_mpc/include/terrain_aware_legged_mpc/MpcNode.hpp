@@ -29,6 +29,7 @@ namespace terrain_aware_legged_mpc{
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr jointStatesSubscription;
             rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmdVelSubscription;
             rclcpp::Subscription<ocs2_msgs::msg::ModeSchedule>::SharedPtr modeScheduleSubscription;
+            
             rclcpp::Publisher<ocs2_msgs::msg::MpcFlattenedController>::SharedPtr policyPublisher;
     };
 

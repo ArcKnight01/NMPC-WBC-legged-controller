@@ -55,6 +55,12 @@ namespace terrain_aware_legged_wbc{
     //TODO add the terrain contact geometry input (normals, contact frames, mu) from terrain processing
     //TODO add the measured foot contacts for the contact-consistency check
 
+    // TODO constraints
+    // TODO cost function
+
+    //TODO add the QP assembly function 
+
+    // qpOASES input
 
 }  // namespace terrain_aware_legged_wbc
 
