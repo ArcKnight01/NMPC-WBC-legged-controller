@@ -27,3 +27,4 @@ ros2 control switch_controllers --deactivate unitree_guide_controller
 # Activate the new controller
 ros2 param set /controller_manager effort_controller.type effort_controllers/JointGroupEffortController
 ros2 run controller_manager spawner effort_controller -p "${CONFIG}"
+
