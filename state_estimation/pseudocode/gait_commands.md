@@ -341,16 +341,16 @@ k(t) = k \ :\ T_k \le t < T_k + \Delta T_k
 $$
 
 $$
-c(t) = \begin{cases} c_k, & t - T_k < 0.3\ \text{s} \\ 0, & \text{otherwise} \end{cases}
+c(t) = \begin{cases} c_k, & t - T_k < T_{\mathrm{hold}} \\ 0, & \text{otherwise} \end{cases}
 $$
 
-- Inputs: The schedule; $t$ (s), the time since it started.
+- Inputs: The schedule; $t$ (s), the time since it started; $T_{\mathrm{hold}}$ (s), `command_hold_s`, default `COMMAND_HOLD_S` = 0.3 (the `drive_robot` parameter of the same name).
 - Outputs: Segment $k(t)$, or none once $t \ge T$; $c(t)$, the FSM command to publish now.
 
 <!-- CODE state_estimation/gait_commands.py get_command_at -->
 
 ```python
-def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tuple[ CommandSegment | None, ControllerCommand ]:
+def get_command_at( segments : list[ CommandSegment ], elapsed : float, command_hold_s : float = COMMAND_HOLD_S ) -> tuple[ CommandSegment | None, ControllerCommand ]:
     """
     Get the active segment and the command value at a time.
 
@@ -360,6 +360,8 @@ def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tupl
         Schedule.
     elapsed : float
         Time since the schedule started, s.
+    command_hold_s : float
+        How long a segment's transition command is sent before it resets to NONE, s.
 
     Returns
     -------
@@ -375,7 +377,7 @@ def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tupl
     start = 0.0
     for segment in segments:
         if elapsed < start + segment.duration:
-            command = segment.command if elapsed - start < COMMAND_HOLD_S else ControllerCommand.NONE
+            command = segment.command if elapsed - start < command_hold_s else ControllerCommand.NONE
             return segment, command
         start += segment.duration
 
@@ -383,7 +385,7 @@ def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tupl
     return None, ControllerCommand.NONE
 ```
 
-The controller keeps the last command it received, so a transition is pulsed for 0.3 s (15 messages at 50 Hz) and then reset to 0.
+The controller keeps the last command it received, so a transition is pulsed for $T_{\mathrm{hold}}$, 0.3 s by default (15 messages at 50 Hz), and then reset to 0.
 
 ## 7. Check whether any joint has moved
 
@@ -424,7 +426,7 @@ def has_joints_moved( joint_positions : np.ndarray, initial_joint_positions : np
     return bool( np.max( np.abs( np.asarray( joint_positions, dtype = float ) - initial_joint_positions ) ) > threshold )
 ```
 
-[drive_robot_node](drive_robot_node.md) uses it with $\epsilon = 0.05$ rad to confirm the first FSM transition.
+[drive_robot_node](drive_robot_node.md) uses it with $\epsilon$ = `joint_motion_rad` (0.05 rad) to confirm the first FSM transition.
 
 ## Sources
 

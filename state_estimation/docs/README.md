@@ -18,6 +18,7 @@ These are the companion documents for the contact-aided EKF, written in the [com
 
 - [overview.md](overview.md): the method in plain terms, the results on synthetic data, in simulation and with OCS2, and the evaluation workflow.
 - [team_integration.md](team_integration.md): running the package in the team workspace, feeding the OCS2 controller, scripted runs and shadow mode.
+- [state_output_review.md](state_output_review.md): the output formats of this package, QRC and legged_control, and what the MPC reads; the two reference estimators compared with ours; gaps (measured contacts, topic, twist frame) and issues found in QRC. Review only.
 - [code_vs_design_review.md](code_vs_design_review.md): the code compared with the diagrams and the equation reference, with proposed changes. It is a review only; none of the changes are applied.
 
 ## Data Flow

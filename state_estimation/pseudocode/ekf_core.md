@@ -835,6 +835,10 @@ $$
 $$
 
 $$
+\mathbf g = (0,\ 0,\ -g)
+$$
+
+$$
 \mathbf a_W = \hat{\mathbf R}\,\hat{\mathbf a} + \mathbf g
 $$
 
@@ -854,7 +858,7 @@ $$
 \mathbf P^- = \mathbf F\mathbf P\mathbf F^\top + \mathbf Q
 $$
 
-- Inputs: the state at step $k$ ($\hat{\mathbf p}$ m, $\hat{\mathbf v}$ m/s, both $W$; $\hat{\mathbf R}$; biases; $\mathbf P$); $\tilde{\mathbf a}$, specific force, (3,), m/s², $B$; $\tilde{\boldsymbol\omega}$, angular rate, (3,), rad/s, $B$; $c_i$, (4,), bool; $\Delta t$, s; $\mathbf g = (0, 0, -9.81)$ m/s².
+- Inputs: the state at step $k$ ($\hat{\mathbf p}$ m, $\hat{\mathbf v}$ m/s, both $W$; $\hat{\mathbf R}$; biases; $\mathbf P$); $\tilde{\mathbf a}$, specific force, (3,), m/s², $B$; $\tilde{\boldsymbol\omega}$, angular rate, (3,), rad/s, $B$; $c_i$, (4,), bool; $\Delta t$, s; $g$, gravity magnitude, m/s², argument `gravity` (default `GRAVITY` = 9.81; the node passes its `gravity` parameter).
 - Outputs: the predicted state: $\hat{\mathbf p}^-$, $\hat{\mathbf v}^-$, $\hat{\mathbf R}^-$, $\mathbf P^-$; feet and biases unchanged.
 
 <!-- CODE state_estimation/ekf_core.py apply_imu_prediction -->
@@ -865,7 +869,8 @@ def apply_imu_prediction( state          : EkfState,
                           gyro_measured  : np.ndarray,
                           contact_flags  : np.ndarray,
                           dt             : float,
-                          noise          : EkfNoise ) -> EkfState:
+                          noise          : EkfNoise,
+                          gravity        : float = GRAVITY ) -> EkfState:
     """
     Apply the IMU motion model: propagate the state with one IMU sample.
 
@@ -883,6 +888,8 @@ def apply_imu_prediction( state          : EkfState,
         Time step, s.
     noise : EkfNoise
         Noise parameters.
+    gravity : float
+        Gravity magnitude |g|, m/s^2; g = ( 0, 0, -|g| ) in the world frame (z up).
 
     Returns
     -------
@@ -892,14 +899,14 @@ def apply_imu_prediction( state          : EkfState,
 
 
     # pseudo-code:
-    # a_hat = a_m - b_a ; w_hat = w_m - b_g ; a_world = R a_hat + g
+    # g = ( 0, 0, -|g| ) ; a_hat = a_m - b_a ; w_hat = w_m - b_g ; a_world = R a_hat + g
     # p' = p + v dt + 1/2 a_world dt^2 ; v' = v + a_world dt ; R' = R Exp(w_hat dt)
     # P' = F P F^T + Q
 
 
     accel_corrected = accel_measured - state.accel_bias
     gyro_corrected  = gyro_measured - state.gyro_bias
-    accel_world     = state.rotation @ accel_corrected + GRAVITY_WORLD
+    accel_world     = state.rotation @ accel_corrected + np.array( [ 0.0, 0.0, -gravity ] )
 
 
     jac           = compute_process_jacobian( state, accel_corrected, gyro_corrected, dt )
@@ -1700,7 +1707,7 @@ def update_state_with_imu_orientation( state             : EkfState,
 ## 30. Run one predict-correct cycle
 
 $$
-\hat{\mathbf x}^- = \mathrm{predict}(\hat{\mathbf x}_k,\ \tilde{\mathbf a},\ \tilde{\boldsymbol\omega},\ \mathbf c,\ \Delta t)
+\hat{\mathbf x}^- = \mathrm{predict}(\hat{\mathbf x}_k,\ \tilde{\mathbf a},\ \tilde{\boldsymbol\omega},\ \mathbf c,\ \Delta t,\ g)
 $$
 
 $$
@@ -1713,7 +1720,7 @@ $$
 
 The last step runs only when the source is not `FILTER` and $\mathbf R_m$ is given; otherwise $\hat{\mathbf x}_{k+1} = \hat{\mathbf x}'$.
 
-- Inputs: $\hat{\mathbf x}_k$; $\tilde{\mathbf a}$ (m/s²) and $\tilde{\boldsymbol\omega}$ (rad/s), (3,), $B$; $\mathbf s_i$, (4, 3), m, $B$; $\mathbf c$, (4,), bool; $\Delta t$, s; the noise parameters; $\mathbf R_m$, (3, 3), optional; the orientation source.
+- Inputs: $\hat{\mathbf x}_k$; $\tilde{\mathbf a}$ (m/s²) and $\tilde{\boldsymbol\omega}$ (rad/s), (3,), $B$; $\mathbf s_i$, (4, 3), m, $B$; $\mathbf c$, (4,), bool; $\Delta t$, s; the noise parameters; $\mathbf R_m$, (3, 3), optional; the orientation source; $g$ (m/s²), gravity magnitude, default `GRAVITY`.
 - Outputs: $\hat{\mathbf x}_{k+1}$, the state at step $k+1$.
 
 <!-- CODE state_estimation/ekf_core.py update_state_estimate -->
@@ -1727,7 +1734,8 @@ def update_state_estimate( state                        : EkfState,
                            dt                           : float,
                            noise                        : EkfNoise,
                            rotation_measured            : np.ndarray | None = None,
-                           orientation_source           : OrientationSource = OrientationSource.FILTER ) -> EkfState:
+                           orientation_source           : OrientationSource = OrientationSource.FILTER,
+                           gravity                      : float             = GRAVITY ) -> EkfState:
     """
     Fold one IMU sample and one kinematics measurement into the state (one predict-correct cycle).
 
@@ -1749,6 +1757,8 @@ def update_state_estimate( state                        : EkfState,
         R_m from the IMU's orientation output; used unless orientation_source is FILTER.
     orientation_source : OrientationSource
         FILTER (default: the IMU orientation is not used here), IMU_TILT or IMU_FULL.
+    gravity : float
+        Gravity magnitude |g|, m/s^2, passed to the prediction.
 
     Returns
     -------
@@ -1758,12 +1768,12 @@ def update_state_estimate( state                        : EkfState,
 
 
     # pseudo-code:
-    # x' = apply_imu_prediction( x, imu )
+    # x' = apply_imu_prediction( x, imu, |g| )
     # x  = update_state_with_kinematics( x', s_meas )
     # if orientation_source is not FILTER:  x = update_state_with_imu_orientation( x, R_m )
 
 
-    predicted = apply_imu_prediction( state, accel_measured, gyro_measured, contact_flags, dt, noise )
+    predicted = apply_imu_prediction( state, accel_measured, gyro_measured, contact_flags, dt, noise, gravity )
     corrected = update_state_with_kinematics( predicted, foot_positions_body_measured, noise )
     if orientation_source == OrientationSource.FILTER or rotation_measured is None:
         return corrected

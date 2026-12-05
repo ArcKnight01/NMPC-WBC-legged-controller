@@ -164,8 +164,12 @@ The full integration procedure, frames and open questions are in [docs/team_inte
 
 ## Configuration
 
-- [`config/state_estimation.yaml`](config/state_estimation.yaml): Topics, contact threshold, `imu_decimation`, `twist_frame`, `rolling_foot_radius`, `no_contact_hold_time`, `orientation_source` and the tuned noise parameters.
+- [`config/state_estimation.yaml`](config/state_estimation.yaml): Topics, contact threshold, `imu_decimation`, queue depths, `twist_frame`, `max_dt`, `gravity`, `rolling_foot_radius`, `no_contact_hold_time`, `orientation_source` and the tuned noise parameters. Loaded by `state_estimation.launch.py` (`config_file`).
 - [`config/foot_force_bridge.yaml`](config/foot_force_bridge.yaml): `ros_gz_bridge` mapping of the four Gazebo foot force sensors to `/foot_force/*`.
+- [`config/drive_robot.yaml`](config/drive_robot.yaml): Schedule and timing parameters of the `drive_robot` test tool (`publish_period_s`, `discovery_margin_s`, `joint_motion_rad`, `first_command_timeout_s`, `command_hold_s`).
+- [`config/waypoint_follower.yaml`](config/waypoint_follower.yaml): Gains, limits and timing of the `waypoint_follower` test tool (`publish_period_s`, `event_subscriber_wait_s`).
+
+The test tools are started with `ros2 run` by the scripts in `scripts/`, not by a launch file; their YAML values equal the defaults in code, and a file is loaded with `--ros-args --params-file $(ros2 pkg prefix state_estimation)/share/state_estimation/config/<node>.yaml` (`-p` overrides still take precedence).
 
 Essential parameters:
 
@@ -176,7 +180,10 @@ Essential parameters:
 - `no_contact_hold_time` (`0.5`): With no stance foot for longer than this, s, the state is rebuilt every sample from the IMU orientation and the kinematics instead of integrating the IMU alone (the robot lying before it stands up); `0` turns it off.
 - `orientation_source` (`filter`): `filter` uses the IMU orientation only at start-up; `imu_tilt` adds the IMU's roll and pitch as a measurement update, `imu_full` its full orientation (noise `noise.orientation_noise`, 0.01 rad). In Gazebo the IMU orientation is the true orientation, so simulated results with `imu_*` are optimistic.
 - `sensor_qos_depth` (`50`): Queue depth of the sensor subscriptions. `2` drops stale samples instead of queueing them, which cut the `/odom` latency from 30–57 ms to 3–4 ms (p50) in the OCS2 loop.
-- `foot_force_threshold` (`15.0`): Stance threshold, N.
+- `foot_force_threshold` (`15.0`): Contact-flag threshold on the foot force magnitude, N; measured in simulation, swing feet read 0.5–8 N and stance feet 33–100 N.
+- `max_dt` (`0.1`): Largest IMU time step propagated, s; a larger gap resets the time reference and skips that sample.
+- `gravity` (`9.81`): Gravity magnitude in the IMU prediction, m/s². Gazebo's default is 9.8 (the worlds set no `<gravity>`); the accelerometer bias absorbs the difference.
+- `odometry_qos_depth` (`10`): Queue depth of the reliable odometry publisher.
 - `publish_tf` (`false`): Broadcast `odom` → `base`.
 
 ## Launch Files
@@ -203,9 +210,11 @@ Essential parameters:
 ```text
 state_estimation/
 ├── config/
+│   ├── drive_robot.yaml
 │   ├── foot_force_bridge.yaml
 │   ├── ocs2_from_odom.yaml
-│   └── state_estimation.yaml
+│   ├── state_estimation.yaml
+│   └── waypoint_follower.yaml
 ├── docs/
 │   ├── README.md
 │   ├── inertial_prediction.md
