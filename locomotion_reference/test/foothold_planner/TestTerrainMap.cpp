@@ -1,5 +1,5 @@
 /**
-Unit tests of TerrainMap: interpolation, unknown cells, map bounds, edge spread and segment maxima
+Unit tests of TerrainMap: interpolation, unknown cells, map bounds, edge spread, segment maxima and surface normals
 */
 
 #include <gtest/gtest.h>
@@ -15,6 +15,9 @@ namespace
 
     // Tolerance for heights stored as float in the map
     constexpr double HEIGHT_TOLERANCE = 1e-6;
+
+    // Tolerance for normal components: float height errors divided by the 2 * RESOLUTION baseline of the differences
+    constexpr double NORMAL_TOLERANCE = 1e-5;
 
     // 20 x 20 cells of 5 cm, cell ( 0, 0 ) centred at the world origin, so centres run from 0 to 0.95 m
     constexpr double RESOLUTION = 0.05;
@@ -211,6 +214,7 @@ TEST( TerrainMap, EmptyMapAnswersNothing )
     EXPECT_FALSE( terrain.getTraversability( position ).has_value() );
     EXPECT_FALSE( terrain.computeElevationSpread( position, 0.1 ).has_value() );
     EXPECT_FALSE( terrain.computeMaximumElevationAlongSegment( position, Eigen::Vector2d( 1.0, 0.0 ) ).has_value() );
+    EXPECT_FALSE( terrain.computeSurfaceNormal( position ).has_value() );
 }
 
 
@@ -241,4 +245,66 @@ TEST( TerrainMap, VarianceAndTraversabilityLayers )
     const locomotion_reference::TerrainMap elevationOnly = buildMap( elevation );
     EXPECT_FALSE( elevationOnly.getVariance( Eigen::Vector2d( 0.5, 0.5 ) ).has_value() );
     EXPECT_FALSE( elevationOnly.getTraversability( Eigen::Vector2d( 0.5, 0.5 ) ).has_value() );
+}
+
+
+TEST( TerrainMap, SurfaceNormalOnFlatGroundPointsUp )
+{
+    const locomotion_reference::TerrainMap terrain = buildMap( Eigen::MatrixXf::Constant( SIZE, SIZE, 0.3f ) );
+
+    const std::optional<Eigen::Vector3d> normal = terrain.computeSurfaceNormal( Eigen::Vector2d( 0.512, 0.437 ) );
+    ASSERT_TRUE( normal.has_value() );
+    EXPECT_NEAR( normal->x(), 0.0, NORMAL_TOLERANCE );
+    EXPECT_NEAR( normal->y(), 0.0, NORMAL_TOLERANCE );
+    EXPECT_NEAR( normal->z(), 1.0, NORMAL_TOLERANCE );
+}
+
+
+TEST( TerrainMap, SurfaceNormalOnAPlaneMatchesItsGradient )
+{
+    // plane z = a x + b y through the cell centres; its upward unit normal is ( -a, -b, 1 ) / sqrt( a^2 + b^2 + 1 )
+    // with a = 0.2, b = -0.1: ( -0.2, 0.1, 1 ) / sqrt( 1.05 ) = ( -0.195180, 0.097590, 0.975900 )
+    const double    a = 0.2;
+    const double    b = -0.1;
+    Eigen::MatrixXf elevation( SIZE, SIZE );
+    for ( int i = 0; i < SIZE; ++i )
+    {
+        for ( int j = 0; j < SIZE; ++j )
+        {
+            elevation( i, j ) = static_cast<float>( a * i * RESOLUTION + b * j * RESOLUTION );
+        }
+    }
+    const locomotion_reference::TerrainMap terrain = buildMap( elevation );
+
+
+    // inside the map: central differences
+    const std::optional<Eigen::Vector3d> inside = terrain.computeSurfaceNormal( Eigen::Vector2d( 0.512, 0.437 ) );
+    ASSERT_TRUE( inside.has_value() );
+    EXPECT_NEAR( inside->x(), -0.195180, NORMAL_TOLERANCE );
+    EXPECT_NEAR( inside->y(), 0.097590, NORMAL_TOLERANCE );
+    EXPECT_NEAR( inside->z(), 0.975900, NORMAL_TOLERANCE );
+    EXPECT_NEAR( inside->norm(), 1.0, NORMAL_TOLERANCE );
+
+
+    // on the last cell centre in x and y the samples one cell further are outside: one-sided differences, same plane
+    const std::optional<Eigen::Vector3d> corner = terrain.computeSurfaceNormal( Eigen::Vector2d( 0.95, 0.95 ) );
+    ASSERT_TRUE( corner.has_value() );
+    EXPECT_NEAR( corner->x(), -0.195180, NORMAL_TOLERANCE );
+    EXPECT_NEAR( corner->y(), 0.097590, NORMAL_TOLERANCE );
+    EXPECT_NEAR( corner->z(), 0.975900, NORMAL_TOLERANCE );
+}
+
+
+TEST( TerrainMap, SurfaceNormalOfAnUnknownAreaIsNothing )
+{
+    // unknown block of cells 8 .. 12 in both directions: the centre and the samples one cell away find no valid cell
+    Eigen::MatrixXf elevation = Eigen::MatrixXf::Constant( SIZE, SIZE, 0.2f );
+    elevation.block( 8, 8, 5, 5 ).setConstant( UNKNOWN );
+    const locomotion_reference::TerrainMap terrain = buildMap( elevation );
+
+    EXPECT_FALSE( terrain.computeSurfaceNormal( Eigen::Vector2d( 10.0 * RESOLUTION, 10.0 * RESOLUTION ) ).has_value() );
+
+
+    // outside the map
+    EXPECT_FALSE( terrain.computeSurfaceNormal( Eigen::Vector2d( 5.0, -3.0 ) ).has_value() );
 }

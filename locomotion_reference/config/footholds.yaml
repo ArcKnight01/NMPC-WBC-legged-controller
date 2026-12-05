@@ -16,6 +16,7 @@ foothold_planner:
     cmd_vel_topic:       cmd_vel
     terrain_topic:       elevation_mapping_node/elevation_map_raw   # has the elevation, variance and traversability layers
     footholds_topic:     "~/footholds"                              # output (/foothold_planner/footholds): Float64MultiArray, [ x, y, z ] per leg, FL FR RL RR, odom frame
+    foothold_plan_topic: "~/foothold_plan"                          # output (/foothold_planner/foothold_plan): FootholdPlan, position, terrain normal and validity per leg, FL FR RL RR, odom frame
 
     raibert:
       # Body height used for the Raibert gain sqrt( h / g ) (m): the Go2's comHeight in OCS2's reference.info

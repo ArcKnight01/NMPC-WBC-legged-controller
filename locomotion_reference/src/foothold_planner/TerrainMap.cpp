@@ -332,6 +332,59 @@ namespace locomotion_reference
     }
 
 
+    std::optional<Eigen::Vector3d> TerrainMap::computeSurfaceNormal( const Eigen::Vector2d & position ) const
+    {
+
+
+        // pseudo-code:
+        // z_0   = computeElevation( position )
+        // dz/dx = ( z( x + r ) - z( x - r ) ) / 2r                          central difference, one cell r to either side
+        //       = ( z( x + r ) - z_0 ) / r  or  ( z_0 - z( x - r ) ) / r      one-sided when a central sample is unknown
+        // dz/dy = the same along y
+        // n     = normalize( -dz/dx, -dz/dy, 1 ), or nothing when the slope along x or y cannot be formed
+
+
+        const std::optional<double> centreHeight = computeElevation( position );
+
+
+        // slope along one axis; nothing when neither the central nor a one-sided difference can be formed
+        auto computeSlope = [ & ]( const Eigen::Vector2d & step ) -> std::optional<double>
+        {
+            const std::optional<double> forwardHeight  = computeElevation( position + step );
+            const std::optional<double> backwardHeight = computeElevation( position - step );
+
+            if ( forwardHeight && backwardHeight )
+            {
+                return ( *forwardHeight - *backwardHeight ) / ( 2.0 * resolution );
+            }
+
+            if ( forwardHeight && centreHeight )
+            {
+                return ( *forwardHeight - *centreHeight ) / resolution;
+            }
+
+            if ( backwardHeight && centreHeight )
+            {
+                return ( *centreHeight - *backwardHeight ) / resolution;
+            }
+
+            return std::nullopt;
+        };
+
+
+        const std::optional<double> slopeX = computeSlope( Eigen::Vector2d( resolution, 0.0 ) );
+        const std::optional<double> slopeY = computeSlope( Eigen::Vector2d( 0.0, resolution ) );
+
+        if ( !slopeX || !slopeY )
+        {
+            return std::nullopt;
+        }
+
+
+        return Eigen::Vector3d( -*slopeX, -*slopeY, 1.0 ).normalized();
+    }
+
+
     double TerrainMap::getResolution() const
     {
 

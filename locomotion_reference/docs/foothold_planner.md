@@ -12,12 +12,13 @@ For every leg, the foothold planner chooses where the foot will touch down at it
 - Candidate search over map cells within a radius, scored by distance, stickiness, step-edge spread, traversability and variance.
 - Flat-ground fallback when the map is empty, unmapped or stale.
 - Stickiness during swing, so a foothold chosen at lift-off does not jump while the foot is in the air.
+- The terrain surface normal at each chosen foothold (central differences of the elevation), published with the position and a map-or-fallback validity flag as `FootholdPlan`.
 
 **Not implemented (proposed in the diagrams):**
 
 - Prediction of the body pose and hip positions at the touchdown time: the current pose is used.
-- Reachability and steppability masks, and contact normals and frames ("Future Contact Geometry").
-- A per-foot plan validity output.
+- Reachability and steppability masks, and contact frames ("Future Contact Geometry"); only the terrain normal at the touchdown point is computed.
+- A per-foot plan validity from feasibility tests: the published `is_valid` only says whether the map answered.
 
 ## 2. Diagram and Contracts
 
@@ -33,7 +34,7 @@ The diagrams' blocks map onto the implementation as follows:
 - **Candidate Generation** (`cand`), **Candidate Cost** (`cost`), **Selection** (`arg`), **Contact Lift** (`lift`): [`FootholdSelector::solveFoothold`](#49-locomotion_referencefootholdselectorsolvefoothold).
 - **Feasibility Tests** (`feas`): only "Observed" is implemented. A candidate whose elevation is unknown is skipped; reachability and steppability are not tested.
 
-Discrepancy: the diagram's terrain query offers height, normal, plane residual and validity; the implementation reads height, height spread, variance and traversability.
+Discrepancy: the diagram's terrain query offers height, normal, plane residual and validity; the implementation reads height, height spread, variance and traversability for the selection, and the normal only at the chosen point; there is no plane residual.
 
 **Inputs** (all converted in the subscription callbacks by [MessageConversions](../include/locomotion_reference/nodes/MessageConversions.hpp), then stored; the timer does the planning)
 
@@ -46,6 +47,7 @@ Discrepancy: the diagram's terrain query offers height, normal, plane residual a
 **Output**
 
 - `~/footholds` (`/foothold_planner/footholds`, `std_msgs/Float64MultiArray`), reliable, depth 1, at `planning_period` (100 Hz): $[\,\mathbf p_{\mathrm{td,FL}}, \mathbf p_{\mathrm{td,FR}}, \mathbf p_{\mathrm{td,RL}}, \mathbf p_{\mathrm{td,RR}}\,]$, $x\,y\,z$ each, odom frame, m. This is `ptd` in the [data dictionary](../../docs/diagrams/components/DATA_DICTIONARY.md#locomotion-reference-foothold-planner). Nothing is published while the schedule or the odometry is older than `input_timeout`.
+- `~/foothold_plan` (`/foothold_planner/foothold_plan`, [`traversability_aware_legged_interfaces/FootholdPlan`](../../interfaces/traversability_aware_legged_interfaces/msg/FootholdPlan.msg)), reliable, depth 1, published right after `~/footholds` on every tick: per leg (FL FR RL RR) the same $\mathbf p_{\mathrm{td},i}$, the unit terrain normal $\boldsymbol\nu_{\mathrm{td},i}$ there and `is_valid` (`isFromMap`), odom frame; `header.stamp` is the planning time and `header.frame_id` the odometry's frame (`odom` when it names none). This is `fplan` in the data dictionary, without the contact frame $R_{WC}$.
 
 **Frames.** World means the odom frame of the odometry topic. The terrain map must be in the same frame. The node warns once when the frame names differ, but it cannot detect two sources that use the same name.
 
@@ -195,6 +197,18 @@ $\mathcal N(\mathbf p)$ is the containing cell $(\operatorname{round}(u), \opera
 
 **Containing-cell layers.** `getVariance` and `getTraversability` return $\sigma^2_{ij}$ and $\tau_{ij}$ of the containing cell, or nothing when the position is outside the map, the value is NaN, or the layer is missing.
 
+**Surface normal** (`computeSurfaceNormal`), from central differences of the elevation one cell to either side
+
+$$
+\frac{\partial z}{\partial x} \approx \frac{z(\mathbf p + \delta\,\mathbf e_x) - z(\mathbf p - \delta\,\mathbf e_x)}{2\delta}
+$$
+
+$$
+\boldsymbol\nu(\mathbf p) = \frac{\left(-\partial z / \partial x,\ -\partial z / \partial y,\ 1\right)}{\left\|\left(-\partial z / \partial x,\ -\partial z / \partial y,\ 1\right)\right\|}
+$$
+
+$\partial z / \partial y$ is the same along $\mathbf e_y$. When one of the two samples is unknown, the one-sided difference to $z(\mathbf p)$ over $\delta$ is used; the normal is unknown when no slope can be formed along $x$ or $y$. The bilinear elevation reproduces a plane exactly, so on $z = a x + b y$ the normal is $(-a, -b, 1) / \sqrt{a^2 + b^2 + 1}$.
+
 **Height spread** within radius $r$
 
 $$
@@ -247,6 +261,16 @@ $$
 
 $z_{\mathrm{off}}$ is `selector.foot_height_offset`, 0.02 m: the Go2 foot frame is the centre of its 0.02 m collision sphere, measured 0.020 m above the surface in Gazebo ([foothold_height_test.md](foothold_height_test.md)). `isFromMap` records which case applied, and `cost` is $J(\mathbf p^*)$, or 0 in the fallback.
 
+**Touchdown normal**
+
+$$
+\boldsymbol\nu_{\mathrm{td},i} =
+\begin{cases}
+\boldsymbol\nu(\mathbf p^*) & \text{some candidate has a known elevation and } \boldsymbol\nu(\mathbf p^*) \text{ is known} \\
+\mathbf e_z & \text{otherwise}
+\end{cases}
+$$
+
 **Stickiness state** (evaluated after the selection of each tick)
 
 $$
@@ -265,7 +289,7 @@ The reset happens before the selection in a stance tick, so a stance leg is scor
 - $\psi$: `yaw`; $\mathbf R_\psi$: `headingBaseState.q`; $\mathbf v_{\mathrm{cmd}}$: `targetTwist.v` / `v_cmd`; $\mathbf v^H$: `v`; $k$: `gain`; $T_{\mathrm{st}}$: `T` / `stanceDuration`; $\mathbf r_i$: `parameters.hipOffsets[ i ]`; $h$: `nominalHeight`.
 - $\mathbf p^H_i$: `footholdsInHeading[ leg ]`; $\mathbf p_{\mathrm{nom},i}$: `nominal`.
 - $\mathbf o$, $\delta$, $N_r$, $N_c$: `origin`, `resolution`, `getRows()`, `getColumns()`; $u$, $v$: `rowCoordinate`, `colCoordinate`; $\bar u$: `clampedRow`; $i_0$, $i_1$: `lowerRow`, `upperRow`; $f_u$: `rowFraction`.
-- $\mathcal C_i$: the nominal point plus the cells visited by the `rowMinimum` to `rowMaximum` loop; $J$: `computeCandidateCost`; $\mathbf p^*$: `bestPosition`; $\mathbf p_{\mathrm{prev}}$: `previousSelection` / `previousSelections[ leg ]`; $z_{\mathrm{fb}}$: `fallbackHeight`; $\mathbf p_{\mathrm{td},i}$: `latestFootholds[ leg ].position`.
+- $\mathcal C_i$: the nominal point plus the cells visited by the `rowMinimum` to `rowMaximum` loop; $J$: `computeCandidateCost`; $\mathbf p^*$: `bestPosition`; $\mathbf p_{\mathrm{prev}}$: `previousSelection` / `previousSelections[ leg ]`; $z_{\mathrm{fb}}$: `fallbackHeight`; $\mathbf p_{\mathrm{td},i}$: `latestFootholds[ leg ].position`; $\boldsymbol\nu_{\mathrm{td},i}$: `latestFootholds[ leg ].normal`.
 
 ## 4. Pseudocode and Implementation
 
@@ -293,6 +317,8 @@ for each leg i
     p_star  = argmin J( p ), first minimum wins
     p_td_i  = ( p_star, z( p_star ) + z_off )   if a candidate had a known z
             = ( p_nom_i.xy, p_b.z - h )          otherwise
+    nu_td_i = normalize( -dz/dx, -dz/dy, 1 ) at p_star, central differences one cell apart
+            = ( 0, 0, 1 )                        when unknown or in the fallback
 ```
 
 ### Algorithmic Pseudocode
@@ -327,6 +353,7 @@ foreach leg
         set previousSelections[ leg ] to latestFootholds[ leg ].xy
 
 publish convertFootholdsToFootholdsMessage( latestFootholds )
+publish convertFootholdsToFootholdPlanMessage( latestFootholds, now, odometry frame or "odom" )
 ```
 
 ### 4.1 locomotion_reference::FootholdPlanner::planningTimerCallback
@@ -351,7 +378,7 @@ void FootholdPlanner::planningTimerCallback()
     // nominal_i     = computeWorldPosition( p, q_psi, computeNominalFootholds( v_cmd, heading state, T_stance )_i )
     // foothold_i    = solveFoothold( nominal_i.xy, terrain, previous_i, p_z - h )
     // previous_i    = none while leg i is in stance, else foothold_i.xy
-    // publish the four footholds
+    // publish the four footholds, then the foothold plan ( positions, normals, validity ) stamped now in the odometry frame
 
 
     // Wait until the gait schedule and the base state have arrived (no /cmd_vel yet means stand still)
@@ -438,6 +465,11 @@ void FootholdPlanner::planningTimerCallback()
 
     // 3. Publish: a 4 x 3 table, row = leg (FL FR RL RR), column = x y z, flattened row by row
     footholdsPublisher->publish( convertFootholdsToFootholdsMessage( latestFootholds ) );
+
+
+    // 4. Publish the foothold plan: position, terrain normal and validity per leg, stamped now, in the odometry's frame
+    const std::string footholdFrameId = odometryFrameId.empty() ? std::string( FALLBACK_FRAME_ID ) : odometryFrameId;
+    footholdPlanPublisher->publish( convertFootholdsToFootholdPlanMessage( latestFootholds, now(), footholdFrameId ) );
 }
 ```
 
@@ -806,6 +838,7 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
     //               + w_v variance( p )                                       when known
     // best = argmin cost, ties keep the earlier candidate (the nominal point comes first)
     // result = ( best.x, best.y, z( best ) + footHeightOffset ), or ( nominal, fallbackHeight + footHeightOffset ) when no candidate is known
+    // normal = computeSurfaceNormal( best ), or +z when it is unknown or no candidate is known
 
 
     // score one candidate; nothing when its elevation is unknown
@@ -911,12 +944,14 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
         const double bestHeight = *terrain.computeElevation( bestPosition );
 
         result.position  = Eigen::Vector3d( bestPosition.x(), bestPosition.y(), bestHeight + parameters.footHeightOffset );
+        result.normal    = terrain.computeSurfaceNormal( bestPosition ).value_or( Eigen::Vector3d::UnitZ() );
         result.isFromMap = true;
         result.cost      = bestCost;
     }
     else
     {
         result.position  = Eigen::Vector3d( nominal.x(), nominal.y(), fallbackHeight + parameters.footHeightOffset );
+        result.normal    = Eigen::Vector3d::UnitZ();
         result.isFromMap = false;
         result.cost      = 0.0;
     }
@@ -1007,6 +1042,68 @@ TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap )
 }
 ```
 
+### 4.11 locomotion_reference::TerrainMap::computeSurfaceNormal
+
+The terrain normal of section 3.3, read by `solveFoothold` at the chosen point only.
+
+**Files:** [TerrainMap.hpp](../include/locomotion_reference/foothold_planner/TerrainMap.hpp), [TerrainMap.cpp](../src/foothold_planner/TerrainMap.cpp)
+
+<!-- CODE src/foothold_planner/TerrainMap.cpp TerrainMap::computeSurfaceNormal -->
+
+```cpp
+std::optional<Eigen::Vector3d> TerrainMap::computeSurfaceNormal( const Eigen::Vector2d & position ) const
+{
+
+
+    // pseudo-code:
+    // z_0   = computeElevation( position )
+    // dz/dx = ( z( x + r ) - z( x - r ) ) / 2r                          central difference, one cell r to either side
+    //       = ( z( x + r ) - z_0 ) / r  or  ( z_0 - z( x - r ) ) / r      one-sided when a central sample is unknown
+    // dz/dy = the same along y
+    // n     = normalize( -dz/dx, -dz/dy, 1 ), or nothing when the slope along x or y cannot be formed
+
+
+    const std::optional<double> centreHeight = computeElevation( position );
+
+
+    // slope along one axis; nothing when neither the central nor a one-sided difference can be formed
+    auto computeSlope = [ & ]( const Eigen::Vector2d & step ) -> std::optional<double>
+    {
+        const std::optional<double> forwardHeight  = computeElevation( position + step );
+        const std::optional<double> backwardHeight = computeElevation( position - step );
+
+        if ( forwardHeight && backwardHeight )
+        {
+            return ( *forwardHeight - *backwardHeight ) / ( 2.0 * resolution );
+        }
+
+        if ( forwardHeight && centreHeight )
+        {
+            return ( *forwardHeight - *centreHeight ) / resolution;
+        }
+
+        if ( backwardHeight && centreHeight )
+        {
+            return ( *centreHeight - *backwardHeight ) / resolution;
+        }
+
+        return std::nullopt;
+    };
+
+
+    const std::optional<double> slopeX = computeSlope( Eigen::Vector2d( resolution, 0.0 ) );
+    const std::optional<double> slopeY = computeSlope( Eigen::Vector2d( 0.0, resolution ) );
+
+    if ( !slopeX || !slopeY )
+    {
+        return std::nullopt;
+    }
+
+
+    return Eigen::Vector3d( -*slopeX, -*slopeY, 1.0 ).normalized();
+}
+```
+
 ## 5. Verification
 
 Hand-worked examples, each with an independently computed expected value:
@@ -1017,8 +1114,8 @@ Hand-worked examples, each with an independently computed expected value:
   - The same result holds when the body is yawed by 90° and the world velocity is $(0, 0.5)$ m/s, which checks that the measured velocity is read in the body frame.
 - **Velocity filter.** From rest, with $\mathbf v_b = (1, 2, 3)$ m/s, $\Delta t = 0.01$ s and $\tau_v = 0.5$ s: $\mathbf v_f^+ = 0.02\,(1, 2, 0)$ m/s. With $\Delta t > \tau_v$ the gain stops at 1 and $\mathbf v_f^+ = (1, 2, 0)$ m/s.
 - **Heading frame.** A ZYX orientation (0.7, −0.2, 0.3) rad keeps only the yaw of 0.7 rad. A frame at $(1, 2, 0)$ m yawed by 90° maps $(1, 0, 0)$ to $(1, 3, 0)$ m, and `computeFramePosition` maps it back.
-- **Terrain map** ([TestTerrainMap.cpp](../test/foothold_planner/TestTerrainMap.cpp)): bilinear interpolation on a known plane, the nearest-valid fallback, edges and spread.
-- **Foothold selection** ([TestFootholdSelector.cpp](../test/foothold_planner/TestFootholdSelector.cpp)): flat ground keeps the nominal point, a candidate moves off a step edge, stickiness, unknown and empty maps fall back to the nominal point at the fallback height, and the swing apex height.
+- **Terrain map** ([TestTerrainMap.cpp](../test/foothold_planner/TestTerrainMap.cpp)): bilinear interpolation on a known plane, the nearest-valid fallback, edges and spread. Surface normal: $(0, 0, 1)$ on flat ground; on $z = 0.2\,x - 0.1\,y$, $(-0.2, 0.1, 1) / \sqrt{1.05} = (-0.195180, 0.097590, 0.975900)$ inside the map (central differences) and at the last cell centre (one-sided differences), tolerance $10^{-5}$; nothing in an unknown block or outside the map.
+- **Foothold selection** ([TestFootholdSelector.cpp](../test/foothold_planner/TestFootholdSelector.cpp)): flat ground keeps the nominal point with normal $(0, 0, 1)$, a candidate moves off a step edge, stickiness, unknown and empty maps fall back to the nominal point at the fallback height with normal $(0, 0, 1)$ and `isFromMap` false, on $z = 0.1\,x + 0.05\,y$ the result's normal is $(-0.099381, -0.049690, 0.993808)$, and the swing apex height.
 
 `colcon test --packages-select locomotion_reference`: all seven gtest suites pass. The node was smoke-tested in a component container: it received the schedule and waited for odometry. No closed-loop walking test was run for this refactor.
 

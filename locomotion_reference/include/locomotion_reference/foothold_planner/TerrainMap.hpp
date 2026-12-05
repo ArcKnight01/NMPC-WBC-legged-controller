@@ -110,6 +110,17 @@ namespace locomotion_reference
 
 
             /**
+             * Compute the unit terrain surface normal at a position from central differences of computeElevation one
+             * cell to either side in x and in y; an axis whose sample on one side is unknown uses the one-sided
+             * difference to the height at the position.
+             *
+             * @param position  World x, y, m.
+             * @return          Unit normal, world frame, +z up, or std::nullopt when no slope can be formed along x or y.
+             */
+            std::optional<Eigen::Vector3d> computeSurfaceNormal( const Eigen::Vector2d & position ) const;
+
+
+            /**
              * Get the cell size.
              *
              * @return Cell size, m.

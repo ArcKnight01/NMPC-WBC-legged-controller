@@ -10,6 +10,7 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
+#include <traversability_aware_legged_interfaces/msg/foothold_plan.hpp>
 #include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
 
 #include "locomotion_reference/Constants.hpp"
@@ -79,6 +80,19 @@ namespace locomotion_reference
      * @return           [ FL x, y, z,  FR x, y, z,  RL x, y, z,  RR x, y, z ] with its layout.
      */
     std_msgs::msg::Float64MultiArray convertFootholdsToFootholdsMessage( const std::array<FootholdResult, NUM_LEGS> & footholds );
+
+    /**
+     * Convert the chosen footholds into the foothold plan message: per leg, the touchdown position, the terrain surface
+     * normal there and whether both came from the map.
+     *
+     * @param footholds  Chosen touchdown point (m), unit terrain normal and isFromMap of each leg, odom frame.
+     * @param stamp      Header stamp: the time the plan was computed.
+     * @param frameId    Header frame_id: the odom frame of the positions and normals.
+     * @return           The message, footholds in the order FL, FR, RL, RR.
+     */
+    traversability_aware_legged_interfaces::msg::FootholdPlan convertFootholdsToFootholdPlanMessage( const std::array<FootholdResult, NUM_LEGS> & footholds,
+                                                                                                       const builtin_interfaces::msg::Time &        stamp,
+                                                                                                       const std::string &                          frameId );
 
     /**
      * Convert a footholds message into one position per leg.

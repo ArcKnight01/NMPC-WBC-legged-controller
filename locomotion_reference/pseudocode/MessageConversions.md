@@ -282,7 +282,54 @@ std_msgs::msg::Float64MultiArray convertFootholdsToFootholdsMessage( const std::
 
 Row by row: a 4×3 table, row = leg, column = $x\,y\,z$.
 
-## 7. Convert a footholds message
+## 7. Convert the footholds into a foothold plan message
+
+$$
+m = \big(\text{header}(t_{stamp}, \text{frame}),\ \{(\mathbf f_i,\ \boldsymbol\nu_i,\ \text{valid}_i)\}_{i = FL, FR, RL, RR}\big)
+$$
+
+- Inputs: $\mathbf f_i$ (m), the chosen foothold of each leg, odom frame; $\boldsymbol\nu_i$, its unit terrain normal, odom frame; $\text{valid}_i$, `isFromMap`; $t_{stamp}$, the time the plan was computed; the odom frame name.
+- Outputs: $m$, a `FootholdPlan` with four `Foothold` entries in the order FL, FR, RL, RR.
+
+<!-- CODE src/nodes/MessageConversions.cpp convertFootholdsToFootholdPlanMessage -->
+
+```cpp
+traversability_aware_legged_interfaces::msg::FootholdPlan convertFootholdsToFootholdPlanMessage( const std::array<FootholdResult, NUM_LEGS> & footholds,
+                                                                                                   const builtin_interfaces::msg::Time &        stamp,
+                                                                                                   const std::string &                          frameId )
+{
+
+
+    // pseudo-code:
+    // header           = ( stamp, frameId )
+    // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg ),  leg = FL FR RL RR
+
+
+    traversability_aware_legged_interfaces::msg::FootholdPlan footholdPlanMessage;
+    footholdPlanMessage.header.stamp    = stamp;
+    footholdPlanMessage.header.frame_id = frameId;
+
+
+    for ( int leg = 0; leg < NUM_LEGS; ++leg )
+    {
+        traversability_aware_legged_interfaces::msg::Foothold & foothold = footholdPlanMessage.footholds[ leg ];
+        foothold.position.x = footholds[ leg ].position.x();
+        foothold.position.y = footholds[ leg ].position.y();
+        foothold.position.z = footholds[ leg ].position.z();
+        foothold.normal.x   = footholds[ leg ].normal.x();
+        foothold.normal.y   = footholds[ leg ].normal.y();
+        foothold.normal.z   = footholds[ leg ].normal.z();
+        foothold.is_valid   = footholds[ leg ].isFromMap;
+    }
+
+
+    return footholdPlanMessage;
+}
+```
+
+`is_valid` is false exactly when the selector used the flat-ground fallback, and the normal is then $\mathbf e_z$.
+
+## 8. Convert a footholds message
 
 $$
 \mathbf f_i = (m_{3i}, m_{3i+1}, m_{3i+2})
@@ -315,7 +362,7 @@ std::array<Eigen::Vector3d, NUM_LEGS> convertFootholdsMessageToFootholds( const 
 
 The inverse of block 6; the caller checks the size first.
 
-## 8. Convert joint states into the joint vector
+## 9. Convert joint states into the joint vector
 
 $$
 q_k = m.\text{position}\big[\operatorname{index}(\text{jointNames}_k)\big]
@@ -369,7 +416,7 @@ std::optional<JointVector> convertJointStateMessageToJointVector( const sensor_m
 
 `/joint_states` is alphabetical, so every joint is matched by name.
 
-## 9. Convert the joint vector into a message
+## 10. Convert the joint vector into a message
 
 $$
 m = \mathbf q
@@ -408,6 +455,7 @@ The `joint_names` order is the order of `/effort_controller/commands`.
 
 - P. Fankhauser, R. Diethelm, "grid_map," https://github.com/ANYbotics/grid_map
 - [`GaitSchedule.msg`](../../interfaces/traversability_aware_legged_interfaces/msg/GaitSchedule.msg), the schedule contract.
+- [`FootholdPlan.msg`](../../interfaces/traversability_aware_legged_interfaces/msg/FootholdPlan.msg) and [`Foothold.msg`](../../interfaces/traversability_aware_legged_interfaces/msg/Foothold.msg), the foothold plan contract.
 
 ## Notes
 

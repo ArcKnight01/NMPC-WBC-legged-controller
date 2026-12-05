@@ -10,6 +10,7 @@
 #include <grid_map_msgs/msg/grid_map.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
+#include <traversability_aware_legged_interfaces/msg/foothold_plan.hpp>
 #include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
 
 #include "locomotion_reference/Constants.hpp"
@@ -33,16 +34,20 @@ namespace locomotion_reference
      * Publishes
      *   ~/footholds ( /foothold_planner/footholds )  std_msgs/Float64MultiArray  next touchdown point of each leg, odom frame, m:
      *                                 [ FL x, y, z,  FR x, y, z,  RL x, y, z,  RR x, y, z ]  (12 values)
+     *   ~/foothold_plan ( /foothold_planner/foothold_plan )  traversability_aware_legged_interfaces/FootholdPlan  per leg
+     *                                 (FL FR RL RR): touchdown position, terrain surface normal and validity, odom frame,
+     *                                 stamped when computed
      *
      * Each planning step:
      *   1. RaibertHeuristics: nominal foothold per leg from the base state, the commanded twist and the stance duration
      *   2. FootholdSelector:  moves each nominal foothold to the best nearby spot on the TerrainMap and sets its height
+     *                         and terrain normal
      */
     class FootholdPlanner : public rclcpp::Node
     {
         public:
             /**
-             * Load the parameters, build the core objects, and create the subscriptions, the publisher and the timer.
+             * Load the parameters, build the core objects, and create the subscriptions, the publishers and the timer.
              *
              * @param options  Node options; a component container passes its own.
              * @throws std::invalid_argument when a geometry.nominal_foot_offsets entry is not [x, y].
@@ -85,6 +90,7 @@ namespace locomotion_reference
             rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr                                 cmdVelSubscription;
             rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr                               terrainSubscription;
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                             footholdsPublisher;
+            rclcpp::Publisher<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr    footholdPlanPublisher;
             rclcpp::TimerBase::SharedPtr                                                               planningTimer;
 
             /**
@@ -117,7 +123,8 @@ namespace locomotion_reference
             void terrainCallback( const grid_map_msgs::msg::GridMap::SharedPtr message );
 
             /**
-             * Plan and publish the footholds of all four legs from the latest inputs.
+             * Plan and publish the footholds of all four legs from the latest inputs, then the foothold plan with their
+             * terrain normals and validity.
              */
             void planningTimerCallback();
 

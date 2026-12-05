@@ -202,6 +202,39 @@ namespace locomotion_reference
     }
 
 
+    traversability_aware_legged_interfaces::msg::FootholdPlan convertFootholdsToFootholdPlanMessage( const std::array<FootholdResult, NUM_LEGS> & footholds,
+                                                                                                       const builtin_interfaces::msg::Time &        stamp,
+                                                                                                       const std::string &                          frameId )
+    {
+
+
+        // pseudo-code:
+        // header           = ( stamp, frameId )
+        // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg ),  leg = FL FR RL RR
+
+
+        traversability_aware_legged_interfaces::msg::FootholdPlan footholdPlanMessage;
+        footholdPlanMessage.header.stamp    = stamp;
+        footholdPlanMessage.header.frame_id = frameId;
+
+
+        for ( int leg = 0; leg < NUM_LEGS; ++leg )
+        {
+            traversability_aware_legged_interfaces::msg::Foothold & foothold = footholdPlanMessage.footholds[ leg ];
+            foothold.position.x = footholds[ leg ].position.x();
+            foothold.position.y = footholds[ leg ].position.y();
+            foothold.position.z = footholds[ leg ].position.z();
+            foothold.normal.x   = footholds[ leg ].normal.x();
+            foothold.normal.y   = footholds[ leg ].normal.y();
+            foothold.normal.z   = footholds[ leg ].normal.z();
+            foothold.is_valid   = footholds[ leg ].isFromMap;
+        }
+
+
+        return footholdPlanMessage;
+    }
+
+
     std::array<Eigen::Vector3d, NUM_LEGS> convertFootholdsMessageToFootholds( const std_msgs::msg::Float64MultiArray & message )
     {
 

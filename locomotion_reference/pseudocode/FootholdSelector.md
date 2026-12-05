@@ -40,8 +40,12 @@ $$
 \mathbf p^* = \operatorname*{arg\,min}_{\mathbf p \in \{\mathbf n\} \cup \{\mathbf c_{ij} : \|\mathbf c_{ij} - \mathbf n\| \le r_s\},\ z(\mathbf p) \text{ known}} J(\mathbf p)
 $$
 
+$$
+\boldsymbol\nu^* = \boldsymbol\nu(\mathbf p^*)
+$$
+
 - Inputs: $\mathbf n$ (m), nominal foothold, world $x, y$; the terrain map; $\mathbf s$ (m), the previous selection, or none at lift-off; the fallback height (m).
-- Outputs: $(\mathbf p^*, z(\mathbf p^*) + z_f)$ (m, world), whether it came from the map, and $J(\mathbf p^*)$; $(\mathbf n, \text{fallback})$ with cost 0 when no candidate has a known height.
+- Outputs: $(\mathbf p^*, z(\mathbf p^*) + z_f)$ (m, world), the unit terrain normal $\boldsymbol\nu^*$ there (`TerrainMap::computeSurfaceNormal`, $\mathbf e_z$ when unknown), whether it came from the map, and $J(\mathbf p^*)$; $(\mathbf n, \text{fallback})$ with normal $\mathbf e_z$ and cost 0 when no candidate has a known height.
 
 <!-- CODE src/foothold_planner/FootholdSelector.cpp FootholdSelector::solveFoothold -->
 
@@ -63,6 +67,7 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
     //               + w_v variance( p )                                       when known
     // best = argmin cost, ties keep the earlier candidate (the nominal point comes first)
     // result = ( best.x, best.y, z( best ) + footHeightOffset ), or ( nominal, fallbackHeight + footHeightOffset ) when no candidate is known
+    // normal = computeSurfaceNormal( best ), or +z when it is unknown or no candidate is known
 
 
     // score one candidate; nothing when its elevation is unknown
@@ -168,12 +173,14 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
         const double bestHeight = *terrain.computeElevation( bestPosition );
 
         result.position  = Eigen::Vector3d( bestPosition.x(), bestPosition.y(), bestHeight + parameters.footHeightOffset );
+        result.normal    = terrain.computeSurfaceNormal( bestPosition ).value_or( Eigen::Vector3d::UnitZ() );
         result.isFromMap = true;
         result.cost      = bestCost;
     }
     else
     {
         result.position  = Eigen::Vector3d( nominal.x(), nominal.y(), fallbackHeight + parameters.footHeightOffset );
+        result.normal    = Eigen::Vector3d::UnitZ();
         result.isFromMap = false;
         result.cost      = 0.0;
     }
