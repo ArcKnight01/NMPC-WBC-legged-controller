@@ -1,0 +1,458 @@
+# FootholdPlanner
+
+[`FootholdPlanner.hpp`](../include/locomotion_reference/nodes/FootholdPlanner.hpp)
+
+![Locomotion Reference: Foothold Planner](../../docs/diagrams/components/Locomotion_Reference/subcomponents/Foothold_Planner/locomotion_reference_foothold_planner.svg)
+
+## 1. Set up the node
+
+$$
+\mathcal N = \big(\text{parameters},\ \text{RaibertHeuristics}(\mathbf h_i, h),\ \text{FootholdSelector}(\cdot),\ \text{four subscriptions},\ \text{publisher},\ \text{timer}\big)
+$$
+
+- Inputs: the parameters of `footholds.yaml` and `geometry.yaml`.
+- Outputs: the node, with its core objects, subscriptions, the `~/footholds` publisher and the planning timer; `std::invalid_argument` when a nominal foot offset is not $[x, y]$.
+
+<!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::FootholdPlanner -->
+
+```cpp
+FootholdPlanner::FootholdPlanner( const rclcpp::NodeOptions & options ) : Node( "foothold_planner", options )
+{
+
+
+    // pseudo-code:
+    // periods, timeouts, filter time, topics = parameters ( footholds.yaml )
+    // hip_i = geometry.nominal_foot_offsets ( geometry.yaml ), refused unless each is [ x, y ];  h = raibert.nominal_height
+    // raibertHeuristics = RaibertHeuristics( hip, h ),  footholdSelector = FootholdSelector( selector.* ),  terrain = empty map
+    // create the four subscriptions, the footholds publisher and the planning timer ( every planning period )
+
+
+    RCLCPP_INFO( get_logger(), "foothold_planner started" );
+
+
+    // Load the parameters (footholds.yaml and geometry.yaml)
+    rcl_interfaces::msg::ParameterDescriptor descriptor;
+
+    descriptor.description = "Time between foothold updates, s.";
+    planningPeriod = declare_parameter( "planning_period", DEFAULT_PLANNING_PERIOD, descriptor );
+
+    descriptor.description = "Time constant of the low-pass filter on the base velocity in the Raibert feedback term, s.";
+    velocityFilterTime = declare_parameter( "raibert.velocity_filter_time", DEFAULT_RAIBERT_VELOCITY_FILTER_TIME, descriptor );
+
+
+    // How old an input may be before it counts as lost, s
+    descriptor.description = "Age of the gait schedule or odometry after which no footholds are published, s.";
+    inputTimeout = declare_parameter( "input_timeout", DEFAULT_INPUT_TIMEOUT, descriptor );     // gait schedule and odometry: stop publishing
+
+    descriptor.description = "Age of the commanded twist after which the plan is for standing still, s.";
+    cmdVelTimeout = declare_parameter( "cmd_vel_timeout", DEFAULT_CMD_VEL_TIMEOUT, descriptor );   // commanded twist: fall back to standing still
+
+    descriptor.description = "Age of the elevation map after which the plan is on flat ground, s.";
+    terrainTimeout = declare_parameter( "terrain_timeout", DEFAULT_TERRAIN_TIMEOUT, descriptor );   // elevation map: fall back to flat ground
+
+
+    descriptor.description = "Input topic of the gait schedule.";
+    const std::string gaitScheduleTopic = declare_parameter( "gait_schedule_topic", std::string( DEFAULT_GAIT_SCHEDULE_TOPIC ), descriptor );
+
+    descriptor.description = "Input topic of the odometry: pose in the odom frame, twist in the base frame.";
+    const std::string odometryTopic = declare_parameter( "odometry_topic", std::string( DEFAULT_ODOMETRY_TOPIC ), descriptor );
+
+    descriptor.description = "Input topic of the commanded base twist, body frame.";
+    const std::string cmdVelTopic = declare_parameter( "cmd_vel_topic", std::string( DEFAULT_CMD_VEL_TOPIC ), descriptor );
+
+    descriptor.description = "Input topic of the elevation map (elevation, variance and traversability layers).";
+    const std::string terrainTopic = declare_parameter( "terrain_topic", std::string( DEFAULT_TERRAIN_TOPIC ), descriptor );
+
+    descriptor.description = "Output topic of the footholds: [ x, y, z ] per leg, FL FR RL RR, odom frame.";
+    const std::string footholdsTopic = declare_parameter( "footholds_topic", std::string( DEFAULT_FOOTHOLDS_TOPIC ), descriptor );
+
+
+    // Raibert heuristic: hip (nominal foot) offsets relative to the body center, and the nominal body height
+    RaibertParameters raibertParameters;
+    const std::array<std::string, NUM_LEGS> legNames = { "front_left", "front_right", "rear_left", "rear_right" };
+    for ( int leg = 0; leg < NUM_LEGS; ++leg )
+    {
+        descriptor.description = "Nominal foot position [x, y] of the " + legNames[ leg ] + " leg relative to the body centre, m, body frame (geometry.yaml).";
+        const std::vector<double> offset = declare_parameter<std::vector<double>>(
+            "geometry.nominal_foot_offsets." + legNames[ leg ], std::vector<double>(), descriptor );
+        if ( offset.size() != 2 )
+        {
+            throw std::invalid_argument( "geometry.nominal_foot_offsets." + legNames[ leg ] + " must be [x, y]; is geometry.yaml loaded?" );
+        }
+        raibertParameters.hipOffsets[ leg ] = Eigen::Vector2d( offset[ 0 ], offset[ 1 ] );
+    }
+
+    descriptor.description = "Body height used for the Raibert gain sqrt( h / g ) and the flat-ground fallback, m.";
+    raibertParameters.nominalHeight = declare_parameter( "raibert.nominal_height", DEFAULT_RAIBERT_NOMINAL_HEIGHT, descriptor );
+    nominalHeight                   = raibertParameters.nominalHeight;
+
+
+    // Foothold selector
+    FootholdSelectorParameters selectorParameters;
+
+    descriptor.description = "Candidates lie within this distance of the nominal foothold, m.";
+    selectorParameters.searchRadius = declare_parameter( "selector.search_radius", DEFAULT_SELECTOR_SEARCH_RADIUS, descriptor );
+
+    descriptor.description = "Cost per m^2 of distance from the nominal foothold.";
+    selectorParameters.distanceWeight = declare_parameter( "selector.distance_weight", DEFAULT_SELECTOR_DISTANCE_WEIGHT, descriptor );
+
+    descriptor.description = "Cost per m^2 of distance from the previous selection, during swing.";
+    selectorParameters.stickinessWeight = declare_parameter( "selector.stickiness_weight", DEFAULT_SELECTOR_STICKINESS_WEIGHT, descriptor );
+
+    descriptor.description = "Neighbourhood radius used to detect step edges, m.";
+    selectorParameters.edgeRadius = declare_parameter( "selector.edge_radius", DEFAULT_SELECTOR_EDGE_RADIUS, descriptor );
+
+    descriptor.description = "Height spread above which a candidate counts as near an edge, m.";
+    selectorParameters.edgeSpreadThreshold = declare_parameter( "selector.edge_spread_threshold", DEFAULT_SELECTOR_EDGE_SPREAD_THRESHOLD, descriptor );
+
+    descriptor.description = "Cost per m of height spread above the threshold.";
+    selectorParameters.edgeWeight = declare_parameter( "selector.edge_weight", DEFAULT_SELECTOR_EDGE_WEIGHT, descriptor );
+
+    descriptor.description = "Cost per unit of ( 1 - traversability ).";
+    selectorParameters.traversabilityWeight = declare_parameter( "selector.traversability_weight", DEFAULT_SELECTOR_TRAVERSABILITY_WEIGHT, descriptor );
+
+    descriptor.description = "Cost per m^2 of height variance.";
+    selectorParameters.varianceWeight = declare_parameter( "selector.variance_weight", DEFAULT_SELECTOR_VARIANCE_WEIGHT, descriptor );
+
+    descriptor.description = "Added to the terrain height: the foot frame's height above the contact point, m.";
+    selectorParameters.footHeightOffset = declare_parameter( "selector.foot_height_offset", DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET, descriptor );
+
+
+    // Core objects (ROS-free)
+    raibertHeuristics = std::make_unique<RaibertHeuristics>( raibertParameters );
+    footholdSelector  = std::make_unique<FootholdSelector>( selectorParameters );
+    terrain           = std::make_shared<const TerrainMap>();     // empty until the first map arrives
+    emptyTerrain      = terrain;
+
+
+    // Subscriptions: each callback only stores the latest input and when it arrived; the timer does the planning.
+    // Depth 1 and reliable for the schedule and the odometry, since only the latest matters and they must not be
+    // dropped; depth 10 for cmd_vel, so a burst of operator commands is not lost; the elevation map is large and
+    // slow (5 Hz), so depth 1, reliable to match the elevation mapping publisher
+    gaitScheduleSubscription = create_subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>( gaitScheduleTopic, rclcpp::QoS( 1 ).reliable(),
+        std::bind( &FootholdPlanner::gaitScheduleCallback, this, std::placeholders::_1 ) );
+    odometrySubscription = create_subscription<nav_msgs::msg::Odometry>( odometryTopic, rclcpp::QoS( 1 ).reliable(),
+        std::bind( &FootholdPlanner::odometryCallback, this, std::placeholders::_1 ) );
+    cmdVelSubscription = create_subscription<geometry_msgs::msg::Twist>( cmdVelTopic, rclcpp::QoS( 10 ).reliable(),
+        std::bind( &FootholdPlanner::cmdVelCallback, this, std::placeholders::_1 ) );
+    terrainSubscription = create_subscription<grid_map_msgs::msg::GridMap>( terrainTopic, rclcpp::QoS( 1 ).reliable(),
+        std::bind( &FootholdPlanner::terrainCallback, this, std::placeholders::_1 ) );
+
+
+    // Publisher of the footholds: reliable with depth 1, since only the latest plan matters
+    footholdsPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( footholdsTopic, rclcpp::QoS( 1 ).reliable() );
+
+
+    // Timer on the node clock, so it follows sim time
+    planningTimer = rclcpp::create_timer( this, get_clock(), rclcpp::Duration::from_seconds( planningPeriod ),
+                                          std::bind( &FootholdPlanner::planningTimerCallback, this ) );
+}
+```
+
+Every subscription is reliable with depth 1, except `cmd_vel` with depth 10, since only the latest plan input matters.
+
+## 2. Store the gait schedule
+
+$$
+\mathcal S \leftarrow \operatorname{convert}(m)
+$$
+
+$$
+t_{\mathcal S} \leftarrow t_{now}
+$$
+
+- Inputs: $m$, the `GaitSchedule` message.
+- Outputs: the stored contact schedule and its arrival time.
+
+<!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::gaitScheduleCallback -->
+
+```cpp
+void FootholdPlanner::gaitScheduleCallback( const traversability_aware_legged_interfaces::msg::GaitSchedule::SharedPtr message )
+{
+
+
+    // pseudo-code:
+    // latestGaitSchedule = convert( message ),  arrival = now
+
+
+    latestGaitSchedule = convertGaitScheduleMessageToContactSchedule( *message );
+    gaitScheduleTime   = now();
+}
+```
+
+Callbacks only convert and store; the timer does the work.
+
+## 3. Store the odometry
+
+$$
+(\mathbf p, q, \mathbf v, \boldsymbol\omega) \leftarrow \operatorname{convert}(m)
+$$
+
+$$
+t_{odom} \leftarrow t_{now}
+$$
+
+- Inputs: $m$, the odometry: pose in the odom frame, twist in the base frame.
+- Outputs: the base state in the odom frame, its frame name and its arrival time.
+
+<!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::odometryCallback -->
+
+```cpp
+void FootholdPlanner::odometryCallback( const nav_msgs::msg::Odometry::SharedPtr message )
+{
+
+
+    // pseudo-code:
+    // latestOdometry = convert( message ) ( odom frame ),  odometry frame = message frame,  arrival = now
+
+
+    latestOdometry  = convertOdometryMessageToBaseState( *message );
+    odometryFrameId = message->header.frame_id;
+    odometryTime    = now();
+}
+```
+
+The frame name is kept to check the terrain map's frame in block 5.
+
+## 4. Store the commanded twist
+
+$$
+\mathbf v_{cmd} \leftarrow \operatorname{convert}(m)
+$$
+
+$$
+t_{cmd} \leftarrow t_{now}
+$$
+
+- Inputs: $m$, the commanded twist, body frame.
+- Outputs: the stored twist and its arrival time.
+
+<!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::cmdVelCallback -->
+
+```cpp
+void FootholdPlanner::cmdVelCallback( const geometry_msgs::msg::Twist::SharedPtr message )
+{
+
+
+    // pseudo-code:
+    // latestCmdVel = convert( message ) ( body frame ),  arrival = now
+
+
+    latestCmdVel = convertTwistMessageToTwist( *message );
+    cmdVelTime   = now();
+}
+```
+
+No command, or one older than `cmd_vel_timeout`, means standing still.
+
+## 5. Store the terrain map
+
+$$
+\mathcal M \leftarrow \operatorname{convertGridMapToTerrainMap}(m)
+$$
+
+$$
+t_{\mathcal M} \leftarrow t_{now}
+$$
+
+- Inputs: $m$, the grid map with an `elevation` layer and optional `variance` and `traversability` layers, odom frame.
+- Outputs: the stored terrain map and its arrival time.
+
+<!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::terrainCallback -->
+
+```cpp
+void FootholdPlanner::terrainCallback( const grid_map_msgs::msg::GridMap::SharedPtr message )
+{
+
+
+    // pseudo-code:
+    // grid map = message's elevation, variance and traversability layers; ignore the message without an elevation layer
+    // warn once when the map frame differs from the odometry frame
+    // terrain = convertGridMapToTerrainMap( grid map ),  arrival = now
+
+
+    // only the layers the selector uses; fromMessage also undoes the message's circular buffer offset
+    grid_map::GridMap gridMap;
+    if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { "elevation", "variance", "traversability" }, false, false ) )
+    {
+        RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "Could not convert the terrain GridMap message" );
+        return;
+    }
+
+    if ( !gridMap.exists( "elevation" ) )
+    {
+        RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "The terrain GridMap has no 'elevation' layer; it is ignored" );
+        return;
+    }
+
+
+    // The footholds are placed on the map in the odometry's frame, so the two must be the same frame. The names
+    // agreeing is necessary, not sufficient: elevation mapping's odom -> base TF must also come from the same source
+    // as the odometry topic (ground truth vs the state estimator), or footholds land on the wrong part of the map.
+    if ( latestOdometry && message->header.frame_id != odometryFrameId && !hasWarnedTerrainFrame )
+    {
+        RCLCPP_WARN( get_logger(), "Terrain map frame '%s' differs from the odometry frame '%s'; footholds will be placed "
+                     "as if they were the same", message->header.frame_id.c_str(), odometryFrameId.c_str() );
+        hasWarnedTerrainFrame = true;
+    }
+
+
+    terrain     = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap ) );
+    terrainTime = now();
+}
+```
+
+A map whose frame differs from the odometry's is used anyway, with one warning.
+
+## 6. Plan and publish the footholds
+
+$$
+\mathbf f_i = \operatorname{solveFoothold}\Big(\big(\mathbf p + R(q_\psi)\,\mathbf p_i^{\mathrm{nom}}\big)_{xy},\ \mathcal M,\ \mathbf s_i,\ p_z - h\Big)
+$$
+
+- Inputs: the stored schedule, odometry, command and map; $q_\psi$, the heading orientation; $\mathbf p_i^{\mathrm{nom}}$, the nominal footholds from the filtered velocity and the stance duration; $\mathbf s_i$, last tick's selection while leg $i$ swings.
+- Outputs: the four footholds $\mathbf f_i$ (m, odom frame) on `~/footholds`; nothing when the schedule or odometry is missing or older than `input_timeout`.
+
+<!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::planningTimerCallback -->
+
+```cpp
+void FootholdPlanner::planningTimerCallback()
+{
+
+
+    // pseudo-code:
+    // wait for the schedule and the odometry; stop when either is older than input_timeout
+    // terrain       = the map, or no map when it is older than terrain_timeout
+    // v_f           = computeFilteredBaseVelocity( v_f, v, dt, tau )
+    // v_cmd         = the commanded twist, or zero when older than cmd_vel_timeout
+    // heading state = ( p, computeHeadingOrientation( q ), v_f )
+    // nominal_i     = computeWorldPosition( p, q_psi, computeNominalFootholds( v_cmd, heading state, T_stance )_i )
+    // foothold_i    = solveFoothold( nominal_i.xy, terrain, previous_i, p_z - h )
+    // previous_i    = none while leg i is in stance, else foothold_i.xy
+    // publish the four footholds
+
+
+    // Wait until the gait schedule and the base state have arrived (no /cmd_vel yet means stand still)
+    if ( !latestGaitSchedule || !latestOdometry || latestGaitSchedule->contacts.empty() )
+    {
+        RCLCPP_INFO_THROTTLE( get_logger(), *get_clock(), 2000, "Waiting for %s%s",
+                              latestGaitSchedule ? "" : "the gait schedule ", latestOdometry ? "" : "the odometry" );
+        return;
+    }
+
+
+    // Stop publishing when the schedule or the odometry is lost: footholds from a frozen base pose are wrong, and
+    // downstream nodes stop too once the footholds go stale
+    const double gaitScheduleAge = computeAge( gaitScheduleTime );
+    const double odometryAge     = computeAge( odometryTime );
+    if ( gaitScheduleAge > inputTimeout || odometryAge > inputTimeout )
+    {
+        RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Input lost, not publishing footholds: gait schedule %.3f s old, "
+                              "odometry %.3f s old (input_timeout %.3f s)", gaitScheduleAge, odometryAge, inputTimeout );
+        return;
+    }
+
+
+    // A stale map is treated as no map (flat ground at the fallback height)
+    const bool         isTerrainFresh = computeAge( terrainTime ) <= terrainTimeout;
+    const TerrainMap & currentTerrain = isTerrainFresh ? *terrain : *emptyTerrain;
+
+
+    // Base state, odom frame (the odometry callback already rotated the twist into the odom frame)
+    const BaseState baseState = *latestOdometry;
+
+
+    // Low-pass the horizontal base velocity (Raibert feedback term): v_f += min( dt / tau, 1 ) ( v_h - v_f )
+    filteredBaseVelocity = computeFilteredBaseVelocity( filteredBaseVelocity, baseState.v, planningPeriod, velocityFilterTime );
+
+
+    // Commanded twist, body frame; a stale command means stand still
+    Twist targetTwist;
+    if ( latestCmdVel && computeAge( cmdVelTime ) <= cmdVelTimeout )
+    {
+        targetTwist = *latestCmdVel;
+    }
+
+
+    // 1. Nominal footholds (Raibert), in the level heading frame: a roll or pitch would tilt body-frame footholds
+    //    sideways and into the ground. The commanded twist is in the body frame, which matches the heading frame on
+    //    level ground.
+    BaseState headingBaseState;
+    headingBaseState.p = baseState.p;
+    headingBaseState.q = computeHeadingOrientation( baseState.q );
+    headingBaseState.v = filteredBaseVelocity;
+
+    const std::array<Eigen::Vector3d, NUM_LEGS> footholdsInHeading = raibertHeuristics->computeNominalFootholds(
+        targetTwist, headingBaseState, computeStanceDuration( *latestGaitSchedule ) );
+
+
+    // 2. Move each nominal foothold onto the terrain. Stickiness only applies during swing, so a foothold chosen at
+    //    lift-off does not jump around while the foot is in the air.
+    // contacts at the current time (the same lookup as swing_leg_controller, so both agree on which legs swing)
+    const uint8_t currentContacts = computeContactsAt( *latestGaitSchedule, now().seconds() );
+    const double  fallbackHeight  = baseState.p.z() - nominalHeight;     // flat ground below the base when the map has no data
+
+    for ( int leg = 0; leg < NUM_LEGS; ++leg )
+    {
+        const bool isInStance = isLegInStance( currentContacts, leg );
+        if ( isInStance )
+        {
+            previousSelections[ leg ].reset();
+        }
+
+        const Eigen::Vector3d nominal = computeWorldPosition( headingBaseState.p, headingBaseState.q, footholdsInHeading[ leg ] );
+        latestFootholds[ leg ]        = footholdSelector->solveFoothold( nominal.head<2>(), currentTerrain, previousSelections[ leg ], fallbackHeight );
+
+        if ( !isInStance )
+        {
+            previousSelections[ leg ] = latestFootholds[ leg ].position.head<2>();
+        }
+    }
+
+    RCLCPP_INFO_THROTTLE( get_logger(), *get_clock(), 1000, "FL foothold ( %.3f, %.3f, %.3f )%s",
+                          latestFootholds[ 0 ].position.x(), latestFootholds[ 0 ].position.y(), latestFootholds[ 0 ].position.z(),
+                          latestFootholds[ 0 ].isFromMap ? "" : " (no terrain data)" );
+
+
+    // 3. Publish: a 4 x 3 table, row = leg (FL FR RL RR), column = x y z, flattened row by row
+    footholdsPublisher->publish( convertFootholdsToFootholdsMessage( latestFootholds ) );
+}
+```
+
+A map older than `terrain_timeout` is replaced by the empty map, so the footholds fall back to flat ground at $p_z - h$.
+
+## 7. Compute the age of an input
+
+$$
+a = t_{now} - t_{arrival}
+$$
+
+- Inputs: $t_{arrival}$, the arrival time on the node clock, zero when it never arrived.
+- Outputs: $a$ (s), infinite when it never arrived.
+
+<!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::computeAge -->
+
+```cpp
+double FootholdPlanner::computeAge( const rclcpp::Time & arrival ) const
+{
+
+
+    // pseudo-code:
+    // age = now - arrival, or infinity when it never arrived
+
+
+    return arrival.nanoseconds() == 0 ? std::numeric_limits<double>::infinity() : ( now() - arrival ).seconds();
+}
+```
+
+Arrival times use the node clock, so the ages follow sim time.
+
+## Sources
+
+- M. H. Raibert, *Legged Robots That Balance*, MIT Press, 1986.
+- F. Jenelten, T. Miki, A. E. Vijayan, M. Bjelonic, M. Hutter, "Perceptive Locomotion in Rough Terrain: Online Foothold Optimization," IEEE RA-L, 5(4), 2020. doi:10.1109/LRA.2020.3012462
+- [foothold_planner.md](../docs/foothold_planner.md), the component document with the derivations and hand-checked examples.
+
+## Notes
+
+- Footholds are planned only from the latest inputs; nothing is predicted ahead of the stored odometry.

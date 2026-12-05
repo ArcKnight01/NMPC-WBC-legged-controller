@@ -3,7 +3,7 @@
 <package format="3">
   <name>locomotion_reference</name>
   <version>0.0.0</version>
-  <description>Locomotion references for the Unitree Go2: the trot gait schedule (gait_scheduler), terrain-aware footholds (footholds_planner) and swing-leg joint angle references from Pinocchio inverse kinematics (swing_leg_controller).</description>
+  <description>Locomotion references for the Unitree Go2: the trot gait schedule (gait_scheduler), terrain-aware footholds (foothold_planner) and swing-leg joint angle references from Pinocchio inverse kinematics (swing_leg_controller).</description>
   <maintainer email="DoubleEclipse8264@gmail.com">mgeisel</maintainer>
   <license>MIT</license>
 
@@ -13,10 +13,10 @@
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>rcl_interfaces</depend>
+  <depend>builtin_interfaces</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>sensor_msgs</depend>
-  <depend>control_input_msgs</depend>
   <depend>std_msgs</depend>
   <depend>traversability_aware_legged_interfaces</depend>
   <depend>grid_map_msgs</depend>
@@ -28,6 +28,7 @@
 
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>

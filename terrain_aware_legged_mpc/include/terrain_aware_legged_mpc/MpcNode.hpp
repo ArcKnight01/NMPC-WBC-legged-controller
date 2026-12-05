@@ -12,6 +12,7 @@
 #include <ocs2_msgs/msg/mpc_flattened_controller.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
+#include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
 
 namespace terrain_aware_legged_mpc{
 
@@ -23,14 +24,20 @@ namespace terrain_aware_legged_mpc{
             void odometryCallback( nav_msgs::msg::Odometry::ConstSharedPtr message );
             void jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr message );
             void cmdVelCallback( geometry_msgs::msg::Twist::ConstSharedPtr message );
+            // Contact schedule: both callbacks exist; the constructor subscribes to one of them (option A or B)
+            void gaitScheduleCallback( traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr message );
             void modeScheduleCallback( ocs2_msgs::msg::ModeSchedule::ConstSharedPtr message );
+            void mpcUpdate();
 
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometrySubscription;
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr jointStatesSubscription;
             rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmdVelSubscription;
-            rclcpp::Subscription<ocs2_msgs::msg::ModeSchedule>::SharedPtr modeScheduleSubscription;
+            rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;    // option A
+            rclcpp::Subscription<ocs2_msgs::msg::ModeSchedule>::SharedPtr modeScheduleSubscription;                                  // option B
             
             rclcpp::Publisher<ocs2_msgs::msg::MpcFlattenedController>::SharedPtr policyPublisher;
+
+            rclcpp::TimerBase::SharedPtr mpcTimer;
     };
 
 }  // namespace terrain_aware_legged_mpc

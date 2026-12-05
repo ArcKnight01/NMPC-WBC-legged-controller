@@ -11,3 +11,9 @@ gait_scheduler:
 
       # phi_i: offset angles for each leg (FL, FR, RL, RR)
       phi: [0.0, 0.5, 0.5, 0.0]
+
+    # Time between gait schedule publications (s): 100 Hz, at least as fast as foothold_planner plans
+    publish_period: 0.01
+
+    # Output topic, relative to the node ("~/" resolves to /gait_scheduler/gait_schedule)
+    gait_schedule_topic: "~/gait_schedule"

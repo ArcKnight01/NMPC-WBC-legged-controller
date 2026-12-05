@@ -110,6 +110,10 @@ def build_trajectory( times : np.ndarray, positions : np.ndarray, quaternions_wx
     """
 
 
+    # pseudo-code:
+    # R_k = R( q_k ) for each quaternion ; trajectory = ( t, p, R, v_b )
+
+
     rotations = np.array( [ compute_rotation_from_quaternion( q ) for q in quaternions_wxyz ] )
 
 

@@ -22,6 +22,7 @@ settings while tuning.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -108,14 +109,14 @@ def get_latest_indices( sample_times : np.ndarray, query_times : np.ndarray ) ->
     return np.searchsorted( sample_times, query_times, side = "right" ) - 1
 
 
-def build_replay_inputs( run, kinematics, t_end : float | None = None ) -> ReplayInputs:
+def build_replay_inputs( run : Any, kinematics : Any, t_end : float | None = None ) -> ReplayInputs:
     """
     Build per-IMU-sample inputs from a bag_reader.RunLog.
 
     Parameters
     ----------
     run : bag_reader.RunLog
-        Recorded sensors.
+        Recorded sensors (typed Any: this core module does not import the ROS bag reader).
     kinematics : robot_model.urdf_model.LegKinematicsModel
         Loaded Pinocchio model.
     t_end : float, optional
@@ -233,6 +234,7 @@ def run_replay( inputs                      : ReplayInputs,
     for k in range( len( inputs.times ) ):
         if not inputs.joints_available[ k ]:
             continue
+
         # contact = |f| > threshold, unless any foot's force is missing/stale
         if np.any( inputs.force_age[ k ] > foot_force_timeout ):
             if not assume_stance_without_force:

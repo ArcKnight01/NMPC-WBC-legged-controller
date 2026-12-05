@@ -1,48 +1,53 @@
 #pragma once
-#include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
+#include "locomotion_reference/Types.hpp"
 
 
-namespace locomotion_reference{
+namespace locomotion_reference
+{
 
-    /**
-     * Queries of a GaitSchedule message, shared by every node that reads the schedule so they agree on which legs are
-     * in stance. contacts[ k ] holds from event_times[ k ] until event_times[ k + 1 ] (the last one until the end of
-     * the horizon); a contact mask has bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR, 1 = stance.
-     */
-
-    /**
-     * @return True when the leg ( 0 FL, 1 FR, 2 RL, 3 RR ) is in stance in the contact mask.
-     */
-    inline bool isLegInStance( uint8_t contacts, int leg ){
-        return ( contacts >> ( 3 - leg ) ) & 1u;
-    }
+    // Queries of a contact schedule, shared by every node that reads the gait schedule so they agree on which legs are
+    // in stance. contacts[ k ] holds from eventTimes[ k ] until eventTimes[ k + 1 ] (the last one until the end of
+    // the horizon); a contact mask has bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR, 1 = stance.
 
 
     /**
-     * @return The contact mask at time t, s (ROS time). Before event_times[ 0 ] this is contacts[ 0 ].
+     * Determine whether a leg is in stance in a contact mask.
+     *
+     * @param contacts  Contact mask, bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR, 1 = stance.
+     * @param leg       Leg index, 0 FL, 1 FR, 2 RL, 3 RR.
+     * @return          True when the leg is in stance.
      */
-    inline uint8_t computeContactsAt( const traversability_aware_legged_interfaces::msg::GaitSchedule & schedule, double t ){
-        std::size_t k = 0;
-        while( k + 1 < schedule.event_times.size() && k + 1 < schedule.contacts.size() && schedule.event_times[ k + 1 ] <= t ){
-            ++k;
-        }
-        return schedule.contacts[ k ];
-    }
-
+    bool isLegInStance( uint8_t contacts, int leg );
 
     /**
-     * @return The first time after t at which the leg is in stance, or nothing within the schedule's horizon.
+     * Compute the contact mask that holds at a time. Before eventTimes[ 0 ] this is contacts[ 0 ].
+     *
+     * @param schedule  Contact schedule, with at least one contact mask.
+     * @param t         Query time, s (ROS time).
+     * @return          The contact mask at time t.
      */
-    inline std::optional<double> computeNextTouchdownTime( const traversability_aware_legged_interfaces::msg::GaitSchedule & schedule,
-                                                           int leg, double t ){
-        for( std::size_t k = 0; k < schedule.event_times.size() && k < schedule.contacts.size(); ++k ){
-            if( schedule.event_times[ k ] > t && isLegInStance( schedule.contacts[ k ], leg ) ){
-                return schedule.event_times[ k ];
-            }
-        }
-        return std::nullopt;
-    }
+    uint8_t computeContactsAt( const ContactSchedule & schedule, double t );
+
+    /**
+     * Compute the next time after t at which a leg is in stance.
+     *
+     * @param schedule  Contact schedule.
+     * @param leg       Leg index, 0 FL, 1 FR, 2 RL, 3 RR.
+     * @param t         Query time, s (ROS time).
+     * @return          The first event time after t whose mask has the leg in stance, s, or std::nullopt when there is
+     *                  none within the schedule's horizon.
+     */
+    std::optional<double> computeNextTouchdownTime( const ContactSchedule & schedule, int leg, double t );
+
+    /**
+     * Compute the stance duration from the schedule. In a trot (duty factor 0.5) every phase is one stance, so it is
+     * the time between two consecutive switches: eventTimes[ 1 ] and [ 2 ] (eventTimes[ 0 ] is the stamp, inside a
+     * phase). With fewer events the horizon (one period) holds two phases.
+     *
+     * @param schedule  Contact schedule of a trot.
+     * @return          Stance duration, s.
+     */
+    double computeStanceDuration( const ContactSchedule & schedule );
 }

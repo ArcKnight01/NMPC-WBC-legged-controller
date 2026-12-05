@@ -18,6 +18,9 @@ find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(ocs2_msgs REQUIRED)
+find_package(Eigen3 3.3 REQUIRED NO_MODULE)
+find_package(pinocchio REQUIRED)        # WBC model: M, b, J, A_G
+find_package(qpoases_colcon REQUIRED)   # WBC weighted QP (qpOASES)
 
 # --- C++ ROS 2 component
 add_library(wbc_node_component SHARED src/WbcNode.cpp)
@@ -25,7 +28,8 @@ target_include_directories(wbc_node_component PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 ament_target_dependencies(wbc_node_component
-  rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs)
+  rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs qpoases_colcon)
+target_link_libraries(wbc_node_component Eigen3::Eigen pinocchio::pinocchio)
 rclcpp_components_register_nodes(wbc_node_component "terrain_aware_legged_wbc::WbcNode")
 install(TARGETS wbc_node_component
   EXPORT export_wbc_node_component
@@ -49,6 +53,6 @@ ament_python_install_package(${PROJECT_NAME})
 #   endif()
 
 ament_export_targets(export_wbc_node_component HAS_LIBRARY_TARGET)
-ament_export_dependencies(rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs)
+ament_export_dependencies(rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs Eigen3 pinocchio qpoases_colcon)
 
 ament_package()

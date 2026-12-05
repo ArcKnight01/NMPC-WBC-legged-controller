@@ -115,6 +115,11 @@ def convert_odometry_messages_to_log( messages : list ) -> OdometryLog | None:
     """
 
 
+    # pseudo-code:
+    # no messages: none
+    # stack position, quaternion ( w, x, y, z ), linear and angular velocity and stamp per message ; sort all by stamp
+
+
     if not messages:
         return None
 
@@ -184,6 +189,7 @@ def load_run_log( bag_path : str, topics : dict | None = None ) -> RunLog:
     joints          = sorted( buckets[ topics[ "joint_states" ] ], key = convert_stamp_to_seconds )
     joint_names     = list( joints[ 0 ].name ) if joints else []
     joint_positions = np.array( [ [ dict( zip( m.name, m.position ) )[ n ] for n in joint_names ] for m in joints ] ) if joints else np.zeros( ( 0, 0 ) )
+
     # Joint velocities feed the rolling-foot term; a missing velocity counts as 0 rad/s
     joint_velocities = np.array( [ [ dict( zip( m.name, m.velocity ) ).get( n, 0.0 ) for n in joint_names ] for m in joints ] ) if joints and len( joints[ 0 ].velocity ) else None
     force_times, force_vectors = [], []
@@ -261,6 +267,10 @@ def get_segment_intervals( run : RunLog ) -> list[ tuple[ str, float, float ] ]:
     list[ tuple[ str, float, float ] ]
         Segment intervals in stamp time, s; the last one ends at infinity.
     """
+
+
+    # pseudo-code:
+    # segment k runs from t_k to t_{k+1} ; the last runs to infinity
 
 
     out = []

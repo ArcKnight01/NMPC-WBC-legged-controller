@@ -28,6 +28,7 @@ from state_estimation.ekf_core import (  # noqa: E402
     update_state_estimate,
 )
 from state_estimation.synthetic_data import (  # noqa: E402
+    SyntheticLog,
     compute_rotation_from_euler_zyx,
     compute_so3_log,
     run_imu_dead_reckoning,
@@ -39,7 +40,9 @@ WARMUP_S                       = 1.0
 DEFAULT_INITIAL_ATTITUDE_ERROR = ( 0.05, -0.04, 0.0 )   # rad (roll, pitch, yaw) added to the true initial orientation
 
 
-def run_filter_on_log( log, noise : EkfNoise | None = None, initial_attitude_error : tuple = DEFAULT_INITIAL_ATTITUDE_ERROR ):
+def run_filter_on_log( log                    : SyntheticLog,
+                       noise                  : EkfNoise | None = None,
+                       initial_attitude_error : tuple           = DEFAULT_INITIAL_ATTITUDE_ERROR ) -> tuple[ np.ndarray, np.ndarray, np.ndarray, np.ndarray ]:
     """
     Run the EKF over a synthetic log and return per-step estimates.
 
@@ -59,9 +62,19 @@ def run_filter_on_log( log, noise : EkfNoise | None = None, initial_attitude_err
     """
 
 
+    # pseudo-code:
+    # R_0   = R_true,0 @ R_zyx( yaw_err, pitch_err, roll_err )
+    # x_0   = initial state at R_0 and the first measured feet
+    # shift = p_true,0 - p_0
+    # for k = 0 .. N - 2:
+    #     x_k+1 = update_state_estimate( x_k, a_k, w_k, feet_k+1, contact_k, t_k+1 - t_k )
+    # return p + shift, v, R, b_g per step
+
+
     noise = noise or EkfNoise()
     rot0  = log.rotations[ 0 ] @ compute_rotation_from_euler_zyx( initial_attitude_error[ 2 ], initial_attitude_error[ 1 ], initial_attitude_error[ 0 ] )
     state = get_initial_state( rot0, log.foot_positions_body_measured[ 0 ], noise )
+
     # Align the estimate's arbitrary origin with the truth for comparison
     origin_shift = log.positions[ 0 ] - state.position
 
@@ -88,8 +101,22 @@ def run_filter_on_log( log, noise : EkfNoise | None = None, initial_attitude_err
     return np.array( est_pos ), np.array( est_vel ), np.array( est_rot ), np.array( est_gyro_bias )
 
 
-def compute_attitude_errors( est_rot, true_rot ):
-    """Compute roll/pitch/yaw-ish errors as the rotation vector of R_true^T R_est."""
+def compute_attitude_errors( est_rot : np.ndarray, true_rot : np.ndarray ) -> np.ndarray:
+    """
+    Compute roll/pitch/yaw-ish errors as the rotation vector of R_true^T R_est.
+
+    Parameters
+    ----------
+    est_rot : array_like, shape (N, 3, 3)
+        Estimated rotations, body to world.
+    true_rot : array_like, shape (N, 3, 3)
+        True rotations, body to world.
+
+    Returns
+    -------
+    ndarray, shape (N, 3)
+        Attitude error rotation vectors, rad.
+    """
 
 
     # pseudo-code:
@@ -99,8 +126,36 @@ def compute_attitude_errors( est_rot, true_rot ):
     return np.array( [ compute_so3_log( rt.T @ re ) for re, rt in zip( est_rot, true_rot ) ] )
 
 
-def compute_metrics( log, est_pos, est_vel, est_rot ):
-    """Compute the estimation error summary after the warm-up period."""
+def compute_metrics( log : SyntheticLog, est_pos : np.ndarray, est_vel : np.ndarray, est_rot : np.ndarray ) -> dict[ str, float ]:
+    """
+    Compute the estimation error summary after the warm-up period.
+
+    Parameters
+    ----------
+    log : SyntheticLog
+        Synthetic run with the true trajectory.
+    est_pos : array_like, shape (N, 3)
+        Estimated positions, m.
+    est_vel : array_like, shape (N, 3)
+        Estimated velocities, m/s.
+    est_rot : array_like, shape (N, 3, 3)
+        Estimated rotations, body to world.
+
+    Returns
+    -------
+    dict[ str, float ]
+        velocity_rmse (m/s) and roll_pitch_max_err (rad) over t >= WARMUP_S,
+        final_xy_err and final_z_err (m) and final_yaw_err (rad) at the last step.
+    """
+
+
+    # pseudo-code:
+    # mask = t >= WARMUP_S
+    # e_v  = v_est - v_true
+    # e_R  = Log( R_true^T R_est )
+    # velocity_rmse      = sqrt( mean_k |e_v,k|^2 ) over mask
+    # roll_pitch_max_err = max |e_R,k[ 0 : 2 ]| over mask
+    # final errors       = |p_est - p_true| in xy and z, |e_R[ 2 ]| at the last step
 
 
     mask    = log.times >= WARMUP_S
@@ -115,58 +170,97 @@ def compute_metrics( log, est_pos, est_vel, est_rot ):
              "final_yaw_err"      : float( abs( att_err[ -1, 2 ] ) ) }
 
 
-def test_quaternion_round_trip():
+def test_quaternion_round_trip() -> None:
     """
     Rotation -> quaternion -> rotation returns the original rotation.
     """
 
 
+    # pseudo-code:
+    # R = Exp( ( 0.3, -0.2, 1.1 ) )
+    # q = quaternion( R )
+    # expect rotation( q ) = R
+
+
     rot = compute_so3_exp( np.array( [ 0.3, -0.2, 1.1 ] ) )
     q   = compute_quaternion_from_rotation( rot )
+
+
     assert np.allclose( compute_rotation_from_quaternion( q ), rot, atol = 1e-10 )
 
 
-def test_ekf_tracks_synthetic_trot():
+def test_ekf_tracks_synthetic_trot() -> None:
     """
     The EKF follows a synthetic trot with known contacts to centimetre accuracy.
     """
 
 
-    log                               = run_synthetic_trot( duration = 10.0 )
-    est_pos, est_vel, est_rot, _      = run_filter_on_log( log )
-    metrics                           = compute_metrics( log, est_pos, est_vel, est_rot )
+    # pseudo-code:
+    # log     = 10 s synthetic trot
+    # metrics = errors of the EKF run on log after the warm-up
+    # expect velocity RMSE < 0.05 m/s, roll/pitch error < 0.02 rad,
+    #        final z error < 0.05 m, final xy error < 0.2 m
+
+
+    log                          = run_synthetic_trot( duration = 10.0 )
+    est_pos, est_vel, est_rot, _ = run_filter_on_log( log )
+    metrics                      = compute_metrics( log, est_pos, est_vel, est_rot )
+
+
     assert metrics[ "velocity_rmse" ] < 0.05, metrics
     assert metrics[ "roll_pitch_max_err" ] < 0.02, metrics
     assert metrics[ "final_z_err" ] < 0.05, metrics
     assert metrics[ "final_xy_err" ] < 0.2, metrics
 
 
-def test_ekf_beats_imu_dead_reckoning():
+def test_ekf_beats_imu_dead_reckoning() -> None:
     """
     The leg-kinematics correction keeps the error far below IMU-only integration.
     """
 
 
-    log             = run_synthetic_trot( duration = 10.0 )
+    # pseudo-code:
+    # log   = 10 s synthetic trot
+    # v_ekf = EKF velocities, v_imu = IMU dead-reckoning velocities
+    # rmse  = sqrt( mean_k |v_k - v_true,k|^2 ) over t >= WARMUP_S
+    # expect rmse_ekf < 0.2 rmse_imu
+
+
+    log              = run_synthetic_trot( duration = 10.0 )
     _, est_vel, _, _ = run_filter_on_log( log )
-    imu_vel         = run_imu_dead_reckoning( log )
-    mask            = log.times >= WARMUP_S
-    ekf_rmse        = np.sqrt( np.mean( np.sum( ( est_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) )
-    imu_rmse        = np.sqrt( np.mean( np.sum( ( imu_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) )
+    imu_vel          = run_imu_dead_reckoning( log )
+
+
+    mask     = log.times >= WARMUP_S
+    ekf_rmse = np.sqrt( np.mean( np.sum( ( est_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) )
+    imu_rmse = np.sqrt( np.mean( np.sum( ( imu_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) )
+
+
     assert ekf_rmse < 0.2 * imu_rmse, ( ekf_rmse, imu_rmse )
 
 
 def main() -> None:
-    """Print the synthetic-trot metrics and run the tests."""
+    """
+    Print the synthetic-trot metrics and run the tests.
+    """
+
+
+    # pseudo-code:
+    # run the quaternion test
+    # metrics = EKF errors on a 10 s synthetic trot, plus the IMU-only velocity RMSE and the final gyro bias
+    # print each metric
+    # run the tracking and dead-reckoning tests
 
 
     test_quaternion_round_trip()
-    log                                  = run_synthetic_trot( duration = 10.0 )
-    est_pos, est_vel, est_rot, est_bg    = run_filter_on_log( log )
-    metrics                              = compute_metrics( log, est_pos, est_vel, est_rot )
-    imu_vel                              = run_imu_dead_reckoning( log )
-    mask                                 = log.times >= WARMUP_S
-    metrics[ "imu_only_velocity_rmse" ]  = float( np.sqrt( np.mean( np.sum( ( imu_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) ) )
+
+
+    log                                   = run_synthetic_trot( duration = 10.0 )
+    est_pos, est_vel, est_rot, est_bg     = run_filter_on_log( log )
+    metrics                               = compute_metrics( log, est_pos, est_vel, est_rot )
+    imu_vel                               = run_imu_dead_reckoning( log )
+    mask                                  = log.times >= WARMUP_S
+    metrics[ "imu_only_velocity_rmse" ]   = float( np.sqrt( np.mean( np.sum( ( imu_vel - log.velocities )[ mask ] ** 2, axis = 1 ) ) ) )
     metrics[ "final_gyro_bias_estimate" ] = est_bg[ -1 ].round( 4 ).tolist()
 
 
@@ -174,17 +268,28 @@ def main() -> None:
 
         print( f"{key}: {value}" )
 
+
     test_ekf_tracks_synthetic_trot()
     test_ekf_beats_imu_dead_reckoning()
 
     print( "All tests passed." )
 
 
-
-def test_reinitialized_state_keeps_position_xy_and_biases():
+def test_reinitialized_state_keeps_position_xy_and_biases() -> None:
     """
     get_reinitialized_state keeps p_x, p_y and the biases, and resets everything else as get_initial_state.
+
+    The drifted state sits at ( 1.5, -0.7, 3.0 ) m, so the reinitialized
+    position and feet are the fresh initial ones shifted by ( 1.5, -0.7, 0 ) m.
     """
+
+
+    # pseudo-code:
+    # initial = get_initial_state( R, feet )
+    # drifted = initial with p = ( 1.5, -0.7, 3.0 ), v, b_a, b_g changed and P scaled by 10
+    # held    = get_reinitialized_state( drifted, R, feet )
+    # expect p and feet = initial + ( 1.5, -0.7, 0 ), v = 0, R kept,
+    #        biases = drifted biases, P = initial P
 
 
     noise    = EkfNoise()

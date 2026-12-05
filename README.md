@@ -17,12 +17,12 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 
 **Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in [traversability](https://gitlab.com/eece5554_rsn_project/traversability)) differs:
 
-- **Locomotion:** legubiao's `ocs2_quadruped_controller` runs the MPC (OCS2 SQP + HPIPM), the WBC (`WeightedWbc`, qpOASES) and the joint command packing. The MPC (`terrain_aware_legged_mpc`) and WBC (`terrain_aware_legged_wbc`) packages have no code yet. Perceptive mode is off, so no terrain data reaches the controller.
+- **Locomotion:** legubiao's `ocs2_quadruped_controller` runs the MPC (OCS2 SQP + HPIPM), the WBC (`WeightedWbc`, qpOASES) and the joint command packing. The MPC (`terrain_aware_legged_mpc`) and WBC (`terrain_aware_legged_wbc`) packages are stubs: node scaffolds and headers with pseudocode, no implementation. Perceptive mode is off, so no terrain data reaches the controller.
 - **State estimation:** OCS2's linear Kalman filter publishes `/odom` and, through its `QuadrupedVisualizer`, the odom → base TF. The error-state EKF is not merged, and no visual-inertial odometry runs.
 - **odom_to_tf_ros2:** only `path_planner.launch.py use_odom_to_tf:=true` starts it; the Go2 planner launch does not.
 - **Elevation mapping:** elevation_mapping_cupy runs (the `elevation_mapping_cupy` alternative diagram), and the planner reads the `traversability` layer of its raw map. `traversability_costmap` is not in the launch.
 - **Trajectory Follower:** the Go2 default is `controller: pd`; curvature feedforward and predictive braking run only with `feedforward_pd`.
-- **Locomotion Reference:** gait and swing come from OCS2's `GaitManager` and `SwingTrajectoryPlanner`, and `/cmd_vel` goes straight to OCS2's `TargetManager`. [`swing_leg_controller`](swing_leg_controller/) has a gait scheduler, Raibert footholds and swing trajectories, but no launch starts it and its foothold selector is empty. Terrain Processing and the granular contact model are not implemented.
+- **Locomotion Reference:** gait and swing come from OCS2's `GaitManager` and `SwingTrajectoryPlanner`, and `/cmd_vel` goes straight to OCS2's `TargetManager`. [`locomotion_reference`](locomotion_reference/) has its own gait scheduler, terrain-aware foothold planner and swing-leg controller, but no Go2 launch starts them. Terrain Processing and the granular contact model are not implemented.
 
 ## Table of Contents
 
@@ -41,10 +41,16 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 ## Nodes
 
 - [`state_estimation`](state_estimation/README.md#nodes): `state_estimation` (contact-aided EKF for the floating base; publishes `nav_msgs/Odometry` on `/odom` for the OCS2 controller's `FromOdomTopic`), `ground_truth` (Gazebo base pose as `/ground_truth/odom`), and the test drivers `drive_robot` and `waypoint_follower`.
-- `swing_leg_controller` (package [`swing_leg_controller`](swing_leg_controller/)): a composable node (`swing_leg_controller::SwingLegNode`) that subscribes to `/odom`, `/cmd_vel`, `/joint_states` and `/control_input` and publishes the gait schedule and the swing-leg references on `/swing_leg_controller/gait_schedule` and `/swing_leg_controller/swing_references`, from a phase-offset gait scheduler, Raibert footholds and swing trajectories. The package also has a `FootholdSelector` and a `TerrainMap` (with tests) for non-flat terrain, not yet used by the node. Its messages come from `swing_leg_controller_interfaces`, which is not in this repository yet. No Go2 launch starts it yet.
+- [`locomotion_reference`](locomotion_reference/): three composable nodes with standalone executables, each with its own launch file and YAML in `config/`; no Go2 launch starts them yet. See its [README](locomotion_reference/README.md).
+  - `gait_scheduler`: publishes the planned contact schedule (`traversability_aware_legged_interfaces/GaitSchedule`) on `/gait_scheduler/gait_schedule`; defaults to OCS2's trot.
+  - `foothold_planner`: from the gait schedule, `/state_estimation/odom`, `/cmd_vel` and the elevation map (`/elevation_mapping_node/elevation_map_raw`), places a Raibert foothold per leg and moves it to the best nearby spot on the terrain (`RaibertHeuristics`, `FootholdSelector`, `TerrainMap`); publishes the next touchdown points (12 values, odom) on `/foothold_planner/footholds`.
+  - `swing_leg_controller`: from the gait schedule, the footholds, `/state_estimation/odom` and `/joint_states`, builds swing trajectories and solves leg inverse kinematics (Pinocchio); publishes 12 joint angles on `/swing_leg_controller/joint_positions`.
 - `execution_interface` (package [`execution_interface`](execution_interface/)): forwards the WBC torques from `/ctrl_msgs/torque_output` to the Gazebo effort controller on `/effort_controller/commands`; `scripts/connect_controller.sh` and `config/execution_interface.yaml` set up the controller.
 
-[`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md) and [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md) are package skeletons (mixed C++ and Python, `ament_cmake` with `ament_cmake_python`) with no nodes yet. [`traversability_aware_legged_interfaces`](interfaces/traversability_aware_legged_interfaces/README.md) is an interface-only package (no nodes) holding the custom messages, currently `msg/RigidBodyState` (a placeholder `float64[36]` state vector).
+- [`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md): composable node `terrain_aware_legged_mpc::MpcNode` (stub). Subscribes to `odom`, `joint_states`, `cmd_vel` and `mpc_mode_schedule`, solves on a 100 Hz timer and publishes the policy (`ocs2_msgs/MpcFlattenedController`) on `mpc_policy`. Its headers declare the reference manager, observation, cost, constraints, prediction model, OCS2 problem and solver, with pseudocode; companions in `pseudocode/`.
+- [`terrain_aware_legged_wbc`](terrain_aware_legged_wbc/README.md): composable node `terrain_aware_legged_wbc::WbcNode` (stub), a separate node from the MPC. Subscribes to `mpc_policy`, `odom` and `joint_states` and publishes torques on `ctrl_msgs/torque_output`. Its headers declare the constraints, cost and qpOASES QP assembly, with pseudocode; companions in `pseudocode/`.
+
+[`traversability_aware_legged_interfaces`](interfaces/traversability_aware_legged_interfaces/README.md) is an interface-only package (no nodes) holding the custom messages: `msg/GaitSchedule` (event times and 4-bit contact masks) and `msg/RigidBodyState` (a placeholder `float64[36]` state vector).
 
 ## Installation
 
@@ -85,12 +91,18 @@ rosdep update
 rosdep install --from-paths src --ignore-src --rosdistro jazzy -y
 ```
 
+Each package declares every dependency in its `package.xml`, so this installs the system ones (apt: ROS 2 packages, Eigen, Boost, Pinocchio, grid_map, Gazebo bridges, Python libraries). OCS2, `qpoases_colcon`, `control_input_msgs`, `go2_description` and `gz_quadruped_playground` have no rosdep key: they are built from source and must already be in `src/` (the traversability workspace's `vcs import` puts them there), or `rosdep install` stops at "Cannot locate rosdep definition". To see what would be installed without installing it:
+
+```bash
+rosdep install --from-paths src --ignore-src --rosdistro jazzy --simulate
+```
+
 ## Build
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd ~/ros2_ws
-colcon build --packages-up-to swing_leg_controller terrain_aware_legged_mpc terrain_aware_legged_wbc traversability_aware_legged_interfaces
+colcon build --packages-up-to locomotion_reference terrain_aware_legged_mpc terrain_aware_legged_wbc traversability_aware_legged_interfaces
 source install/setup.bash
 ```
 
@@ -108,13 +120,15 @@ colcon build --symlink-install --packages-up-to state_estimation
 
 ## Dependencies
 
-- [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html): Build system (`swing_leg_controller/package.xml`).
+- [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html): Build system (every C++ package).
 - [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python), [rclcpp](https://github.com/ros2/rclcpp) and [rclpy](https://github.com/ros2/rclpy): Python build support and client libraries (`terrain_aware_legged_mpc/package.xml`, `terrain_aware_legged_wbc/package.xml`).
 - [rosidl_default_generators](https://github.com/ros2/rosidl_defaults/tree/jazzy) and `rosidl_default_runtime`: Message code generation (`interfaces/traversability_aware_legged_interfaces/package.xml`).
 - [ament_lint_auto](https://github.com/ament/ament_lint) and `ament_lint_common`: Linters, for tests only.
 - [ament_python](https://docs.ros.org/en/jazzy/How-To-Guides/Developing-a-ROS-2-Package.html), [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [NumPy](https://numpy.org/), `go2_description` and `ros_gz_bridge`: Build type and main dependencies of `state_estimation`; the full list is in [`state_estimation/README.md`](state_estimation/README.md#dependencies) and [`state_estimation/package.xml`](state_estimation/package.xml).
 
-The EECE5550 proposal plans for [OCS2](https://github.com/leggedrobotics/ocs2), [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [qpOASES](https://github.com/coin-or/qpOASES) and ROS 2 Control; of these only Pinocchio is declared in a manifest yet (`state_estimation/package.xml`).
+- [OCS2](https://github.com/leggedrobotics/ocs2) (`ocs2_core`, `ocs2_oc`, `ocs2_mpc`, `ocs2_sqp`, `ocs2_robotic_tools`, `ocs2_pinocchio_interface`, `ocs2_centroidal_model`, `ocs2_legged_robot`, `ocs2_msgs`), [Eigen](https://eigen.tuxfamily.org/) and Boost: MPC (`terrain_aware_legged_mpc/package.xml`); OCS2 is built from source. Boost is found explicitly because `ocs2_core` links Boost components without exporting them.
+- [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [qpOASES](https://github.com/coin-or/qpOASES) (as `qpoases_colcon`, built from source) and Eigen: WBC (`terrain_aware_legged_wbc/package.xml`).
+- Pinocchio, [grid_map](https://github.com/ANYbotics/grid_map), Eigen and `rclcpp_components`: `locomotion_reference/package.xml`.
 
 ## File Structure
 
@@ -134,11 +148,11 @@ NMPC-WBC-legged-controller/
 │   └── Useful Information.md
 ├── execution_interface/       (C++ package: src/execution_interface.cpp, config/, scripts/connect_controller.sh)
 ├── interfaces/
-│   └── traversability_aware_legged_interfaces/  (interface-only package: msg/RigidBodyState.msg)
+│   └── traversability_aware_legged_interfaces/  (interface-only package: msg/GaitSchedule.msg, msg/RigidBodyState.msg)
+├── locomotion_reference/      (C++ package: gait_scheduler, foothold_planner and swing_leg_controller components in src/nodes/, their ROS-free cores in src/<node>/, docs/ and pseudocode/ companions, config/, launch/, test/)
 ├── state_estimation/          (contact-aided EKF for the Go2 base, ament_python: robot model, filter, nodes, launch, tools, tests)
-├── swing_leg_controller/      (C++ package: include/, src/, config/ gait, geometry and swing YAML, launch/, test/)
-├── terrain_aware_legged_mpc/  (mixed C++ and Python package skeleton: include/, src/, scripts/, Python module, launch/, config/, test/)
-├── terrain_aware_legged_wbc/  (mixed C++ and Python package skeleton: include/, src/, scripts/, Python module, launch/, config/, test/)
+├── terrain_aware_legged_mpc/  (mixed C++ and Python package: MpcNode in src/, stub headers in include/, pseudocode/ companions, scripts/, Python module, launch/, config/, test/)
+├── terrain_aware_legged_wbc/  (mixed C++ and Python package: WbcNode in src/, stub headers in include/, pseudocode/ companions, scripts/, Python module, launch/, config/, test/)
 ├── LICENSE
 └── README.md
 ```
@@ -147,8 +161,8 @@ NMPC-WBC-legged-controller/
 
 - [`execution_interface/src/execution_interface.cpp`](execution_interface/src/execution_interface.cpp): The torque-forwarding node; [`config/execution_interface.yaml`](execution_interface/config/execution_interface.yaml) and [`scripts/connect_controller.sh`](execution_interface/scripts/connect_controller.sh) alongside.
 - [`state_estimation/README.md`](state_estimation/README.md): Package README of the state estimator (nodes, `FromOdomTopic` integration, configuration); its robot model (URDF loading, forward and inverse kinematics) is in [`state_estimation/state_estimation/robot_model/`](state_estimation/state_estimation/robot_model/design.md).
-- [`swing_leg_controller/src/SwingLegNode.cpp`](swing_leg_controller/src/SwingLegNode.cpp): The swing-leg node; [`launch/swing_leg_controller.launch.py`](swing_leg_controller/launch/swing_leg_controller.launch.py) and [`config/`](swing_leg_controller/config/) alongside.
-- [`terrain_aware_legged_mpc/README.md`](terrain_aware_legged_mpc/README.md): Package README of the terrain-aware NMPC (OCP formulation, OCS2 integration with SQP / HPIPM and the MPC-MRT interface, optimized policy generation); [`package.xml`](terrain_aware_legged_mpc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_mpc/CMakeLists.txt) alongside.
+- [`locomotion_reference/src/nodes/`](locomotion_reference/src/nodes/): The three locomotion reference nodes (`GaitScheduler.cpp`, `FootholdPlanner.cpp`, `SwingLegControllerNode.cpp`), each documenting its topics in its header; launch files in [`launch/`](locomotion_reference/launch/) and parameters in [`config/`](locomotion_reference/config/).
+- [`terrain_aware_legged_mpc/README.md`](terrain_aware_legged_mpc/README.md): Package README of the terrain-aware NMPC (OCP formulation, OCS2 integration with SQP / HPIPM, optimized policy generation); [`package.xml`](terrain_aware_legged_mpc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_mpc/CMakeLists.txt) alongside.
 - [`terrain_aware_legged_wbc/README.md`](terrain_aware_legged_wbc/README.md): Package README of the terrain-aware NMPC and whole-body controller; [`package.xml`](terrain_aware_legged_wbc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_wbc/CMakeLists.txt) alongside.
 - [`interfaces/traversability_aware_legged_interfaces/msg/RigidBodyState.msg`](interfaces/traversability_aware_legged_interfaces/msg/RigidBodyState.msg): Placeholder rigid-body state message (`float64[36] state`, legged_control's `rbdState` layout); package [`README.md`](interfaces/traversability_aware_legged_interfaces/README.md), [`package.xml`](interfaces/traversability_aware_legged_interfaces/package.xml) and [`CMakeLists.txt`](interfaces/traversability_aware_legged_interfaces/CMakeLists.txt) alongside.
 - [`docs/claude-prompts.md`](docs/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.

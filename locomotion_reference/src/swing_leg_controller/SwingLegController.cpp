@@ -8,10 +8,17 @@ motion into commanded joint accelerations. The whole-body controller then finds 
 #include "locomotion_reference/swing_leg_controller/SwingLegController.hpp"
 
 
-namespace locomotion_reference{
+namespace locomotion_reference
+{
 
     PdSwingLegController::PdSwingLegController( const SwingLegGains & gains )
     {
+
+
+        // pseudo-code:
+        // gains = ( kp, kd )
+
+
         this->gains = gains;
     }
 
@@ -35,6 +42,12 @@ namespace locomotion_reference{
 
     CustomSwingLegController::CustomSwingLegController( const SwingLegGains & gains )
     {
+
+
+        // pseudo-code:
+        // gains = ( kp, kd )
+
+
         this->gains = gains;
     }
 

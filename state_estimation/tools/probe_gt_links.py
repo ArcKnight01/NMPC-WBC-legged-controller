@@ -56,19 +56,46 @@ class LinkProbe:
         """Start with no samples."""
 
 
+        # pseudo-code:
+        # samples = [] ;  joint positions = none yet
+
+
         self.__samples         = []
         self.__joint_positions = None
 
 
     def joint_states_callback( self, message : JointState ) -> None:
-        """Store the latest joint angles."""
+        """
+        Store the latest joint angles.
+
+        Parameters
+        ----------
+        message : sensor_msgs.msg.JointState
+            Joint state with names and positions, rad.
+        """
+
+
+        # pseudo-code:
+        # q = { name_j : q_j }
 
 
         self.__joint_positions = dict( zip( message.name, message.position ) )
 
 
     def pose_callback( self, message : Pose_V ) -> None:
-        """Store every entity pose, with the latest joint angles, once the model and feet are present."""
+        """
+        Store every entity pose, with the latest joint angles, once the model and feet are present.
+
+        Parameters
+        ----------
+        message : gz.msgs10.pose_v_pb2.Pose_V
+            Gazebo dynamic poses with entity names: position, m, and orientation quaternion (links relative to their model).
+        """
+
+
+        # pseudo-code:
+        # poses = { name : pose } ;  if "robot", "FL_foot" and a joint state are present:
+        #     samples.append( ( { name : ( p, q_wxyz ) }, copy of the latest joint angles ) )
 
 
         names = { p.name : p for p in message.pose }
@@ -78,8 +105,19 @@ class LinkProbe:
                                        for n, p in names.items() }, dict( self.__joint_positions ) ) )
 
 
-    def get_samples( self ) -> list:
-        """Get the collected (entity poses, joint angles) samples."""
+    def get_samples( self ) -> list[ tuple[ dict, dict ] ]:
+        """
+        Get the collected (entity poses, joint angles) samples.
+
+        Returns
+        -------
+        list[ tuple[ dict, dict ] ]
+            Copy of the samples: { entity name : ( position (3,), m, quaternion wxyz (4,) ) } and { joint name : angle, rad }.
+        """
+
+
+        # pseudo-code:
+        # return a copy of samples
 
 
         return list( self.__samples )
@@ -89,12 +127,21 @@ def main() -> None:
     """Collect samples for the requested time and print the base-link and foot comparisons."""
 
 
+    # pseudo-code:
+    # collect ( Gazebo poses, joint angles ) for `duration` s, spinning rclpy for /joint_states
+    # for each sample:  base offset = ( p_base, R( q_base ) - I ) relative to the model
+    #     foot error_i = | p_i,gz - FK_i( q ) |  (both relative to the model / base frame)
+    # print the largest base offsets and the median and max foot error per foot
+
+
     duration = float( sys.argv[ 1 ] ) if len( sys.argv ) > 1 else DEFAULT_DURATION_S
     probe    = LinkProbe()
 
 
     rclpy.init()
     node                      = rclpy.create_node( "probe_gt_links" )
+
+    # depth 10, reliable: the callback keeps only the latest joint state, so a short queue suffices
     joint_states_subscription = node.create_subscription( JointState, "/joint_states", probe.joint_states_callback, 10 )
     gz                        = GzNode()
     gz.subscribe( Pose_V, DYNAMIC_POSE_TOPIC, probe.pose_callback )
@@ -120,9 +167,12 @@ def main() -> None:
 
 
     print( f"{len( samples )} pose samples" )
+
     if len( base_offsets ):
+
         print( f"base link relative to model: max |position| {np.abs( base_offsets[ :, :3 ] ).max():.2e} m, "
                f"max |R - I| {np.abs( base_offsets[ :, 3: ] ).max():.2e}" )
+
     print( "Gazebo foot link vs FK foot position (base frame), per foot FL FR RL RR:" )
     print( f"  median {np.median( foot_errors, axis = 0 ).round( 5 )} m, max {foot_errors.max( axis = 0 ).round( 5 )} m" )
 

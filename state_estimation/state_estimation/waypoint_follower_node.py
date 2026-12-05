@@ -35,7 +35,7 @@ from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
-from state_estimation.ros_conversions import convert_odometry_message_to_planar_pose
+from state_estimation.ros_conversions import convert_odometry_message_to_planar_pose, convert_sticks_to_inputs_message
 from state_estimation.waypoint_follower import (
     FollowerGains,
     compute_body_velocity_command,
@@ -67,11 +67,15 @@ FEEDBACK_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = H
 
 
 class FollowerPhase( StrEnum ):
+    """Phase of the follower at the current corner."""
+
     MOVE  = "move"    # walking toward the current corner
     DWELL = "dwell"   # at the corner, holding a zero command
 
 
 class FollowerEvent( StrEnum ):
+    """Event published on waypoint_follower/events."""
+
     START      = "start"        # origin fixed, waypoints published
     REACHED    = "reached"      # corner within tolerance (per feedback)
     DWELL_DONE = "dwell_done"   # end of the hold at a corner
@@ -85,6 +89,12 @@ class WaypointFollowerNode( Node ):
 
     def __init__( self ) -> None:
         """Declare parameters and create the subscription, publishers and timer."""
+
+
+        # pseudo-code:
+        # waypoints = get_square_waypoints( side ) ; gains, dwell and timeout from the parameters
+        # pose and origin = none until feedback arrives ; corner 0, phase MOVE
+        # subscribe to the feedback ; create the control input and events publishers and the steady-clock control timer
 
 
         super().__init__( "waypoint_follower" )
@@ -121,21 +131,57 @@ class WaypointFollowerNode( Node ):
 
 
     def is_done( self ) -> bool:
-        """Determine whether every corner has been visited."""
+        """
+        Determine whether every corner has been visited.
+
+        Returns
+        -------
+        bool
+            True after the last corner's event.
+        """
+
+
+        # pseudo-code:
+        # done = is_done
 
 
         return self.__is_done
 
 
     def feedback_callback( self, message : Odometry ) -> None:
-        """Store the latest planar pose from the feedback source."""
+        """
+        Store the latest planar pose from the feedback source.
+
+        Parameters
+        ----------
+        message : Odometry
+            Feedback odometry; only its stamp, horizontal position and yaw are used.
+        """
+
+
+        # pseudo-code:
+        # pose = ( stamp, ( x, y ), yaw ) of the message
 
 
         self.__pose = convert_odometry_message_to_planar_pose( message )
 
 
-    def publish_event( self, event : FollowerEvent, **fields ) -> None:
-        """Publish one follower event as JSON (and log it)."""
+    def publish_event( self, event : FollowerEvent, **fields : object ) -> None:
+        """
+        Publish one follower event as JSON (and log it).
+
+        Parameters
+        ----------
+        event : FollowerEvent
+            The event.
+        **fields : object
+            Extra JSON fields (distances in m, times in s, waypoints in m).
+        """
+
+
+        # pseudo-code:
+        # payload = { event, corner index, feedback stamp, xy and yaw, feedback topic, fields }
+        # publish json( payload ) and log it
 
 
         stamp, xy, yaw = self.__pose
@@ -149,29 +195,49 @@ class WaypointFollowerNode( Node ):
 
 
         self.__events_publisher.publish( String( data = json.dumps( payload ) ) )
+
         self.get_logger().info( json.dumps( payload ) )
 
 
     def publish_sticks( self, lx : float = 0.0, ly : float = 0.0, rx : float = 0.0 ) -> None:
-        """Publish one control input with the given stick values and no FSM command."""
+        """
+        Publish one control input with the given stick values and no FSM command.
+
+        Parameters
+        ----------
+        lx : float
+            Left stick x (lateral), in [-1, 1].
+        ly : float
+            Left stick y (forward), in [-1, 1].
+        rx : float
+            Right stick x (yaw; negative turns left), in [-1, 1].
+        """
 
 
-        message                            = Inputs()
-        message.lx, message.ly, message.rx = lx, ly, rx
+        # pseudo-code:
+        # publish ( command 0, lx, ly, rx )
 
 
-        self.__control_input_publisher.publish( message )
+        self.__control_input_publisher.publish( convert_sticks_to_inputs_message( lx, ly, rx ) )
 
 
     def control_timer_callback( self ) -> None:
         """Advance the follower state machine and publish the velocity command."""
 
 
+        # pseudo-code:
+        # wait for feedback and a subscribed controller ; fix the origin first
+        # target = corner index in the feedback frame
+        # DWELL: zero sticks ; after the dwell, next corner
+        # MOVE: ( v_b, d ) = compute_body_velocity_command ; d < tolerance: REACHED, DWELL ; too long: TIMEOUT, next corner
+        #       otherwise sticks from v_b and rx from the heading-hold yaw rate
+
+
         if self.__pose is None or self.__control_input_publisher.get_subscription_count() == 0 or self.__is_done:
             return
         stamp, xy, yaw = self.__pose
         if self.__origin is None:
-            self.__fix_origin_when_recorded( stamp, xy, yaw )
+            self.__set_origin_when_recorded( stamp, xy, yaw )
             return
         target = compute_waypoint_in_feedback_frame( self.__waypoints[ self.__index ], *self.__origin )
 
@@ -181,7 +247,7 @@ class WaypointFollowerNode( Node ):
                 self.publish_sticks()
                 if self.__dwell_s <= 0.0 or stamp - self.__phase_start >= self.__dwell_s:
                     self.publish_event( FollowerEvent.DWELL_DONE, distance = float( np.linalg.norm( target - xy ) ) )
-                    self.__advance_waypoint( stamp )
+                    self.__update_waypoint( stamp )
             case FollowerPhase.MOVE:
                 v_body, distance = compute_body_velocity_command( xy, yaw, target, self.__gains )
                 if distance < self.__gains.tolerance:
@@ -190,14 +256,30 @@ class WaypointFollowerNode( Node ):
                     self.__phase, self.__phase_start = FollowerPhase.DWELL, stamp
                 elif stamp - self.__phase_start > self.__waypoint_timeout_s:
                     self.publish_event( FollowerEvent.TIMEOUT, distance = distance )
-                    self.__advance_waypoint( stamp )
+                    self.__update_waypoint( stamp )
                 else:
                     rx = compute_rx_from_yaw_rate( compute_yaw_rate_command( yaw, self.__origin[ 1 ], self.__gains ) )
                     self.publish_sticks( *compute_sticks_from_body_velocity( v_body ), rx )
 
 
-    def __fix_origin_when_recorded( self, stamp : float, xy : np.ndarray, yaw : float ) -> None:
-        """Fix the start frame once a recorder listens to the events (or after a wait)."""
+    def __set_origin_when_recorded( self, stamp : float, xy : np.ndarray, yaw : float ) -> None:
+        """
+        Fix the start frame once a recorder listens to the events (or after a wait).
+
+        Parameters
+        ----------
+        stamp : float
+            Feedback stamp, s (sim time).
+        xy : ndarray, shape (2,)
+            Feedback position, m, feedback frame.
+        yaw : float
+            Feedback yaw, rad.
+        """
+
+
+        # pseudo-code:
+        # no events subscriber yet and waited less than the limit: return
+        # origin = ( xy, yaw ) ; phase start = stamp ; publish START with the waypoints
 
 
         # Let the recorder discover the events publisher first, or the
@@ -214,8 +296,20 @@ class WaypointFollowerNode( Node ):
         self.publish_event( FollowerEvent.START, waypoints = self.__waypoints.tolist() )
 
 
-    def __advance_waypoint( self, stamp : float ) -> None:
-        """Move on to the next corner, or finish after the last one."""
+    def __update_waypoint( self, stamp : float ) -> None:
+        """
+        Move on to the next corner, or finish after the last one.
+
+        Parameters
+        ----------
+        stamp : float
+            Feedback stamp, s; the start of the new MOVE phase.
+        """
+
+
+        # pseudo-code:
+        # index = index + 1 ; phase = MOVE from stamp
+        # past the last corner: zero sticks, publish DONE, finish
 
 
         self.__index                    += 1
@@ -227,8 +321,20 @@ class WaypointFollowerNode( Node ):
             self.__is_done = True
 
 
-def main( args = None ) -> None:
-    """Create the follower and spin it until the square is done."""
+def main( args : list[ str ] | None = None ) -> None:
+    """
+    Create the follower and spin it until the square is done.
+
+    Parameters
+    ----------
+    args : list[ str ] | None
+        Command-line arguments for rclpy; None uses sys.argv.
+    """
+
+
+    # pseudo-code:
+    # initialize rclpy ; node = WaypointFollowerNode()
+    # spin once at a time until the square is done, then send the final zero commands ; destroy the node
 
 
     rclpy.init( args = args )

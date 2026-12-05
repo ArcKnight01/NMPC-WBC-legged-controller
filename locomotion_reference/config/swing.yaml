@@ -16,15 +16,15 @@ swing_leg_controller:
     # How old any input (schedule, footholds, odometry, joint states) may be before nothing is published (s)
     input_timeout: 0.1
 
-    # Topics
-    gait_schedule_topic: /gait_scheduler/gait_schedule
-    footholds_topic: /footholds_planner/footholds
-    odometry_topic: /state_estimation/odom
-    joint_states_topic: /joint_states
-    joint_positions_topic: /swing_leg_controller/joint_positions   # output: 12 angles, rad, joint_names order
+    # Topics, relative to the node namespace ("~/" is the node's own namespace)
+    gait_schedule_topic:   gait_scheduler/gait_schedule
+    footholds_topic:       foothold_planner/footholds
+    odometry_topic:        state_estimation/odom
+    joint_states_topic:    joint_states
+    joint_positions_topic: "~/joint_positions"     # output (/swing_leg_controller/joint_positions): 12 angles, rad, joint_names order
 
     # Robot model for the inverse kinematics (Pinocchio). Empty urdf_path: go2_description's urdf/robot.urdf
-    urdf_path: ""
+    urdf_path:   ""
     foot_frames: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
 
     ik:

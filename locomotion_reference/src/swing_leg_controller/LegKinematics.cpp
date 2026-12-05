@@ -5,10 +5,11 @@ Forward kinematics, the Jacobian and numerical inverse kinematics of a hip (abou
 chain, and the conversion of a swing leg's foot reference into the joint reference the whole-body controller tracks
 */
 
-#include "locomotion_reference/swing_leg_controller/LegKinematics.h"
+#include "locomotion_reference/swing_leg_controller/LegKinematics.hpp"
 
 
-namespace locomotion_reference{
+namespace locomotion_reference
+{
 
     constexpr int    INVERSE_KINEMATICS_ITERATIONS = 20;      // Newton iterations; from the measured angles 2 to 3 are enough
     constexpr double INVERSE_KINEMATICS_TOLERANCE  = 1e-6;    // m: stop once the foot is this close to its target
@@ -18,6 +19,12 @@ namespace locomotion_reference{
 
     LegKinematics::LegKinematics( const LegGeometry & geometry )
     {
+
+
+        // pseudo-code:
+        // geometry = hip position, thigh offset, thigh length, calf length
+
+
         this->geometry = geometry;
     }
 
@@ -112,9 +119,11 @@ namespace locomotion_reference{
 
 
         Eigen::Vector3d jointPositions = jointSeed;
-        for( int iteration = 0; iteration < INVERSE_KINEMATICS_ITERATIONS; ++iteration ){
+        for ( int iteration = 0; iteration < INVERSE_KINEMATICS_ITERATIONS; ++iteration )
+        {
             const Eigen::Vector3d error = footPosition - computeFootPosition( jointPositions );
-            if( error.norm() < INVERSE_KINEMATICS_TOLERANCE ){
+            if ( error.norm() < INVERSE_KINEMATICS_TOLERANCE )
+            {
                 break;
             }
 
@@ -129,9 +138,9 @@ namespace locomotion_reference{
     }
 
 
-    JointReference buildJointReference( const LegKinematics & legKinematics,
-                                        const FootReference & footReference,
-                                        const BaseState &     baseState,
+    JointReference buildJointReference( const LegKinematics &   legKinematics,
+                                        const FootReference &   footReference,
+                                        const BaseState &       baseState,
                                         const Eigen::Vector3d & jointSeed )
     {
 

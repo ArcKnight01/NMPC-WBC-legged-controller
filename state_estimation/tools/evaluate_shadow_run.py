@@ -48,9 +48,9 @@ sys.path.insert( 0, os.path.join( os.path.dirname( __file__ ), ".." ) )
 sys.path.insert( 0, os.path.dirname( __file__ ) )
 
 from evaluate_ocs2_waypoints import apply_odom_to_world_transform, compute_reach_rows, load_path_waypoints  # noqa: E402
-from replay_bag import DEFAULT_URDF, get_node_parameters, get_noise, get_replay_options  # noqa: E402
 from evaluate_run import FALL_HEIGHT_M, compute_total_yaw_change, get_odometry_trajectory, get_run_window  # noqa: E402
-from state_estimation.bag_reader import get_segment_intervals, load_odometry_log, load_run_log  # noqa: E402
+from replay_bag import DEFAULT_URDF, get_node_parameters, get_noise, get_replay_options  # noqa: E402
+from state_estimation.bag_reader import RunLog, get_segment_intervals, load_odometry_log, load_run_log  # noqa: E402
 from state_estimation.evaluation import (  # noqa: E402
     MIN_DISTANCE,
     PATH_SAMPLE_PERIOD,
@@ -175,7 +175,7 @@ def build_metrics_row( run_name : str, scenario : str, label : str, estimate : T
     return { column : row[ column ] for column in METRIC_COLUMNS }, errors
 
 
-def load_first_command_time( bag : str, run ) -> float:
+def load_first_command_time( bag : str, run : RunLog ) -> float:
     """
     Load the stamp-time of the first /cmd_vel after "trot_in_place": the start of the walk when the "walk" segment was not recorded.
 
@@ -214,7 +214,7 @@ def load_first_command_time( bag : str, run ) -> float:
     return first_command + ( run.segments[ 0 ][ 0 ] - first_segment )
 
 
-def build_corner_rows( run_name : str, run, truth : Trajectory, estimates : dict, bag : str, tolerance : float ) -> list[ dict ]:
+def build_corner_rows( run_name : str, run : RunLog, truth : Trajectory, estimates : dict, bag : str, tolerance : float ) -> list[ dict ]:
     """
     Score the waypoint corners: true distance when the follower reached each, and every estimate's error there.
 
@@ -280,7 +280,20 @@ def build_corner_rows( run_name : str, run, truth : Trajectory, estimates : dict
 
 
 def save_rows( path : str, rows : list[ dict ] ) -> None:
-    """Save rows (same keys) as CSV, floats with 5 significant digits."""
+    """
+    Save rows (same keys) as CSV, floats with 5 significant digits.
+
+    Parameters
+    ----------
+    path : str
+        Output CSV path.
+    rows : list[ dict ]
+        Rows that share the keys of the first one, which give the header.
+    """
+
+
+    # pseudo-code:
+    # header = keys of rows[ 0 ] ;  for each row: write its values ( "%.5g" for floats )
 
 
     with open( path, "w", newline = "" ) as csv_file:
@@ -290,7 +303,24 @@ def save_rows( path : str, rows : list[ dict ] ) -> None:
 
 
 def visualize_shadow_run( path : str, title : str, errors_by_label : dict ) -> None:
-    """Four panels: top-down paths, distance error over time, horizontal position error, attitude error; save the figure."""
+    """
+    Four panels: top-down paths, distance error over time, horizontal position error, attitude error; save the figure.
+
+    Parameters
+    ----------
+    path : str
+        Output image path.
+    title : str
+        Figure title.
+    errors_by_label : dict[ str, evaluation.ErrorSeries ]
+        Estimator label (a key of STYLE) -> its errors over the run window; all share the same truth.
+    """
+
+
+    # pseudo-code:
+    # top-left: top-down path of the truth and of every estimate
+    # top-right: distance error %( t ) of every estimate (compute_distance_error_series)
+    # bottom-left: | e_xy |( t ) ;  bottom-right: roll, pitch, yaw errors, deg ;  save and close
 
 
     figure, axes = plt.subplots( 2, 2, figsize = ( 13, 9 ) )
@@ -395,6 +425,12 @@ def main() -> None:
     """Parse the command line, score the run and print the metrics."""
 
 
+    # pseudo-code:
+    # arguments = bag_dir, run_name, [ out_dir ], --tolerance, [ --replay-config, --set ]
+    # if --replay-config:  replay_estimate = run_replay( bag inputs, noise and options from that config with --set )
+    # metric_rows, corner_rows = run_shadow_evaluation( ... ) ;  print one line per estimate and per corner
+
+
     parser = argparse.ArgumentParser( description = "Score a shadow-mode run (built-in /odom and /state_estimation/odom) against ground truth." )
     parser.add_argument( "bag_dir" )
     parser.add_argument( "run_name" )
@@ -414,12 +450,14 @@ def main() -> None:
 
     metric_rows, corner_rows = run_shadow_evaluation( arguments.bag_dir, arguments.run_name, arguments.out_dir, arguments.tolerance, replay_estimate )
     for row in metric_rows:
+
         print( f"{row['estimator']:8s} dist {row['dist_error_pct']:+6.1f} %  final xy {row['final_xy_err_m']:.3f} m  vel RMSE {row['vel_rmse_mps']:.3f} m/s  "
                f"roll/pitch RMS {row['roll_rms_deg']:.2f}/{row['pitch_rms_deg']:.2f} deg  yaw final {row['yaw_final_deg']:+.1f} deg  "
                f"rate {row['samples_per_s']:.0f}/s  valid {row['valid']}" )
     for row in corner_rows:
+
         print( f"corner {row['waypoint']} {row['event']:11s} t={row['time_s']:6.1f}s corner dist {row['corner_dist_m']:.3f} m  "
-               + "  ".join( f"{key} {value:.3f}" for key, value in row.items() if key.endswith( "_err_m" ) ) )
+               f"{'  '.join( f'{key} {value:.3f}' for key, value in row.items() if key.endswith( '_err_m' ) )}" )
 
 
 if __name__ == "__main__":

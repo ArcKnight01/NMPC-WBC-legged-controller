@@ -45,7 +45,7 @@ from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
-def build_launch_actions( context : LaunchContext, *args, **kwargs ) -> list:
+def build_launch_actions( context : LaunchContext, *args : object, **kwargs : object ) -> list:
     """
     Build the simulation actions once the launch arguments are resolved.
 
@@ -61,6 +61,14 @@ def build_launch_actions( context : LaunchContext, *args, **kwargs ) -> list:
     list
         The launch actions.
     """
+
+
+    # pseudo-code:
+    # read the launch configurations; world_path = gz_quadruped_playground/worlds/<world>.sdf
+    # robot_description = xacro( <pkg_description>/xacro/robot.xacro, GAZEBO = true, EXTERNAL_SENSORS )
+    # return clock bridge, Gazebo server ( -r -s ), robot_state_publisher, spawn, joint_state_broadcaster,
+    #        then on its exit: imu_sensor_broadcaster,
+    #        then on that exit: ocs2_quadruped_controller (spawner timeout, optional --param-file)
 
 
     package_description = context.launch_configurations[ "pkg_description" ]
@@ -106,6 +114,7 @@ def build_launch_actions( context : LaunchContext, *args, **kwargs ) -> list:
         executable = "spawner",
         arguments  = [ "imu_sensor_broadcaster", "--controller-manager", "/controller_manager" ],
     )
+
     # load_controller blocks while OCS2 compiles its CppAD model libraries on the first start (about 3.5 min on a
     # 4-core aarch64 VM; cached in ~/ocs2_cpp_ad afterwards), so the spawner waits up to spawner_timeout seconds
     ocs2_controller = Node(
@@ -142,7 +151,20 @@ def build_launch_actions( context : LaunchContext, *args, **kwargs ) -> list:
 
 
 def generate_launch_description() -> LaunchDescription:
-    """Declare the arguments and defer the actions to build_launch_actions."""
+    """
+    Declare the arguments and defer the actions to build_launch_actions.
+
+    Returns
+    -------
+    LaunchDescription
+        The launch arguments and an OpaqueFunction that runs build_launch_actions.
+    """
+
+
+    # pseudo-code:
+    # declare pkg_description, height, world, gz_verbosity, external_sensors,
+    #         controller_params_file, spawner_timeout
+    # build the simulation actions once they are resolved
 
 
     return LaunchDescription(

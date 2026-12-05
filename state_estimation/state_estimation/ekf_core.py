@@ -69,7 +69,18 @@ class OrientationSource( str, Enum ):
     IMU_FULL = "imu_full"
 
     def __str__( self ) -> str:
-        """Return the parameter string."""
+        """
+        Return the parameter string.
+
+        Returns
+        -------
+        str
+            The enum value, as the ROS parameter spells it.
+        """
+
+
+        # pseudo-code:
+        # string = value
 
 
         return self.value

@@ -17,7 +17,22 @@
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>builtin_interfaces</depend>
   <depend>ocs2_msgs</depend>
+  <depend>traversability_aware_legged_interfaces</depend>
+
+  <!-- MPC core: OCS2 (built from source in the workspace; rosdep skips it with ignore-src) and Eigen -->
+  <depend>eigen</depend>
+  <depend>boost</depend>
+  <depend>ocs2_core</depend>
+  <depend>ocs2_oc</depend>
+  <depend>ocs2_mpc</depend>
+  <depend>ocs2_sqp</depend>
+  <depend>ocs2_robotic_tools</depend>
+  <depend>ocs2_pinocchio_interface</depend>
+  <depend>ocs2_centroidal_model</depend>
+  <depend>ocs2_legged_robot</depend>
 
   <export>
     <build_type>ament_cmake</build_type>

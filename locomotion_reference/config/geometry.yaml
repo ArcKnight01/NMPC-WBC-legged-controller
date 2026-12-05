@@ -1,5 +1,5 @@
 # Geometry of the Go2, from go2_description const.xacro, in the body frame (meters).
-# "/**" applies these parameters to every node that loads this file (footholds_planner now, the swing leg node
+# "/**" applies these parameters to every node that loads this file (foothold_planner now, the swing leg node
 # later), so the geometry is written once.
 /**:
   ros__parameters:

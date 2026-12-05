@@ -43,6 +43,8 @@ QUARTER_TURN      = 0.5 * 3.141592653589793   # rad
 
 
 class ControllerCommand( IntEnum ):
+    """FSM transition command the controller reads from control_input_msgs/Inputs.command."""
+
     NONE          = 0   # no transition
     PASSIVE       = 1   # any state -> Passive
     DOWN_OR_STAND = 2   # Passive -> FixedDown, FixedDown -> FixedStand, FixedStand -> FixedDown, Trotting -> FixedStand
@@ -50,6 +52,8 @@ class ControllerCommand( IntEnum ):
 
 
 class Scenario( StrEnum ):
+    """Open-loop command schedule the driver can run."""
+
     STAND      = "stand"        # stand still for stand_time
     STAND_TROT = "stand_trot"   # stand up and enter Trotting, then end (hand-over to a closed-loop tool)
     TROT_TEST  = "trot_test"    # stand, trot in place, walk briefly
@@ -60,6 +64,8 @@ class Scenario( StrEnum ):
 
 
 class TurnMode( StrEnum ):
+    """How the schedules turn a corner."""
+
     ARC      = "arc"        # keep walking forward while turning (radius about v / w)
     IN_PLACE = "in_place"   # stop and turn on the spot
 
@@ -97,6 +103,10 @@ def build_stand_up_segments() -> list[ CommandSegment ]:
     list[ CommandSegment ]
         FixedDown, then FixedStand.
     """
+
+
+    # pseudo-code:
+    # FixedDown for 3 s, then FixedStand for 4 s, both by the down-or-stand command
 
 
     return [ CommandSegment( "fixed_down", 3.0, ControllerCommand.DOWN_OR_STAND ),
@@ -258,7 +268,8 @@ def build_turn_segments( name : str, turn_time : float, ly : float, rx : float, 
 
 
     # pseudo-code:
-    # angle ~ rx * T  ->  ramp in + ramp out contribute rx * ramp_time in total
+    # angle ~ rx * T ; ramp in and out ( rx / 3, 2 rx / 3, each ramp_time / 3 ) contribute 2/3 rx * ramp_time
+    # hold = T - 2/3 ramp_time, so the total is still rx * T
 
 
     if ramp_time <= 0.0:
@@ -270,6 +281,7 @@ def build_turn_segments( name : str, turn_time : float, ly : float, rx : float, 
     fractions_in = ( 1.0 / 3.0, 2.0 / 3.0 )
     ramp_in      = [ CommandSegment( f"{name}_in{k}", step, ly = ly, rx = rx * f ) for k, f in enumerate( fractions_in ) ]
     ramp_out     = [ CommandSegment( f"{name}_out{k}", step, ly = ly, rx = rx * f ) for k, f in enumerate( fractions_in[ ::-1 ] ) ]
+
     # in + out = step * (1/3 + 2/3) * 2 = 2 step = 2/3 ramp_time of full rate; pad the hold with the rest
     hold        += ramp_time - 2.0 * step
 

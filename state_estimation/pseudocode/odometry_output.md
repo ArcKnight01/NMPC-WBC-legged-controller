@@ -1,0 +1,231 @@
+# odometry_output
+
+[`odometry_output.py`](../state_estimation/odometry_output.py)
+
+![State Estimation: Odometry Fusion and Output](../../docs/diagrams/components/State_Estimation/subcomponents/Odometry_Fusion_and_Output/state_estimation_odometry_fusion_and_output.svg)
+
+## 1. Express the twist in the requested frame
+
+$$
+{}^{B}\boldsymbol\omega = \tilde{\boldsymbol\omega} - \hat{\mathbf b}_g
+$$
+
+For `BASE`:
+
+$$
+(\mathbf v_{\mathrm{out}},\ \boldsymbol\omega_{\mathrm{out}}) = \big(\hat{\mathbf R}^\top\hat{\mathbf v},\ {}^{B}\boldsymbol\omega\big)
+$$
+
+For `WORLD`:
+
+$$
+(\mathbf v_{\mathrm{out}},\ \boldsymbol\omega_{\mathrm{out}}) = \big(\hat{\mathbf v},\ \hat{\mathbf R}\,{}^{B}\boldsymbol\omega\big)
+$$
+
+- Inputs: $\hat{\mathbf v}$, (3,), m/s, $W$; $\hat{\mathbf R} = \mathbf R_{WB}$, (3, 3); $\hat{\mathbf b}_g$, (3,), rad/s; $\tilde{\boldsymbol\omega}$, latest gyroscope sample, (3,), rad/s, $B$; the twist frame (`BASE` or `WORLD`).
+- Outputs: $\mathbf v_{\mathrm{out}}$, (3,), m/s, and $\boldsymbol\omega_{\mathrm{out}}$, (3,), rad/s, both in the chosen frame.
+
+<!-- CODE state_estimation/odometry_output.py compute_twist -->
+
+```python
+def compute_twist( state : EkfState, gyro_measured : np.ndarray, twist_frame : TwistFrame ) -> tuple[ np.ndarray, np.ndarray ]:
+    """
+    Compute the (linear, angular) velocity in the requested frame.
+
+    Parameters
+    ----------
+    state : EkfState
+        Current estimate.
+    gyro_measured : array_like, shape (3,)
+        Latest gyroscope sample, body frame.
+    twist_frame : TwistFrame
+        BASE: v_b = R^T v, w_b = w_m - b_g (REP 105, default).
+        WORLD: v = v_world, w = R (w_m - b_g).
+
+    Returns
+    -------
+    tuple[ np.ndarray, np.ndarray ]
+        Linear (3,) and angular (3,) velocity.
+
+    Raises
+    ------
+    ValueError
+        If twist_frame is not a TwistFrame value (from TwistFrame).
+    """
+
+
+    # pseudo-code:
+    # w_b = w_m - b_g
+    # base:  ( R^T v, w_b ) ; world: ( v, R w_b )
+
+
+    w_body = get_body_angular_velocity( state, gyro_measured )
+
+
+    match TwistFrame( twist_frame ):
+        case TwistFrame.BASE:
+            return get_body_linear_velocity( state ), w_body
+        case TwistFrame.WORLD:
+            return state.velocity.copy(), state.rotation @ w_body
+```
+
+`BASE` follows REP 105; `WORLD` is what the OCS2 controller's `FromOdomTopic` expects (`twist_frame:=world`).
+
+## 2. Express the linear-velocity covariance in the twist frame
+
+For `WORLD`:
+
+$$
+\boldsymbol\Sigma_v = \mathbf P_{vv}
+$$
+
+For `BASE`:
+
+$$
+\boldsymbol\Sigma_v = \hat{\mathbf R}^\top\mathbf P_{vv}\,\hat{\mathbf R}
+$$
+
+- Inputs: $\mathbf P_{vv}$, velocity block of the error-state covariance, (3, 3), m²/s², $W$; $\hat{\mathbf R}$, (3, 3); the twist frame.
+- Outputs: $\boldsymbol\Sigma_v$, (3, 3), m²/s², in the twist frame.
+
+<!-- CODE state_estimation/odometry_output.py compute_linear_velocity_covariance -->
+
+```python
+def compute_linear_velocity_covariance( state : EkfState, twist_frame : TwistFrame ) -> np.ndarray:
+    """
+    Compute the 3x3 linear-velocity covariance in the requested frame.
+
+    The filter's velocity covariance P_vv is in the world frame; in the base
+    frame it is R^T P_vv R.
+
+    Parameters
+    ----------
+    state : EkfState
+        Current estimate.
+    twist_frame : TwistFrame
+        Frame of the published twist.
+
+    Returns
+    -------
+    ndarray, shape (3, 3)
+        Linear-velocity covariance.
+    """
+
+
+    # pseudo-code:
+    # world: P_vv ; base: R^T P_vv R
+
+
+    p_vv = state.covariance[ IDX_V, IDX_V ]
+    if TwistFrame( twist_frame ) == TwistFrame.WORLD:
+        return p_vv.copy()
+
+
+    return state.rotation.T @ p_vv @ state.rotation
+```
+
+$\hat{\mathbf R}$ is treated as exact, so the attitude uncertainty's contribution to $\hat{\mathbf R}^\top\hat{\mathbf v}$ is left out (see Notes).
+
+## 3. Assemble the pose covariance
+
+$$
+\boldsymbol\Sigma_{\mathrm{pose}} = \begin{bmatrix} \mathbf P_{pp} & \mathbf 0 \\ \mathbf 0 & \mathbf P_{\theta\theta} \end{bmatrix}
+$$
+
+- Inputs: $\mathbf P_{pp}$, position block, (3, 3), m², $W$; $\mathbf P_{\theta\theta}$, rotation-error block, (3, 3), rad², $B$ axes.
+- Outputs: $\boldsymbol\Sigma_{\mathrm{pose}}$, (6, 6), the `pose.covariance` of `nav_msgs/Odometry`.
+
+<!-- CODE state_estimation/odometry_output.py compute_pose_covariance -->
+
+```python
+def compute_pose_covariance( state : EkfState ) -> np.ndarray:
+    """
+    Compute the 6x6 pose covariance of nav_msgs/Odometry from the filter covariance.
+
+    Parameters
+    ----------
+    state : EkfState
+        Current estimate.
+
+    Returns
+    -------
+    ndarray, shape (6, 6)
+        Block diagonal: position (m^2, world frame), then orientation error (rad^2); the cross terms are zero.
+    """
+
+
+    # pseudo-code:
+    # Sigma_pose = blockdiag( P_pp, P_thth )
+
+
+    pose_covariance              = np.zeros( ( 6, 6 ) )
+    pose_covariance[ :3, :3 ]    = state.covariance[ IDX_P, IDX_P ]
+    pose_covariance[ 3:, 3: ]    = state.covariance[ IDX_TH, IDX_TH ]
+
+
+    return pose_covariance
+```
+
+$\mathbf P_{\theta\theta}$ is the covariance of the right (base-axis) error $\delta\boldsymbol\theta$, and the cross terms $\mathbf P_{p\theta}$ are dropped (see Notes).
+
+## 4. Assemble the twist covariance
+
+$$
+\boldsymbol\Sigma_{\mathrm{twist}} = \begin{bmatrix} \boldsymbol\Sigma_v & \mathbf 0 \\ \mathbf 0 & \sigma_g^2\mathbf I_3 \end{bmatrix}
+$$
+
+- Inputs: $\boldsymbol\Sigma_v$ from [block 2](#2-express-the-linear-velocity-covariance-in-the-twist-frame), (3, 3), m²/s²; $\sigma_g$, gyroscope white-noise standard deviation (`noise.gyro_noise`).
+- Outputs: $\boldsymbol\Sigma_{\mathrm{twist}}$, (6, 6), the `twist.covariance` of `nav_msgs/Odometry`.
+
+<!-- CODE state_estimation/odometry_output.py compute_twist_covariance -->
+
+```python
+def compute_twist_covariance( state : EkfState, twist_frame : TwistFrame, gyro_noise : float ) -> np.ndarray:
+    """
+    Compute the 6x6 twist covariance of nav_msgs/Odometry.
+
+    Parameters
+    ----------
+    state : EkfState
+        Current estimate.
+    twist_frame : TwistFrame
+        Frame of the published twist.
+    gyro_noise : float
+        Gyroscope white-noise standard deviation, rad/s.
+
+    Returns
+    -------
+    ndarray, shape (6, 6)
+        Block diagonal: linear velocity in the twist frame (m^2/s^2), then angular velocity sigma_g^2 I (rad^2/s^2).
+    """
+
+
+    # pseudo-code:
+    # Sigma_twist = blockdiag( P_vv in the twist frame, sigma_g^2 I )
+
+
+    twist_covariance             = np.zeros( ( 6, 6 ) )
+    twist_covariance[ :3, :3 ]   = compute_linear_velocity_covariance( state, twist_frame )
+    twist_covariance[ 3:, 3: ]   = np.eye( 3 ) * gyro_noise**2
+
+
+    return twist_covariance
+```
+
+$\sigma_g^2\mathbf I_3$ is isotropic and so the same in both twist frames; the gyroscope-bias uncertainty $\mathbf P_{b_g b_g}$ is not added.
+
+## Sources
+
+- W. Meeussen, "REP 105: Coordinate Frames for Mobile Platforms", ROS Enhancement Proposal, 2010, https://www.ros.org/reps/rep-0105.html.
+- Open Robotics, `nav_msgs/msg/Odometry` message definition, ROS 2 common_interfaces.
+- M. Bloesch, M. Hutter, M. A. Hoepflinger, S. Leutenegger, C. Gehring, C. D. Remy and R. Siegwart, "State Estimation for Legged Robots: Consistent Fusion of Leg Kinematics and IMU", Robotics: Science and Systems VIII, Sydney, 2012, pp. 17-24, doi:10.15607/RSS.2012.VIII.003.
+- J. Solà, "Quaternion kinematics for the error-state Kalman filter", arXiv:1711.02508, 2017.
+- Go2 equation reference, 03_state_estimation/03_odometry_fusion_and_output.md (target design: output and proposed odometry fusion).
+- Go2 equation reference, 03_state_estimation/implementation/01_our_ekf.md (output twist as coded).
+- [overview.md](../docs/overview.md), [README.md](../README.md) and [ekf_core.md](ekf_core.md), the velocity-frame convention and the filter state.
+
+## Notes
+
+- `nav_msgs/Odometry` documents the orientation covariance about fixed axes, which would be $\hat{\mathbf R}\,\mathbf P_{\theta\theta}\,\hat{\mathbf R}^\top$, not the base-axis $\mathbf P_{\theta\theta}$ of [block 3](#3-assemble-the-pose-covariance); the base-frame $\boldsymbol\Sigma_v$ of [block 2](#2-express-the-linear-velocity-covariance-in-the-twist-frame) also omits $[{}^{B}\mathbf v]_\times\mathbf P_{\theta\theta}[{}^{B}\mathbf v]_\times^\top$ and the cross terms.
+- `EkfNoise.gyro_noise` is a white-noise density in rad/s/√Hz, so $\sigma_g^2$ in [block 4](#4-assemble-the-twist-covariance) has units rad²/s rather than the rad²/s² of a per-sample variance; the angular covariance is off by the sample-rate factor.
+- The target design fuses external odometry by covariance intersection; this file only formats the filter output, with no fusion.

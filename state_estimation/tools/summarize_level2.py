@@ -33,7 +33,23 @@ ORDER        = [ "builtin", "mine", "replay" ]
 
 
 def load_rows( path : str ) -> list[ dict ]:
-    """Load a CSV as a list of dicts (empty if the file does not exist)."""
+    """
+    Load a CSV as a list of dicts (empty if the file does not exist).
+
+    Parameters
+    ----------
+    path : str
+        CSV path.
+
+    Returns
+    -------
+    list[ dict ]
+        One dict per data row, keyed by the header (values are strings).
+    """
+
+
+    # pseudo-code:
+    # if the file is missing: return [] ;  else: return its rows as dicts
 
 
     if not os.path.exists( path ):
@@ -43,7 +59,21 @@ def load_rows( path : str ) -> list[ dict ]:
 
 
 def compute_mean_absolute( rows : list[ dict ], key : str ) -> float:
-    """Mean of |value| over rows with a finite value (NaN if none)."""
+    """
+    Mean of |value| over rows with a finite value (NaN if none).
+
+    Parameters
+    ----------
+    rows : list[ dict ]
+        Rows with a numeric (or numeric-string) value under key.
+    key : str
+        Column to average.
+
+    Returns
+    -------
+    float
+        mean_k | x_k | over the finite x_k, in the column's unit; NaN if there are none.
+    """
 
 
     # pseudo-code:
@@ -58,7 +88,19 @@ def compute_mean_absolute( rows : list[ dict ], key : str ) -> float:
 
 
 def build_summary_rows( rows : list[ dict ] ) -> list[ dict ]:
-    """Per scenario and overall, per estimator: the mean absolute value of every COLUMNS metric."""
+    """
+    Per scenario and overall, per estimator: the mean absolute value of every COLUMNS metric.
+
+    Parameters
+    ----------
+    rows : list[ dict ]
+        Per-run metric rows with "scenario" and "estimator" keys.
+
+    Returns
+    -------
+    list[ dict ]
+        One row per group (each scenario in first-seen order, then "all") and estimator present in it, in ORDER.
+    """
 
 
     # pseudo-code:
@@ -77,8 +119,26 @@ def build_summary_rows( rows : list[ dict ] ) -> list[ dict ]:
     return out
 
 
-def convert_value_to_text( value, fmt : str ) -> str:
-    """Format a CSV value for the Markdown table ('–' for NaN or empty)."""
+def convert_value_to_text( value : str | float | None, fmt : str ) -> str:
+    """
+    Format a CSV value for the Markdown table ('–' for NaN or empty).
+
+    Parameters
+    ----------
+    value : str, float or None
+        Cell value (a CSV string, a float from the summary, or None if missing).
+    fmt : str
+        str.format template for the number, e.g. "{:.3f} m".
+
+    Returns
+    -------
+    str
+        fmt applied to float( value ), or "–" if the value is not a finite number.
+    """
+
+
+    # pseudo-code:
+    # x = float( value ) ;  return "–" if that fails or x is not finite, else fmt( x )
 
 
     try:
@@ -91,7 +151,26 @@ def convert_value_to_text( value, fmt : str ) -> str:
 
 
 def save_markdown( path : str, rows : list[ dict ], summary : list[ dict ], corners : list[ dict ] ) -> None:
-    """Write the per-run table, the means and the corner table as Markdown."""
+    """
+    Write the per-run table, the means and the corner table as Markdown.
+
+    Parameters
+    ----------
+    path : str
+        Output Markdown path.
+    rows : list[ dict ]
+        Per-run metric rows.
+    summary : list[ dict ]
+        Mean rows from build_summary_rows.
+    corners : list[ dict ]
+        Waypoint corner rows (may be empty, then the corner table is left out).
+    """
+
+
+    # pseudo-code:
+    # title and description ;  per-run table: one line per row with every COLUMNS value
+    # means table: one line per summary row (formats without the sign)
+    # if corners: corner table with the true corner distance and every estimator's error ;  write the lines
 
 
     header = "| Run | Estimator | " + " | ".join( title for _, title, _ in COLUMNS ) + " |\n|---|---|" + "---|" * len( COLUMNS ) + "\n"
@@ -121,7 +200,20 @@ def save_markdown( path : str, rows : list[ dict ], summary : list[ dict ], corn
 
 
 def save_csv( path : str, rows : list[ dict ] ) -> None:
-    """Save rows (union of keys, in first-seen order) as CSV."""
+    """
+    Save rows (union of keys, in first-seen order) as CSV.
+
+    Parameters
+    ----------
+    path : str
+        Output CSV path.
+    rows : list[ dict ]
+        Rows; a missing key is written empty, floats with 5 significant digits.
+    """
+
+
+    # pseudo-code:
+    # header = union of the row keys in first-seen order ;  for each row: write its values ( "%.5g" for floats )
 
 
     keys = list( dict.fromkeys( key for row in rows for key in row ) )
@@ -133,6 +225,11 @@ def save_csv( path : str, rows : list[ dict ] ) -> None:
 
 def main() -> None:
     """Collect the runs given on the command line and write the tables."""
+
+
+    # pseudo-code:
+    # rows = shadow metric rows of every run, sorted by run order then ORDER ;  corners = their corner rows
+    # summary = build_summary_rows( rows ) ;  write level2_results.csv, level2_corners.csv and level2_results.md
 
 
     in_dir, out_dir, runs = sys.argv[ 1 ], sys.argv[ 2 ], sys.argv[ 3: ]
@@ -147,6 +244,7 @@ def main() -> None:
     if corners:
         save_csv( os.path.join( out_dir, "level2_corners.csv" ), corners )
     save_markdown( os.path.join( out_dir, "level2_results.md" ), rows, summary, corners )
+
     print( f"{len( rows )} rows, {len( corners )} corner rows -> {out_dir}" )
 
 
