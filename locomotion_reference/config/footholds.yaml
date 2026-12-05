@@ -1,0 +1,38 @@
+# Parameters of the footholds_planner node (the key below must equal the node name).
+# The robot geometry comes from geometry.yaml, loaded alongside this file by footholds_planner.launch.py.
+footholds_planner:
+  ros__parameters:
+    # Time between foothold updates (s): 100 Hz
+    planning_period: 0.01
+
+    # How old an input may be before it counts as lost (s)
+    input_timeout: 0.1        # gait schedule and odometry: stop publishing footholds
+    cmd_vel_timeout: 0.5      # commanded twist: plan for standing still
+    terrain_timeout: 2.0      # elevation map (5 Hz): plan on flat ground
+
+    # Topics
+    gait_schedule_topic: /gait_scheduler/gait_schedule
+    odometry_topic: /state_estimation/odom    # twist in the base frame (state_estimation twist_frame: base)
+    cmd_vel_topic: /cmd_vel
+    terrain_topic: /elevation_mapping_node/elevation_map_raw  # has the elevation, variance and traversability layers
+    footholds_topic: /footholds_planner/footholds   # output: Float64MultiArray, [ x, y, z ] per leg, FL FR RL RR, odom frame
+
+    raibert:
+      # Body height used for the Raibert gain sqrt( h / g ) (m): the Go2's comHeight in OCS2's reference.info
+      nominal_height: 0.35
+
+      # Time constant of the low-pass on the base velocity in the Raibert feedback term (s):
+      # velocityFilterTime in OCS2's task.info
+      velocity_filter_time: 0.5
+
+    # FootholdSelector: moves each Raibert foothold to the cheapest nearby map cell (FootholdSelector.h)
+    selector:
+      search_radius: 0.10           # m, candidates within this distance of the nominal foothold
+      distance_weight: 100.0        # cost per m^2 of distance from the nominal foothold
+      stickiness_weight: 50.0       # cost per m^2 of distance from the previous selection (during swing)
+      edge_radius: 0.05             # m, neighbourhood used to detect step edges
+      edge_spread_threshold: 0.015  # m, height spread above which a candidate counts as near an edge
+      edge_weight: 20.0             # cost per m of spread above the threshold
+      traversability_weight: 1.0    # cost per unit of ( 1 - traversability )
+      variance_weight: 100.0        # cost per m^2 of height variance
+      foot_height_offset: 0.0       # m, added to the terrain height

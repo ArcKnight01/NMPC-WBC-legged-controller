@@ -1,0 +1,13 @@
+# Parameters of the gait_scheduler node (the key below must equal the node name)
+gait_scheduler:
+  ros__parameters:
+    # Parameters for the Gait- defines how the robot will walk
+    gait:
+      # The period, or how long it takes to go one full gait cycle
+      period: 0.6
+
+      # Fraction of the cycle each foot is on the ground; 0.5 is a trot (two feet down at all times)
+      duty_factor: 0.5
+
+      # phi_i: offset angles for each leg (FL, FR, RL, RR)
+      phi: [0.0, 0.5, 0.5, 0.0]
