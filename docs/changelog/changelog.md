@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 5th, 2026 (no commit):
+- Dec 5th, 2026 (commit: ff2fbb5, "Kinematics/dynamics references and proposed state_estimation stubs"):
     - New `docs/references/kinematics_dynamics/`, linked from the README. It holds Python Pinocchio reference implementations for the Go2, adapted from the Pinocchio path of the G1 IK (sslab_rl_deployment `PythonIK_Code/NumericalIKSolverG1.py`). Each file runs a self-check:
         - `fk_reference.py`: frame poses, foot positions, Jacobians, J v and J̇ v.
         - `ik_reference.py`: damped least squares on a log6 error, LOCAL Jacobian, step-norm cap, nullspace home term; foot positions to joint angles.
