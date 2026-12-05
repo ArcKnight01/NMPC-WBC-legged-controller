@@ -11,7 +11,7 @@ $$
 $$
 
 - Inputs: the parameters of `footholds.yaml` and `geometry.yaml`.
-- Outputs: the node, with its core objects, subscriptions, the `~/footholds` publisher and the planning timer; `std::invalid_argument` when a nominal foot offset is not $[x, y]$.
+- Outputs: the node, with its core objects, subscriptions, the `~/footholds` and `~/foothold_plan` publishers and the planning timer; `std::invalid_argument` when a nominal foot offset is not $[x, y]$.
 
 <!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::FootholdPlanner -->
 
@@ -24,7 +24,7 @@ FootholdPlanner::FootholdPlanner( const rclcpp::NodeOptions & options ) : Node( 
     // periods, timeouts, filter time, topics = parameters ( footholds.yaml )
     // hip_i = geometry.nominal_foot_offsets ( geometry.yaml ), refused unless each is [ x, y ];  h = raibert.nominal_height
     // raibertHeuristics = RaibertHeuristics( hip, h ),  footholdSelector = FootholdSelector( selector.* ),  terrain = empty map
-    // create the four subscriptions, the footholds publisher and the planning timer ( every planning period )
+    // create the four subscriptions, the footholds and foothold plan publishers and the planning timer ( every planning period )
 
 
     RCLCPP_INFO( get_logger(), "foothold_planner started" );
@@ -65,6 +65,9 @@ FootholdPlanner::FootholdPlanner( const rclcpp::NodeOptions & options ) : Node( 
 
     descriptor.description = "Output topic of the footholds: [ x, y, z ] per leg, FL FR RL RR, odom frame.";
     const std::string footholdsTopic = declare_parameter( "footholds_topic", std::string( DEFAULT_FOOTHOLDS_TOPIC ), descriptor );
+
+    descriptor.description = "Output topic of the foothold plan: touchdown position, terrain normal and validity per leg, FL FR RL RR, odom frame.";
+    const std::string footholdPlanTopic = declare_parameter( "foothold_plan_topic", std::string( DEFAULT_FOOTHOLD_PLAN_TOPIC ), descriptor );
 
 
     // Raibert heuristic: hip (nominal foot) offsets relative to the body center, and the nominal body height
@@ -143,6 +146,10 @@ FootholdPlanner::FootholdPlanner( const rclcpp::NodeOptions & options ) : Node( 
     footholdsPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( footholdsTopic, rclcpp::QoS( 1 ).reliable() );
 
 
+    // Publisher of the foothold plan (the footholds with their terrain normals and validity): the same QoS as the footholds
+    footholdPlanPublisher = create_publisher<traversability_aware_legged_interfaces::msg::FootholdPlan>( footholdPlanTopic, rclcpp::QoS( 1 ).reliable() );
+
+
     // Timer on the node clock, so it follows sim time
     planningTimer = rclcpp::create_timer( this, get_clock(), rclcpp::Duration::from_seconds( planningPeriod ),
                                           std::bind( &FootholdPlanner::planningTimerCallback, this ) );
@@ -212,7 +219,7 @@ void FootholdPlanner::odometryCallback( const nav_msgs::msg::Odometry::SharedPtr
 }
 ```
 
-The frame name is kept to check the terrain map's frame in block 5.
+The frame name is kept to check the terrain map's frame in block 5 and to name the foothold plan's frame in block 6.
 
 ## 4. Store the commanded twist
 
@@ -311,7 +318,7 @@ $$
 $$
 
 - Inputs: the stored schedule, odometry, command and map; $q_\psi$, the heading orientation; $\mathbf p_i^{\mathrm{nom}}$, the nominal footholds from the filtered velocity and the stance duration; $\mathbf s_i$, last tick's selection while leg $i$ swings.
-- Outputs: the four footholds $\mathbf f_i$ (m, odom frame) on `~/footholds`; nothing when the schedule or odometry is missing or older than `input_timeout`.
+- Outputs: the four footholds $\mathbf f_i$ (m, odom frame) on `~/footholds`, then the same footholds with their terrain normals and validity on `~/foothold_plan` (stamped now, frame of the odometry, `odom` when it names none); nothing when the schedule or odometry is missing or older than `input_timeout`.
 
 <!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::planningTimerCallback -->
 
@@ -329,7 +336,7 @@ void FootholdPlanner::planningTimerCallback()
     // nominal_i     = computeWorldPosition( p, q_psi, computeNominalFootholds( v_cmd, heading state, T_stance )_i )
     // foothold_i    = solveFoothold( nominal_i.xy, terrain, previous_i, p_z - h )
     // previous_i    = none while leg i is in stance, else foothold_i.xy
-    // publish the four footholds
+    // publish the four footholds, then the foothold plan ( positions, normals, validity ) stamped now in the odometry frame
 
 
     // Wait until the gait schedule and the base state have arrived (no /cmd_vel yet means stand still)
@@ -416,6 +423,11 @@ void FootholdPlanner::planningTimerCallback()
 
     // 3. Publish: a 4 x 3 table, row = leg (FL FR RL RR), column = x y z, flattened row by row
     footholdsPublisher->publish( convertFootholdsToFootholdsMessage( latestFootholds ) );
+
+
+    // 4. Publish the foothold plan: position, terrain normal and validity per leg, stamped now, in the odometry's frame
+    const std::string footholdFrameId = odometryFrameId.empty() ? std::string( FALLBACK_FRAME_ID ) : odometryFrameId;
+    footholdPlanPublisher->publish( convertFootholdsToFootholdPlanMessage( latestFootholds, now(), footholdFrameId ) );
 }
 ```
 

@@ -50,13 +50,14 @@ Publishes the trot's contact masks over one gait period from now, at `publish_pe
 
 ### `foothold_planner`
 
-Plans each leg's next touchdown point: the Raibert foothold in the level heading frame, moved to the cheapest nearby cell of the elevation map.
+Plans each leg's next touchdown point: the Raibert foothold in the level heading frame, moved to the cheapest nearby cell of the elevation map, with the terrain surface normal there.
 
 **Executable:** `foothold_planner`
 
 **Publishers:**
 
 - `/foothold_planner/footholds` (`std_msgs/msg/Float64MultiArray`): $[x, y, z]$ per leg, FL FR RL RR, odom frame, m.
+- `/foothold_planner/foothold_plan` (`traversability_aware_legged_interfaces/msg/FootholdPlan`): Per leg, FL FR RL RR: touchdown position (m), unit terrain surface normal and `is_valid` (false when the flat-ground fallback was used, normal $+z$), odom frame; stamped when computed; `foothold_plan_topic`, default `~/foothold_plan`.
 
 **Subscribers:**
 
@@ -169,7 +170,7 @@ Every launch file takes `use_sim_time` (default `true`), `namespace` (default em
 ## Dependencies
 
 - [rclcpp](https://github.com/ros2/rclcpp) and [rclcpp_components](https://github.com/ros2/rclcpp/tree/rolling/rclcpp_components): The nodes and their component registration.
-- `traversability_aware_legged_interfaces` ([`../interfaces`](../interfaces/traversability_aware_legged_interfaces)): `GaitSchedule`.
+- `traversability_aware_legged_interfaces` ([`../interfaces`](../interfaces/traversability_aware_legged_interfaces)): `GaitSchedule`, `FootholdPlan`.
 - [common_interfaces](https://github.com/ros2/common_interfaces): `geometry_msgs`, `nav_msgs`, `sensor_msgs`, `std_msgs`; plus `builtin_interfaces` and `rcl_interfaces`.
 - [grid_map](https://github.com/ANYbotics/grid_map): `grid_map_msgs`, `grid_map_ros`, `grid_map_core`, for the elevation map.
 - [Pinocchio](https://github.com/stack-of-tasks/pinocchio): URDF model, forward kinematics and Jacobians.

@@ -19,6 +19,9 @@ namespace
     // Tolerance for positions computed from cell indices
     constexpr double POSITION_TOLERANCE = 1e-9;
 
+    // Tolerance for normal components computed from heights stored as float
+    constexpr double NORMAL_TOLERANCE = 1e-5;
+
     const float UNKNOWN = std::numeric_limits<float>::quiet_NaN();
 
 
@@ -149,6 +152,9 @@ TEST( FootholdSelector, FlatMapKeepsTheNominalFootholdAndSetsItsHeight )
     EXPECT_NEAR( result.position.y(), nominal.y(), POSITION_TOLERANCE );
     EXPECT_NEAR( result.position.z(), 0.32, HEIGHT_TOLERANCE );
     EXPECT_NEAR( result.cost, 0.0, HEIGHT_TOLERANCE );
+    EXPECT_NEAR( result.normal.x(), 0.0, NORMAL_TOLERANCE );
+    EXPECT_NEAR( result.normal.y(), 0.0, NORMAL_TOLERANCE );
+    EXPECT_NEAR( result.normal.z(), 1.0, NORMAL_TOLERANCE );
 }
 
 
@@ -204,6 +210,9 @@ TEST( FootholdSelector, UnmappedAreaFallsBackToTheNominalFoothold )
     EXPECT_DOUBLE_EQ( unknownResult.position.y(), nominal.y() );
     EXPECT_DOUBLE_EQ( unknownResult.position.z(), 0.123 );
     EXPECT_DOUBLE_EQ( unknownResult.cost, 0.0 );
+    EXPECT_DOUBLE_EQ( unknownResult.normal.x(), 0.0 );
+    EXPECT_DOUBLE_EQ( unknownResult.normal.y(), 0.0 );
+    EXPECT_DOUBLE_EQ( unknownResult.normal.z(), 1.0 );
 
 
     // nominal far outside a valid map
@@ -214,6 +223,9 @@ TEST( FootholdSelector, UnmappedAreaFallsBackToTheNominalFoothold )
     EXPECT_DOUBLE_EQ( outsideResult.position.x(), farAway.x() );
     EXPECT_DOUBLE_EQ( outsideResult.position.y(), farAway.y() );
     EXPECT_DOUBLE_EQ( outsideResult.position.z(), 0.123 );
+    EXPECT_DOUBLE_EQ( outsideResult.normal.x(), 0.0 );
+    EXPECT_DOUBLE_EQ( outsideResult.normal.y(), 0.0 );
+    EXPECT_DOUBLE_EQ( outsideResult.normal.z(), 1.0 );
 
 
     // empty map
@@ -221,6 +233,36 @@ TEST( FootholdSelector, UnmappedAreaFallsBackToTheNominalFoothold )
     const locomotion_reference::FootholdResult emptyResult = selector.solveFoothold( nominal, emptyMap, std::nullopt, 0.123 );
     EXPECT_FALSE( emptyResult.isFromMap );
     EXPECT_DOUBLE_EQ( emptyResult.position.z(), 0.123 );
+    EXPECT_DOUBLE_EQ( emptyResult.normal.x(), 0.0 );
+    EXPECT_DOUBLE_EQ( emptyResult.normal.y(), 0.0 );
+    EXPECT_DOUBLE_EQ( emptyResult.normal.z(), 1.0 );
+}
+
+
+TEST( FootholdSelector, NormalOnASlopedMapMatchesThePlane )
+{
+    // plane z = a x + b y through the cell centres, a = 0.1, b = 0.05: wherever the foothold lands, its normal is
+    // ( -a, -b, 1 ) / sqrt( a^2 + b^2 + 1 ) = ( -0.099381, -0.049690, 0.993808 )
+    const double    a = 0.1;
+    const double    b = 0.05;
+    Eigen::MatrixXf elevation( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+    for ( int i = 0; i < FOOTHOLD_SIZE; ++i )
+    {
+        for ( int j = 0; j < FOOTHOLD_SIZE; ++j )
+        {
+            elevation( i, j ) = static_cast<float>( a * i * FOOTHOLD_RESOLUTION + b * j * FOOTHOLD_RESOLUTION );
+        }
+    }
+    const locomotion_reference::FootholdSelector selector( locomotion_reference::FootholdSelectorParameters{} );
+    const locomotion_reference::TerrainMap       terrain = buildFootholdMap( elevation );
+
+    const locomotion_reference::FootholdResult result = selector.solveFoothold( Eigen::Vector2d( 0.70, 0.70 ), terrain, std::nullopt, -1.0 );
+
+    EXPECT_TRUE( result.isFromMap );
+    EXPECT_NEAR( result.position.z(), a * result.position.x() + b * result.position.y(), HEIGHT_TOLERANCE );
+    EXPECT_NEAR( result.normal.x(), -0.099381, NORMAL_TOLERANCE );
+    EXPECT_NEAR( result.normal.y(), -0.049690, NORMAL_TOLERANCE );
+    EXPECT_NEAR( result.normal.z(), 0.993808, NORMAL_TOLERANCE );
 }
 
 

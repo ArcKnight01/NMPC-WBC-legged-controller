@@ -56,6 +56,7 @@ namespace locomotion_reference
         //               + w_v variance( p )                                       when known
         // best = argmin cost, ties keep the earlier candidate (the nominal point comes first)
         // result = ( best.x, best.y, z( best ) + footHeightOffset ), or ( nominal, fallbackHeight + footHeightOffset ) when no candidate is known
+        // normal = computeSurfaceNormal( best ), or +z when it is unknown or no candidate is known
 
 
         // score one candidate; nothing when its elevation is unknown
@@ -161,12 +162,14 @@ namespace locomotion_reference
             const double bestHeight = *terrain.computeElevation( bestPosition );
 
             result.position  = Eigen::Vector3d( bestPosition.x(), bestPosition.y(), bestHeight + parameters.footHeightOffset );
+            result.normal    = terrain.computeSurfaceNormal( bestPosition ).value_or( Eigen::Vector3d::UnitZ() );
             result.isFromMap = true;
             result.cost      = bestCost;
         }
         else
         {
             result.position  = Eigen::Vector3d( nominal.x(), nominal.y(), fallbackHeight + parameters.footHeightOffset );
+            result.normal    = Eigen::Vector3d::UnitZ();
             result.isFromMap = false;
             result.cost      = 0.0;
         }

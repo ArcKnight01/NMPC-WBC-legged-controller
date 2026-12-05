@@ -4,6 +4,7 @@
  * Each planning step:
  *   1. RaibertHeuristics: nominal foothold per leg from the base state, the commanded twist and the stance duration
  *   2. FootholdSelector:  moves each nominal foothold to the best nearby spot on the TerrainMap and sets its height
+ *                         and terrain normal
  */
 
 #include "locomotion_reference/nodes/FootholdPlanner.hpp"
@@ -49,6 +50,10 @@ namespace locomotion_reference
     constexpr char DEFAULT_CMD_VEL_TOPIC[]       = "cmd_vel";
     constexpr char DEFAULT_TERRAIN_TOPIC[]       = "elevation_mapping_node/elevation_map_raw";
     constexpr char DEFAULT_FOOTHOLDS_TOPIC[]     = "~/footholds";     // resolves to /foothold_planner/footholds
+    constexpr char DEFAULT_FOOTHOLD_PLAN_TOPIC[] = "~/foothold_plan"; // resolves to /foothold_planner/foothold_plan
+
+    // Frame of the foothold plan when the odometry message names none: the odom frame of REP 105
+    constexpr char FALLBACK_FRAME_ID[] = "odom";
 
 
     FootholdPlanner::FootholdPlanner( const rclcpp::NodeOptions & options ) : Node( "foothold_planner", options )
@@ -59,7 +64,7 @@ namespace locomotion_reference
         // periods, timeouts, filter time, topics = parameters ( footholds.yaml )
         // hip_i = geometry.nominal_foot_offsets ( geometry.yaml ), refused unless each is [ x, y ];  h = raibert.nominal_height
         // raibertHeuristics = RaibertHeuristics( hip, h ),  footholdSelector = FootholdSelector( selector.* ),  terrain = empty map
-        // create the four subscriptions, the footholds publisher and the planning timer ( every planning period )
+        // create the four subscriptions, the footholds and foothold plan publishers and the planning timer ( every planning period )
 
 
         RCLCPP_INFO( get_logger(), "foothold_planner started" );
@@ -100,6 +105,9 @@ namespace locomotion_reference
 
         descriptor.description = "Output topic of the footholds: [ x, y, z ] per leg, FL FR RL RR, odom frame.";
         const std::string footholdsTopic = declare_parameter( "footholds_topic", std::string( DEFAULT_FOOTHOLDS_TOPIC ), descriptor );
+
+        descriptor.description = "Output topic of the foothold plan: touchdown position, terrain normal and validity per leg, FL FR RL RR, odom frame.";
+        const std::string footholdPlanTopic = declare_parameter( "foothold_plan_topic", std::string( DEFAULT_FOOTHOLD_PLAN_TOPIC ), descriptor );
 
 
         // Raibert heuristic: hip (nominal foot) offsets relative to the body center, and the nominal body height
@@ -176,6 +184,10 @@ namespace locomotion_reference
 
         // Publisher of the footholds: reliable with depth 1, since only the latest plan matters
         footholdsPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( footholdsTopic, rclcpp::QoS( 1 ).reliable() );
+
+
+        // Publisher of the foothold plan (the footholds with their terrain normals and validity): the same QoS as the footholds
+        footholdPlanPublisher = create_publisher<traversability_aware_legged_interfaces::msg::FootholdPlan>( footholdPlanTopic, rclcpp::QoS( 1 ).reliable() );
 
 
         // Timer on the node clock, so it follows sim time
@@ -290,7 +302,7 @@ namespace locomotion_reference
         // nominal_i     = computeWorldPosition( p, q_psi, computeNominalFootholds( v_cmd, heading state, T_stance )_i )
         // foothold_i    = solveFoothold( nominal_i.xy, terrain, previous_i, p_z - h )
         // previous_i    = none while leg i is in stance, else foothold_i.xy
-        // publish the four footholds
+        // publish the four footholds, then the foothold plan ( positions, normals, validity ) stamped now in the odometry frame
 
 
         // Wait until the gait schedule and the base state have arrived (no /cmd_vel yet means stand still)
@@ -377,6 +389,11 @@ namespace locomotion_reference
 
         // 3. Publish: a 4 x 3 table, row = leg (FL FR RL RR), column = x y z, flattened row by row
         footholdsPublisher->publish( convertFootholdsToFootholdsMessage( latestFootholds ) );
+
+
+        // 4. Publish the foothold plan: position, terrain normal and validity per leg, stamped now, in the odometry's frame
+        const std::string footholdFrameId = odometryFrameId.empty() ? std::string( FALLBACK_FRAME_ID ) : odometryFrameId;
+        footholdPlanPublisher->publish( convertFootholdsToFootholdPlanMessage( latestFootholds, now(), footholdFrameId ) );
     }
 }
 

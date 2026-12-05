@@ -1,6 +1,6 @@
 # Design
 
-Computes the nominal (Raibert) footholds, holds the terrain map, moves each foothold to the best nearby cell on the map and sizes the swing apex so the foot clears the terrain.
+Computes the nominal (Raibert) footholds, holds the terrain map, moves each foothold to the best nearby cell on the map, reads the terrain surface normal there and sizes the swing apex so the foot clears the terrain.
 
 See [foothold_planner.md](../../../docs/foothold_planner.md) for the diagram, the contracts and the hand-worked verification.
 
@@ -26,7 +26,7 @@ foothold_planner/
 
 - [`RaibertParameters`](#raibertparameters): Stores the hip offsets and the nominal height.
 - [`FootholdSelectorParameters`](#footholdselectorparameters): Stores the search radius, the cost weights and the foot height offset.
-- [`FootholdResult`](#footholdresult): Stores the chosen touchdown point.
+- [`FootholdResult`](#footholdresult): Stores the chosen touchdown point and the terrain normal there.
 
 ### Functions
 
@@ -70,7 +70,7 @@ Stores the tuning of the foothold search. The defaults are starting values for t
 
 ### FootholdResult
 
-Stores the chosen touchdown point.
+Stores the chosen touchdown point and the terrain surface normal there.
 
 **Declaration:** `struct FootholdResult`
 
@@ -79,6 +79,7 @@ Stores the chosen touchdown point.
 #### Properties
 
 - `position` (`Eigen::Vector3d`): World x, y, z, m.
+- `normal` (`Eigen::Vector3d`): $\boldsymbol\nu$, unit terrain surface normal at the touchdown point, world frame, $+z$ up; $+z$ when not from the map or when the normal is unknown.
 - `isFromMap` (`bool`): False when the map had no data and the fallback height was used.
 - `cost` (`double`): Score of the chosen candidate; 0 when not from the map.
 
@@ -126,6 +127,7 @@ Stores an axis-aligned height map in the world (odom) frame, with no ROS types. 
 - [`getTraversability(const Eigen::Vector2d & position) const`](#terrainmapgettraversability) → `std::optional<double>`: Gets the traversability of the cell containing a position.
 - [`computeElevationSpread(const Eigen::Vector2d & position, double radius) const`](#terrainmapcomputeelevationspread) → `std::optional<double>`: Computes the height spread within a radius.
 - [`computeMaximumElevationAlongSegment(const Eigen::Vector2d & start, const Eigen::Vector2d & end) const`](#terrainmapcomputemaximumelevationalongsegment) → `std::optional<double>`: Computes the highest terrain point along a segment.
+- [`computeSurfaceNormal(const Eigen::Vector2d & position) const`](#terrainmapcomputesurfacenormal) → `std::optional<Eigen::Vector3d>`: Computes the unit terrain surface normal at a position.
 - `getResolution() const` → `double`: Cell size, m.
 - `getOrigin() const` → `Eigen::Vector2d`: Centre of cell $(0, 0)$, m.
 - `getRows() const` → `int`: Number of rows (cells along $x$).
@@ -438,9 +440,65 @@ return max over k = 0 .. n of computeElevation( start + ( end - start ) k / n ),
 
 - Not called by the nodes; kept for the terrain-aware swing.
 
+### TerrainMap::computeSurfaceNormal
+
+Computes the unit terrain surface normal at a position from central differences of `computeElevation` one cell to either side in $x$ and in $y$, falling back to a one-sided difference when a central sample is unknown.
+
+**Files:** [TerrainMap.hpp](TerrainMap.hpp), [TerrainMap.cpp](../../../src/foothold_planner/TerrainMap.cpp)
+
+**Declaration:**
+
+```cpp
+std::optional<Eigen::Vector3d> computeSurfaceNormal( const Eigen::Vector2d & position ) const;
+```
+
+#### Parameters
+
+- `position` (`const Eigen::Vector2d &`): World x, y, m.
+
+#### Returns
+
+- `std::optional<Eigen::Vector3d>`: $\boldsymbol\nu$, unit normal, world frame, $+z$ up, or `std::nullopt` when the slope along $x$ or $y$ cannot be formed (outside the map, or unknown heights on both sides and at the centre).
+
+#### Mathematical Formulation
+
+**Surface normal** of the height field $z(x, y)$
+
+$$
+\boldsymbol\nu = \frac{\left(-\dfrac{\partial z}{\partial x},\ -\dfrac{\partial z}{\partial y},\ 1\right)}{\left\|\left(-\dfrac{\partial z}{\partial x},\ -\dfrac{\partial z}{\partial y},\ 1\right)\right\|}
+$$
+
+**Central difference** (one cell $r$ to either side)
+
+$$
+\frac{\partial z}{\partial x} \approx \frac{z(\mathbf p + r\,\mathbf e_x) - z(\mathbf p - r\,\mathbf e_x)}{2r}
+$$
+
+**One-sided difference** (when one of the two samples is unknown)
+
+$$
+\frac{\partial z}{\partial x} \approx \frac{z(\mathbf p + r\,\mathbf e_x) - z(\mathbf p)}{r} \quad\text{or}\quad \frac{z(\mathbf p) - z(\mathbf p - r\,\mathbf e_x)}{r}
+$$
+
+$\partial z / \partial y$ is the same with $\mathbf e_y$; $z(\cdot)$ is `computeElevation`.
+
+#### Mathematical Pseudocode
+
+```text
+z_0   = computeElevation( position )
+dz/dx = ( z( x + r ) - z( x - r ) ) / 2r                          central difference, one cell r to either side
+      = ( z( x + r ) - z_0 ) / r  or  ( z_0 - z( x - r ) ) / r      one-sided when a central sample is unknown
+dz/dy = the same along y
+n     = normalize( -dz/dx, -dz/dy, 1 ), or nothing when the slope along x or y cannot be formed
+```
+
+#### Postconditions
+
+- On a plane $z = a x + b y$ the bilinear heights are exact, so $\boldsymbol\nu = (-a, -b, 1) / \sqrt{a^2 + b^2 + 1}$.
+
 ### FootholdSelector::solveFoothold
 
-Scores the nominal point and every map cell centre within the search radius, skips those with an unknown height, and returns the cheapest.
+Scores the nominal point and every map cell centre within the search radius, skips those with an unknown height, and returns the cheapest with the terrain normal there.
 
 **Files:** [FootholdSelector.hpp](FootholdSelector.hpp), [FootholdSelector.cpp](../../../src/foothold_planner/FootholdSelector.cpp)
 
@@ -462,7 +520,7 @@ FootholdResult solveFoothold( const Eigen::Vector2d &                 nominal,
 
 #### Returns
 
-- `FootholdResult`: The cheapest candidate with $z = z(\mathbf p^*) + z_f$ and `isFromMap` true, or $(\mathbf n, \text{fallbackHeight} + z_f)$ with `isFromMap` false and cost 0 when no candidate has a known height.
+- `FootholdResult`: The cheapest candidate with $z = z(\mathbf p^*) + z_f$, normal $\boldsymbol\nu(\mathbf p^*)$ ($+z$ when unknown) and `isFromMap` true, or $(\mathbf n, \text{fallbackHeight} + z_f)$ with normal $+z$, `isFromMap` false and cost 0 when no candidate has a known height.
 
 #### Mathematical Formulation
 
@@ -486,6 +544,14 @@ $$
 \mathbf p^* = \operatorname*{arg\,min}_{\mathbf p \in \mathcal P,\ z(\mathbf p) \text{ known}} J(\mathbf p)
 $$
 
+**Touchdown normal**
+
+$$
+\boldsymbol\nu^* = \boldsymbol\nu(\mathbf p^*)
+$$
+
+from [`TerrainMap::computeSurfaceNormal`](#terrainmapcomputesurfacenormal), or $+z$ when it is unknown.
+
 #### Algorithmic Pseudocode
 
 ```text
@@ -494,8 +560,8 @@ foreach candidate p in [ nominal ] + cell centres within searchRadius of nominal
     if z( p ) is known and cost( p ) < best.cost
         best = p
 if best is nothing
-    return ( nominal, fallbackHeight + footHeightOffset ), not from the map, cost 0
-return ( best, z( best ) + footHeightOffset ), from the map, cost( best )
+    return ( nominal, fallbackHeight + footHeightOffset ), normal +z, not from the map, cost 0
+return ( best, z( best ) + footHeightOffset ), computeSurfaceNormal( best ) or +z, from the map, cost( best )
 ```
 
 #### Postconditions

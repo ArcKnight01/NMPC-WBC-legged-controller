@@ -460,7 +460,90 @@ std::optional<double> TerrainMap::computeMaximumElevationAlongSegment( const Eig
 
 The samples are at most half a cell apart, both ends included; the nodes do not call it.
 
-## 10. Get the cell size
+## 10. Estimate the terrain surface normal
+
+**Analytical (continuous).**
+
+$$
+\boldsymbol\nu(\mathbf p) = \frac{\left(-\dfrac{\partial z}{\partial x},\ -\dfrac{\partial z}{\partial y},\ 1\right)}{\left\|\left(-\dfrac{\partial z}{\partial x},\ -\dfrac{\partial z}{\partial y},\ 1\right)\right\|}
+$$
+
+**Discrete (as computed, central differences of $z(\mathbf p)$ one cell to either side).**
+
+$$
+\frac{\partial z}{\partial x} \approx \frac{z(\mathbf p + r\,\mathbf e_x) - z(\mathbf p - r\,\mathbf e_x)}{2r}
+$$
+
+When one of the two samples is unknown, the one-sided difference to the centre height is used instead:
+
+$$
+\frac{\partial z}{\partial x} \approx \frac{z(\mathbf p + r\,\mathbf e_x) - z(\mathbf p)}{r} \quad\text{or}\quad \frac{z(\mathbf p) - z(\mathbf p - r\,\mathbf e_x)}{r}
+$$
+
+$\partial z / \partial y$ is the same with $\mathbf e_y$.
+
+- Inputs: $\mathbf p$ (m), world $x, y$; $r$ (m), cell size; $z(\cdot)$ (m), the interpolated height of block 5.
+- Outputs: $\boldsymbol\nu$, unit terrain surface normal, world frame, $+z$ up, or nothing when the slope along $x$ or $y$ cannot be formed.
+
+<!-- CODE src/foothold_planner/TerrainMap.cpp TerrainMap::computeSurfaceNormal -->
+
+```cpp
+std::optional<Eigen::Vector3d> TerrainMap::computeSurfaceNormal( const Eigen::Vector2d & position ) const
+{
+
+
+    // pseudo-code:
+    // z_0   = computeElevation( position )
+    // dz/dx = ( z( x + r ) - z( x - r ) ) / 2r                          central difference, one cell r to either side
+    //       = ( z( x + r ) - z_0 ) / r  or  ( z_0 - z( x - r ) ) / r      one-sided when a central sample is unknown
+    // dz/dy = the same along y
+    // n     = normalize( -dz/dx, -dz/dy, 1 ), or nothing when the slope along x or y cannot be formed
+
+
+    const std::optional<double> centreHeight = computeElevation( position );
+
+
+    // slope along one axis; nothing when neither the central nor a one-sided difference can be formed
+    auto computeSlope = [ & ]( const Eigen::Vector2d & step ) -> std::optional<double>
+    {
+        const std::optional<double> forwardHeight  = computeElevation( position + step );
+        const std::optional<double> backwardHeight = computeElevation( position - step );
+
+        if ( forwardHeight && backwardHeight )
+        {
+            return ( *forwardHeight - *backwardHeight ) / ( 2.0 * resolution );
+        }
+
+        if ( forwardHeight && centreHeight )
+        {
+            return ( *forwardHeight - *centreHeight ) / resolution;
+        }
+
+        if ( backwardHeight && centreHeight )
+        {
+            return ( *centreHeight - *backwardHeight ) / resolution;
+        }
+
+        return std::nullopt;
+    };
+
+
+    const std::optional<double> slopeX = computeSlope( Eigen::Vector2d( resolution, 0.0 ) );
+    const std::optional<double> slopeY = computeSlope( Eigen::Vector2d( 0.0, resolution ) );
+
+    if ( !slopeX || !slopeY )
+    {
+        return std::nullopt;
+    }
+
+
+    return Eigen::Vector3d( -*slopeX, -*slopeY, 1.0 ).normalized();
+}
+```
+
+The bilinear heights reproduce a plane exactly, so on $z = a x + b y$ the result is $(-a, -b, 1) / \sqrt{a^2 + b^2 + 1}$; the foothold selector reads it at the chosen touchdown point.
+
+## 11. Get the cell size
 
 $$
 r
@@ -486,7 +569,7 @@ double TerrainMap::getResolution() const
 
 Used by `computeSwingApexHeight` to space its samples.
 
-## 11. Get the origin
+## 12. Get the origin
 
 $$
 \mathbf o
@@ -512,7 +595,7 @@ Eigen::Vector2d TerrainMap::getOrigin() const
 
 Used by the selector to enumerate cell centres around a nominal foothold.
 
-## 12. Get the number of rows
+## 13. Get the number of rows
 
 $$
 n_r
@@ -538,7 +621,7 @@ int TerrainMap::getRows() const
 
 Read from the elevation layer.
 
-## 13. Get the number of columns
+## 14. Get the number of columns
 
 $$
 n_c

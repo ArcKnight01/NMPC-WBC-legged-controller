@@ -31,6 +31,7 @@ nodes/
 - [`convertTwistMessageToTwist()`](#locomotion_referenceconverttwistmessagetotwist): Converts a commanded twist.
 - [`convertGridMapToTerrainMap()`](#locomotion_referenceconvertgridmaptoterrainmap): Converts a grid map into a terrain map.
 - [`convertFootholdsToFootholdsMessage()`](#locomotion_referenceconvertfootholdstofootholdsmessage): Converts the chosen footholds into the footholds message.
+- [`convertFootholdsToFootholdPlanMessage()`](#locomotion_referenceconvertfootholdstofootholdplanmessage): Converts the chosen footholds, their terrain normals and validity into the foothold plan message.
 - [`convertFootholdsMessageToFootholds()`](#locomotion_referenceconvertfootholdsmessagetofootholds): Converts a footholds message into one position per leg.
 - [`convertJointStateMessageToJointVector()`](#locomotion_referenceconvertjointstatemessagetojointvector): Converts joint states into the 12 angles in the `joint_names` order.
 - [`convertJointVectorToJointPositionsMessage()`](#locomotion_referenceconvertjointvectortojointpositionsmessage): Converts the 12 angles into the joint positions message.
@@ -76,7 +77,7 @@ Plans where each foot lands at its next touchdown: the Raibert foothold in the h
 
 #### Constructors
 
-- [`explicit FootholdPlanner(const rclcpp::NodeOptions & options)`](#footholdplannerfootholdplanner): Loads the parameters, builds the cores and creates the subscriptions, publisher and timer.
+- [`explicit FootholdPlanner(const rclcpp::NodeOptions & options)`](#footholdplannerfootholdplanner): Loads the parameters, builds the cores and creates the subscriptions, publishers and timer.
 
 #### Private Properties
 
@@ -90,7 +91,7 @@ Plans where each foot lands at its next touchdown: the Raibert foothold in the h
 - `footholdSelector` (`std::unique_ptr<FootholdSelector>`): Terrain-aware selection, from `selector.*`.
 - `terrain`, `emptyTerrain` (`std::shared_ptr<const TerrainMap>`): The latest map, and the empty map used while it is stale.
 - `latestGaitSchedule` (`std::optional<ContactSchedule>`), `latestOdometry` (`std::optional<BaseState>`, odom frame), `latestCmdVel` (`std::optional<Twist>`, body frame): The latest converted inputs.
-- `odometryFrameId` (`std::string`): Frame of the odometry, compared with the map's.
+- `odometryFrameId` (`std::string`): Frame of the odometry, compared with the map's and used as the foothold plan's frame.
 - `gaitScheduleTime`, `odometryTime`, `cmdVelTime`, `terrainTime` (`rclcpp::Time`): Arrival times on the node clock; zero until the first message.
 - `hasWarnedTerrainFrame` (`bool`): Whether the frame mismatch has been reported.
 - `filteredBaseVelocity` (`Eigen::Vector3d`): $\mathbf v_f$, odom frame, horizontal.
@@ -98,6 +99,7 @@ Plans where each foot lands at its next touchdown: the Raibert foothold in the h
 - `latestFootholds` (`std::array<FootholdResult, NUM_LEGS>`): The latest plan, odom frame.
 - `gaitScheduleSubscription`, `odometrySubscription`, `cmdVelSubscription`, `terrainSubscription`: Reliable, depth 1 (`cmd_vel` depth 10).
 - `footholdsPublisher` (`rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr`): `~/footholds`, reliable, depth 1.
+- `footholdPlanPublisher` (`rclcpp::Publisher<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr`): `~/foothold_plan` (`foothold_plan_topic`), reliable, depth 1.
 - `planningTimer` (`rclcpp::TimerBase::SharedPtr`): Runs `planningTimerCallback` every `planningPeriod` on the node clock.
 
 #### Private Methods
@@ -106,7 +108,7 @@ Plans where each foot lands at its next touchdown: the Raibert foothold in the h
 - `odometryCallback(const nav_msgs::msg::Odometry::SharedPtr message)` → `void`: Stores the converted base state, its frame and its arrival time.
 - `cmdVelCallback(const geometry_msgs::msg::Twist::SharedPtr message)` → `void`: Stores the converted command and its arrival time.
 - [`terrainCallback(const grid_map_msgs::msg::GridMap::SharedPtr message)`](#footholdplannerterraincallback) → `void`: Converts and stores the map.
-- [`planningTimerCallback()`](#footholdplannerplanningtimercallback) → `void`: Plans and publishes the four footholds.
+- [`planningTimerCallback()`](#footholdplannerplanningtimercallback) → `void`: Plans and publishes the four footholds and the foothold plan.
 - `computeAge(const rclcpp::Time & arrival) const` → `double`: Age of an input, s; infinite when it never arrived.
 
 ### SwingLegControllerNode
@@ -200,7 +202,7 @@ publish convertContactScheduleToGaitScheduleMessage( buildTrotSchedule( t, T ), 
 
 ### FootholdPlanner::FootholdPlanner
 
-Loads the parameters, builds the Raibert heuristic and the selector, and creates the subscriptions, the publisher and the timer.
+Loads the parameters, builds the Raibert heuristic and the selector, and creates the subscriptions, the publishers and the timer.
 
 **Files:** [FootholdPlanner.hpp](FootholdPlanner.hpp), [FootholdPlanner.cpp](../../../src/nodes/FootholdPlanner.cpp)
 
@@ -221,7 +223,7 @@ explicit FootholdPlanner( const rclcpp::NodeOptions & options );
 #### Algorithmic Pseudocode
 
 ```text
-declare and read planning_period, raibert.velocity_filter_time, the three timeouts and the five topics ( footholds.yaml )
+declare and read planning_period, raibert.velocity_filter_time, the three timeouts and the six topics ( footholds.yaml )
 
 foreach leg
     offset = geometry.nominal_foot_offsets.<leg> ( geometry.yaml )
@@ -236,7 +238,7 @@ raibertHeuristics = RaibertHeuristics( hip, h )
 footholdSelector  = FootholdSelector( selector.* )
 terrain           = emptyTerrain = empty map
 
-create the four subscriptions, the footholds publisher and the planning timer ( every planning_period, node clock )
+create the four subscriptions, the footholds and foothold plan publishers and the planning timer ( every planning_period, node clock )
 ```
 
 ### FootholdPlanner::terrainCallback
@@ -272,7 +274,7 @@ terrain = convertGridMapToTerrainMap( gridMap ),  terrainTime = now
 
 ### FootholdPlanner::planningTimerCallback
 
-Plans and publishes the footholds of all four legs from the latest inputs.
+Plans and publishes the footholds of all four legs from the latest inputs, then the foothold plan with their terrain normals and validity.
 
 **Files:** [FootholdPlanner.hpp](FootholdPlanner.hpp), [FootholdPlanner.cpp](../../../src/nodes/FootholdPlanner.cpp)
 
@@ -316,6 +318,8 @@ foreach leg i
     f_i = solveFoothold( n_i.xy, map, previous_i, p_z - h )
     previous_i = nothing if leg i is in stance now, else f_i.xy
 publish convertFootholdsToFootholdsMessage( f )
+frame = odometryFrameId, or "odom" when it is empty
+publish convertFootholdsToFootholdPlanMessage( f, now, frame )
 ```
 
 ### SwingLegControllerNode::SwingLegControllerNode
@@ -583,6 +587,37 @@ std_msgs::msg::Float64MultiArray convertFootholdsToFootholdsMessage( const std::
 #### Returns
 
 - `std_msgs::msg::Float64MultiArray`: `[ FL x, y, z, FR x, y, z, RL x, y, z, RR x, y, z ]`, layout `legs` (4, stride 12) and `xyz` (3, stride 3).
+
+### locomotion_reference::convertFootholdsToFootholdPlanMessage
+
+Converts the chosen footholds into the foothold plan message: per leg, the touchdown position, the terrain surface normal there and whether both came from the map.
+
+**Files:** [MessageConversions.hpp](MessageConversions.hpp), [MessageConversions.cpp](../../../src/nodes/MessageConversions.cpp)
+
+**Declaration:**
+
+```cpp
+traversability_aware_legged_interfaces::msg::FootholdPlan convertFootholdsToFootholdPlanMessage( const std::array<FootholdResult, NUM_LEGS> & footholds,
+                                                                                                   const builtin_interfaces::msg::Time &        stamp,
+                                                                                                   const std::string &                          frameId );
+```
+
+#### Parameters
+
+- `footholds` (`const std::array<FootholdResult, NUM_LEGS> &`): Chosen touchdown point (m), unit terrain normal and `isFromMap` of each leg, odom frame.
+- `stamp` (`const builtin_interfaces::msg::Time &`): Header stamp, the time the plan was computed.
+- `frameId` (`const std::string &`): Header `frame_id`, the odom frame of the positions and normals.
+
+#### Returns
+
+- `traversability_aware_legged_interfaces::msg::FootholdPlan`: `footholds[ leg ]` = (`position`, `normal`, `is_valid` = `isFromMap`), FL FR RL RR.
+
+#### Mathematical Pseudocode
+
+```text
+header           = ( stamp, frameId )
+footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg ),  leg = FL FR RL RR
+```
 
 ### locomotion_reference::convertFootholdsMessageToFootholds
 

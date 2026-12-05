@@ -25,11 +25,12 @@ namespace locomotion_reference
 
 
     /**
-     * The chosen touchdown point.
+     * The chosen touchdown point and the terrain surface normal there.
      */
     struct FootholdResult
     {
         Eigen::Vector3d position;   // world x, y, z, m
+        Eigen::Vector3d normal;     // unit terrain surface normal at the touchdown point, world frame, +z up; +z when not from the map or unknown
         bool            isFromMap;  // false when the map had no data and the fallback height was used
         double          cost;       // score of the chosen candidate; 0 when not from the map
     };
@@ -58,15 +59,16 @@ namespace locomotion_reference
              *   + traversabilityWeight * ( 1 - traversability( p ) )     (when available)
              *   + varianceWeight * variance( p )                         (when available)
              * skip candidates whose elevation is unknown, and return the cheapest, with
-             *     z = elevation( p ) + footHeightOffset.
+             *     z = elevation( p ) + footHeightOffset,  normal = terrain surface normal at p (+z when unknown).
              * When no candidate has a valid elevation (empty map, unmapped area), return the nominal x, y with
-             *     z = fallbackHeight + footHeightOffset, isFromMap = false.
+             *     z = fallbackHeight + footHeightOffset, normal = +z, isFromMap = false.
              *
              * @param nominal            Raibert foothold, world x, y, m.
              * @param terrain            Height map, world frame.
              * @param previousSelection  Last tick's selection for this leg, world x, y, m, or std::nullopt at lift-off.
              * @param fallbackHeight     World z of the ground to use when the map cannot answer, m (the offset is added to it).
-             * @return                   The chosen touchdown point (world x, y, z, m), whether it came from the map, and its cost.
+             * @return                   The chosen touchdown point (world x, y, z, m), the unit terrain normal there (world
+             *                           frame), whether it came from the map, and its cost.
              */
             FootholdResult solveFoothold( const Eigen::Vector2d &                 nominal,
                                            const TerrainMap &                      terrain,
