@@ -2,6 +2,9 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 5th, 2026 (no commit):
+    - README: new final section, Related Repositories, linking [traversability](https://gitlab.com/eece5554_rsn_project/traversability) and EECE555x Project Diagrams (also in the table of contents), matching the traversability README.
+
 - Dec 5th, 2026 (commit: 349a412, "Foothold offset, MPC/WBC stubs, format conformance and known odom issue"):
     - `locomotion_reference/docs/known_issue_odom_height.md` (new), linked from the README Notes and `docs/README.md`. It covers the open issue for whoever picks it up: OCS2's Kalman filter pins stance feet at z = 0, so odom height, the elevation map and foothold heights are off by the height climbed. It gives the source and parameters, the cause, the effects on each node, the measurements, what was ruled out (loosening `footHeightSensorNoise`, ground truth, a constant offset) and the options. Not being fixed for now.
     - `locomotion_reference` brought in line with the format guides. Behaviour is unchanged: with comments and whitespace stripped, the sources are identical apart from include order, and the parsed YAML is identical.
