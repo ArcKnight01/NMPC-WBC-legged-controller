@@ -1,0 +1,100 @@
+#pragma once
+#include <Eigen/Dense>
+#include "locomotion_reference/swing_leg_controller/SwingTrajectory.h"
+#include "locomotion_reference/Types.h"
+
+
+namespace locomotion_reference{
+
+    // Geometry of one leg: a hip (abduction) joint about x, then a thigh joint and a calf joint about y. Body frame, m.
+    struct LegGeometry{
+        Eigen::Vector3d hipPosition;     // Hip joint in the body frame (m), e.g. ( +-0.1934, +-0.0465, 0 ) on the Go2
+        Eigen::Vector3d thighOffset;     // Thigh joint from the hip joint, in the hip frame (m), e.g. ( 0, +-0.0955, 0 )
+        double          thighLength;     // Thigh joint to calf joint, straight down the thigh (m)
+        double          calfLength;      // Calf joint to the foot, straight down the calf (m)
+    };
+
+
+    // Desired joint motion of one leg, joints in the order hip, thigh, calf
+    struct JointReference{
+        Eigen::Vector3d positions;       // Desired joint angles (rad)
+        Eigen::Vector3d velocities;      // Desired joint velocities (rad/s)
+        Eigen::Vector3d accelerations;   // Desired joint accelerations (rad/s^2), the feedforward of the tracking law
+    };
+
+
+    // Measured joint motion of one leg, joints in the order hip, thigh, calf
+    struct JointState{
+        Eigen::Vector3d positions;       // Measured joint angles (rad)
+        Eigen::Vector3d velocities;      // Measured joint velocities (rad/s)
+    };
+
+
+    // Kinematics of one leg relative to the body: forward kinematics, its Jacobian, and numerical inverse kinematics
+    class LegKinematics{
+        public:
+            /**
+             * Store the leg's geometry.
+             *
+             * @param geometry  Hip position, thigh offset and link lengths, m.
+             */
+            LegKinematics( const LegGeometry & geometry );
+
+            /**
+             * Compute the foot position from the joint angles (forward kinematics).
+             *
+             * @param jointPositions  Hip, thigh and calf angles, shape (3), rad.
+             * @return                Foot position in the body frame, shape (3), m.
+             */
+            Eigen::Vector3d computeFootPosition( const Eigen::Vector3d & jointPositions ) const;
+
+            /**
+             * Compute the Jacobian of the foot position with respect to the joint angles.
+             *
+             * @param jointPositions  Hip, thigh and calf angles, shape (3), rad.
+             * @return                d( foot position ) / d( joint angles ) in the body frame, shape (3, 3), m/rad.
+             */
+            Eigen::Matrix3d computeFootJacobian( const Eigen::Vector3d & jointPositions ) const;
+
+            /**
+             * Compute the foot acceleration that the joint velocities cause on their own, Jdot * qdot.
+             *
+             * @param jointPositions   Hip, thigh and calf angles, shape (3), rad.
+             * @param jointVelocities  Hip, thigh and calf velocities, shape (3), rad/s.
+             * @return                 Jdot * qdot in the body frame, shape (3), m/s^2.
+             */
+            Eigen::Vector3d computeFootBiasAcceleration( const Eigen::Vector3d & jointPositions,
+                                                         const Eigen::Vector3d & jointVelocities ) const;
+
+            /**
+             * Solve for the joint angles that put the foot at a position (numerical inverse kinematics, damped least
+             * squares Newton iterations from the seed).
+             *
+             * @param footPosition  Desired foot position in the body frame, shape (3), m.
+             * @param jointSeed     Starting joint angles, shape (3), rad: the measured angles, so the solution stays on
+             *                      the same knee branch.
+             * @return              Hip, thigh and calf angles, shape (3), rad.
+             */
+            Eigen::Vector3d solveInverseKinematics( const Eigen::Vector3d & footPosition,
+                                                    const Eigen::Vector3d & jointSeed ) const;
+
+        private:
+            LegGeometry geometry;
+    };
+
+
+    /**
+     * Build the joint reference of a swing leg from its foot reference: the foot reference relative to the body, then
+     * the joint angles by numerical inverse kinematics, the joint velocities and the joint accelerations.
+     *
+     * @param legKinematics  The leg's kinematics.
+     * @param footReference  Desired foot position (m), velocity (m/s) and acceleration (m/s^2), world frame.
+     * @param baseState      Measured base position, orientation, velocity and angular velocity, world frame.
+     * @param jointSeed      Measured hip, thigh and calf angles, shape (3), rad.
+     * @return               Desired joint angles (rad), velocities (rad/s) and accelerations (rad/s^2).
+     */
+    JointReference buildJointReference( const LegKinematics & legKinematics,
+                                        const FootReference & footReference,
+                                        const BaseState &     baseState,
+                                        const Eigen::Vector3d & jointSeed );
+}

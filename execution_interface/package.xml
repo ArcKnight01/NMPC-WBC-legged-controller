@@ -3,7 +3,7 @@
 <package format="3">
   <name>execution_interface</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Forwards the whole-body controller's joint torques to the effort controller, with a length and finiteness check and a zero-torque timeout.</description>
   <maintainer email="DoubleEclipse8264@gmail.com">mgeisel</maintainer>
   <license>MIT</license>
 
