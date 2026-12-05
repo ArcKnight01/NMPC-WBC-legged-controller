@@ -8,14 +8,17 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
+find_package(std_msgs REQUIRED)
 
 # Interface definitions, listed explicitly (add every new .msg/.srv/.action here)
 set(interface_files
   "msg/RigidBodyState.msg"
+  "msg/GaitSchedule.msg"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   ${interface_files}
+  DEPENDENCIES std_msgs
 )
 
 ament_export_dependencies(rosidl_default_runtime)
