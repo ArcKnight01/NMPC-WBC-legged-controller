@@ -2,6 +2,27 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 5th, 2026 (no commit):
+    - New `docs/handoffs/` for working through the controller stack with ChatGPT and the voice agent: `README.md` (how to use them, shared conventions, pipeline with planned links dashed, cross-package gaps, metadata), `locomotion_reference_handoff.md`, `mpc_handoff.md` and `wbc_handoff.md`. Each is self-contained: architecture, function names (existing or proposed stubs) with the equation each implements, the math in pipeline order, process flow, data contracts, decisions to make, visualisations to ask for, a glossary, and source paths for agents at the bottom. The WBC handoff teaches floating-base dynamics and builds each constraint step by step, with worked examples (1-leg hopper, 2-D and 3-D friction pyramids, hierarchical against weighted QP).
+    - Found while writing them (not fixed, listed as decisions in the handoffs):
+        - `locomotion_reference` at `41ad5cb` uses `FootholdPlan.msg` and `Foothold.msg`, which are not in `interfaces/traversability_aware_legged_interfaces` or in git history, so devel does not build until they are pushed.
+        - The gait schedule covers 0.6 s against the MPC's 1 s horizon.
+        - OCS2's `SwitchedModelReferenceManager` overwrites the mode schedule before each solve.
+        - The terrain-normal friction cone needs a custom OCS2 constraint class.
+        - The WBC weights in `wbc_pseudo` disagree with the headers.
+        - Torque limits are bounds in the stubs and inequality rows in the reference.
+        - No WBC stubs yet for policy decoding, mode to contact flags, measured state conversion, contact frames or torque output.
+
+- Dec 5th, 2026 (no commit):
+    - `state_estimation/docs/state_output_review.md` (new, linked from `docs/README.md`). It compares the output formats of `state_estimation`, legged_control and quadruped_ros2_control with what `terrain_aware_legged_mpc` reads, and the two reference Kalman filters with ours. All three use the same 36-value rigid-body layout. Gaps found: no measured-contact output for the MPC, the MPC subscribes to `odom` and not `state_estimation/odom`, and `twist_frame: world` would be rotated twice by the MPC. Issues found in QRC: foot-force interfaces listed FL, RL, FR, RR against contacts FL, FR, RL, RR (FR/RL probably swapped, hidden by the trot); `FromOdomTopic` never updates contacts, so `observation.mode` stays 0; orientation and angular-velocity covariances are uninitialised. Review only.
+    - `state_estimation`: tunable values of the running nodes moved to ROS parameters in YAML, with the values unchanged:
+        - `config/state_estimation.yaml`: `max_dt` 0.1 s, `odometry_qos_depth` 10, `gravity` 9.81 m/s². Gazebo's default is 9.8; the accelerometer bias absorbs the difference. `ekf_core.apply_imu_prediction` and `update_state_estimate` take `gravity` (default `GRAVITY`).
+        - `foot_force_threshold` (15 N) was already a parameter; its comment now gives the measured range.
+        - New `config/drive_robot.yaml` (`publish_period_s`, `discovery_margin_s`, `joint_motion_rad`, `first_command_timeout_s`, `command_hold_s`) and `config/waypoint_follower.yaml` (`publish_period_s`, `event_subscriber_wait_s`). The scripts start these nodes with `ros2 run`, so the README documents `--params-file`.
+        - Kept in code: log throttles, the quaternion-norm guard, the filter's state layout, the controller's stick-to-velocity mapping, the Go2 model constants (they must match the URDF), and the offline analysis tools.
+        - Code defaults that still differ from the YAML (unchanged; replay and tools rely on them): `rolling_foot_radius` 0.0 against 0.02, and the `EkfNoise` defaults are the old untuned values.
+        - design.md, companions, README and docs updated. 41 tests, 0 failures.
+
 - Dec 5th, 2026 (commit: da6c913, "README: related repositories section"):
     - README: new final section, Related Repositories, linking [traversability](https://gitlab.com/eece5554_rsn_project/traversability) and EECE555x Project Diagrams (also in the table of contents), matching the traversability README.
 

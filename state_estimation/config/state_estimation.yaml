@@ -12,13 +12,19 @@ state_estimation:
     output_topic: /state_estimation/odom  # /odom (with twist_frame: world) to feed the OCS2 controller's FromOdomTopic
     odom_frame: odom
     base_frame: base
-    foot_force_threshold: 15.0          # N; stance when |force| exceeds this (measured: swing 0.5-8 N, stance 33-100 N)
+    foot_force_threshold: 15.0          # N; contact flag: stance when |force| > this (measured in sim: swing 0.5-8 N, stance 33-100 N)
     foot_force_timeout: 0.05            # s; older force readings count as missing
     assume_stance_without_force: false  # if forces are missing: true = all stance, false = skip samples
     imu_decimation: 1                   # process every Nth IMU message; raise to 2-5 if the node lags
     sensor_qos_depth: 50                # sensor queue depth; smaller drops stale samples instead of queueing (lower latency)
+    odometry_qos_depth: 10              # odometry publisher queue depth (reliable); consumers want the latest estimate
     publish_tf: false                   # true: broadcast odom_frame -> base_frame from the estimate
     twist_frame: base                   # base (REP 105) | world (for the OCS2 controller's FromOdomTopic)
+    max_dt: 0.1                         # s; a larger gap between IMU stamps resets the time reference and skips that sample
+    # Gravity magnitude in the IMU prediction, g = (0, 0, -gravity) in odom. 9.81 is standard gravity;
+    # the Gazebo worlds set no <gravity>, so Gazebo uses its default 9.8. The 0.01 m/s^2 difference
+    # is absorbed by the accelerometer bias estimate (z component).
+    gravity: 9.81                       # m/s^2
     # Rolling-foot term (REPORT.md Task B): stance feet move by the pure-rolling
     # velocity of the foot sphere before each step. 0.02 m is the Go2 foot radius
     # (go2_description const.xacro); 0 turns the term off.

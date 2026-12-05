@@ -104,7 +104,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`compute_process_jacobian(state: EkfState, accel_corrected: np.ndarray, gyro_corrected: np.ndarray, dt: float)`](#ekf_corecompute_process_jacobian) → `np.ndarray`: Linearize the discrete IMU propagation with respect to the error state.
 - [`compute_process_noise(contact_flags: np.ndarray, dt: float, noise: EkfNoise)`](#ekf_corecompute_process_noise) → `np.ndarray`: Compute the discrete process-noise covariance Q.
 - [`compute_predicted_covariance(covariance: np.ndarray, jacobian: np.ndarray, process_noise: np.ndarray)`](#ekf_corecompute_predicted_covariance) → `np.ndarray`: Compute the predicted error-state covariance.
-- [`apply_imu_prediction(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise)`](#ekf_coreapply_imu_prediction) → `EkfState`: Apply the IMU motion model: propagate the state with one IMU sample.
+- [`apply_imu_prediction(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, gravity: float = GRAVITY)`](#ekf_coreapply_imu_prediction) → `EkfState`: Apply the IMU motion model: propagate the state with one IMU sample.
 - [`compute_rolled_foot_positions(foot_positions: np.ndarray, rotation: np.ndarray, foot_center_velocities_body: np.ndarray, contact_flags: np.ndarray, dt: float)`](#ekf_corecompute_rolled_foot_positions) → `np.ndarray`: Compute the stance-foot positions after the foot spheres roll for one step.
 - [`apply_rolling_foot_motion(state: EkfState, foot_center_velocities_body: np.ndarray, contact_flags: np.ndarray, dt: float)`](#ekf_coreapply_rolling_foot_motion) → `EkfState`: Apply the rolling-foot motion to the nominal stance-foot positions.
 - [`compute_predicted_foot_positions_body(state: EkfState)`](#ekf_corecompute_predicted_foot_positions_body) → `np.ndarray`: Predict the forward-kinematics measurement from the state.
@@ -120,7 +120,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`compute_orientation_jacobian()`](#ekf_corecompute_orientation_jacobian) → `np.ndarray`: Get the Jacobian of the full orientation measurement with respect to the error state.
 - [`update_state_with_measurement(state: EkfState, residual: np.ndarray, jacobian: np.ndarray, measurement_noise: np.ndarray)`](#ekf_coreupdate_state_with_measurement) → `EkfState`: Correct the state with one linearized measurement (generic EKF update, Joseph form).
 - [`update_state_with_imu_orientation(state: EkfState, rotation_measured: np.ndarray, source: OrientationSource, noise: EkfNoise)`](#ekf_coreupdate_state_with_imu_orientation) → `EkfState`: Correct the state with the IMU's orientation output, as chosen by `source`.
-- [`update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER)`](#ekf_coreupdate_state_estimate) → `EkfState`: Fold one IMU sample and one kinematics measurement into the state (one predict-correct cycle).
+- [`update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER, gravity: float = GRAVITY)`](#ekf_coreupdate_state_estimate) → `EkfState`: Fold one IMU sample and one kinematics measurement into the state (one predict-correct cycle).
 - [`get_body_linear_velocity(state: EkfState)`](#ekf_coreget_body_linear_velocity) → `np.ndarray`: Get the base linear velocity in the base frame.
 - [`get_body_angular_velocity(state: EkfState, gyro_measured: np.ndarray)`](#ekf_coreget_body_angular_velocity) → `np.ndarray`: Get the bias-corrected angular velocity in the base frame.
 
@@ -143,7 +143,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`build_schedule(scenario: Scenario, speed: float = 0.2, side_length: float = 2.0, stand_time: float = 30.0, speed_scale: float = 1.0, turn_scale: float = 1.0, turn_mode: TurnMode = TurnMode.ARC, turn_rx: float = -1.0, ramp_time: float = 0.0, turn_angle_deg: float = 45.0)`](#gait_commandsbuild_schedule) → `list[CommandSegment]`: Build a named command schedule.
 - [`build_turn_segments(name: str, turn_time: float, ly: float, rx: float, ramp_time: float)`](#gait_commandsbuild_turn_segments) → `list[CommandSegment]`: Build one turn, optionally with stepped ramps in and out.
 - [`compute_schedule_duration(segments: list[CommandSegment])`](#gait_commandscompute_schedule_duration) → `float`: Compute the total schedule length.
-- [`get_command_at(segments: list[CommandSegment], elapsed: float)`](#gait_commandsget_command_at) → `tuple[CommandSegment | None, ControllerCommand]`: Get the active segment and the command value at a time.
+- [`get_command_at(segments: list[CommandSegment], elapsed: float, command_hold_s: float = COMMAND_HOLD_S)`](#gait_commandsget_command_at) → `tuple[CommandSegment | None, ControllerCommand]`: Get the active segment and the command value at a time.
 - [`has_joints_moved(joint_positions: np.ndarray, initial_joint_positions: np.ndarray, threshold: float)`](#gait_commandshas_joints_moved) → `bool`: Determine whether any joint has moved more than a threshold from its initial angle.
 
 **[ground_truth.py](ground_truth.py)**
@@ -228,7 +228,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 
 **[drive_robot_node.py](drive_robot_node.py)**: `PUBLISH_PERIOD_S`, `DISCOVERY_MARGIN_S`, `JOINT_MOTION_RAD`, `FIRST_COMMAND_TIMEOUT_S`, `DEFAULT_SCENARIO`, `DEFAULT_SPEED`, `DEFAULT_SIDE_LENGTH`, `DEFAULT_STAND_TIME`, `DEFAULT_SPEED_SCALE`, `DEFAULT_TURN_SCALE`, `DEFAULT_TURN_MODE`, `DEFAULT_TURN_RX`, `DEFAULT_RAMP_TIME`, `DEFAULT_TURN_ANGLE_DEG`, `COMMAND_QOS`, `SENSOR_QOS`
 
-**[ekf_core.py](ekf_core.py)**: `GRAVITY_WORLD`, `IDX_P`, `IDX_V`, `IDX_TH`, `IDX_D`, `IDX_BA`, `IDX_BG`, `ERROR_DIM`, `WORLD_UP`
+**[ekf_core.py](ekf_core.py)**: `GRAVITY`, `GRAVITY_WORLD`, `IDX_P`, `IDX_V`, `IDX_TH`, `IDX_D`, `IDX_BA`, `IDX_BG`, `ERROR_DIM`, `WORLD_UP`
 
 **[evaluation.py](evaluation.py)**: `PATH_SAMPLE_PERIOD`, `MIN_DISTANCE`, `MIN_SPEED`, `MOVING_SPEED`, `ENDPOINT_TOLERANCE`
 
@@ -242,7 +242,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 
 **[ros_conversions.py](ros_conversions.py)**: `NANOSECONDS_PER_SECOND`
 
-**[state_estimation_node.py](state_estimation_node.py)**: `MAX_DT`, `WARN_THROTTLE_S`, `MIN_QUATERNION_NORM`, `DEFAULT_URDF_PATH`, `DEFAULT_IMU_TOPIC`, `DEFAULT_JOINT_STATES_TOPIC`, `DEFAULT_FOOT_FORCE_TOPICS`, `DEFAULT_OUTPUT_TOPIC`, `DEFAULT_ODOM_FRAME`, `DEFAULT_BASE_FRAME`, `DEFAULT_FOOT_FORCE_THRESHOLD`, `DEFAULT_FOOT_FORCE_TIMEOUT`, `DEFAULT_ASSUME_STANCE_WITHOUT_FORCE`, `DEFAULT_IMU_DECIMATION`, `DEFAULT_PUBLISH_TF`, `DEFAULT_TWIST_FRAME`, `DEFAULT_ROLLING_FOOT_RADIUS`, `DEFAULT_NO_CONTACT_HOLD_TIME`, `DEFAULT_SENSOR_QOS_DEPTH`, `DEFAULT_ORIENTATION_SOURCE`, `ODOMETRY_QOS`
+**[state_estimation_node.py](state_estimation_node.py)**: `MAX_DT`, `WARN_THROTTLE_S`, `MIN_QUATERNION_NORM`, `DEFAULT_URDF_PATH`, `DEFAULT_IMU_TOPIC`, `DEFAULT_JOINT_STATES_TOPIC`, `DEFAULT_FOOT_FORCE_TOPICS`, `DEFAULT_OUTPUT_TOPIC`, `DEFAULT_ODOM_FRAME`, `DEFAULT_BASE_FRAME`, `DEFAULT_FOOT_FORCE_THRESHOLD`, `DEFAULT_FOOT_FORCE_TIMEOUT`, `DEFAULT_ASSUME_STANCE_WITHOUT_FORCE`, `DEFAULT_IMU_DECIMATION`, `DEFAULT_PUBLISH_TF`, `DEFAULT_TWIST_FRAME`, `DEFAULT_ROLLING_FOOT_RADIUS`, `DEFAULT_NO_CONTACT_HOLD_TIME`, `DEFAULT_SENSOR_QOS_DEPTH`, `DEFAULT_ORIENTATION_SOURCE`, `DEFAULT_ODOMETRY_QOS_DEPTH`, `DEFAULT_GRAVITY`
 
 **[synthetic_data.py](synthetic_data.py)**: `NOMINAL_FOOT_OFFSETS_XY`, `TROT_PAIR_A`, `GAIT_PERIOD`, `SWING_HEIGHT`, `DEFAULT_ACCEL_BIAS`, `DEFAULT_GYRO_BIAS`
 
@@ -271,6 +271,10 @@ Name-mangled (`self.__name`); privacy is not enforced.
 - `__subscribed_time`
 - `__initial_joints`
 - `__has_joints_moved`
+- `__discovery_margin_s`: `float`: Sim time after the controller subscribes before the first command, s.
+- `__joint_motion_rad`: `float`: Joint change that confirms the first transition, rad.
+- `__first_command_timeout_s`: `float`: Time after the controller subscribed before giving up on the first transition, s.
+- `__command_hold_s`: `float`: How long each transition command is sent, s.
 - `__last_segment_name`
 - `__is_done`
 - `__joint_states_subscription`: ROS 2 joint-state subscription.
@@ -369,6 +373,8 @@ Name-mangled (`self.__name`); privacy is not enforced.
 - `__rolling_foot_radius`: `float`: Rolling-contact sphere radius, m.
 - `__no_contact_hold_time`: `float`: No-contact interval before hold, s.
 - `__orientation_source`: `OrientationSource`: Attitude measurement policy.
+- `__max_dt`: `float`: Largest IMU time step propagated, s.
+- `__gravity`: `float`: Gravity magnitude in the IMU prediction, m/s^2.
 - `__noise`: `EkfNoise`: Filter noise parameters.
 - `__kinematics`: `LegKinematicsModel`: Pinocchio leg model.
 - `__state`: `EkfState | None`: Current filter estimate.
@@ -420,6 +426,7 @@ Name-mangled (`self.__name`); privacy is not enforced.
 - `__gains`
 - `__dwell_s`
 - `__waypoint_timeout_s`
+- `__event_subscriber_wait_s`: `float`: Sim time to wait for an events subscriber before fixing the origin, s.
 - `__pose`
 - `__origin`
 - `__index`
@@ -575,7 +582,7 @@ One constant-command stretch of a schedule.
 
 - `name` (`str`): Label used in logs and results (e.g. "forward_1").
 - `duration` (`float`): Length, s (simulation time).
-- `command` (`ControllerCommand`) = `ControllerCommand.NONE`: FSM command sent for the first COMMAND_HOLD_S of the segment, NONE for none.
+- `command` (`ControllerCommand`) = `ControllerCommand.NONE`: FSM command sent for the first command_hold_s (default COMMAND_HOLD_S) of the segment, NONE for none.
 - `lx` (`float`) = `0.0`
 - `ly` (`float`) = `0.0`
 - `rx` (`float`) = `0.0`
@@ -1109,7 +1116,7 @@ def __init__( self ) -> None:
 #### Algorithmic Pseudocode
 
 ```text
-segments = build_schedule( scenario and its parameters )
+segments = build_schedule( scenario and its parameters ) ; timing and detection settings from the parameters
 start time, subscription time and initial joints = none until the controller is ready
 subscribe to the joint states ; create the control input and segment publishers and the steady-clock command timer
 ```
@@ -1154,7 +1161,7 @@ def command_timer_callback( self ) -> None:
 ```text
 t = sim time ; return before /clock arrives
 not started: wait for the controller and the first transition, then start
-( segment, command ) = get_command_at( segments, t - t_start )
+( segment, command ) = get_command_at( segments, t - t_start, hold )
 past the end: publish a zero input and finish ; otherwise publish ( command, lx, ly, rx ) and the segment name
 ```
 
@@ -1598,7 +1605,8 @@ def apply_imu_prediction( state          : EkfState,
                           gyro_measured  : np.ndarray,
                           contact_flags  : np.ndarray,
                           dt             : float,
-                          noise          : EkfNoise ) -> EkfState:
+                          noise          : EkfNoise,
+                          gravity        : float = GRAVITY ) -> EkfState:
 ```
 
 #### Parameters
@@ -1609,6 +1617,7 @@ def apply_imu_prediction( state          : EkfState,
 - `contact_flags` (`np.ndarray`): True for stance feet; shape (4,).
 - `dt` (`float`): Time step, s.
 - `noise` (`EkfNoise`): Noise parameters.
+- `gravity` (`float`): Gravity magnitude |g|, m/s^2; g = ( 0, 0, -|g| ) in the world frame (z up). Default `GRAVITY` (9.81).
 
 #### Returns
 
@@ -1624,6 +1633,10 @@ $$
 
 $$
 \hat\omega = \omega_m - b_g
+$$
+
+$$
+g = (0,\ 0,\ -\lvert g\rvert)
 $$
 
 $$
@@ -1653,7 +1666,7 @@ $$
 #### Mathematical Pseudocode
 
 ```text
-a_hat = a_m - b_a ; w_hat = w_m - b_g ; a_world = R a_hat + g
+g = ( 0, 0, -|g| ) ; a_hat = a_m - b_a ; w_hat = w_m - b_g ; a_world = R a_hat + g
 p' = p + v dt + 1/2 a_world dt^2 ; v' = v + a_world dt ; R' = R Exp(w_hat dt)
 P' = F P F^T + Q
 ```
@@ -2213,7 +2226,8 @@ def update_state_estimate( state                        : EkfState,
                            dt                           : float,
                            noise                        : EkfNoise,
                            rotation_measured            : np.ndarray | None = None,
-                           orientation_source           : OrientationSource = OrientationSource.FILTER ) -> EkfState:
+                           orientation_source           : OrientationSource = OrientationSource.FILTER,
+                           gravity                      : float             = GRAVITY ) -> EkfState:
 ```
 
 #### Parameters
@@ -2227,6 +2241,7 @@ def update_state_estimate( state                        : EkfState,
 - `noise` (`EkfNoise`): Noise parameters.
 - `rotation_measured` (`np.ndarray | None`): R_m from the IMU's orientation output; used unless orientation_source is FILTER; shape (3, 3). Optional.
 - `orientation_source` (`OrientationSource`): FILTER (default: the IMU orientation is not used here), IMU_TILT or IMU_FULL.
+- `gravity` (`float`): Gravity magnitude |g|, m/s^2, passed to the prediction. Default `GRAVITY` (9.81).
 
 #### Returns
 
@@ -2235,7 +2250,7 @@ def update_state_estimate( state                        : EkfState,
 #### Mathematical Pseudocode
 
 ```text
-x' = apply_imu_prediction( x, imu )
+x' = apply_imu_prediction( x, imu, |g| )
 x  = update_state_with_kinematics( x', s_meas )
 if orientation_source is not FILTER:  x = update_state_with_imu_orientation( x, R_m )
 ```
@@ -2736,13 +2751,14 @@ Get the active segment and the command value at a time.
 **Declaration:**
 
 ```python
-def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tuple[ CommandSegment | None, ControllerCommand ]:
+def get_command_at( segments : list[ CommandSegment ], elapsed : float, command_hold_s : float = COMMAND_HOLD_S ) -> tuple[ CommandSegment | None, ControllerCommand ]:
 ```
 
 #### Parameters
 
 - `segments` (`list[CommandSegment]`): Schedule.
 - `elapsed` (`float`): Time since the schedule started, s.
+- `command_hold_s` (`float`): How long a segment's transition command is sent before it resets to NONE, s.
 
 #### Returns
 
@@ -3637,7 +3653,7 @@ def __init__( self ) -> None:
 #### Algorithmic Pseudocode
 
 ```text
-read the topics, frames, contact policy, output options and EKF noise from the parameters
+read the topics, frames, contact policy, output options, time-gap limit, gravity and EKF noise from the parameters
 kinematics = load_leg_kinematics_model( urdf_path )
 state = none until the first IMU sample ; subscribe to the IMU, joint states and four foot forces ; create the publisher
 ```
@@ -3714,7 +3730,7 @@ if initialized and this sample is decimated: return
 foot_body = forward_kinematics(joint_positions)
 if uninitialized: initialize state and timestamps; return
 dt = stamp - last_imu_time; update last_imu_time
-if dt <= 0 or dt > MAX_DT: return
+if dt <= 0 or dt > max_dt: return
 if any foot is in contact: update last_contact_time
 if no-contact hold is active: reinitialize state; publish; return
 if rolling correction enabled: apply rolling foot motion
@@ -3796,7 +3812,7 @@ The default child-frame twist follows the Odometry message contract. World-frame
 - `compute_process_jacobian(state: EkfState, accel_corrected: np.ndarray, gyro_corrected: np.ndarray, dt: float)` → `np.ndarray`: Linearize the discrete IMU propagation with respect to the error state.
 - `compute_process_noise(contact_flags: np.ndarray, dt: float, noise: EkfNoise)` → `np.ndarray`: Compute the discrete process-noise covariance Q.
 - `compute_predicted_covariance(covariance: np.ndarray, jacobian: np.ndarray, process_noise: np.ndarray)` → `np.ndarray`: Compute the predicted error-state covariance.
-- `apply_imu_prediction(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise)` → `EkfState`: Apply the IMU motion model: propagate the state with one IMU sample.
+- `apply_imu_prediction(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, gravity: float = GRAVITY)` → `EkfState`: Apply the IMU motion model: propagate the state with one IMU sample.
 - `compute_rolled_foot_positions(foot_positions: np.ndarray, rotation: np.ndarray, foot_center_velocities_body: np.ndarray, contact_flags: np.ndarray, dt: float)` → `np.ndarray`: Compute the stance-foot positions after the foot spheres roll for one step.
 - `apply_rolling_foot_motion(state: EkfState, foot_center_velocities_body: np.ndarray, contact_flags: np.ndarray, dt: float)` → `EkfState`: Apply the rolling-foot motion to the nominal stance-foot positions.
 - `compute_predicted_foot_positions_body(state: EkfState)` → `np.ndarray`: Predict the forward-kinematics measurement from the state.
@@ -3812,7 +3828,7 @@ The default child-frame twist follows the Odometry message contract. World-frame
 - `compute_orientation_jacobian()` → `np.ndarray`: Get the Jacobian of the full orientation measurement with respect to the error state.
 - `update_state_with_measurement(state: EkfState, residual: np.ndarray, jacobian: np.ndarray, measurement_noise: np.ndarray)` → `EkfState`: Correct the state with one linearized measurement (generic EKF update, Joseph form).
 - [`update_state_with_imu_orientation(state: EkfState, rotation_measured: np.ndarray, source: OrientationSource, noise: EkfNoise)`](#ekf_coreupdate_state_with_imu_orientation) → `EkfState`: Correct the state with the IMU's orientation output, as chosen by `source`.
-- `update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER)` → `EkfState`: Fold one IMU sample and one kinematics measurement (and, unless `FILTER`, the IMU orientation) into the state (one predict-correct cycle).
+- `update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER, gravity: float = GRAVITY)` → `EkfState`: Fold one IMU sample and one kinematics measurement (and, unless `FILTER`, the IMU orientation) into the state (one predict-correct cycle).
 - `get_body_linear_velocity(state: EkfState)` → `np.ndarray`: Get the base linear velocity in the base frame.
 - `get_body_angular_velocity(state: EkfState, gyro_measured: np.ndarray)` → `np.ndarray`: Get the bias-corrected angular velocity in the base frame.
 
@@ -3835,7 +3851,7 @@ The default child-frame twist follows the Odometry message contract. World-frame
 - `build_schedule(scenario: Scenario, speed: float = 0.2, side_length: float = 2.0, stand_time: float = 30.0, speed_scale: float = 1.0, turn_scale: float = 1.0, turn_mode: TurnMode = TurnMode.ARC, turn_rx: float = -1.0, ramp_time: float = 0.0, turn_angle_deg: float = 45.0)` → `list[CommandSegment]`: Build a named command schedule.
 - `build_turn_segments(name: str, turn_time: float, ly: float, rx: float, ramp_time: float)` → `list[CommandSegment]`: Build one turn, optionally with stepped ramps in and out.
 - `compute_schedule_duration(segments: list[CommandSegment])` → `float`: Compute the total schedule length.
-- `get_command_at(segments: list[CommandSegment], elapsed: float)` → `tuple[CommandSegment | None, ControllerCommand]`: Get the active segment and the command value at a time.
+- `get_command_at(segments: list[CommandSegment], elapsed: float, command_hold_s: float = COMMAND_HOLD_S)` → `tuple[CommandSegment | None, ControllerCommand]`: Get the active segment and the command value at a time.
 - `has_joints_moved(joint_positions: np.ndarray, initial_joint_positions: np.ndarray, threshold: float)` → `bool`: Determine whether any joint has moved more than a threshold from its initial angle.
 
 **[ground_truth.py](ground_truth.py)**
@@ -4471,7 +4487,7 @@ def __init__( self ) -> None:
 #### Algorithmic Pseudocode
 
 ```text
-waypoints = get_square_waypoints( side ) ; gains, dwell and timeout from the parameters
+waypoints = get_square_waypoints( side ) ; gains, dwell, timeout, command period and events wait from the parameters
 pose and origin = none until feedback arrives ; corner 0, phase MOVE
 subscribe to the feedback ; create the control input and events publishers and the steady-clock control timer
 ```

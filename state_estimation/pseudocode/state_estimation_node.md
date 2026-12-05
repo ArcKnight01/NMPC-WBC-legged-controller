@@ -10,8 +10,8 @@ $$
 \text{parameters},\ \text{URDF} \mapsto \mathcal N = \big(\text{leg kinematics},\ \hat{\mathbf x} = \varnothing,\ \text{six subscriptions},\ \text{odometry publisher},\ \text{TF broadcaster}\big)
 $$
 
-- Inputs: The ROS parameters: topics; `odom_frame`, `base_frame`; $f_{\mathrm{th}}$ (N), `foot_force_threshold`; $\tau$ (s), `foot_force_timeout`; `assume_stance_without_force`; $N_{\mathrm{dec}}$, `imu_decimation`; `publish_tf`; `twist_frame`; $r$ (m), `rolling_foot_radius`; $T_{\mathrm{hold}}$ (s), `no_contact_hold_time`; `sensor_qos_depth`; `orientation_source`; `noise.*` (`EkfNoise`); and the Go2 URDF at `urdf_path`.
-- Outputs: $\mathcal N$, the node: the Pinocchio leg kinematics model, an empty state, subscriptions to `sensor_msgs/Imu`, `sensor_msgs/JointState` and four `geometry_msgs/WrenchStamped` (FL, FR, RL, RR), the `nav_msgs/Odometry` publisher and, with `publish_tf`, a TF broadcaster; `RuntimeError` when `foot_force_topics` does not list four topics or `urdf_path` is empty.
+- Inputs: The ROS parameters: topics; `odom_frame`, `base_frame`; $f_{\mathrm{th}}$ (N), `foot_force_threshold`; $\tau$ (s), `foot_force_timeout`; `assume_stance_without_force`; $N_{\mathrm{dec}}$, `imu_decimation`; `publish_tf`; `twist_frame`; $r$ (m), `rolling_foot_radius`; $T_{\mathrm{hold}}$ (s), `no_contact_hold_time`; `sensor_qos_depth`; `orientation_source`; $\Delta t_{\max}$ (s), `max_dt`; `odometry_qos_depth`; $g$ (m/s²), `gravity`; `noise.*` (`EkfNoise`); and the Go2 URDF at `urdf_path`.
+- Outputs: $\mathcal N$, the node: the Pinocchio leg kinematics model, an empty state, subscriptions to `sensor_msgs/Imu`, `sensor_msgs/JointState` and four `geometry_msgs/WrenchStamped` (FL, FR, RL, RR), the `nav_msgs/Odometry` publisher (reliable, depth `odometry_qos_depth`) and, with `publish_tf`, a TF broadcaster; `RuntimeError` when `foot_force_topics` does not list four topics or `urdf_path` is empty.
 
 <!-- CODE state_estimation/state_estimation_node.py StateEstimationNode.__init__ -->
 
@@ -21,7 +21,7 @@ def __init__( self ) -> None:
 
 
     # pseudo-code:
-    # read the topics, frames, contact policy, output options and EKF noise from the parameters
+    # read the topics, frames, contact policy, output options, time-gap limit, gravity and EKF noise from the parameters
     # kinematics = load_leg_kinematics_model( urdf_path )
     # state = none until the first IMU sample ; subscribe to the IMU, joint states and four foot forces ; create the publisher
 
@@ -57,6 +57,12 @@ def __init__( self ) -> None:
                                                                       ParameterDescriptor( description = "Queue depth of the sensor subscriptions; smaller drops stale samples instead of queueing them (lower latency, fewer samples)." ) ).value )
     self.__orientation_source          = OrientationSource( self.declare_parameter( "orientation_source", str( DEFAULT_ORIENTATION_SOURCE ),
                                                                                     ParameterDescriptor( description = "filter, imu_tilt (IMU roll and pitch as a measurement) or imu_full (full IMU orientation as a measurement)." ) ).value )
+    self.__max_dt                      = float( self.declare_parameter( "max_dt", MAX_DT,
+                                                                        ParameterDescriptor( description = "Largest IMU time step propagated, s; a larger gap resets the time reference and skips the sample." ) ).value )
+    odometry_qos_depth                 = int( self.declare_parameter( "odometry_qos_depth", DEFAULT_ODOMETRY_QOS_DEPTH,
+                                                                      ParameterDescriptor( description = "Queue depth of the odometry publisher." ) ).value )
+    self.__gravity                     = float( self.declare_parameter( "gravity", DEFAULT_GRAVITY,
+                                                                        ParameterDescriptor( description = "Gravity magnitude used in the IMU prediction, m/s^2." ) ).value )
 
 
     defaults     = EkfNoise()
@@ -85,13 +91,15 @@ def __init__( self ) -> None:
 
     sensor_qos                       = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
                                                    depth = max( 1, sensor_qos_depth ) )   # 1 kHz sensors; older samples are useless to the filter
+    odometry_qos                     = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
+                                                   depth = max( 1, odometry_qos_depth ) )   # consumers want the latest estimate
     self.__imu_subscription          = self.create_subscription( Imu, imu_topic, self.imu_callback, sensor_qos )
     self.__joint_states_subscription = self.create_subscription( JointState, joint_topic, self.joint_states_callback, sensor_qos )
     self.__foot_force_subscriptions  = [ self.create_subscription( WrenchStamped, topic,
                                                                    lambda message, i = foot_index: self.foot_force_callback( message, i ),
                                                                    sensor_qos )
                                          for foot_index, topic in enumerate( force_topics ) ]
-    self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, ODOMETRY_QOS )
+    self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, odometry_qos )
     self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
 
 
@@ -199,11 +207,11 @@ $$
 **Filter step**, otherwise, after the optional rolling-foot shift of the stance anchors.
 
 $$
-\hat{\mathbf x}_k = \operatorname{update}\big(\hat{\mathbf x}_{k-1},\ \tilde{\mathbf a}_k,\ \tilde{\boldsymbol\omega}_k,\ {}^{B}\mathbf r_{1:4}(\mathbf q_j),\ \mathbf c,\ \Delta t_k,\ \mathbf R(\mathbf q_k)\big)
+\hat{\mathbf x}_k = \operatorname{update}\big(\hat{\mathbf x}_{k-1},\ \tilde{\mathbf a}_k,\ \tilde{\boldsymbol\omega}_k,\ {}^{B}\mathbf r_{1:4}(\mathbf q_j),\ \mathbf c,\ \Delta t_k,\ \mathbf R(\mathbf q_k),\ g\big)
 $$
 
-- Inputs: $m_k$, the `sensor_msgs/Imu` sample: stamp $t_k$ (s), $\mathbf q_k$, $\tilde{\mathbf a}_k$ (m/s²), $\tilde{\boldsymbol\omega}_k$ (rad/s), base frame; the stored $\mathbf q_j$ (rad), $\dot{\mathbf q}_j$ (rad/s) and contact flags $\mathbf c \in \{0, 1\}^4$; $\hat{\mathbf x}_{k-1}$, the previous `EkfState`.
-- Outputs: $\hat{\mathbf x}_k$, the updated `EkfState`, published by [block 5](#5-publish-the-estimate-as-odometry); nothing when the joints or flags are missing, the sample is decimated, or $\Delta t_k \notin (0, 0.1]$ s; the first eligible sample only initializes $\hat{\mathbf x}$; ${}^{B}\mathbf r_{1:4}$ (m), the foot positions in the base frame.
+- Inputs: $m_k$, the `sensor_msgs/Imu` sample: stamp $t_k$ (s), $\mathbf q_k$, $\tilde{\mathbf a}_k$ (m/s²), $\tilde{\boldsymbol\omega}_k$ (rad/s), base frame; the stored $\mathbf q_j$ (rad), $\dot{\mathbf q}_j$ (rad/s) and contact flags $\mathbf c \in \{0, 1\}^4$; $\hat{\mathbf x}_{k-1}$, the previous `EkfState`; $\Delta t_{\max}$ (s), `max_dt`, 0.1 in the YAML; $g$ (m/s²), `gravity`, 9.81 in the YAML.
+- Outputs: $\hat{\mathbf x}_k$, the updated `EkfState`, published by [block 5](#5-publish-the-estimate-as-odometry); nothing when the joints or flags are missing, the sample is decimated, or $\Delta t_k \notin (0, \Delta t_{\max}]$; the first eligible sample only initializes $\hat{\mathbf x}$; ${}^{B}\mathbf r_{1:4}$ (m), the foot positions in the base frame.
 
 <!-- CODE state_estimation/state_estimation_node.py StateEstimationNode.imu_callback -->
 
@@ -229,7 +237,7 @@ def imu_callback( self, message : Imu ) -> None:
     # foot_body = forward_kinematics(joint_positions)
     # if uninitialized: initialize state and timestamps; return
     # dt = stamp - last_imu_time; update last_imu_time
-    # if dt <= 0 or dt > MAX_DT: return
+    # if dt <= 0 or dt > max_dt: return
     # if any foot is in contact: update last_contact_time
     # if no-contact hold is active: reinitialize state; publish; return
     # if rolling correction enabled: apply rolling foot motion
@@ -262,7 +270,7 @@ def imu_callback( self, message : Imu ) -> None:
 
     dt                   = stamp - self.__last_imu_time
     self.__last_imu_time = stamp
-    if dt <= 0.0 or dt > MAX_DT:
+    if dt <= 0.0 or dt > self.__max_dt:
         return
 
 
@@ -288,7 +296,7 @@ def imu_callback( self, message : Imu ) -> None:
     rotation_measured = ( compute_rotation_from_quaternion( quat ) if self.__orientation_source != OrientationSource.FILTER
                           and np.linalg.norm( quat ) > MIN_QUATERNION_NORM else None )
     self.__state      = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
-                                               self.__orientation_source )
+                                               self.__orientation_source, self.__gravity )
     self.publish_odometry( message, gyro )
 ```
 
