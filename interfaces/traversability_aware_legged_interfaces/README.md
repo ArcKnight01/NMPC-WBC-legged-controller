@@ -15,6 +15,8 @@ Custom ROS 2 interfaces (messages, services, actions) shared by the traversabili
 ### Messages
 
 - `traversability_aware_legged_interfaces/msg/RigidBodyState`: the quadruped's rigid-body state as one `float64[36] state` vector. It is a placeholder, laid out like legged_control's `rbdState`: base ZYX orientation and position, 12 joint positions, then base angular and linear velocity and 12 joint velocities. The field comments in `msg/RigidBodyState.msg` give the index ranges.
+- `traversability_aware_legged_interfaces/msg/Foothold`: the planned touchdown of one foot: `geometry_msgs/Point position` (m, odom frame), `geometry_msgs/Vector3 normal` (unit terrain surface normal, odom frame, +z up) and `bool is_valid` (true when both came from the elevation map, false for the flat-ground fallback, whose normal is +z).
+- `traversability_aware_legged_interfaces/msg/FootholdPlan`: `std_msgs/Header header` (stamp: when the plan was computed; frame_id: the odom frame) and `Foothold[4] footholds` in the order FL, FR, RL, RR. Published by `locomotion_reference`'s `foothold_planner` on `/foothold_planner/foothold_plan`.
 
 ## Build
 
@@ -42,3 +44,4 @@ A package that uses these interfaces declares `<depend>traversability_aware_legg
 
 - [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html): build system.
 - [rosidl_default_generators](https://github.com/ros2/rosidl_defaults/tree/jazzy) / `rosidl_default_runtime`: generate and run the C++ and Python message code.
+- [common_interfaces](https://github.com/ros2/common_interfaces): `std_msgs` (`Header`) and `geometry_msgs` (`Point`, `Vector3`), field types of the messages above.
