@@ -35,6 +35,7 @@ Started by `ros2 launch state_estimation state_estimation.launch.py`.
 |---|---|---|---|---|
 | `/gait_scheduler/gait_schedule` | `traversability_aware_legged_interfaces/GaitSchedule` | `gait_scheduler` (`locomotion_reference`) | `foothold_planner`, `swing_leg_controller`, MPC, WBC | Planned contact schedule over one gait period (see below). Republished on a timer because the window slides with time; reliable, depth 1. For now always trotting. |
 | `/foothold_planner/footholds` | `std_msgs/Float64MultiArray` | `foothold_planner` (`locomotion_reference`) | `swing_leg_controller`, MPC, WBC | Next touchdown point of each leg, odom frame, m: 12 values, `[x, y, z]` per leg in the order FL, FR, RL, RR (`layout.dim`: `legs` 4 × `xyz` 3). Raibert foothold moved onto the elevation map by `FootholdSelector`; where the map has no data, z is the base height minus 0.35 m. About 100 Hz, reliable, depth 1. Not published while the gait schedule or odometry is older than `input_timeout` (0.1 s). No header, so no stamp or frame id in the message. |
+| `/foothold_planner/foothold_plan` | `traversability_aware_legged_interfaces/FootholdPlan` | `foothold_planner` (`locomotion_reference`) | MPC (planned: friction cones tilted to the terrain normal) | The same footholds as `/foothold_planner/footholds`, each with the unit terrain surface normal there and a validity flag (see below). Published right after it on every planning tick, so also about 100 Hz, reliable, depth 1, and not published while an input is stale. `header.stamp`: when computed; `header.frame_id`: the odometry's frame (`odom`). Parameter `foothold_plan_topic`. |
 | `/elevation_mapping_node/elevation_map_raw` | `grid_map_msgs/GridMap` | `elevation_mapping_node` (`elevation_mapping_cupy`) | `foothold_planner` | Layers `elevation`, `traversability`, `variance`, 8 × 8 m at 0.05 m, odom frame, 5 Hz. `/elevation_mapping_node/elevation_map_filter` (3 Hz) has `min_filter`, `smooth`, `inpaint`, `elevation`. Published only while subscribed. |
 | `/ctrl_msgs/torque_output` | `std_msgs/Float64MultiArray` | WBC (planned) | `execution_interface` | 12 torques in the controller's YAML order. `execution_interface` subscribes best effort, depth 1, and checks the length before forwarding. |
 | `/swing_leg_controller/joint_positions` | `std_msgs/Float64MultiArray` | `swing_leg_controller` (`locomotion_reference`) | WBC | 12 joint angle references, rad, in the `/effort_controller/commands` order (FL, FR, RL, RR; hip, thigh, calf). Swing legs follow `SwingTrajectory` from the lift-off point to their foothold, solved by Pinocchio IK from go2_description's URDF; stance legs hold the foot where its swing ended (measured angles before a leg's first swing). 200 Hz (sim time), reliable, depth 1. Not published while any input is older than `input_timeout` (0.1 s). Reads `/gait_scheduler/gait_schedule`, `/foothold_planner/footholds`, `/state_estimation/odom` and `/joint_states`. |
@@ -61,6 +62,18 @@ contacts:    [9,   6,   9]
 ```
 
 For OCS2's `ModeSchedule` (n event times, n + 1 modes), drop `event_times[0]` and copy the rest.
+
+### `traversability_aware_legged_interfaces/FootholdPlan`
+
+Defined in `interfaces/traversability_aware_legged_interfaces/msg/FootholdPlan.msg` and `Foothold.msg`; built by `convertFootholdsToFootholdPlanMessage` in `locomotion_reference/include/locomotion_reference/nodes/MessageConversions.hpp`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `header` | `std_msgs/Header` | `stamp`: when the plan was computed; `frame_id`: the odom frame of every position and normal (the odometry's frame, `odom` when it names none) |
+| `footholds` | `Foothold[4]` | One per leg, in the order FL, FR, RL, RR |
+| `footholds[i].position` | `geometry_msgs/Point` | Touchdown point, m, odom frame; the same values as `/foothold_planner/footholds`, so z is the ground height (terrain, or the flat-ground fallback) + `selector.foot_height_offset` (0.02 m) |
+| `footholds[i].normal` | `geometry_msgs/Vector3` | Unit terrain surface normal at the touchdown point, odom frame, +z up: central differences of the elevation map one cell (0.05 m) to either side, one-sided where a sample is unknown |
+| `footholds[i].is_valid` | `bool` | True when position and normal came from the elevation map; false when the flat-ground fallback was used (no map data, or the map is older than `terrain_timeout`), and then `normal` = (0, 0, 1) |
 
 ## Conventions
 
