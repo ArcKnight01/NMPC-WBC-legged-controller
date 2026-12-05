@@ -13,6 +13,7 @@ test/
 ├── test_ground_truth.py
 ├── test_odometry_output.py
 ├── test_orientation_source.py
+├── test_proposed_stubs.py
 ├── test_replay.py
 └── test_robot_model.py
 ```
@@ -25,6 +26,7 @@ Unit tests for the ROS-independent core and the robot model, run with `python3 -
 - [`test_ground_truth.py`](test_ground_truth.py): Tests for the ground-truth differentiator (no ROS or Gazebo needed).
 - [`test_odometry_output.py`](test_odometry_output.py): Tests for the odometry output conventions (no ROS needed).
 - [`test_orientation_source.py`](test_orientation_source.py): Tests for the IMU orientation measurement (OrientationSource imu_tilt and imu_full).
+- [`test_proposed_stubs.py`](test_proposed_stubs.py): Tests that every proposed stub raises NotImplementedError (see [proposed_stubs.md](../docs/proposed_stubs.md)).
 - [`test_replay.py`](test_replay.py): Tests for the offline replay on synthetic data (no ROS or Pinocchio needed).
 - [`test_robot_model.py`](test_robot_model.py): Tests for the Go2 robot model (names, URDF loading, forward and inverse kinematics, rolling contact).
 
@@ -86,6 +88,12 @@ Unit tests for the ROS-independent core and the robot model, run with `python3 -
 - [`test_orientation_update_keeps_covariance_consistent()`](#test_orientation_sourcetest_orientation_update_keeps_covariance_consistent) → `None`: One IMU_FULL / IMU_TILT update keeps P symmetric positive definite and shrinks the attitude variance it observes as a Kalman update should.
 - [`test_imu_tilt_and_full_correct_a_wrong_start()`](#test_orientation_sourcetest_imu_tilt_and_full_correct_a_wrong_start) → `None`: Started 0.15 rad off in roll and pitch and 0.1 rad in yaw: IMU_TILT fixes roll and pitch, IMU_FULL also yaw, FILTER neither as fast.
 
+**[test_proposed_stubs.py](test_proposed_stubs.py)**
+
+- [`get_stub_calls()`](#test_proposed_stubsget_stub_calls) → `list[ tuple[ str, object, tuple ] ]`: Get one call per ROS-independent stub with arguments of the right shapes.
+- [`test_proposed_stub_raises(name: str, function: object, arguments: tuple)`](#test_proposed_stubstest_proposed_stub_raises) → `None`: Every ROS-independent proposed stub raises NotImplementedError with the review message.
+- [`test_ros_conversion_stubs_raise()`](#test_proposed_stubstest_ros_conversion_stubs_raise) → `None`: The two proposed ROS conversion stubs raise NotImplementedError (skipped without ROS).
+
 **[test_replay.py](test_replay.py)**
 
 - [`get_synthetic_inputs(log: SyntheticLog)`](#test_replayget_synthetic_inputs) → `ReplayInputs`: Get replay inputs from a synthetic log: stance feet push 60 N, swing feet 1 N.
@@ -118,6 +126,8 @@ Unit tests for the ROS-independent core and the robot model, run with `python3 -
 **[test_flake8.py](test_flake8.py)**: `PACKAGE_ROOT`
 
 **[test_orientation_source.py](test_orientation_source.py)**: `FEET`, `WARMUP_S`
+
+**[test_proposed_stubs.py](test_proposed_stubs.py)**: `STUB_MESSAGE`
 
 **[test_replay.py](test_replay.py)**: `STANCE_FORCE`, `SWING_FORCE`
 
@@ -853,6 +863,71 @@ log = 4 s synthetic trot, start error ( yaw, pitch, roll ) = ( 0.1, 0.15, -0.15 
 for each source: max roll/pitch and max yaw error over t >= WARMUP_S
 expect tilt error < 0.01 rad for IMU_TILT and IMU_FULL, FILTER > 2 x IMU_TILT
 expect yaw error < 0.01 rad for IMU_FULL, > 0.05 rad for IMU_TILT
+```
+
+### test_proposed_stubs.get_stub_calls
+
+Get one call per ROS-independent stub with arguments of the right shapes.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def get_stub_calls() -> list[ tuple[ str, object, tuple ] ]:
+```
+
+#### Returns
+
+- `list[ tuple[ str, object, tuple ] ]`: ( name, function, arguments ).
+
+#### Algorithmic Pseudocode
+
+```text
+calls = [ ( name, f, args ) for each stub ]
+```
+
+### test_proposed_stubs.test_proposed_stub_raises
+
+Every ROS-independent proposed stub raises NotImplementedError with the review message.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+@pytest.mark.parametrize( "name, function, arguments", get_stub_calls() )
+def test_proposed_stub_raises( name : str, function : object, arguments : tuple ) -> None:
+```
+
+#### Parameters
+
+- `name` (`str`): Stub name (test id).
+- `function` (`object`): The stub.
+- `arguments` (`tuple`): Arguments of the right shapes.
+
+#### Algorithmic Pseudocode
+
+```text
+calling the stub raises NotImplementedError( "proposed stub: needs review" )
+```
+
+### test_proposed_stubs.test_ros_conversion_stubs_raise
+
+The two proposed ROS conversion stubs raise NotImplementedError (skipped without ROS).
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_ros_conversion_stubs_raise() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+each ros_conversions stub raises NotImplementedError( "proposed stub: needs review" )
 ```
 
 ### test_replay.get_synthetic_inputs

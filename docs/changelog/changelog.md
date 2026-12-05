@@ -2,6 +2,21 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 5th, 2026 (no commit):
+    - New `docs/references/kinematics_dynamics/`, linked from the README. It holds Python Pinocchio reference implementations for the Go2, adapted from the Pinocchio path of the G1 IK (sslab_rl_deployment `PythonIK_Code/NumericalIKSolverG1.py`). Each file runs a self-check:
+        - `fk_reference.py`: frame poses, foot positions, Jacobians, J v and J̇ v.
+        - `ik_reference.py`: damped least squares on a log6 error, LOCAL Jacobian, step-norm cap, nullspace home term; foot positions to joint angles.
+        - `id_reference.py`: M, h, g, RNEA, torques given contact forces, static stance forces.
+        - `fd_reference.py`: ABA, solve(M, τ − h), KKT contact forward dynamics, semi-implicit Euler.
+    - Self-check results: FK J v against finite differences 1e-6; IK reaches its targets in 3 iterations; RNEA matches M a + h; stand Σ f_z = m g = 148.1 N; FD(ID(a)) = a; a held stand stays still for 0.5 s. Nothing in the ROS packages imports these files.
+    - `state_estimation`: 38 proposed stubs, plus an `IntersectionCriterion` enum, for the equations not yet in code. Each stub is marked `# PROPOSED STUB (review): <source>`, has a docstring starting "Proposed stub.", and raises `NotImplementedError`. None is wired into the node or the replay.
+        - `contact.py` (9): hysteresis, slip test, contact confidence, touchdown, contact mode.
+        - `ekf_core.py` (13): process and measurement noise, stance-only update, error reset, touchdown re-anchoring, flight hold.
+        - New `odometry_fusion.py` (12): covariance-intersection fusion of an external odometry.
+        - `odometry_output.py` (2) and `ros_conversions.py` (2): the rigid-body state and its covariance, a contact-flags message and odometry-to-pose conversion.
+        - Index in the new `state_estimation/docs/proposed_stubs.md`, with open review questions: slip gate, γ form, the ω criterion, contact message design, flight-hold velocity, and the leg Jacobian missing from `robot_model`.
+        - design.md (insertions only), companions and `test/design.md` updated; new `test/test_proposed_stubs.py`. 78 tests, 0 failures.
+
 - Dec 5th, 2026 (commit: 90404e3, "ChatGPT handoffs, state output review, state_estimation YAML parameters"):
     - New `docs/handoffs/` for working through the controller stack with ChatGPT and the voice agent: `README.md` (how to use them, shared conventions, pipeline with planned links dashed, cross-package gaps, metadata), `locomotion_reference_handoff.md`, `mpc_handoff.md` and `wbc_handoff.md`. Each is self-contained: architecture, function names (existing or proposed stubs) with the equation each implements, the math in pipeline order, process flow, data contracts, decisions to make, visualisations to ask for, a glossary, and source paths for agents at the bottom. The WBC handoff teaches floating-base dynamics and builds each constraint step by step, with worked examples (1-leg hopper, 2-D and 3-D friction pyramids, hierarchical against weighted QP).
     - Found while writing them (not fixed, listed as decisions in the handoffs):

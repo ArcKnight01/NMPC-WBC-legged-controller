@@ -142,6 +142,7 @@ NMPC-WBC-legged-controller/
 │   ├── diagrams/             (system_level/, high_level/, components/, low_level/, exports/; archive/ holds superseded diagrams)
 │   ├── notes/                (ocs2-options-underactuated.md: OCS2 options mapped to Underactuated Robotics)
 │   ├── references/
+│   │   ├── kinematics_dynamics/ (Python Pinocchio reference: fk/ik/id/fd for the Go2)
 │   │   ├── legged_control/   (study of qiayuanl/legged_control: design.md per package, docs/architecture.md, docs/diagrams/)
 │   │   ├── pdfs/
 │   │   └── tex/              (eece5550/ and master/ bibliographies, each with a .tex listing every entry)
@@ -176,6 +177,7 @@ NMPC-WBC-legged-controller/
 - [`docs/diagrams/exports/`](docs/diagrams/exports/): PDF and PNG exports of every diagram, and `all_diagrams.pdf` with each diagram on its own landscape letter page.
 - [`docs/diagrams/diagram_description.md`](docs/diagrams/diagram_description.md): What each diagram block does and the open design questions.
 - [`docs/references/tex/eece5550/`](docs/references/tex/eece5550/): EECE5550 bibliography (`references_eece5550.bib`, `reference_eece5550.tex`); [`master/`](docs/references/tex/master/) holds the full project bibliography.
+- [`docs/references/kinematics_dynamics/`](docs/references/kinematics_dynamics/README.md): Python (Pinocchio) reference for Go2 forward and inverse kinematics and dynamics (`fk_reference.py`, `ik_reference.py`, `id_reference.py`, `fd_reference.py`), based on the G1 IK in sslab_rl_deployment `PythonIK_Code`; each file runs a self-check.
 - [`docs/references/legged_control/docs/architecture.md`](docs/references/legged_control/docs/architecture.md): How qiayuanl/legged_control (the NMPC + WBC stack that `quadruped_ros2_control`'s `ocs2_quadruped_controller` ports to ROS 2) works, its mathematics, a comparison with our diagrams, and which `quadruped_ros2_control` packages to reuse. Per-package [`design.md`](docs/references/legged_control/design.md) files and [diagrams](docs/references/legged_control/docs/diagrams/README.md) alongside.
 - [`docs/notes/ocs2-options-underactuated.md`](docs/notes/ocs2-options-underactuated.md): The transcription, solver, integrator, constraint, model, contact and MPC-execution options OCS2 offers, each mapped to Tedrake's Underactuated Robotics notes, and the MPC decisions they leave open.
 - [`docs/researchpapers.md`](docs/researchpapers.md): Index of the Research Papers Drive folder, cited in IEEE style.
