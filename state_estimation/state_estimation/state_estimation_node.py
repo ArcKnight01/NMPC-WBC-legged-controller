@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import TransformStamped, WrenchStamped
+from geometry_msgs.msg import WrenchStamped
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
@@ -52,18 +52,15 @@ from tf2_ros import TransformBroadcaster
 
 from state_estimation.contact import compute_force_magnitude, is_foot_force_stale, is_foot_in_stance
 from state_estimation.ekf_core import (
-    IDX_P,
-    IDX_TH,
     EkfNoise,
     OrientationSource,
     apply_rolling_foot_motion,
-    compute_quaternion_from_rotation,
     compute_rotation_from_quaternion,
     get_initial_state,
     get_reinitialized_state,
     update_state_estimate,
 )
-from state_estimation.odometry_output import TwistFrame, compute_linear_velocity_covariance, compute_twist
+from state_estimation.odometry_output import TwistFrame
 from state_estimation.robot_model.forward_kinematics import compute_foot_angular_velocities_body, compute_foot_positions_body
 from state_estimation.robot_model.go2_constants import BASE_LINK, FOOT_NAMES
 from state_estimation.robot_model.rolling_contact import compute_rolling_foot_center_velocities_body
@@ -72,7 +69,9 @@ from state_estimation.ros_conversions import (
     convert_imu_message_to_arrays,
     convert_joint_state_message_to_positions,
     convert_joint_state_message_to_velocities,
+    convert_odometry_message_to_transform,
     convert_stamp_to_seconds,
+    convert_state_to_odometry_message,
     convert_wrench_message_to_force,
 )
 
@@ -86,7 +85,7 @@ DEFAULT_IMU_TOPIC                   = "imu_sensor_broadcaster/imu"    # ros2_con
 DEFAULT_JOINT_STATES_TOPIC          = "joint_states"                  # ros2_control joint state broadcaster
 DEFAULT_FOOT_FORCE_TOPICS           = [ f"foot_force/{name}" for name in FOOT_NAMES ]   # bridged Gazebo foot sensors
 DEFAULT_OUTPUT_TOPIC                = "state_estimation/odom"         # set to /odom to feed the controller's FromOdomTopic
-DEFAULT_ODOM_FRAME                  = "odom"
+DEFAULT_ODOM_FRAME                  = "odom"                          # REP 105 name of the drifting odometry frame
 DEFAULT_BASE_FRAME                  = BASE_LINK                       # the Go2 URDF root link
 DEFAULT_FOOT_FORCE_THRESHOLD        = 15.0                            # N: measured swing 0.5-8 N, stance 33-100 N in simulation
 DEFAULT_FOOT_FORCE_TIMEOUT          = 0.05                            # s: older force readings count as missing (sensors run at 1 kHz)
@@ -109,6 +108,12 @@ class StateEstimationNode( Node ):
 
     def __init__( self ) -> None:
         """Declare parameters, load the kinematics, and create subscriptions and publishers."""
+
+
+        # pseudo-code:
+        # read the topics, frames, contact policy, output options and EKF noise from the parameters
+        # kinematics = load_leg_kinematics_model( urdf_path )
+        # state = none until the first IMU sample ; subscribe to the IMU, joint states and four foot forces ; create the publisher
 
 
         super().__init__( "state_estimation" )
@@ -267,6 +272,7 @@ class StateEstimationNode( Node ):
         contact = self.__get_contact_flags( convert_stamp_to_seconds( message ) )
         if not self.__has_received_joint_states() or contact is None:
             return
+
         # Process every Nth IMU message; dt then spans the skipped samples
         self.__imu_count += 1
         if self.__state is not None and self.__imu_count % self.__imu_decimation != 0:
@@ -336,42 +342,14 @@ class StateEstimationNode( Node ):
 
 
         # pseudo-code:
-        # odometry stamp = IMU stamp; frames = odom, base
-        # pose = (position, quaternion(rotation))
-        # twist = compute_twist(state, gyro, twist_frame)
-        # pose_cov = block_diag(P_position, P_orientation)
-        # twist_cov = block_diag(P_velocity_in_output_frame, gyro_noise^2 * I)
-        # publish odometry; if TF enabled, publish transform
-
-
-        state                = self.__state
-        odom                 = Odometry()
-        odom.header.stamp    = imu_message.header.stamp
-        odom.header.frame_id = self.__odom_frame
-        odom.child_frame_id  = self.__base_frame
-
-
-        q = compute_quaternion_from_rotation( state.rotation )
-        odom.pose.pose.position.x, odom.pose.pose.position.y, odom.pose.pose.position.z = state.position
-        o                                                                                 = odom.pose.pose.orientation
-        o.w, o.x, o.y, o.z                                                                = q
+        # odometry = convert_state_to_odometry_message( state, gyro, IMU stamp, frames, twist frame, sigma_g )
+        # publish odometry ; if TF is enabled, publish the odom -> base transform
 
 
         # twist_frame "base": R^T v, w_b (REP 105); "world": v, R w_b (for OCS2 FromOdomTopic)
-        linear, angular = compute_twist( state, gyro, self.__twist_frame )
-        odom.twist.twist.linear.x, odom.twist.twist.linear.y, odom.twist.twist.linear.z    = linear
-        odom.twist.twist.angular.x, odom.twist.twist.angular.y, odom.twist.twist.angular.z = angular
-
-
         # Covariances: pose = [position, orientation]; twist linear in the published twist frame
-        pose_cov               = np.zeros( ( 6, 6 ) )
-        pose_cov[ :3, :3 ]     = state.covariance[ IDX_P, IDX_P ]
-        pose_cov[ 3:, 3: ]     = state.covariance[ IDX_TH, IDX_TH ]
-        odom.pose.covariance   = pose_cov.reshape( -1 ).tolist()
-        twist_cov              = np.zeros( ( 6, 6 ) )
-        twist_cov[ :3, :3 ]    = compute_linear_velocity_covariance( state, self.__twist_frame )
-        twist_cov[ 3:, 3: ]    = np.eye( 3 ) * self.__noise.gyro_noise**2
-        odom.twist.covariance  = twist_cov.reshape( -1 ).tolist()
+        odom = convert_state_to_odometry_message( self.__state, gyro, imu_message.header.stamp, self.__odom_frame, self.__base_frame,
+                                                  self.__twist_frame, self.__noise.gyro_noise )
 
 
         self.__odometry_publisher.publish( odom )
@@ -380,22 +358,36 @@ class StateEstimationNode( Node ):
 
 
     def publish_transform( self, odom : Odometry ) -> None:
-        """Broadcast odom_frame -> base_frame from the estimate's pose."""
+        """
+        Broadcast odom_frame -> base_frame from the estimate's pose.
+
+        Parameters
+        ----------
+        odom : Odometry
+            The published estimate; its header, child frame and pose define the transform.
+        """
 
 
-        tf                = TransformStamped()
-        tf.header         = odom.header
-        tf.child_frame_id = odom.child_frame_id
-        p                 = odom.pose.pose.position
-        tf.transform.translation.x, tf.transform.translation.y, tf.transform.translation.z = p.x, p.y, p.z
-        tf.transform.rotation                                                               = odom.pose.pose.orientation
+        # pseudo-code:
+        # broadcast convert_odometry_message_to_transform( odom )
 
 
-        self.__transform_broadcaster.sendTransform( tf )
+        self.__transform_broadcaster.sendTransform( convert_odometry_message_to_transform( odom ) )
 
 
     def __has_received_joint_states( self ) -> bool:
-        """Determine whether a joint state has arrived."""
+        """
+        Determine whether a joint state has arrived.
+
+        Returns
+        -------
+        bool
+            True once the first joint state message has been stored.
+        """
+
+
+        # pseudo-code:
+        # received = joint_positions is set
 
 
         return self.__joint_positions is not None
@@ -418,6 +410,11 @@ class StateEstimationNode( Node ):
         """
 
 
+        # pseudo-code:
+        # stale_i = stamp - last_force_time_i > timeout
+        # no stale foot: latest flags ; otherwise warn, then all True ( assume stance ) or None ( skip )
+
+
         stale = is_foot_force_stale( self.__last_force_times, stamp, self.__foot_force_timeout )
         if not np.any( stale ):
             return self.__contact_flags
@@ -425,14 +422,26 @@ class StateEstimationNode( Node ):
 
         missing  = ", ".join( name for name, s in zip( FOOT_NAMES, stale ) if s )
         fallback = "assuming all feet in stance" if self.__assume_stance_without_force else "skipping IMU samples"
+
         self.get_logger().warning( f"Foot forces missing or stale for {missing}; {fallback}.", throttle_duration_sec = WARN_THROTTLE_S )
 
 
         return np.ones( len( FOOT_NAMES ), dtype = bool ) if self.__assume_stance_without_force else None
 
 
-def main( args = None ) -> None:
-    """Create the node and spin it."""
+def main( args : list[ str ] | None = None ) -> None:
+    """
+    Create the node and spin it.
+
+    Parameters
+    ----------
+    args : list[ str ] | None
+        Command-line arguments for rclpy; None uses sys.argv.
+    """
+
+
+    # pseudo-code:
+    # initialize rclpy ; node = StateEstimationNode() ; spin until shutdown ; destroy the node
 
 
     rclpy.init( args = args )

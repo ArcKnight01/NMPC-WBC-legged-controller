@@ -164,6 +164,23 @@ in the team workspace, REPORT.md Level 2 Phase 1]*.
 - The filter's `odom` origin is under the base at start-up, with z = standing
   height above the feet. OCS2 receives that position directly.
 
+### Scripted runs and shadow mode
+
+Read the OCS2 results in [overview.md](overview.md#results-with-the-ocs2-controller) before relying on the closed loop of Option A. One scripted, recorded run with either estimator, scored against ground truth:
+
+```bash
+ESTIMATOR=builtin scripts/run_ocs2_experiment.sh waypoints ocs2_builtin_wp   # or ESTIMATOR=mine; scenarios stand, straight, waypoints
+python3 tools/evaluate_run.py ~/state_estimation_runs/ocs2_builtin_wp ocs2_builtin_wp results --estimate-topic /odom --twist-frame base
+python3 tools/evaluate_ocs2_waypoints.py ~/state_estimation_runs/ocs2_builtin_wp ocs2_builtin_wp results
+```
+
+Run alongside the controller's own estimator for comparison ("shadow mode": the controller keeps `linear_kalman`, this node publishes only `/state_estimation/odom`, no TF). On a 4-core machine pin the simulation and this package to separate cores, or the extra load destabilizes the controller ([REPORT.md](../REPORT.md), Level 2 Phase 1):
+
+```bash
+ESTIMATOR=shadow DECIMATION=1 SIM_CPUS=0-2 AUX_CPUS=3 scripts/run_ocs2_experiment.sh waypoints shadow_wp_1
+python3 tools/evaluate_shadow_run.py ~/state_estimation_runs/shadow_wp_1 shadow_wp_1 results/level2 --replay-config config/state_estimation.yaml
+```
+
 ### Option B: port the filter into the controller as a `StateEstimateBase` subclass *[untested, design only]*
 
 What it would take, from reading `StateEstimateBase.h`:

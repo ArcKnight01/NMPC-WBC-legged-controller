@@ -16,7 +16,19 @@ find_package(rclcpp_components REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(builtin_interfaces REQUIRED)
 find_package(ocs2_msgs REQUIRED)
+find_package(traversability_aware_legged_interfaces REQUIRED)
+find_package(Eigen3 3.3 REQUIRED NO_MODULE)
+# ocs2_core links Boost::system/filesystem/log_setup/log but exports only "Boost", which defines none of them
+find_package(Boost REQUIRED COMPONENTS system filesystem log_setup log)
+set(OCS2_DEPENDS
+  ocs2_core ocs2_oc ocs2_mpc ocs2_sqp ocs2_robotic_tools
+  ocs2_pinocchio_interface ocs2_centroidal_model ocs2_legged_robot)
+foreach(dependency IN ITEMS ${OCS2_DEPENDS})
+  find_package(${dependency} REQUIRED)
+endforeach()
 
 # --- C++ ROS 2 component
 add_library(mpc_node_component SHARED src/MpcNode.cpp)
@@ -24,7 +36,9 @@ target_include_directories(mpc_node_component PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 ament_target_dependencies(mpc_node_component
-  rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs ocs2_msgs)
+  rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs std_msgs builtin_interfaces
+  ocs2_msgs traversability_aware_legged_interfaces ${OCS2_DEPENDS})
+target_link_libraries(mpc_node_component Eigen3::Eigen)
 rclcpp_components_register_nodes(mpc_node_component "terrain_aware_legged_mpc::MpcNode")
 install(TARGETS mpc_node_component
   EXPORT export_mpc_node_component
@@ -48,6 +62,7 @@ ament_python_install_package(${PROJECT_NAME})
 #   endif()
 
 ament_export_targets(export_mpc_node_component HAS_LIBRARY_TARGET)
-ament_export_dependencies(rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs ocs2_msgs)
+ament_export_dependencies(rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs std_msgs
+  builtin_interfaces ocs2_msgs traversability_aware_legged_interfaces Eigen3 ${OCS2_DEPENDS})
 
 ament_package()

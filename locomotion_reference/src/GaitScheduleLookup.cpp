@@ -1,0 +1,85 @@
+/**
+Queries of the contact schedule that every locomotion reference node shares
+
+They answer which legs are in stance now, when a leg next touches down and how long a stance lasts
+*/
+
+#include "locomotion_reference/GaitScheduleLookup.hpp"
+
+#include <cstddef>
+
+
+namespace locomotion_reference
+{
+
+    bool isLegInStance( uint8_t contacts, int leg )
+    {
+
+
+        // pseudo-code:
+        // c_i = ( contacts >> ( 3 - i ) ) & 1                bit 3 is FL, so leg i sits at bit 3 - i
+
+
+        return ( contacts >> ( 3 - leg ) ) & 1u;
+    }
+
+
+    uint8_t computeContactsAt( const ContactSchedule & schedule, double t )
+    {
+
+
+        // pseudo-code:
+        // k = largest index with eventTimes[ k ] <= t, or 0 when t is before eventTimes[ 1 ]
+        // return contacts[ k ]
+
+
+        std::size_t k = 0;
+        while ( k + 1 < schedule.eventTimes.size() && k + 1 < schedule.contacts.size() && schedule.eventTimes[ k + 1 ] <= t )
+        {
+            ++k;
+        }
+
+
+        return schedule.contacts[ k ];
+    }
+
+
+    std::optional<double> computeNextTouchdownTime( const ContactSchedule & schedule, int leg, double t )
+    {
+
+
+        // pseudo-code:
+        // return the first eventTimes[ k ] > t with leg i in stance in contacts[ k ], or nothing
+
+
+        for ( std::size_t k = 0; k < schedule.eventTimes.size() && k < schedule.contacts.size(); ++k )
+        {
+            if ( schedule.eventTimes[ k ] > t && isLegInStance( schedule.contacts[ k ], leg ) )
+            {
+                return schedule.eventTimes[ k ];
+            }
+        }
+
+
+        return std::nullopt;
+    }
+
+
+    double computeStanceDuration( const ContactSchedule & schedule )
+    {
+
+
+        // pseudo-code:
+        // T_stance = eventTimes[ 2 ] - eventTimes[ 1 ]      when there are at least three events
+        //          = horizon / 2                            otherwise
+
+
+        if ( schedule.eventTimes.size() >= 3 )
+        {
+            return schedule.eventTimes[ 2 ] - schedule.eventTimes[ 1 ];
+        }
+
+
+        return schedule.horizon / 2.0;
+    }
+}

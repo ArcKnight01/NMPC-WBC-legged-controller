@@ -20,6 +20,11 @@
   <depend>std_msgs</depend>
   <depend>ocs2_msgs</depend>
 
+  <!-- WBC model and QP solver -->
+  <depend>eigen</depend>
+  <depend>pinocchio</depend>
+  <depend>qpoases_colcon</depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>

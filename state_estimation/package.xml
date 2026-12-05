@@ -43,6 +43,7 @@
   <!-- same form as the team workspace; resolves to ros-$ROS_DISTRO-pinocchio via rosdep -->
   <depend>pinocchio</depend>
 
+  <test_depend>ament_flake8</test_depend>
   <test_depend>python3-pytest</test_depend>
 
   <export>

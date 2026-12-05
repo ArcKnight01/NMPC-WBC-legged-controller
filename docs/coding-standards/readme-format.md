@@ -1,5 +1,7 @@
 # README Format
 
+Prefer concise prose, diagrams, equations, code blocks and compact lists to tables in all project documentation. Reserve tables for genuine row-and-column comparisons or dense structured reference data when they materially improve readability. Do not add tables by default; preserve existing tables when useful.
+
 Standard for `README.md` files in ROS 2 packages. The README is a concise overview of the package, its interfaces, and the steps required to install, build, run, and integrate it. Detailed technical documentation belongs in `docs/`.
 
 ## General Conventions

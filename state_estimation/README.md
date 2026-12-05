@@ -12,7 +12,7 @@ Contact-aided extended Kalman filter for the Unitree Go2: fuses the IMU with Pin
 
 **Key Dependencies:** [Pinocchio](https://github.com/stack-of-tasks/pinocchio), [NumPy](https://numpy.org/), [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control) (`go2_description`, Gazebo simulation), [ros_gz](https://github.com/gazebosim/ros_gz)
 
-**Documentation:** [docs/](docs/)
+**Documentation:** [docs/](docs/README.md)
 
 ## Table of Contents
 
@@ -151,22 +151,9 @@ ros2 launch state_estimation go2_ocs2_headless.launch.py controller_params_file:
 ros2 launch state_estimation state_estimation.launch.py output_topic:=/odom twist_frame:=world imu_decimation:=2
 ```
 
-Read the OCS2 results in [docs/overview.md](docs/overview.md#results-with-the-ocs2-controller) before relying on this loop. One scripted, recorded run with either estimator, scored against ground truth:
+Scripted, recorded OCS2 runs and the shadow-mode comparison are in [docs/team_integration.md](docs/team_integration.md#scripted-runs-and-shadow-mode).
 
-```bash
-ESTIMATOR=builtin scripts/run_ocs2_experiment.sh waypoints ocs2_builtin_wp   # or ESTIMATOR=mine; scenarios stand, straight, waypoints
-python3 tools/evaluate_run.py ~/state_estimation_runs/ocs2_builtin_wp ocs2_builtin_wp results --estimate-topic /odom --twist-frame base
-python3 tools/evaluate_ocs2_waypoints.py ~/state_estimation_runs/ocs2_builtin_wp ocs2_builtin_wp results
-```
-
-Run alongside the controller's own estimator for comparison ("shadow mode": the controller keeps `linear_kalman`, this node publishes only `/state_estimation/odom`, no TF). On a 4-core machine pin the simulation and this package to separate cores, or the extra load destabilizes the controller (REPORT.md, Level 2 Phase 1):
-
-```bash
-ESTIMATOR=shadow DECIMATION=1 SIM_CPUS=0-2 AUX_CPUS=3 scripts/run_ocs2_experiment.sh waypoints shadow_wp_1
-python3 tools/evaluate_shadow_run.py ~/state_estimation_runs/shadow_wp_1 shadow_wp_1 results/level2 --replay-config config/state_estimation.yaml
-```
-
-Tests run without ROS:
+Tests run without a ROS graph (`test_robot_model.py` needs Pinocchio and `go2_description`, and skips without them):
 
 ```bash
 cd <workspace>/src/NMPC-WBC-legged-controller/state_estimation
@@ -203,10 +190,12 @@ Essential parameters:
 - [Pinocchio](https://github.com/stack-of-tasks/pinocchio): URDF loading and leg forward kinematics.
 - [NumPy](https://numpy.org/): The filter, replay and evaluation.
 - [`rclpy`](https://docs.ros.org/en/jazzy/p/rclpy/), `sensor_msgs`, `geometry_msgs`, `nav_msgs`, `std_msgs`, `tf2_ros`, `tf2_msgs`, `rcl_interfaces`, `builtin_interfaces`: The nodes.
+- `launch`, `launch_ros`, `ament_index_python`: The launch files.
 - [`go2_description`](https://github.com/legubiao/quadruped_ros2_control): The Go2 URDF.
 - `control_input_msgs` ([quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control)): Commands for the test tools `drive_robot` and `waypoint_follower`.
 - [`ros_gz_bridge`](https://github.com/gazebosim/ros_gz) and the Gazebo Python bindings (`gz.transport13`, `gz.msgs10`): Foot-force bridge and ground truth.
-- `rosbag2_py`, PyYAML, Matplotlib: The offline replay, evaluation and tuning tools.
+- `rosbag2_py`, `rosidl_runtime_py`, PyYAML, Matplotlib: The offline replay, evaluation and tuning tools.
+- `pytest` and `ament_flake8`: The unit tests and the style check (`test/test_flake8.py`).
 - `gz_quadruped_playground` ([quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control)), [`ros_gz_sim`](https://github.com/gazebosim/ros_gz), `robot_state_publisher`, `controller_manager`, `xacro`: The headless simulation launch files. The controllers they spawn (`unitree_guide_controller`, `ocs2_quadruped_controller`) and `trajectory_follower` (waypoint runs) are needed only for those runs and are not declared.
 
 ## File Structure
@@ -218,12 +207,21 @@ state_estimation/
 │   ├── ocs2_from_odom.yaml
 │   └── state_estimation.yaml
 ├── docs/
+│   ├── README.md
+│   ├── inertial_prediction.md
+│   ├── contact_and_kinematic_correction.md
+│   ├── odometry_fusion_and_output.md
+│   ├── code_vs_design_review.md
 │   ├── overview.md
 │   └── team_integration.md
 ├── launch/
+│   ├── design.md
 │   ├── go2_ocs2_headless.launch.py
 │   ├── sim_headless.launch.py
 │   └── state_estimation.launch.py
+├── pseudocode/
+│   ├── ekf_core.md
+│   └── ...
 ├── resource/
 ├── results/
 ├── scripts/
@@ -241,7 +239,11 @@ state_estimation/
 │   ├── state_estimation_node.py
 │   └── ...
 ├── test/
+│   ├── design.md
+│   └── test_*.py
 ├── tools/
+│   ├── design.md
+│   └── *.py
 ├── worlds/
 ├── .gitignore
 ├── ekf_synthetic_results.png
@@ -272,7 +274,8 @@ Filter and nodes ([`state_estimation/`](state_estimation/design.md)):
 - [`config/ocs2_from_odom.yaml`](config/ocs2_from_odom.yaml): `estimator_type: "odom"` for `ocs2_quadruped_controller`, loaded by its spawner.
 - [`tools/`](tools/), [`scripts/`](scripts/): Evaluation, replay, tuning and scripted simulation runs (`scripts/run_ocs2_experiment.sh`, `tools/evaluate_ocs2_waypoints.py`, and for shadow mode `tools/evaluate_shadow_run.py` and `tools/summarize_level2.py`).
 - [`results/level2/`](results/level2/): The Level 2 shadow-mode comparison (tables and plots).
-- [`package.xml`](package.xml), [`setup.py`](setup.py): Package manifest and build configuration.
+- [`pseudocode/`](pseudocode/ekf_core.md): One companion per module: each function's equation, variables and full definition.
+- [`package.xml`](package.xml), [`setup.py`](setup.py), [`setup.cfg`](setup.cfg): Package manifest, build configuration and the flake8 configuration of `test/test_flake8.py`.
 
 ## References
 

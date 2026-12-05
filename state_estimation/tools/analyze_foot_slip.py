@@ -56,7 +56,14 @@ def run_slip_analysis( bag : str ) -> dict:
 
 
     # pseudo-code:
-    # see the module docstring
+    # see the module docstring; per bag:
+    # keep samples with t0 + 3 s < t < t1 ;  contact_i = | f_i | > 15 N
+    # for each foot i and each stance phase [ a, b ) longer than MIN_STANCE_S:
+    #     c = p_gt + R_gt s_i  at a and b - 1 ;  dc_meas = c( b - 1 ) - c( a )
+    #     dc_roll = sum_k R_k v_c,body,k dt_k   (rolling foot-centre velocity)
+    #     d = p_gt,xy( b - 1 ) - p_gt,xy( a ) ;  skip if | d | < 1 mm ;  u = d / | d | ,  n = u rotated by +90 deg
+    #     travel += | d | ,  meas += dc_meas,xy . u ,  roll += dc_roll,xy . u
+    #     slip += ( dc_meas - dc_roll )_xy . u ,  slip_lat += | ( dc_meas - dc_roll )_xy . n | ,  n_phases += 1
 
 
     inputs, omega, truth, ( t0, t1 ) = load_case( bag, DEFAULT_URDF )
@@ -102,6 +109,11 @@ def run_slip_analysis( bag : str ) -> dict:
 
 def main() -> None:
     """Print the slip analysis for every bag on the command line."""
+
+
+    # pseudo-code:
+    # for each bag in sys.argv[ 1: ]:  t = run_slip_analysis( bag )
+    #     print drift, rolling prediction and slip as % of the base travel t[ "travel" ]
 
 
     for bag in sys.argv[ 1: ]:

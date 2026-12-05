@@ -58,6 +58,10 @@ def compute_hip_position_body( leg_index : int ) -> np.ndarray:
     """
 
 
+    # pseudo-code:
+    # h_i = ( s_front,i * HIP_OFFSET_X, s_side,i * HIP_OFFSET_Y, 0 )
+
+
     return np.array( [ LEG_FRONT_SIGNS[ leg_index ] * HIP_OFFSET_X, LEG_SIDE_SIGNS[ leg_index ] * HIP_OFFSET_Y, 0.0 ] )
 
 

@@ -1,0 +1,278 @@
+# FootholdSelector
+
+[`FootholdSelector.hpp`](../include/locomotion_reference/foothold_planner/FootholdSelector.hpp)
+
+![Foothold Planner: Terrain-Aware Selection](../../docs/diagrams/components/Locomotion_Reference/subcomponents/Foothold_Planner/subcomponents/Terrain_Aware_Selection/locomotion_reference_foothold_planner_terrain_aware_selection.svg)
+
+## 1. Store the search tuning
+
+$$
+(r_s, w_d, w_s, r_e, \sigma_0, w_e, w_t, w_v, z_f) \leftarrow \text{parameters}
+$$
+
+- Inputs: the search radius $r_s$ (m), the cost weights, the edge radius $r_e$ (m) and threshold $\sigma_0$ (m), and the foot height offset $z_f$ (m).
+- Outputs: the stored parameters.
+
+<!-- CODE src/foothold_planner/FootholdSelector.cpp FootholdSelector::FootholdSelector -->
+
+```cpp
+FootholdSelector::FootholdSelector( const FootholdSelectorParameters & parameters )
+{
+
+
+    // pseudo-code:
+    // parameters = search radius, cost weights and foot height offset
+
+
+    this->parameters = parameters;
+}
+```
+
+The node fills them from the `selector.*` parameters.
+
+## 2. Select the cheapest foothold near the nominal one
+
+$$
+J(\mathbf p) = w_d\|\mathbf p - \mathbf n\|^2 + w_s\|\mathbf p - \mathbf s\|^2 + w_e\max\big(0, \sigma(\mathbf p) - \sigma_0\big) + w_t\big(1 - \tau(\mathbf p)\big) + w_v\,\sigma_z^2(\mathbf p)
+$$
+
+$$
+\mathbf p^* = \operatorname*{arg\,min}_{\mathbf p \in \{\mathbf n\} \cup \{\mathbf c_{ij} : \|\mathbf c_{ij} - \mathbf n\| \le r_s\},\ z(\mathbf p) \text{ known}} J(\mathbf p)
+$$
+
+- Inputs: $\mathbf n$ (m), nominal foothold, world $x, y$; the terrain map; $\mathbf s$ (m), the previous selection, or none at lift-off; the fallback height (m).
+- Outputs: $(\mathbf p^*, z(\mathbf p^*) + z_f)$ (m, world), whether it came from the map, and $J(\mathbf p^*)$; $(\mathbf n, \text{fallback})$ with cost 0 when no candidate has a known height.
+
+<!-- CODE src/foothold_planner/FootholdSelector.cpp FootholdSelector::solveFoothold -->
+
+```cpp
+FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &                 nominal,
+                                                 const TerrainMap &                      terrain,
+                                                 const std::optional<Eigen::Vector2d> & previousSelection,
+                                                 double                                  fallbackHeight ) const
+{
+
+
+    // pseudo-code:
+    // candidates = { nominal }  plus every cell centre c with |c - nominal| <= searchRadius
+    // for each candidate p with a known elevation z( p ):
+    //     cost( p ) = w_d |p - nominal|^2
+    //               + w_s |p - previous|^2                                   when previous is given
+    //               + w_e max( 0, spread( p, edgeRadius ) - threshold )      when the spread is known
+    //               + w_t ( 1 - traversability( p ) )                         when known
+    //               + w_v variance( p )                                       when known
+    // best = argmin cost, ties keep the earlier candidate (the nominal point comes first)
+    // result = ( best.x, best.y, z( best ) + footHeightOffset ), or ( nominal, fallbackHeight + footHeightOffset ) when no candidate is known
+
+
+    // score one candidate; nothing when its elevation is unknown
+    auto computeCandidateCost = [ & ]( const Eigen::Vector2d & candidate ) -> std::optional<double>
+    {
+        if ( !terrain.computeElevation( candidate ) )
+        {
+            return std::nullopt;
+        }
+
+        double cost = parameters.distanceWeight * ( candidate - nominal ).squaredNorm();
+
+        if ( previousSelection )
+        {
+            cost += parameters.stickinessWeight * ( candidate - *previousSelection ).squaredNorm();
+        }
+
+        const std::optional<double> spread = terrain.computeElevationSpread( candidate, parameters.edgeRadius );
+
+        if ( spread )
+        {
+            cost += parameters.edgeWeight * std::max( 0.0, *spread - parameters.edgeSpreadThreshold );
+        }
+
+        const std::optional<double> traversability = terrain.getTraversability( candidate );
+
+        if ( traversability )
+        {
+            cost += parameters.traversabilityWeight * ( 1.0 - *traversability );
+        }
+
+        const std::optional<double> variance = terrain.getVariance( candidate );
+
+        if ( variance )
+        {
+            cost += parameters.varianceWeight * *variance;
+        }
+
+        return cost;
+    };
+
+
+    bool            hasBest      = false;
+    Eigen::Vector2d bestPosition = nominal;
+    double          bestCost     = 0.0;
+
+
+    // the nominal point itself
+    const std::optional<double> nominalCost = computeCandidateCost( nominal );
+
+    if ( nominalCost )
+    {
+        hasBest      = true;
+        bestPosition = nominal;
+        bestCost     = *nominalCost;
+    }
+
+
+    // every cell centre inside the search disc; index box clamped to the map before converting to int
+    if ( !terrain.isEmpty() )
+    {
+        const int             rows          = terrain.getRows();
+        const int             cols          = terrain.getColumns();
+        const double          resolution    = terrain.getResolution();
+        const Eigen::Vector2d origin        = terrain.getOrigin();
+        const double          radiusInCells = parameters.searchRadius / resolution;
+        const double          rowCoordinate = ( nominal.x() - origin.x() ) / resolution;
+        const double          colCoordinate = ( nominal.y() - origin.y() ) / resolution;
+        const int             rowMinimum    = static_cast<int>( std::clamp( std::ceil( rowCoordinate - radiusInCells - SEARCH_TOLERANCE ), 0.0, static_cast<double>( rows ) ) );
+        const int             rowMaximum    = static_cast<int>( std::clamp( std::floor( rowCoordinate + radiusInCells + SEARCH_TOLERANCE ), -1.0, static_cast<double>( rows - 1 ) ) );
+        const int             colMinimum    = static_cast<int>( std::clamp( std::ceil( colCoordinate - radiusInCells - SEARCH_TOLERANCE ), 0.0, static_cast<double>( cols ) ) );
+        const int             colMaximum    = static_cast<int>( std::clamp( std::floor( colCoordinate + radiusInCells + SEARCH_TOLERANCE ), -1.0, static_cast<double>( cols - 1 ) ) );
+        const double          squaredRadius = ( parameters.searchRadius + SEARCH_TOLERANCE ) * ( parameters.searchRadius + SEARCH_TOLERANCE );
+
+        for ( int i = rowMinimum; i <= rowMaximum; ++i )
+        {
+            for ( int j = colMinimum; j <= colMaximum; ++j )
+            {
+                const Eigen::Vector2d cellCentre = origin + resolution * Eigen::Vector2d( i, j );
+
+                if ( ( cellCentre - nominal ).squaredNorm() > squaredRadius )
+                {
+                    continue;
+                }
+
+                const std::optional<double> cellCost = computeCandidateCost( cellCentre );
+
+                if ( cellCost && ( !hasBest || *cellCost < bestCost ) )
+                {
+                    hasBest      = true;
+                    bestPosition = cellCentre;
+                    bestCost     = *cellCost;
+                }
+            }
+        }
+    }
+
+
+    FootholdResult result;
+
+    if ( hasBest )
+    {
+        const double bestHeight = *terrain.computeElevation( bestPosition );
+
+        result.position  = Eigen::Vector3d( bestPosition.x(), bestPosition.y(), bestHeight + parameters.footHeightOffset );
+        result.isFromMap = true;
+        result.cost      = bestCost;
+    }
+    else
+    {
+        result.position  = Eigen::Vector3d( nominal.x(), nominal.y(), fallbackHeight + parameters.footHeightOffset );
+        result.isFromMap = false;
+        result.cost      = 0.0;
+    }
+
+
+    return result;
+}
+```
+
+A term is dropped when its input is unknown, and ties keep the earlier candidate, so the nominal point wins a tie.
+
+## 3. Size the swing apex to clear the terrain
+
+$$
+h_k = \frac{T_k + z_f - \big(p_{0,z} + (p_{1,z} - p_{0,z})\,b(s_k)\big)}{\beta(s_k)} + c
+$$
+
+$$
+h = \min\!\Big(\max\big(h_{min}, \max_k h_k\big),\ h_{max}\Big)
+$$
+
+- Inputs: the terrain map; $\mathbf p_0$, $\mathbf p_1$ (m), lift-off and touchdown positions, world; $h_{min}$, $h_{max}$ (m); $c$ (m), clearance; $z_f$ (m); $b(s) = 3s^2 - 2s^3$ and $\beta(s) = 16s^2(1 - s)^2$, the swing curve's blend and bump; $T_k$ (m), the terrain height under the curve at $s_k \in [0.15, 0.85]$.
+- Outputs: $h$ (m), the apex height; $\min(h_{min}, h_{max})$ on an empty map.
+
+<!-- CODE src/foothold_planner/FootholdSelector.cpp computeSwingApexHeight -->
+
+```cpp
+double computeSwingApexHeight( const TerrainMap &      terrain,
+                               const Eigen::Vector3d & start,
+                               const Eigen::Vector3d & end,
+                               double                  minimumSwingHeight,
+                               double                  maximumSwingHeight,
+                               double                  clearance,
+                               double                  footHeightOffset )
+{
+
+
+    // pseudo-code:
+    // the swing curve (same as SwingTrajectory):
+    //     b( s )      = 3 s^2 - 2 s^3,  bump( s ) = 16 s^2 ( 1 - s )^2
+    //     xy( s )     = start.xy + ( end.xy - start.xy ) b( s )
+    //     line_z( s ) = start.z  + ( end.z  - start.z  ) b( s )
+    //     z( s )      = line_z( s ) + h bump( s )
+    // for s_k evenly spaced in [ 0.15, 0.85 ] with a known terrain height T_k = terrain( xy( s_k ) ):
+    //     z( s_k ) >= T_k + footHeightOffset + clearance bump( s_k )   <=>   h >= ( T_k + footHeightOffset - line_z( s_k ) ) / bump( s_k ) + clearance
+    // (the clearance fades with bump( s ) toward lift-off and touchdown, so flat ground needs only the clearance at the apex)
+    // h = min( max( minimumSwingHeight, max_k needed_k ), maximumSwingHeight )
+    //
+    // sample count: the xy speed is at most 1.5 |end.xy - start.xy| per unit s (at s = 1/2), so
+    // n - 1 >= 0.7 * 1.5 * length / ( resolution / 2 ) keeps the samples within half a cell of each other
+
+
+    if ( terrain.isEmpty() )
+    {
+        return std::min( minimumSwingHeight, maximumSwingHeight );
+    }
+
+
+    const double horizontalLength = ( end.head<2>() - start.head<2>() ).norm();
+    const double progressRange    = LAST_CHECKED_PROGRESS - FIRST_CHECKED_PROGRESS;
+    const double denseSampleCount = std::ceil( progressRange * 1.5 * horizontalLength / ( 0.5 * terrain.getResolution() ) ) + 1.0;
+    const int    sampleCount      = static_cast<int>( std::clamp( denseSampleCount,
+                                                                  static_cast<double>( MINIMUM_APEX_SAMPLE_COUNT ),
+                                                                  static_cast<double>( MAXIMUM_APEX_SAMPLE_COUNT ) ) );
+
+    double neededHeight = minimumSwingHeight;
+
+    for ( int k = 0; k < sampleCount; ++k )
+    {
+        const double s     = FIRST_CHECKED_PROGRESS + progressRange * k / ( sampleCount - 1 );
+        const double blend = 3.0 * s * s - 2.0 * s * s * s;
+        const double bump  = 16.0 * s * s * ( 1.0 - s ) * ( 1.0 - s );
+
+        const Eigen::Vector2d       samplePosition = start.head<2>() + ( end.head<2>() - start.head<2>() ) * blend;
+        const double                lineHeight     = start.z() + ( end.z() - start.z() ) * blend;
+        const std::optional<double> terrainHeight  = terrain.computeElevation( samplePosition );
+
+        if ( !terrainHeight )
+        {
+            continue;
+        }
+
+        neededHeight = std::max( neededHeight, ( *terrainHeight + footHeightOffset - lineHeight ) / bump + clearance );
+    }
+
+
+    return std::min( std::max( neededHeight, minimumSwingHeight ), maximumSwingHeight );
+}
+```
+
+Implemented and tested, but the swing leg controller node still uses the fixed `swing.height`.
+
+## Sources
+
+- F. Jenelten, T. Miki, A. E. Vijayan, M. Bjelonic, M. Hutter, "Perceptive Locomotion in Rough Terrain: Online Foothold Optimization," IEEE RA-L, 5(4), 2020. doi:10.1109/LRA.2020.3012462
+- P. Fankhauser, M. Bloesch, M. Hutter, "Probabilistic Terrain Mapping for Mobile Robots with Uncertain Localization," IEEE RA-L, 3(4), 2018. doi:10.1109/LRA.2018.2849506
+- C. Gehring et al., "Practice Makes Perfect: An Optimization-Based Approach to Controlling Agile Motions for a Quadruped Robot," IEEE Robotics & Automation Magazine, 23(1), 2016. doi:10.1109/MRA.2015.2505910
+- [foothold_planner.md](../docs/foothold_planner.md), the component document with the derivations and hand-checked examples.
+
+## Notes
+
+- Candidate scoring is a local search on map cells, not the optimization of the cited work.

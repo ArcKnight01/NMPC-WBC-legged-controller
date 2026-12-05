@@ -43,13 +43,12 @@ from nav_msgs.msg import Path  # noqa: E402
 from rclpy.serialization import deserialize_message  # noqa: E402
 
 sys.path.insert( 0, os.path.join( os.path.dirname( __file__ ), ".." ) )
+sys.path.insert( 0, os.path.dirname( __file__ ) )
 
+from evaluate_run import get_odometry_trajectory  # noqa: E402
 from state_estimation.bag_reader import get_segment_intervals, load_run_log  # noqa: E402
 from state_estimation.evaluation import compute_euler_zyx, compute_trajectory_at  # noqa: E402
 from state_estimation.waypoint_follower import compute_yaw_rotation  # noqa: E402
-
-sys.path.insert( 0, os.path.dirname( __file__ ) )
-from evaluate_run import get_odometry_trajectory  # noqa: E402
 
 DEFAULT_TOLERANCE = 0.2   # m, trajectory_follower config/go2.yaml distance_tolerance
 PATH_TOPIC        = "/path"
@@ -187,7 +186,20 @@ def compute_reach_rows( estimate_times : np.ndarray, estimate_xy : np.ndarray, w
 
 
 def save_waypoint_rows( path : str, rows : list[ dict ] ) -> None:
-    """Save the per-waypoint rows as CSV."""
+    """
+    Save the per-waypoint rows as CSV.
+
+    Parameters
+    ----------
+    path : str
+        Output CSV path.
+    rows : list[ dict ]
+        Rows with every key in CSV_COLUMNS; floats are written with 4 decimals.
+    """
+
+
+    # pseudo-code:
+    # header = CSV_COLUMNS ;  for each row: write row[ c ] for c in CSV_COLUMNS ( "%.4f" for floats )
 
 
     with open( path, "w", newline = "" ) as csv_file:
@@ -199,7 +211,28 @@ def save_waypoint_rows( path : str, rows : list[ dict ] ) -> None:
 
 def visualize_waypoint_run( path : str, title : str, truth_xy : np.ndarray, estimate_world_xy : np.ndarray, waypoints_world : np.ndarray,
                             start_xy : np.ndarray ) -> None:
-    """Plot the commanded waypoints, the true path and the estimate (feedback) in the world frame and save the figure."""
+    """
+    Plot the commanded waypoints, the true path and the estimate (feedback) in the world frame and save the figure.
+
+    Parameters
+    ----------
+    path : str
+        Output image path.
+    title : str
+        Figure title.
+    truth_xy : array_like, shape (N, 2)
+        True positions, world frame, m.
+    estimate_world_xy : array_like, shape (M, 2)
+        Estimated positions mapped into the world frame, m.
+    waypoints_world : array_like, shape (K, 2)
+        Waypoints mapped into the world frame, m.
+    start_xy : array_like, shape (2,)
+        True position at the walk start, world frame, m (the first point of the commanded polyline).
+    """
+
+
+    # pseudo-code:
+    # plot [ start, w_1 ... w_K ] dashed, the true path and the estimate, equal axes ;  save and close
 
 
     figure, axis = plt.subplots( figsize = ( 6.5, 6.5 ) )
@@ -289,6 +322,11 @@ def main() -> None:
     """Parse the command line, score the run and print one line per waypoint."""
 
 
+    # pseudo-code:
+    # arguments = bag_dir, run_name, [ out_dir ], --twist-frame, --tolerance
+    # rows = run_ocs2_waypoint_evaluation( arguments ) ;  print each row
+
+
     parser = argparse.ArgumentParser( description = "Score a trajectory_follower waypoint run against ground truth." )
     parser.add_argument( "bag_dir" )
     parser.add_argument( "run_name" )
@@ -300,6 +338,7 @@ def main() -> None:
 
     rows = run_ocs2_waypoint_evaluation( arguments.bag_dir, arguments.run_name, arguments.out_dir, arguments.twist_frame, arguments.tolerance )
     for row in rows:
+
         print( f"waypoint {row['waypoint']} {row['event']:11s} t={row['time_s']:6.1f}s |e|={row['err_m']:.3f} m "
                f"estimator_err={row['estimator_err_m']:.3f} m min_z={row['min_gt_height_m']:.2f}" )
 

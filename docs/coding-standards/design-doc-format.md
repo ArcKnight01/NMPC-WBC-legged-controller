@@ -6,6 +6,8 @@ Standard for directory-scoped design and API documentation for C++, Python and h
 
 Each `design.md` describes the responsibility, file structure, types, functions and members of the source directory in which it resides.
 
+See the [companion documentation format](companion-doc-format.md) for the diagram-to-equation-to-code workflow, traceability and its rationale. This file specifies the exact local symbol and function-reference format.
+
 - `README.md`: Package overview, installation, usage and integration interfaces.
 - `docs/`: Architecture, theoretical foundations, algorithm derivations, design rationale and testing.
 - `design.md`: Directory organization and concise documentation of software symbols, implemented equations and function-level pseudocode.
@@ -24,7 +26,7 @@ Each `design.md` describes the responsibility, file structure, types, functions 
 - Document overloads individually. Preserve template parameters and default arguments where relevant to the interface.
 - Document explicitly declared symbols, including public, protected and private members; do not enumerate compiler-generated special members unless relevant.
 - Omit nonapplicable sections, empty headings and redundant explanations.
-- Minimize tables, metadata and development notes. Do not include AI credits or session summaries.
+- Prefer concise prose, diagrams, equations, code blocks and compact lists. Reserve tables for genuine row-and-column comparisons or dense structured reference data when they materially improve readability; avoid tables by default. Minimize metadata and development notes. Do not include AI credits or session summaries.
 - Verify all descriptions and signatures against the actual source. Do not invent symbols, interfaces or behaviour. Mark unresolved details explicitly when necessary.
 - Keep implemented equations and function-specific pseudocode in local `design.md` files; keep extended theoretical derivations, system-level algorithms and architecture rationale in package- or repository-level `docs/`.
 

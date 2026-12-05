@@ -29,7 +29,9 @@ Terrain-aware nonlinear model predictive control for the Unitree Go2: the optima
 - Subscribes to `odom` (`nav_msgs/msg/Odometry`) for the base estimate.
 - Subscribes to `joint_states` (`sensor_msgs/msg/JointState`) for joint positions and velocities.
 - Subscribes to `cmd_vel` (`geometry_msgs/msg/Twist`) for the velocity command.
-- Subscribes to `mpc_mode_schedule` (`ocs2_msgs/msg/ModeSchedule`) for planned contacts.
+- Subscribes to one contact schedule source, chosen in the `MpcNode` constructor by commenting out the other:
+  - option A (active): `gait_scheduler/gait_schedule` (`traversability_aware_legged_interfaces/msg/GaitSchedule`), the schedule that `locomotion_reference`'s foothold planner and swing controller also use;
+  - option B: `mpc_mode_schedule` (`ocs2_msgs/msg/ModeSchedule`), an OCS2 gait template ( event times 0..T, mode sequence ) as OCS2's gait keyboard publisher sends, tiled over the horizon from t = 0.
 - Advertises `mpc_policy` (`ocs2_msgs/msg/MpcFlattenedController`) for the whole policy.
 
 Callbacks are empty. This scaffold does not create a timer, solve MPC, send torques, or publish placeholder policies. The measured-contact and foothold/swing subscriptions are deferred until their message contracts are defined. Planned contact mode is not a substitute for measured contact.

@@ -2,21 +2,28 @@
 #include <memory>
 #include <string>
 #include <Eigen/Dense>
-#include "locomotion_reference/swing_leg_controller/LegKinematics.h"
+#include "locomotion_reference/swing_leg_controller/LegKinematics.hpp"
 
 
-namespace locomotion_reference{
+namespace locomotion_reference
+{
 
-    // Feedback gains of a swing leg control law
-    struct SwingLegGains{
+    /**
+     * Feedback gains of a swing leg control law
+     */
+    struct SwingLegGains
+    {
         double kp;                     // Position gain (1/s^2): joint acceleration per rad of joint angle error
         double kd;                     // Velocity gain (1/s): joint acceleration per rad/s of joint velocity error
     };
 
 
-    // A swing leg control law: the joint accelerations that drive a swing leg's joints onto their reference.
-    // The whole-body controller turns these accelerations into joint torques through its swing leg task.
-    class SwingLegController{
+    /**
+     * A swing leg control law: the joint accelerations that drive a swing leg's joints onto their reference.
+     * The whole-body controller turns these accelerations into joint torques through its swing leg task.
+     */
+    class SwingLegController
+    {
         public:
             virtual ~SwingLegController() = default;
 
@@ -32,8 +39,11 @@ namespace locomotion_reference{
     };
 
 
-    // A proportional-derivative (PD) law on the joint errors, with the reference acceleration fed forward.
-    class PdSwingLegController : public SwingLegController{
+    /**
+     * A proportional-derivative (PD) law on the joint errors, with the reference acceleration fed forward.
+     */
+    class PdSwingLegController : public SwingLegController
+    {
         public:
             /**
              * Store the feedback gains.
@@ -42,6 +52,13 @@ namespace locomotion_reference{
              */
             PdSwingLegController( const SwingLegGains & gains );
 
+            /**
+             * Compute the commanded joint accelerations of one swing leg: qddot_ref + kp ( q_ref - q ) + kd ( qdot_ref - qdot ).
+             *
+             * @param desired   Desired hip, thigh and calf angles (rad), velocities (rad/s) and accelerations (rad/s^2).
+             * @param measured  Measured hip, thigh and calf angles (rad) and velocities (rad/s).
+             * @return          Commanded hip, thigh and calf accelerations, shape (3), rad/s^2.
+             */
             Eigen::Vector3d computeJointAcceleration( const JointReference & desired,
                                                       const JointState &     measured ) const override;
 
@@ -50,9 +67,12 @@ namespace locomotion_reference{
     };
 
 
-    // The project's own swing leg law. It starts as the PD law, so that selecting it changes nothing until
-    // computeJointAcceleration is replaced.
-    class CustomSwingLegController : public SwingLegController{
+    /**
+     * The project's own swing leg law. It starts as the PD law, so that selecting it changes nothing until
+     * computeJointAcceleration is replaced.
+     */
+    class CustomSwingLegController : public SwingLegController
+    {
         public:
             /**
              * Store the feedback gains.
@@ -61,6 +81,13 @@ namespace locomotion_reference{
              */
             CustomSwingLegController( const SwingLegGains & gains );
 
+            /**
+             * Compute the commanded joint accelerations of one swing leg: qddot_ref + kp ( q_ref - q ) + kd ( qdot_ref - qdot ).
+             *
+             * @param desired   Desired hip, thigh and calf angles (rad), velocities (rad/s) and accelerations (rad/s^2).
+             * @param measured  Measured hip, thigh and calf angles (rad) and velocities (rad/s).
+             * @return          Commanded hip, thigh and calf accelerations, shape (3), rad/s^2.
+             */
             Eigen::Vector3d computeJointAcceleration( const JointReference & desired,
                                                       const JointState &     measured ) const override;
 

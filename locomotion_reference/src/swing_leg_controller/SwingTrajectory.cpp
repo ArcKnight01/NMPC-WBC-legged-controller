@@ -4,13 +4,22 @@ This class is responsible for planning the trajectory of a leg
 It takes in the final foot position, starting foot position, and gait and plans the path
 */
 
-#include "locomotion_reference/swing_leg_controller/SwingTrajectory.h"
+#include "locomotion_reference/swing_leg_controller/SwingTrajectory.hpp"
+
+#include <algorithm>
 
 
-namespace locomotion_reference{
+namespace locomotion_reference
+{
 
     SwingTrajectory::SwingTrajectory( double swingHeight )
     {
+
+
+        // pseudo-code:
+        // h = swingHeight
+
+
         this->swingHeight = swingHeight;
     }
 
@@ -77,6 +86,35 @@ namespace locomotion_reference{
 
 
         return footReference;
+    }
+
+
+    double computeSwingDuration( double liftOffTime,
+                                 double touchdownTime,
+                                 double swingTimeFraction,
+                                 double minimumDuration )
+    {
+
+
+        // pseudo-code:
+        // T_swing = max( ( t_touchdown - t_liftoff ) * swingTimeFraction, minimumDuration )
+
+
+        return std::max( ( touchdownTime - liftOffTime ) * swingTimeFraction, minimumDuration );
+    }
+
+
+    double computeSwingTime( double t,
+                             double liftOffTime,
+                             double swingDuration )
+    {
+
+
+        // pseudo-code:
+        // t_swing = min( t - t_liftoff, T_swing )
+
+
+        return std::min( t - liftOffTime, swingDuration );
     }
 
 }
