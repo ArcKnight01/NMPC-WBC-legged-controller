@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 5th, 2026 (no commit):
+- Dec 5th, 2026 (commit: da6c913, "README: related repositories section"):
     - README: new final section, Related Repositories, linking [traversability](https://gitlab.com/eece5554_rsn_project/traversability) and EECE555x Project Diagrams (also in the table of contents), matching the traversability README.
 
 - Dec 5th, 2026 (commit: 349a412, "Foothold offset, MPC/WBC stubs, format conformance and known odom issue"):
