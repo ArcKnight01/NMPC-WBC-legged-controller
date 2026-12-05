@@ -34,7 +34,7 @@ from enum import IntEnum, StrEnum
 import numpy as np
 
 
-COMMAND_HOLD_S    = 0.3    # s; how long a transition command is held before resetting to 0
+COMMAND_HOLD_S    = 0.3    # s; how long a transition command is held before resetting to 0 (drive_robot's command_hold_s default)
 MAX_FORWARD_SPEED = 0.4    # m/s at ly = 1
 MAX_YAW_RATE      = 0.5    # rad/s at |rx| = 1
 MAX_LATERAL_SPEED = 0.3    # m/s at |lx| = 1
@@ -81,7 +81,7 @@ class CommandSegment:
     duration : float
         Length, s (simulation time).
     command : ControllerCommand
-        FSM command sent for the first COMMAND_HOLD_S of the segment, NONE for none.
+        FSM command sent for the first command_hold_s (default COMMAND_HOLD_S) of the segment, NONE for none.
     lx, ly, rx : float
         Stick values held for the whole segment, each in [-1, 1].
     """
@@ -312,7 +312,7 @@ def compute_schedule_duration( segments : list[ CommandSegment ] ) -> float:
     return float( sum( segment.duration for segment in segments ) )
 
 
-def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tuple[ CommandSegment | None, ControllerCommand ]:
+def get_command_at( segments : list[ CommandSegment ], elapsed : float, command_hold_s : float = COMMAND_HOLD_S ) -> tuple[ CommandSegment | None, ControllerCommand ]:
     """
     Get the active segment and the command value at a time.
 
@@ -322,6 +322,8 @@ def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tupl
         Schedule.
     elapsed : float
         Time since the schedule started, s.
+    command_hold_s : float
+        How long a segment's transition command is sent before it resets to NONE, s.
 
     Returns
     -------
@@ -337,7 +339,7 @@ def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tupl
     start = 0.0
     for segment in segments:
         if elapsed < start + segment.duration:
-            command = segment.command if elapsed - start < COMMAND_HOLD_S else ControllerCommand.NONE
+            command = segment.command if elapsed - start < command_hold_s else ControllerCommand.NONE
             return segment, command
         start += segment.duration
 

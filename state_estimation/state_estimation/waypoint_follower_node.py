@@ -47,8 +47,8 @@ from state_estimation.waypoint_follower import (
 )
 
 
-PUBLISH_PERIOD_S        = 0.02   # s: 50 Hz command stream
-EVENT_SUBSCRIBER_WAIT_S = 5.0    # s of sim time to wait for a recorder on /waypoint_follower/events
+PUBLISH_PERIOD_S        = 0.02   # s: 50 Hz command stream (publish_period_s default)
+EVENT_SUBSCRIBER_WAIT_S = 5.0    # s of sim time to wait for a recorder on /waypoint_follower/events (event_subscriber_wait_s default)
 FINAL_ZERO_COMMANDS     = 10     # zero commands sent on exit, so the last one is not lost
 
 DEFAULT_FEEDBACK_TOPIC     = "state_estimation/odom"   # the estimator under test
@@ -92,7 +92,7 @@ class WaypointFollowerNode( Node ):
 
 
         # pseudo-code:
-        # waypoints = get_square_waypoints( side ) ; gains, dwell and timeout from the parameters
+        # waypoints = get_square_waypoints( side ) ; gains, dwell, timeout, command period and events wait from the parameters
         # pose and origin = none until feedback arrives ; corner 0, phase MOVE
         # subscribe to the feedback ; create the control input and events publishers and the steady-clock control timer
 
@@ -112,6 +112,10 @@ class WaypointFollowerNode( Node ):
         self.__waypoint_timeout_s = float( self.declare_parameter( "waypoint_timeout_s", DEFAULT_WAYPOINT_TIMEOUT_S, ParameterDescriptor( description = "Time limit per corner, s." ) ).value )
 
 
+        publish_period_s               = float( self.declare_parameter( "publish_period_s", PUBLISH_PERIOD_S, ParameterDescriptor( description = "Time between published commands, s (steady clock)." ) ).value )
+        self.__event_subscriber_wait_s = float( self.declare_parameter( "event_subscriber_wait_s", EVENT_SUBSCRIBER_WAIT_S, ParameterDescriptor( description = "Sim time to wait for an events subscriber before fixing the origin, s." ) ).value )
+
+
         self.__pose        = None
         self.__origin      = None
         self.__index       = 0
@@ -123,7 +127,7 @@ class WaypointFollowerNode( Node ):
         self.__feedback_subscription   = self.create_subscription( Odometry, self.__feedback_topic, self.feedback_callback, FEEDBACK_QOS )
         self.__control_input_publisher = self.create_publisher( Inputs, "control_input", COMMAND_QOS )
         self.__events_publisher        = self.create_publisher( String, "waypoint_follower/events", COMMAND_QOS )
-        self.__control_timer           = self.create_timer( PUBLISH_PERIOD_S, self.control_timer_callback,
+        self.__control_timer           = self.create_timer( publish_period_s, self.control_timer_callback,
                                                             clock = Clock( clock_type = ClockType.STEADY_TIME ) )
 
 
@@ -287,7 +291,7 @@ class WaypointFollowerNode( Node ):
         if self.__events_publisher.get_subscription_count() == 0:
             if self.__phase_start is None:
                 self.__phase_start = stamp
-            if stamp - self.__phase_start < EVENT_SUBSCRIBER_WAIT_S:
+            if stamp - self.__phase_start < self.__event_subscriber_wait_s:
                 return
 
 

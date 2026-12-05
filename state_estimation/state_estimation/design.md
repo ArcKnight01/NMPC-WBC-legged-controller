@@ -16,6 +16,7 @@ state_estimation/
 ├── gait_commands.py
 ├── ground_truth.py
 ├── ground_truth_node.py
+├── odometry_fusion.py
 ├── odometry_output.py
 ├── replay.py
 ├── ros_conversions.py
@@ -61,6 +62,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`Scenario`](#scenario): Open-loop command schedule the driver can run.
 - [`TurnMode`](#turnmode): How the schedules turn a corner.
 - [`TwistFrame`](#twistframe): Frame the published odometry twist is expressed in.
+- [`IntersectionCriterion`](#intersectioncriterion): Proposed. Criterion that chooses the covariance-intersection weight omega. *(proposed stub, needs review)*
 - [`FollowerPhase`](#followerphase): Phase of the follower at the current corner.
 - [`FollowerEvent`](#followerevent): Event published on waypoint_follower/events.
 
@@ -85,6 +87,15 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`compute_force_magnitude(force: np.ndarray)`](#contactcompute_force_magnitude) → `float`: Compute the magnitude of a force vector.
 - [`is_foot_in_stance(force_magnitudes: np.ndarray, threshold: float)`](#contactis_foot_in_stance) → `np.ndarray`: Determine whether each foot is in stance by thresholding its force magnitude.
 - [`is_foot_force_stale(last_force_times: np.ndarray, now: float, timeout: float)`](#contactis_foot_force_stale) → `np.ndarray`: Determine whether each foot's force reading is missing or older than a timeout.
+- [`is_foot_in_stance_with_hysteresis(force_magnitudes: np.ndarray, previous_contact_flags: np.ndarray, on_threshold: float, off_threshold: float)`](#contactis_foot_in_stance_with_hysteresis) → `np.ndarray`: Proposed stub. Determine whether each foot is in stance with two thresholds (hysteresis). *(proposed stub, needs review)*
+- [`compute_predicted_foot_velocities_world(velocity: np.ndarray, rotation: np.ndarray, angular_velocity_body: np.ndarray, foot_positions_body: np.ndarray, foot_velocities_body: np.ndarray)`](#contactcompute_predicted_foot_velocities_world) → `np.ndarray`: Proposed stub. Compute the predicted world-frame velocity of each foot. *(proposed stub, needs review)*
+- [`compute_slip_statistics(slip_residuals: np.ndarray, slip_covariances: np.ndarray)`](#contactcompute_slip_statistics) → `np.ndarray`: Proposed stub. Compute the squared Mahalanobis distance of each foot's slip residual. *(proposed stub, needs review)*
+- [`is_foot_slipping(contact_flags: np.ndarray, slip_statistics: np.ndarray, gate_threshold: float)`](#contactis_foot_slipping) → `np.ndarray`: Proposed stub. Determine whether each stance foot fails the chi-square slip gate. *(proposed stub, needs review)*
+- [`compute_contact_confidence(contact_flags: np.ndarray, slip_statistics: np.ndarray)`](#contactcompute_contact_confidence) → `np.ndarray`: Proposed stub. Compute a contact confidence in [0, 1] for each foot. *(proposed stub, needs review)*
+- [`compute_terrain_adjusted_confidence(contact_confidence: np.ndarray, terrain_validity: np.ndarray)`](#contactcompute_terrain_adjusted_confidence) → `np.ndarray`: Proposed stub. Compute the contact confidence after the terrain check. *(proposed stub, needs review)*
+- [`is_stance_contact_valid(contact_flags: np.ndarray, contact_confidence: np.ndarray, confidence_threshold: float)`](#contactis_stance_contact_valid) → `np.ndarray`: Proposed stub. Determine whether each measured stance contact is trusted. *(proposed stub, needs review)*
+- [`is_foot_touching_down(contact_flags: np.ndarray, previous_contact_flags: np.ndarray)`](#contactis_foot_touching_down) → `np.ndarray`: Proposed stub. Determine whether each foot has just gone from swing to stance. *(proposed stub, needs review)*
+- [`compute_contact_mode(contact_flags: np.ndarray)`](#contactcompute_contact_mode) → `int`: Proposed stub. Compute the contact mode number of the four measured flags. *(proposed stub, needs review)*
 
 **[drive_robot_node.py](drive_robot_node.py)**
 
@@ -104,7 +115,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`compute_process_jacobian(state: EkfState, accel_corrected: np.ndarray, gyro_corrected: np.ndarray, dt: float)`](#ekf_corecompute_process_jacobian) → `np.ndarray`: Linearize the discrete IMU propagation with respect to the error state.
 - [`compute_process_noise(contact_flags: np.ndarray, dt: float, noise: EkfNoise)`](#ekf_corecompute_process_noise) → `np.ndarray`: Compute the discrete process-noise covariance Q.
 - [`compute_predicted_covariance(covariance: np.ndarray, jacobian: np.ndarray, process_noise: np.ndarray)`](#ekf_corecompute_predicted_covariance) → `np.ndarray`: Compute the predicted error-state covariance.
-- [`apply_imu_prediction(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise)`](#ekf_coreapply_imu_prediction) → `EkfState`: Apply the IMU motion model: propagate the state with one IMU sample.
+- [`apply_imu_prediction(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, gravity: float = GRAVITY)`](#ekf_coreapply_imu_prediction) → `EkfState`: Apply the IMU motion model: propagate the state with one IMU sample.
 - [`compute_rolled_foot_positions(foot_positions: np.ndarray, rotation: np.ndarray, foot_center_velocities_body: np.ndarray, contact_flags: np.ndarray, dt: float)`](#ekf_corecompute_rolled_foot_positions) → `np.ndarray`: Compute the stance-foot positions after the foot spheres roll for one step.
 - [`apply_rolling_foot_motion(state: EkfState, foot_center_velocities_body: np.ndarray, contact_flags: np.ndarray, dt: float)`](#ekf_coreapply_rolling_foot_motion) → `EkfState`: Apply the rolling-foot motion to the nominal stance-foot positions.
 - [`compute_predicted_foot_positions_body(state: EkfState)`](#ekf_corecompute_predicted_foot_positions_body) → `np.ndarray`: Predict the forward-kinematics measurement from the state.
@@ -120,9 +131,22 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`compute_orientation_jacobian()`](#ekf_corecompute_orientation_jacobian) → `np.ndarray`: Get the Jacobian of the full orientation measurement with respect to the error state.
 - [`update_state_with_measurement(state: EkfState, residual: np.ndarray, jacobian: np.ndarray, measurement_noise: np.ndarray)`](#ekf_coreupdate_state_with_measurement) → `EkfState`: Correct the state with one linearized measurement (generic EKF update, Joseph form).
 - [`update_state_with_imu_orientation(state: EkfState, rotation_measured: np.ndarray, source: OrientationSource, noise: EkfNoise)`](#ekf_coreupdate_state_with_imu_orientation) → `EkfState`: Correct the state with the IMU's orientation output, as chosen by `source`.
-- [`update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER)`](#ekf_coreupdate_state_estimate) → `EkfState`: Fold one IMU sample and one kinematics measurement into the state (one predict-correct cycle).
+- [`update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER, gravity: float = GRAVITY)`](#ekf_coreupdate_state_estimate) → `EkfState`: Fold one IMU sample and one kinematics measurement into the state (one predict-correct cycle).
 - [`get_body_linear_velocity(state: EkfState)`](#ekf_coreget_body_linear_velocity) → `np.ndarray`: Get the base linear velocity in the base frame.
 - [`get_body_angular_velocity(state: EkfState, gyro_measured: np.ndarray)`](#ekf_coreget_body_angular_velocity) → `np.ndarray`: Get the bias-corrected angular velocity in the base frame.
+- [`compute_noise_input_matrix(state: EkfState)`](#ekf_corecompute_noise_input_matrix) → `np.ndarray`: Proposed stub. Compute the noise input matrix G_c of the continuous error dynamics. *(proposed stub, needs review)*
+- [`compute_continuous_noise_covariance(contact_flags: np.ndarray, noise: EkfNoise)`](#ekf_corecompute_continuous_noise_covariance) → `np.ndarray`: Proposed stub. Compute the continuous noise covariance Q_c of the noise vector w. *(proposed stub, needs review)*
+- [`compute_discrete_process_noise(noise_input_matrix: np.ndarray, continuous_noise_covariance: np.ndarray, dt: float)`](#ekf_corecompute_discrete_process_noise) → `np.ndarray`: Proposed stub. Compute the discrete process noise Q_d from G_c and Q_c. *(proposed stub, needs review)*
+- [`compute_kinematics_measurement_noise(leg_jacobians: np.ndarray, kinematics_noise: float, joint_position_noise: float)`](#ekf_corecompute_kinematics_measurement_noise) → `np.ndarray`: Proposed stub. Compute the foot-position measurement noise from the kinematic model error and the encoder noise. *(proposed stub, needs review)*
+- [`get_stance_measurement_indices(contact_flags: np.ndarray)`](#ekf_coreget_stance_measurement_indices) → `np.ndarray`: Proposed stub. Get the rows of the stacked foot measurement that belong to stance feet. *(proposed stub, needs review)*
+- [`update_state_with_stance_kinematics(state: EkfState, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, measurement_noise: np.ndarray)`](#ekf_coreupdate_state_with_stance_kinematics) → `EkfState`: Proposed stub. Correct the state with the forward-kinematics positions of the stance feet only. *(proposed stub, needs review)*
+- [`compute_reset_jacobian(error: np.ndarray)`](#ekf_corecompute_reset_jacobian) → `np.ndarray`: Proposed stub. Compute the error-reset Jacobian G after an injection. *(proposed stub, needs review)*
+- [`compute_reset_covariance(covariance: np.ndarray, reset_jacobian: np.ndarray)`](#ekf_corecompute_reset_covariance) → `np.ndarray`: Proposed stub. Compute the covariance after the error reset. *(proposed stub, needs review)*
+- [`apply_error_reset(state: EkfState, error: np.ndarray)`](#ekf_coreapply_error_reset) → `EkfState`: Proposed stub. Apply the error reset to the covariance of an injected state. *(proposed stub, needs review)*
+- [`compute_touchdown_foot_position(state: EkfState, foot_position_body_measured: np.ndarray)`](#ekf_corecompute_touchdown_foot_position) → `np.ndarray`: Proposed stub. Compute the world anchor of a foot that has just touched down. *(proposed stub, needs review)*
+- [`compute_touchdown_covariance(covariance: np.ndarray, state: EkfState, foot_position_body_measured: np.ndarray, foot_index: int, foot_position_covariance: np.ndarray)`](#ekf_corecompute_touchdown_covariance) → `np.ndarray`: Proposed stub. Compute the covariance with one foot's rows and columns rebuilt at touchdown. *(proposed stub, needs review)*
+- [`update_state_at_touchdown(state: EkfState, foot_positions_body_measured: np.ndarray, touchdown_flags: np.ndarray, foot_position_covariances: np.ndarray)`](#ekf_coreupdate_state_at_touchdown) → `EkfState`: Proposed stub. Re-anchor every foot that has just touched down. *(proposed stub, needs review)*
+- [`apply_flight_hold(previous_state: EkfState, predicted_state: EkfState)`](#ekf_coreapply_flight_hold) → `EkfState`: Proposed stub. Apply the design's flight hold: keep position and anchors while no foot is in contact. *(proposed stub, needs review)*
 
 **[evaluation.py](evaluation.py)**
 
@@ -143,7 +167,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`build_schedule(scenario: Scenario, speed: float = 0.2, side_length: float = 2.0, stand_time: float = 30.0, speed_scale: float = 1.0, turn_scale: float = 1.0, turn_mode: TurnMode = TurnMode.ARC, turn_rx: float = -1.0, ramp_time: float = 0.0, turn_angle_deg: float = 45.0)`](#gait_commandsbuild_schedule) → `list[CommandSegment]`: Build a named command schedule.
 - [`build_turn_segments(name: str, turn_time: float, ly: float, rx: float, ramp_time: float)`](#gait_commandsbuild_turn_segments) → `list[CommandSegment]`: Build one turn, optionally with stepped ramps in and out.
 - [`compute_schedule_duration(segments: list[CommandSegment])`](#gait_commandscompute_schedule_duration) → `float`: Compute the total schedule length.
-- [`get_command_at(segments: list[CommandSegment], elapsed: float)`](#gait_commandsget_command_at) → `tuple[CommandSegment | None, ControllerCommand]`: Get the active segment and the command value at a time.
+- [`get_command_at(segments: list[CommandSegment], elapsed: float, command_hold_s: float = COMMAND_HOLD_S)`](#gait_commandsget_command_at) → `tuple[CommandSegment | None, ControllerCommand]`: Get the active segment and the command value at a time.
 - [`has_joints_moved(joint_positions: np.ndarray, initial_joint_positions: np.ndarray, threshold: float)`](#gait_commandshas_joints_moved) → `bool`: Determine whether any joint has moved more than a threshold from its initial angle.
 
 **[ground_truth.py](ground_truth.py)**
@@ -158,12 +182,29 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`convert_pose_v_message_to_seconds(message: Pose_V)`](#ground_truth_nodeconvert_pose_v_message_to_seconds) → `float`: Convert a gz.msgs.Pose_V header stamp to seconds.
 - [`main(args: list[str] | None = None)`](#ground_truth_nodemain) → `None`: Create the node and spin it.
 
+**[odometry_fusion.py](odometry_fusion.py)**
+
+- [`is_odometry_time_aligned(odometry_time: float, estimate_time: float, max_time_offset: float)`](#odometry_fusionis_odometry_time_aligned) → `bool`: Proposed stub. Determine whether an odometry sample is close enough in time to the estimate to be fused. *(proposed stub, needs review)*
+- [`compute_interpolated_odometry_pose(times: np.ndarray, positions: np.ndarray, rotations: np.ndarray, query_time: float)`](#odometry_fusioncompute_interpolated_odometry_pose) → `tuple[np.ndarray, np.ndarray]`: Proposed stub. Compute the odometry pose at the estimate's time from the two bracketing samples. *(proposed stub, needs review)*
+- [`compute_odometry_pose_in_world(transform_world_odom: np.ndarray, odometry_position: np.ndarray, odometry_rotation: np.ndarray)`](#odometry_fusioncompute_odometry_pose_in_world) → `tuple[np.ndarray, np.ndarray]`: Proposed stub. Compute the odometry pose in the filter's world frame W. *(proposed stub, needs review)*
+- [`compute_odometry_covariance_in_world(rotation_world_odom: np.ndarray, odometry_rotation: np.ndarray, odometry_pose_covariance: np.ndarray)`](#odometry_fusioncompute_odometry_covariance_in_world) → `np.ndarray`: Proposed stub. Compute the odometry pose covariance R_odo in the residual's coordinates. *(proposed stub, needs review)*
+- [`compute_odometry_residual(state: EkfState, odometry_position: np.ndarray, odometry_rotation: np.ndarray)`](#odometry_fusioncompute_odometry_residual) → `np.ndarray`: Proposed stub. Compute the pose residual between the odometry and the filter. *(proposed stub, needs review)*
+- [`compute_odometry_jacobian()`](#odometry_fusioncompute_odometry_jacobian) → `np.ndarray`: Proposed stub. Get the Jacobian of the pose residual with respect to the error state. *(proposed stub, needs review)*
+- [`compute_covariance_intersection_information(covariance: np.ndarray, jacobian: np.ndarray, odometry_covariance: np.ndarray, weight: float)`](#odometry_fusioncompute_covariance_intersection_information) → `np.ndarray`: Proposed stub. Compute the fused information matrix of covariance intersection. *(proposed stub, needs review)*
+- [`compute_covariance_intersection_error(information: np.ndarray, jacobian: np.ndarray, odometry_covariance: np.ndarray, residual: np.ndarray, weight: float)`](#odometry_fusioncompute_covariance_intersection_error) → `np.ndarray`: Proposed stub. Compute the fused error estimate of covariance intersection. *(proposed stub, needs review)*
+- [`compute_covariance_intersection_weight(covariance: np.ndarray, jacobian: np.ndarray, odometry_covariance: np.ndarray, criterion: IntersectionCriterion)`](#odometry_fusioncompute_covariance_intersection_weight) → `float`: Proposed stub. Compute the covariance-intersection weight omega that minimizes the chosen criterion. *(proposed stub, needs review)*
+- [`compute_odometry_mahalanobis_distance(residual: np.ndarray, jacobian: np.ndarray, covariance: np.ndarray, odometry_covariance: np.ndarray)`](#odometry_fusioncompute_odometry_mahalanobis_distance) → `float`: Proposed stub. Compute the squared Mahalanobis distance of the odometry residual. *(proposed stub, needs review)*
+- [`is_odometry_accepted(mahalanobis_distance: float, gate_threshold: float)`](#odometry_fusionis_odometry_accepted) → `bool`: Proposed stub. Determine whether the odometry passes the chi-square gate. *(proposed stub, needs review)*
+- [`update_state_with_odometry(state: EkfState, odometry_position: np.ndarray, odometry_rotation: np.ndarray, odometry_covariance: np.ndarray, gate_threshold: float, criterion: IntersectionCriterion)`](#odometry_fusionupdate_state_with_odometry) → `EkfState`: Proposed stub. Fuse one time-aligned, world-frame odometry pose into the state by covariance intersection. *(proposed stub, needs review)*
+
 **[odometry_output.py](odometry_output.py)**
 
 - [`compute_twist(state: EkfState, gyro_measured: np.ndarray, twist_frame: TwistFrame)`](#odometry_outputcompute_twist) → `tuple[np.ndarray, np.ndarray]`: Compute the (linear, angular) velocity in the requested frame.
 - [`compute_linear_velocity_covariance(state: EkfState, twist_frame: TwistFrame)`](#odometry_outputcompute_linear_velocity_covariance) → `np.ndarray`: Compute the 3x3 linear-velocity covariance in the requested frame.
 - [`compute_pose_covariance(state: EkfState)`](#odometry_outputcompute_pose_covariance) → `np.ndarray`: Compute the 6x6 pose covariance of nav_msgs/Odometry from the filter covariance.
 - [`compute_twist_covariance(state: EkfState, twist_frame: TwistFrame, gyro_noise: float)`](#odometry_outputcompute_twist_covariance) → `np.ndarray`: Compute the 6x6 twist covariance of nav_msgs/Odometry.
+- [`build_rigid_body_state(state: EkfState, gyro_measured: np.ndarray, joint_positions: np.ndarray, joint_velocities: np.ndarray)`](#odometry_outputbuild_rigid_body_state) → `np.ndarray`: Proposed stub. Build OCS2's 36-entry rigid-body state from the estimate and the joint states. *(proposed stub, needs review)*
+- [`compute_base_state_covariance(state: EkfState, gyro_noise: float, dt: float)`](#odometry_outputcompute_base_state_covariance) → `np.ndarray`: Proposed stub. Compute the covariance of the base state x_b = ( theta_b, p_b, omega_b, v_b ). *(proposed stub, needs review)*
 
 **[replay.py](replay.py)**
 
@@ -185,6 +226,8 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 - [`convert_state_to_odometry_message(state: EkfState, gyro: np.ndarray, stamp: Time, odom_frame: str, base_frame: str, twist_frame: TwistFrame, gyro_noise: float)`](#ros_conversionsconvert_state_to_odometry_message) → `Odometry`: Convert the filter estimate to nav_msgs/Odometry.
 - [`convert_odometry_message_to_transform(message: Odometry)`](#ros_conversionsconvert_odometry_message_to_transform) → `TransformStamped`: Convert an Odometry message to the header.frame_id -> child_frame_id transform.
 - [`convert_ground_truth_sample_to_odometry_message(sample: GroundTruthSample, world_frame: str, base_frame: str)`](#ros_conversionsconvert_ground_truth_sample_to_odometry_message) → `Odometry`: Convert a ground-truth sample to nav_msgs/Odometry.
+- [`convert_contact_flags_to_message(contact_flags: np.ndarray, contact_mode: int, stamp: Time)`](#ros_conversionsconvert_contact_flags_to_message) → `object`: Proposed stub. Convert the measured contact flags and mode to a contact message. *(proposed stub, needs review)*
+- [`convert_odometry_message_to_pose(message: Odometry)`](#ros_conversionsconvert_odometry_message_to_pose) → `tuple[float, np.ndarray, np.ndarray, np.ndarray]`: Proposed stub. Convert an external odometry message to its stamp, pose and pose covariance. *(proposed stub, needs review)*
 
 **[state_estimation_node.py](state_estimation_node.py)**
 
@@ -228,7 +271,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 
 **[drive_robot_node.py](drive_robot_node.py)**: `PUBLISH_PERIOD_S`, `DISCOVERY_MARGIN_S`, `JOINT_MOTION_RAD`, `FIRST_COMMAND_TIMEOUT_S`, `DEFAULT_SCENARIO`, `DEFAULT_SPEED`, `DEFAULT_SIDE_LENGTH`, `DEFAULT_STAND_TIME`, `DEFAULT_SPEED_SCALE`, `DEFAULT_TURN_SCALE`, `DEFAULT_TURN_MODE`, `DEFAULT_TURN_RX`, `DEFAULT_RAMP_TIME`, `DEFAULT_TURN_ANGLE_DEG`, `COMMAND_QOS`, `SENSOR_QOS`
 
-**[ekf_core.py](ekf_core.py)**: `GRAVITY_WORLD`, `IDX_P`, `IDX_V`, `IDX_TH`, `IDX_D`, `IDX_BA`, `IDX_BG`, `ERROR_DIM`, `WORLD_UP`
+**[ekf_core.py](ekf_core.py)**: `GRAVITY`, `GRAVITY_WORLD`, `IDX_P`, `IDX_V`, `IDX_TH`, `IDX_D`, `IDX_BA`, `IDX_BG`, `ERROR_DIM`, `WORLD_UP`
 
 **[evaluation.py](evaluation.py)**: `PATH_SAMPLE_PERIOD`, `MIN_DISTANCE`, `MIN_SPEED`, `MOVING_SPEED`, `ENDPOINT_TOLERANCE`
 
@@ -242,7 +285,7 @@ Modules ending in `_node.py`, `ros_conversions.py` and `bag_reader.py` import RO
 
 **[ros_conversions.py](ros_conversions.py)**: `NANOSECONDS_PER_SECOND`
 
-**[state_estimation_node.py](state_estimation_node.py)**: `MAX_DT`, `WARN_THROTTLE_S`, `MIN_QUATERNION_NORM`, `DEFAULT_URDF_PATH`, `DEFAULT_IMU_TOPIC`, `DEFAULT_JOINT_STATES_TOPIC`, `DEFAULT_FOOT_FORCE_TOPICS`, `DEFAULT_OUTPUT_TOPIC`, `DEFAULT_ODOM_FRAME`, `DEFAULT_BASE_FRAME`, `DEFAULT_FOOT_FORCE_THRESHOLD`, `DEFAULT_FOOT_FORCE_TIMEOUT`, `DEFAULT_ASSUME_STANCE_WITHOUT_FORCE`, `DEFAULT_IMU_DECIMATION`, `DEFAULT_PUBLISH_TF`, `DEFAULT_TWIST_FRAME`, `DEFAULT_ROLLING_FOOT_RADIUS`, `DEFAULT_NO_CONTACT_HOLD_TIME`, `DEFAULT_SENSOR_QOS_DEPTH`, `DEFAULT_ORIENTATION_SOURCE`, `ODOMETRY_QOS`
+**[state_estimation_node.py](state_estimation_node.py)**: `MAX_DT`, `WARN_THROTTLE_S`, `MIN_QUATERNION_NORM`, `DEFAULT_URDF_PATH`, `DEFAULT_IMU_TOPIC`, `DEFAULT_JOINT_STATES_TOPIC`, `DEFAULT_FOOT_FORCE_TOPICS`, `DEFAULT_OUTPUT_TOPIC`, `DEFAULT_ODOM_FRAME`, `DEFAULT_BASE_FRAME`, `DEFAULT_FOOT_FORCE_THRESHOLD`, `DEFAULT_FOOT_FORCE_TIMEOUT`, `DEFAULT_ASSUME_STANCE_WITHOUT_FORCE`, `DEFAULT_IMU_DECIMATION`, `DEFAULT_PUBLISH_TF`, `DEFAULT_TWIST_FRAME`, `DEFAULT_ROLLING_FOOT_RADIUS`, `DEFAULT_NO_CONTACT_HOLD_TIME`, `DEFAULT_SENSOR_QOS_DEPTH`, `DEFAULT_ORIENTATION_SOURCE`, `DEFAULT_ODOMETRY_QOS_DEPTH`, `DEFAULT_GRAVITY`
 
 **[synthetic_data.py](synthetic_data.py)**: `NOMINAL_FOOT_OFFSETS_XY`, `TROT_PAIR_A`, `GAIT_PERIOD`, `SWING_HEIGHT`, `DEFAULT_ACCEL_BIAS`, `DEFAULT_GYRO_BIAS`
 
@@ -271,6 +314,10 @@ Name-mangled (`self.__name`); privacy is not enforced.
 - `__subscribed_time`
 - `__initial_joints`
 - `__has_joints_moved`
+- `__discovery_margin_s`: `float`: Sim time after the controller subscribes before the first command, s.
+- `__joint_motion_rad`: `float`: Joint change that confirms the first transition, rad.
+- `__first_command_timeout_s`: `float`: Time after the controller subscribed before giving up on the first transition, s.
+- `__command_hold_s`: `float`: How long each transition command is sent, s.
 - `__last_segment_name`
 - `__is_done`
 - `__joint_states_subscription`: ROS 2 joint-state subscription.
@@ -369,6 +416,8 @@ Name-mangled (`self.__name`); privacy is not enforced.
 - `__rolling_foot_radius`: `float`: Rolling-contact sphere radius, m.
 - `__no_contact_hold_time`: `float`: No-contact interval before hold, s.
 - `__orientation_source`: `OrientationSource`: Attitude measurement policy.
+- `__max_dt`: `float`: Largest IMU time step propagated, s.
+- `__gravity`: `float`: Gravity magnitude in the IMU prediction, m/s^2.
 - `__noise`: `EkfNoise`: Filter noise parameters.
 - `__kinematics`: `LegKinematicsModel`: Pinocchio leg model.
 - `__state`: `EkfState | None`: Current filter estimate.
@@ -420,6 +469,7 @@ Name-mangled (`self.__name`); privacy is not enforced.
 - `__gains`
 - `__dwell_s`
 - `__waypoint_timeout_s`
+- `__event_subscriber_wait_s`: `float`: Sim time to wait for an events subscriber before fixing the origin, s.
 - `__pose`
 - `__origin`
 - `__index`
@@ -575,7 +625,7 @@ One constant-command stretch of a schedule.
 
 - `name` (`str`): Label used in logs and results (e.g. "forward_1").
 - `duration` (`float`): Length, s (simulation time).
-- `command` (`ControllerCommand`) = `ControllerCommand.NONE`: FSM command sent for the first COMMAND_HOLD_S of the segment, NONE for none.
+- `command` (`ControllerCommand`) = `ControllerCommand.NONE`: FSM command sent for the first command_hold_s (default COMMAND_HOLD_S) of the segment, NONE for none.
 - `lx` (`float`) = `0.0`
 - `ly` (`float`) = `0.0`
 - `rx` (`float`) = `0.0`
@@ -746,6 +796,21 @@ Frame the published odometry twist is expressed in.
 
 - `BASE` = `'base'`: REP 105: twist in the child (base) frame
 - `WORLD` = `'world'`: twist in the odom/world frame, for the OCS2 controller's FromOdomTopic
+
+### IntersectionCriterion
+
+Proposed. Criterion that chooses the covariance-intersection weight omega.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Inherits from:** `StrEnum`
+
+#### Cases
+
+- `DETERMINANT` = `'determinant'`: minimize -log det Lambda( omega ): the volume of the fused ellipsoid
+- `TRACE` = `'trace'`: minimize tr( Lambda( omega )^-1 ): the sum of the fused variances
 
 ### FollowerPhase
 
@@ -1094,6 +1159,450 @@ def is_foot_force_stale( last_force_times : np.ndarray, now : float, timeout : f
 stale_i = isnan( t_i ) or ( now - t_i > timeout )
 ```
 
+### contact.is_foot_in_stance_with_hysteresis
+
+Proposed stub. Determine whether each foot is in stance with two thresholds (hysteresis).
+A swing foot enters stance only above the on threshold and a stance foot leaves stance only below the off threshold, so the flag does not chatter when the force hovers near one value at touchdown and lift-off. This is the per-sample form, for the node; bias_experiments.compute_hysteresis_contact_flags already applies the same rule offline to a whole recorded series.
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def is_foot_in_stance_with_hysteresis( force_magnitudes : np.ndarray, previous_contact_flags : np.ndarray, on_threshold : float, off_threshold : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `force_magnitudes` (`np.ndarray`): |f_i| at sample k for FL, FR, RL, RR, N; shape (4,).
+- `previous_contact_flags` (`np.ndarray`): c_{i,k-1}, the stance flags of the previous sample; shape (4,).
+- `on_threshold` (`float`): F_on, swing -> stance threshold, N.
+- `off_threshold` (`float`): F_off, stance -> swing threshold, N (F_off < F_on).
+
+#### Returns
+
+- `ndarray of bool, shape (4,)`: c_{i,k}.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+c_{i,k} = \begin{cases} 1, & \tilde F_{i,k} > F_{\mathrm{on}} \\ 0, & \tilde F_{i,k} < F_{\mathrm{off}} \\ c_{i,k-1}, & \text{otherwise} \end{cases}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+c_i = 1          if |f_i| > F_on
+c_i = 0          if |f_i| < F_off
+c_i = c_prev_i   otherwise
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the values of F_on and F_off (the fixed threshold in use is 15 N).
+
+#### References
+
+- Go2 equation reference: 01_sensors/02_joint_encoders_and_foot_force.md, "Step 6: from force to contact, four ways" (B. Hysteresis).
+
+### contact.compute_predicted_foot_velocities_world
+
+Proposed stub. Compute the predicted world-frame velocity of each foot.
+A stance foot should not move in the world frame, so this velocity is the slip residual r_slip,i of the slip test.
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def compute_predicted_foot_velocities_world( velocity              : np.ndarray,
+                                             rotation              : np.ndarray,
+                                             angular_velocity_body : np.ndarray,
+                                             foot_positions_body   : np.ndarray,
+                                             foot_velocities_body  : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `velocity` (`np.ndarray`): v, base velocity in the world frame, m/s; shape (3,).
+- `rotation` (`np.ndarray`): R = R_world_base; shape (3, 3).
+- `angular_velocity_body` (`np.ndarray`): w_B = w_m - b_g, bias-corrected angular velocity in the base frame, rad/s; shape (3,).
+- `foot_positions_body` (`np.ndarray`): r_i^B, foot positions in the base frame from forward kinematics, m; shape (4, 3).
+- `foot_velocities_body` (`np.ndarray`): r_dot_i^B = J_i q_dot_i, foot velocities relative to the base, base frame, m/s; shape (4, 3).
+
+#### Returns
+
+- `ndarray, shape (4, 3)`: p_dot_i^W for FL, FR, RL, RR, m/s.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\dot{\mathbf p}_i^W = \hat{\mathbf v} + \hat{\mathbf R}\big({}^{B}\boldsymbol\omega \times \mathbf r_i^B + \dot{\mathbf r}_i^B\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+p_dot_i = v + R ( w_B x r_i + r_dot_i )   for each foot i
+```
+
+#### Assumptions and Limitations
+
+- Open for review: robot_model has no leg Jacobian or foot linear velocity yet, so r_dot_i^B has no producer.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Contact detection" (slip residual); correction diagram block "Predict Foot Velocity".
+
+### contact.compute_slip_statistics
+
+Proposed stub. Compute the squared Mahalanobis distance of each foot's slip residual.
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def compute_slip_statistics( slip_residuals : np.ndarray, slip_covariances : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `slip_residuals` (`np.ndarray`): r_slip,i = p_dot_i^W, m/s; shape (4, 3).
+- `slip_covariances` (`np.ndarray`): S_i, covariance of each residual, m^2/s^2; shape (4, 3, 3).
+
+#### Returns
+
+- `ndarray, shape (4,)`: D_i^2, dimensionless.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+D_i^2 = \mathbf r_{\mathrm{slip},i}^\top\,\mathbf S_i^{-1}\,\mathbf r_{\mathrm{slip},i}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+D_i^2 = r_i^T inverse( S_i ) r_i   for each foot i
+
+robust alternative: D_i^2 = r_i^T solve( S_i, r_i )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the reference does not define S_i; one candidate is the velocity Jacobian of p_dot_i^W applied to P plus R J_i Sigma_qdot J_i^T R^T.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Contact detection" (slip test); correction diagram block "Test for Slip".
+
+### contact.is_foot_slipping
+
+Proposed stub. Determine whether each stance foot fails the chi-square slip gate.
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def is_foot_slipping( contact_flags : np.ndarray, slip_statistics : np.ndarray, gate_threshold : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `contact_flags` (`np.ndarray`): c_i, measured stance flags; shape (4,).
+- `slip_statistics` (`np.ndarray`): D_i^2 from compute_slip_statistics; shape (4,).
+- `gate_threshold` (`float`): chi^2_3 bound, e.g. 7.81 for 95 % with three degrees of freedom.
+
+#### Returns
+
+- `ndarray of bool, shape (4,)`: slip_i = c_i and D_i^2 > chi^2_3.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathrm{slip}_i = c_i \land \big(D_i^2 > \chi^2_{3,\,1-\alpha}\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+slip_i = c_i and D_i^2 > chi2_threshold
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the gate level alpha, and whether to drop the foot or inflate its noise.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Contact detection" (slip test, chi-square threshold).
+
+### contact.compute_contact_confidence
+
+Proposed stub. Compute a contact confidence in [0, 1] for each foot.
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def compute_contact_confidence( contact_flags : np.ndarray, slip_statistics : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `contact_flags` (`np.ndarray`): c_i, measured stance flags; shape (4,).
+- `slip_statistics` (`np.ndarray`): D_i^2 from compute_slip_statistics; shape (4,).
+
+#### Returns
+
+- `ndarray, shape (4,)`: gamma_i in [0, 1]; zero for swing feet.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\gamma_i = c_i\,\big(1 - F_{\chi^2_3}(D_i^2)\big)
+$$
+
+$$
+F_{\chi^2_3}(x) = \operatorname{erf}\!\big(\sqrt{x/2}\big) - \sqrt{2x/\pi}\;e^{-x/2}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+F_i     = erf( sqrt( D_i^2 / 2 ) ) - sqrt( 2 D_i^2 / pi ) exp( -D_i^2 / 2 )
+gamma_i = c_i ( 1 - F_i )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the reference and diagram give no formula; this form is a proposal.
+
+#### References
+
+- Go2 equation reference: correction diagram block "Compute Contact Confidence" (no equation in the reference; proposed form).
+
+### contact.compute_terrain_adjusted_confidence
+
+Proposed stub. Compute the contact confidence after the terrain check.
+A foot on terrain that cannot support a contact (v_i = 0, the feasible force set F_i = {0}) gets zero confidence.
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def compute_terrain_adjusted_confidence( contact_confidence : np.ndarray, terrain_validity : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `contact_confidence` (`np.ndarray`): gamma_i from compute_contact_confidence; shape (4,).
+- `terrain_validity` (`np.ndarray`): v_i, whether the terrain under foot i can carry a contact; shape (4,).
+
+#### Returns
+
+- `ndarray, shape (4,)`: gamma'_i = v_i gamma_i.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\gamma'_i = v_i\,\gamma_i
+$$
+
+#### Mathematical Pseudocode
+
+```text
+gamma'_i = v_i gamma_i
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the diagram also carries a covariance scale s_Sigma,i; whether it scales gamma_i or the measurement noise R_KF,i is not specified.
+
+#### References
+
+- Go2 equation reference: correction diagram block "Adjust Confidence for Terrain", input "Terrain Contact Capability" (no equation in the reference; proposed form).
+
+### contact.is_stance_contact_valid
+
+Proposed stub. Determine whether each measured stance contact is trusted.
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def is_stance_contact_valid( contact_flags : np.ndarray, contact_confidence : np.ndarray, confidence_threshold : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `contact_flags` (`np.ndarray`): c_i, measured stance flags; shape (4,).
+- `contact_confidence` (`np.ndarray`): gamma_i (or the terrain-adjusted gamma'_i); shape (4,).
+- `confidence_threshold` (`float`): gamma_min, minimum confidence for a valid stance contact.
+
+#### Returns
+
+- `ndarray of bool, shape (4,)`: c_valid,i.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+c_{\mathrm{valid},i} = c_i \land \big(\gamma_i \ge \gamma_{\min}\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+c_valid_i = c_i and gamma_i >= gamma_min
+```
+
+#### Assumptions and Limitations
+
+- Open for review: gamma_min, and whether c_valid or c_meas selects the anchor process noise.
+
+#### References
+
+- Go2 equation reference: correction diagram data object "Valid Stance Contacts" (c_valid in {0, 1}^4).
+
+### contact.is_foot_touching_down
+
+Proposed stub. Determine whether each foot has just gone from swing to stance.
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def is_foot_touching_down( contact_flags : np.ndarray, previous_contact_flags : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `contact_flags` (`np.ndarray`): c_{i,k}, stance flags of this sample; shape (4,).
+- `previous_contact_flags` (`np.ndarray`): c_{i,k-1}, stance flags of the previous sample; shape (4,).
+
+#### Returns
+
+- `ndarray of bool, shape (4,)`: touchdown_i.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathrm{td}_i = c_{i,k} \land \lnot c_{i,k-1}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+touchdown_i = c_i and not c_prev_i
+```
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Algorithmic Pseudocode" (touchdown: c_meas[i] and not c_prev[i]).
+
+### contact.compute_contact_mode
+
+Proposed stub. Compute the contact mode number of the four measured flags.
+
+**Status:** proposed stub, needs review.
+
+**File:** [contact.py](contact.py)
+
+**Declaration:**
+
+```python
+def compute_contact_mode( contact_flags : np.ndarray ) -> int:
+```
+
+#### Parameters
+
+- `contact_flags` (`np.ndarray`): c_1..c_4 in the order FL, FR, RL, RR; shape (4,).
+
+#### Returns
+
+- `int`: mode_meas in 0..15 (15 = all four feet in stance).
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathrm{mode}_{\mathrm{meas}} = 8c_1 + 4c_2 + 2c_3 + c_4
+$$
+
+#### Mathematical Pseudocode
+
+```text
+mode = 8 c_FL + 4 c_FR + 2 c_RL + c_RR
+```
+
+#### Assumptions and Limitations
+
+- Open for review: confirm the bit order against the gait scheduler's stanceLegs.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Output assembly" (contact mode).
+
 ### DriveRobotNode.__init__
 
 Declare parameters, build the schedule, and create the publishers and timer.
@@ -1109,7 +1618,7 @@ def __init__( self ) -> None:
 #### Algorithmic Pseudocode
 
 ```text
-segments = build_schedule( scenario and its parameters )
+segments = build_schedule( scenario and its parameters ) ; timing and detection settings from the parameters
 start time, subscription time and initial joints = none until the controller is ready
 subscribe to the joint states ; create the control input and segment publishers and the steady-clock command timer
 ```
@@ -1154,7 +1663,7 @@ def command_timer_callback( self ) -> None:
 ```text
 t = sim time ; return before /clock arrives
 not started: wait for the controller and the first transition, then start
-( segment, command ) = get_command_at( segments, t - t_start )
+( segment, command ) = get_command_at( segments, t - t_start, hold )
 past the end: publish a zero input and finish ; otherwise publish ( command, lx, ly, rx ) and the segment name
 ```
 
@@ -1598,7 +2107,8 @@ def apply_imu_prediction( state          : EkfState,
                           gyro_measured  : np.ndarray,
                           contact_flags  : np.ndarray,
                           dt             : float,
-                          noise          : EkfNoise ) -> EkfState:
+                          noise          : EkfNoise,
+                          gravity        : float = GRAVITY ) -> EkfState:
 ```
 
 #### Parameters
@@ -1609,6 +2119,7 @@ def apply_imu_prediction( state          : EkfState,
 - `contact_flags` (`np.ndarray`): True for stance feet; shape (4,).
 - `dt` (`float`): Time step, s.
 - `noise` (`EkfNoise`): Noise parameters.
+- `gravity` (`float`): Gravity magnitude |g|, m/s^2; g = ( 0, 0, -|g| ) in the world frame (z up). Default `GRAVITY` (9.81).
 
 #### Returns
 
@@ -1624,6 +2135,10 @@ $$
 
 $$
 \hat\omega = \omega_m - b_g
+$$
+
+$$
+g = (0,\ 0,\ -\lvert g\rvert)
 $$
 
 $$
@@ -1653,7 +2168,7 @@ $$
 #### Mathematical Pseudocode
 
 ```text
-a_hat = a_m - b_a ; w_hat = w_m - b_g ; a_world = R a_hat + g
+g = ( 0, 0, -|g| ) ; a_hat = a_m - b_a ; w_hat = w_m - b_g ; a_world = R a_hat + g
 p' = p + v dt + 1/2 a_world dt^2 ; v' = v + a_world dt ; R' = R Exp(w_hat dt)
 P' = F P F^T + Q
 ```
@@ -2213,7 +2728,8 @@ def update_state_estimate( state                        : EkfState,
                            dt                           : float,
                            noise                        : EkfNoise,
                            rotation_measured            : np.ndarray | None = None,
-                           orientation_source           : OrientationSource = OrientationSource.FILTER ) -> EkfState:
+                           orientation_source           : OrientationSource = OrientationSource.FILTER,
+                           gravity                      : float             = GRAVITY ) -> EkfState:
 ```
 
 #### Parameters
@@ -2227,6 +2743,7 @@ def update_state_estimate( state                        : EkfState,
 - `noise` (`EkfNoise`): Noise parameters.
 - `rotation_measured` (`np.ndarray | None`): R_m from the IMU's orientation output; used unless orientation_source is FILTER; shape (3, 3). Optional.
 - `orientation_source` (`OrientationSource`): FILTER (default: the IMU orientation is not used here), IMU_TILT or IMU_FULL.
+- `gravity` (`float`): Gravity magnitude |g|, m/s^2, passed to the prediction. Default `GRAVITY` (9.81).
 
 #### Returns
 
@@ -2235,7 +2752,7 @@ def update_state_estimate( state                        : EkfState,
 #### Mathematical Pseudocode
 
 ```text
-x' = apply_imu_prediction( x, imu )
+x' = apply_imu_prediction( x, imu, |g| )
 x  = update_state_with_kinematics( x', s_meas )
 if orientation_source is not FILTER:  x = update_state_with_imu_orientation( x, R_m )
 ```
@@ -2292,6 +2809,650 @@ def get_body_angular_velocity( state : EkfState, gyro_measured : np.ndarray ) ->
 ```text
 w_b = w_m - b_g
 ```
+
+### ekf_core.compute_noise_input_matrix
+
+Proposed stub. Compute the noise input matrix G_c of the continuous error dynamics.
+The noise vector is w = [w_a, w_g, w_ba, w_bg, w_d_FL, w_d_FR, w_d_RL, w_d_RR] (24); G_c maps it into the error state in this module's order [dp, dv, dtheta, dd_FL..dd_RR, db_a, db_g].
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def compute_noise_input_matrix( state : EkfState ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Linearization point (supplies R).
+
+#### Returns
+
+- `ndarray, shape (27, 24)`: G_c.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\delta\dot{\mathbf x} = \mathbf F_c\,\delta\mathbf x + \mathbf G_c\,\mathbf w,\qquad \mathbf w = (\mathbf w_a, \mathbf w_g, \mathbf w_{ba}, \mathbf w_{bg}, \mathbf w_{d_1}, \dots, \mathbf w_{d_4}) \in \mathbb R^{24}
+$$
+
+$$
+\mathbf G_c[\delta\mathbf v, \mathbf w_a] = -\hat{\mathbf R},\quad \mathbf G_c[\delta\boldsymbol\theta, \mathbf w_g] = -\mathbf I,\quad \mathbf G_c[\delta\mathbf b_a, \mathbf w_{ba}] = \mathbf G_c[\delta\mathbf b_g, \mathbf w_{bg}] = \mathbf G_c[\delta\mathbf d_i, \mathbf w_{d_i}] = \mathbf I
+$$
+
+#### Mathematical Pseudocode
+
+```text
+G = zeros( 27, 24 )
+G[ dv, w_a ] = -R ; G[ dtheta, w_g ] = -I ; G[ db_a, w_ba ] = I ; G[ db_g, w_bg ] = I
+G[ dd_i, w_d_i ] = I   for each foot i
+```
+
+#### Assumptions and Limitations
+
+- Open for review: with isotropic noise G_c Q_c G_c^T equals the current diagonal Q (R sigma^2 I R^T = sigma^2 I), so this changes Q only with an exact or second-order discretization; the extra position_walk has no place in G_c.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/01_inertial_prediction.md, "Covariance propagation"; inertial-prediction diagram block "Linearize Error Dynamics" (G_k w_k); 00_foundations/07_time_discretization.md, "Step 3".
+
+### ekf_core.compute_continuous_noise_covariance
+
+Proposed stub. Compute the continuous noise covariance Q_c of the noise vector w.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def compute_continuous_noise_covariance( contact_flags : np.ndarray, noise : EkfNoise ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `contact_flags` (`np.ndarray`): True for stance feet, order FL, FR, RL, RR; shape (4,).
+- `noise` (`EkfNoise`): Noise densities (accel_noise, gyro_noise, accel_bias_walk, gyro_bias_walk, foot_stance_walk, foot_swing_walk).
+
+#### Returns
+
+- `ndarray, shape (24, 24)`: Q_c, block diagonal in the order of compute_noise_input_matrix.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf Q_c = \operatorname{blockdiag}\big(\sigma_a^2\mathbf I_3,\ \sigma_g^2\mathbf I_3,\ \sigma_{ba}^2\mathbf I_3,\ \sigma_{bg}^2\mathbf I_3,\ \sigma_{d_1}^2\mathbf I_3, \dots, \sigma_{d_4}^2\mathbf I_3\big),\qquad \sigma_{d_i} = \begin{cases}\sigma_{st}, & c_i = 1\\ \sigma_{sw}, & c_i = 0\end{cases}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+sigma_d_i = sigma_stance if c_i else sigma_swing
+Q_c = blockdiag( sigma_a^2 I3, sigma_g^2 I3, sigma_ba^2 I3, sigma_bg^2 I3, sigma_d_1^2 I3, ..., sigma_d_4^2 I3 )
+```
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/01_inertial_prediction.md, "Covariance propagation" (anchor process noise Q_d_i depends on contact).
+
+### ekf_core.compute_discrete_process_noise
+
+Proposed stub. Compute the discrete process noise Q_d from G_c and Q_c.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def compute_discrete_process_noise( noise_input_matrix : np.ndarray, continuous_noise_covariance : np.ndarray, dt : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `noise_input_matrix` (`np.ndarray`): G_c from compute_noise_input_matrix; shape (27, 24).
+- `continuous_noise_covariance` (`np.ndarray`): Q_c from compute_continuous_noise_covariance; shape (24, 24).
+- `dt` (`float`): Time step, s.
+
+#### Returns
+
+- `ndarray, shape (27, 27)`: Q_d.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf Q_d \approx \mathbf G_c\,\mathbf Q_c\,\mathbf G_c^\top\,\Delta t
+$$
+
+$$
+\mathbf Q_d = \int_0^{\Delta t} e^{\mathbf F_c s}\,\mathbf G_c\mathbf Q_c\mathbf G_c^\top\,e^{\mathbf F_c^\top s}\,ds \quad\text{(exact)}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+Q_d = G Q_c G^T dt
+
+exact alternative: Van Loan, from one matrix exponential of [ -F_c, G Q_c G^T ; 0, F_c^T ] dt
+```
+
+#### Assumptions and Limitations
+
+- Open for review: whether to replace compute_process_noise, and first order or Van Loan.
+
+#### References
+
+- Go2 equation reference: 00_foundations/07_time_discretization.md, "Step 3: discretizing the error dynamics" (first-order discrete noise).
+
+### ekf_core.compute_kinematics_measurement_noise
+
+Proposed stub. Compute the foot-position measurement noise from the kinematic model error and the encoder noise.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def compute_kinematics_measurement_noise( leg_jacobians : np.ndarray, kinematics_noise : float, joint_position_noise : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `leg_jacobians` (`np.ndarray`): J_j,i, Jacobian of each foot position (base frame) with respect to its three joint angles, m/rad; shape (4, 3, 3).
+- `kinematics_noise` (`float`): sigma_s, kinematic model error per axis, m (R_s = sigma_s^2 I).
+- `joint_position_noise` (`float`): sigma_q, encoder angle noise per joint, rad (Sigma_q = sigma_q^2 I).
+
+#### Returns
+
+- `ndarray, shape (12, 12)`: R_KF = blockdiag( R_KF,FL, ..., R_KF,RR ).
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf R_{\mathrm{KF},i} = \mathbf R_s + \mathbf J_{j,i}\,\boldsymbol\Sigma_q\,\mathbf J_{j,i}^\top,\qquad \mathbf R_s = \sigma_s^2\mathbf I_3,\ \boldsymbol\Sigma_q = \sigma_q^2\mathbf I_3
+$$
+
+#### Mathematical Pseudocode
+
+```text
+R_KF_i = sigma_s^2 I3 + sigma_q^2 J_i J_i^T   for each foot i
+R_KF   = blockdiag( R_KF_1, ..., R_KF_4 )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: robot_model has no leg Jacobian yet; the hardware value of sigma_q.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Kinematic measurement" (measurement noise R_KF,i).
+
+### ekf_core.get_stance_measurement_indices
+
+Proposed stub. Get the rows of the stacked foot measurement that belong to stance feet.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def get_stance_measurement_indices( contact_flags : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `contact_flags` (`np.ndarray`): Stance flags (measured or valid), order FL, FR, RL, RR; shape (4,).
+
+#### Returns
+
+- `ndarray of int, shape (3 n,)`: Row indices 3 i, 3 i + 1, 3 i + 2 for every stance foot i; n = number of stance feet.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathcal I = \{3i,\ 3i+1,\ 3i+2 \;:\; c_i = 1\}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+rows = [ 3 i, 3 i + 1, 3 i + 2 for each foot i with c_i ]
+```
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Kinematic measurement" (residual stacked over stance feet only).
+
+### ekf_core.update_state_with_stance_kinematics
+
+Proposed stub. Correct the state with the forward-kinematics positions of the stance feet only.
+The current update_state_with_kinematics measures all four feet and relies on the large swing-foot process noise to decouple swing feet.
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def update_state_with_stance_kinematics( state                        : EkfState,
+                                         foot_positions_body_measured : np.ndarray,
+                                         contact_flags                : np.ndarray,
+                                         measurement_noise            : np.ndarray ) -> EkfState:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Predicted state.
+- `foot_positions_body_measured` (`np.ndarray`): z_i, foot positions in the base frame from forward kinematics, m; shape (4, 3).
+- `contact_flags` (`np.ndarray`): Stance flags (measured, or valid stance contacts), order FL, FR, RL, RR; shape (4,).
+- `measurement_noise` (`np.ndarray`): R_KF for all four feet (for example from compute_kinematics_measurement_noise); shape (12, 12).
+
+#### Returns
+
+- `EkfState`: Corrected state; the predicted state unchanged when no foot is in stance.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf r = \big[\mathbf z_i - \hat{\mathbf R}^\top(\hat{\mathbf d}_i - \hat{\mathbf p})\big]_{i:\,c_i = 1},\qquad \mathbf H = [\mathbf H_i]_{i:\,c_i = 1},\qquad \mathbf R_{\mathrm{KF}} \leftarrow \mathbf R_{\mathrm{KF}}[\mathcal I, \mathcal I]
+$$
+
+#### Mathematical Pseudocode
+
+```text
+rows = get_stance_measurement_indices( c )
+if rows is empty: return x
+r = compute_kinematics_residual( x, z )[ rows ] ; H = compute_measurement_jacobian( x )[ rows ]
+N = R_KF[ rows, rows ]
+x = update_state_with_measurement( x, r, H, N ) ; then apply_error_reset( x, dx )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: whether swing anchors then need to leave the state or be re-anchored at touchdown (update_state_at_touchdown).
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Kinematic measurement" and "Kalman correction" (stance feet only).
+
+### ekf_core.compute_reset_jacobian
+
+Proposed stub. Compute the error-reset Jacobian G after an injection.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def compute_reset_jacobian( error : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `error` (`np.ndarray`): dx, the injected correction (only dtheta enters); shape (27,).
+
+#### Returns
+
+- `ndarray, shape (27, 27)`: G.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf G = \operatorname{blockdiag}\big(\mathbf I, \mathbf I, \mathbf I - [\tfrac12\delta\hat{\boldsymbol\theta}]_\times, \mathbf I, \dots\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+G = I ; G[ dtheta, dtheta ] = I3 - skew( dtheta / 2 )
+```
+
+#### References
+
+- Go2 equation reference: 00_foundations/04_estimation_basics.md, "Reset Jacobian"; 03_state_estimation/02_contact_and_kinematic_correction.md, "Kalman correction" (error reset).
+
+### ekf_core.compute_reset_covariance
+
+Proposed stub. Compute the covariance after the error reset.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def compute_reset_covariance( covariance : np.ndarray, reset_jacobian : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `covariance` (`np.ndarray`): P after the Joseph update; shape (27, 27).
+- `reset_jacobian` (`np.ndarray`): G from compute_reset_jacobian; shape (27, 27).
+
+#### Returns
+
+- `ndarray, shape (27, 27)`: P+ = G P G^T.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf P^+ = \mathbf G\,\mathbf P\,\mathbf G^\top
+$$
+
+#### Mathematical Pseudocode
+
+```text
+P+ = G P G^T
+```
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Kalman correction" (error reset).
+
+### ekf_core.apply_error_reset
+
+Proposed stub. Apply the error reset to the covariance of an injected state.
+update_state_with_error injects dx but keeps P as is (G = I); this step would follow it in every measurement update.
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def apply_error_reset( state : EkfState, error : np.ndarray ) -> EkfState:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): State after update_state_with_error.
+- `error` (`np.ndarray`): dx that was injected; shape (27,).
+
+#### Returns
+
+- `EkfState`: Same nominal state, covariance G P G^T.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf G = \mathbf G(\delta\hat{\boldsymbol\theta}),\qquad \mathbf P^+ = \mathbf G\,\mathbf P\,\mathbf G^\top
+$$
+
+#### Mathematical Pseudocode
+
+```text
+G  = compute_reset_jacobian( dx )
+P+ = compute_reset_covariance( P, G )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the change is of order |dtheta| per update; confirm it is worth the extra product.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Algorithmic Pseudocode" ("update P with the Joseph form, then apply the reset G").
+
+### ekf_core.compute_touchdown_foot_position
+
+Proposed stub. Compute the world anchor of a foot that has just touched down.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def compute_touchdown_foot_position( state : EkfState, foot_position_body_measured : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Current state (supplies p and R).
+- `foot_position_body_measured` (`np.ndarray`): z_i, the foot position in the base frame from forward kinematics, m; shape (3,).
+
+#### Returns
+
+- `ndarray, shape (3,)`: d_i, world frame, m.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\hat{\mathbf d}_i = \hat{\mathbf p} + \hat{\mathbf R}_{WB}\,\mathbf z_i
+$$
+
+#### Mathematical Pseudocode
+
+```text
+d_i = p + R z_i
+```
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Touchdown and flight handling" (anchor re-initialization at touchdown).
+
+### ekf_core.compute_touchdown_covariance
+
+Proposed stub. Compute the covariance with one foot's rows and columns rebuilt at touchdown.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def compute_touchdown_covariance( covariance                  : np.ndarray,
+                                  state                       : EkfState,
+                                  foot_position_body_measured : np.ndarray,
+                                  foot_index                  : int,
+                                  foot_position_covariance    : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `covariance` (`np.ndarray`): P before the re-initialization; shape (27, 27).
+- `state` (`EkfState`): Current state (supplies R).
+- `foot_position_body_measured` (`np.ndarray`): z_i, m; shape (3,).
+- `foot_index` (`int`): i, 0..3 in the order FL, FR, RL, RR.
+- `foot_position_covariance` (`np.ndarray`): R_KF,i, covariance of z_i, m^2; shape (3, 3).
+
+#### Returns
+
+- `ndarray, shape (27, 27)`: P with the dd_i rows and columns replaced.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\delta\mathbf d_i = \delta\mathbf p - \hat{\mathbf R}[\mathbf z_i]_\times\delta\boldsymbol\theta + \hat{\mathbf R}\,\delta\mathbf z_i = \mathbf A_i\,\delta\mathbf x + \hat{\mathbf R}\,\delta\mathbf z_i
+$$
+
+$$
+\mathbf P_{d_i,\cdot} = \mathbf A_i\mathbf P,\qquad \mathbf P_{d_i d_i} = \mathbf A_i\mathbf P\mathbf A_i^\top + \hat{\mathbf R}\,\mathbf R_{\mathrm{KF},i}\,\hat{\mathbf R}^\top
+$$
+
+#### Mathematical Pseudocode
+
+```text
+A = zeros( 3, 27 ) ; A[ dp ] = I3 ; A[ dtheta ] = -R skew( z_i )
+P[ dd_i, : ] = A P ; P[ :, dd_i ] = ( A P )^T
+P[ dd_i, dd_i ] = A P A^T + R R_KF_i R^T
+```
+
+#### Assumptions and Limitations
+
+- Open for review: derived here from the reference's sentence, which gives no formula.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Touchdown and flight handling" ("its covariance rows and columns are rebuilt from the state covariance").
+
+### ekf_core.update_state_at_touchdown
+
+Proposed stub. Re-anchor every foot that has just touched down.
+Today the re-anchoring is implicit: the swing-foot process noise lets the four-foot kinematic update pull the anchor onto p + R z_i.
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def update_state_at_touchdown( state                        : EkfState,
+                               foot_positions_body_measured : np.ndarray,
+                               touchdown_flags              : np.ndarray,
+                               foot_position_covariances    : np.ndarray ) -> EkfState:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Predicted state.
+- `foot_positions_body_measured` (`np.ndarray`): z_i, m; shape (4, 3).
+- `touchdown_flags` (`np.ndarray`): From contact.is_foot_touching_down; shape (4,).
+- `foot_position_covariances` (`np.ndarray`): R_KF,i, m^2; shape (4, 3, 3).
+
+#### Returns
+
+- `EkfState`: State with d_i and its covariance rows rebuilt for each touchdown foot.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\forall i:\ \mathrm{td}_i = 1 \;\Rightarrow\; \hat{\mathbf d}_i = \hat{\mathbf p} + \hat{\mathbf R}\mathbf z_i,\ \ \mathbf P_{d_i,\cdot},\ \mathbf P_{d_i d_i}\ \text{rebuilt}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+for each foot i with touchdown_i:
+d_i = compute_touchdown_foot_position( x, z_i )
+P   = compute_touchdown_covariance( P, x, z_i, i, R_KF_i )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: only useful together with update_state_with_stance_kinematics.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Algorithmic Pseudocode" ("if c_meas[i] and not c_prev[i] ... reinitialize anchor d_i from kinematics and rebuild its covariance").
+
+### ekf_core.apply_flight_hold
+
+Proposed stub. Apply the design's flight hold: keep position and anchors while no foot is in contact.
+The node instead rebuilds the state every sample with get_reinitialized_state (zero velocity, attitude from the IMU, height with the feet at z = 0, covariance reset).
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [ekf_core.py](ekf_core.py)
+
+**Declaration:**
+
+```python
+def apply_flight_hold( previous_state : EkfState, predicted_state : EkfState ) -> EkfState:
+```
+
+#### Parameters
+
+- `previous_state` (`EkfState`): State before this sample's prediction.
+- `predicted_state` (`EkfState`): State after apply_imu_prediction.
+
+#### Returns
+
+- `EkfState`: predicted_state with p and d_1..d_4 of previous_state.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\hat{\mathbf p}^+ = \hat{\mathbf p}_{k-1},\qquad \hat{\mathbf d}_i^+ = \hat{\mathbf d}_{i,k-1},\qquad (\hat{\mathbf R}, \hat{\mathbf v}, \hat{\mathbf b}_a, \hat{\mathbf b}_g, \mathbf P)^+ = (\cdot)^-
+$$
+
+#### Mathematical Pseudocode
+
+```text
+x+ = x_pred with p = p_prev and d_i = d_i_prev
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the reference does not say what happens to v (it drifts with b_a), nor to the dp and dd covariance; and whether this should replace the rebuild.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/02_contact_and_kinematic_correction.md, "Touchdown and flight handling" (flight: position and anchors are held).
 
 ### evaluation.build_trajectory
 
@@ -2736,13 +3897,14 @@ Get the active segment and the command value at a time.
 **Declaration:**
 
 ```python
-def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tuple[ CommandSegment | None, ControllerCommand ]:
+def get_command_at( segments : list[ CommandSegment ], elapsed : float, command_hold_s : float = COMMAND_HOLD_S ) -> tuple[ CommandSegment | None, ControllerCommand ]:
 ```
 
 #### Parameters
 
 - `segments` (`list[CommandSegment]`): Schedule.
 - `elapsed` (`float`): Time since the schedule started, s.
+- `command_hold_s` (`float`): How long a segment's transition command is sent before it resets to NONE, s.
 
 #### Returns
 
@@ -3074,6 +4236,594 @@ def main( args : list[ str ] | None = None ) -> None:
 initialize rclpy ; node = GroundTruthNode() ; spin until shutdown ; destroy the node
 ```
 
+### odometry_fusion.is_odometry_time_aligned
+
+Proposed stub. Determine whether an odometry sample is close enough in time to the estimate to be fused.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def is_odometry_time_aligned( odometry_time : float, estimate_time : float, max_time_offset : float ) -> bool:
+```
+
+#### Parameters
+
+- `odometry_time` (`float`): t_odo, stamp of the (possibly interpolated) odometry pose, s.
+- `estimate_time` (`float`): t, stamp of the filter estimate (the IMU sample's), s.
+- `max_time_offset` (`float`): Delta t_max, largest accepted offset, s.
+
+#### Returns
+
+- `bool`: | t_odo - t | <= Delta t_max.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\big|t_{\mathrm{odo}} - t\big| \le \Delta t_{\max}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+aligned = | t_odo - t | <= dt_max
+```
+
+#### Assumptions and Limitations
+
+- Open for review: Delta t_max, and whether late odometry should instead be fused against a buffered past estimate.
+
+#### References
+
+- Go2 equation reference: odometry-fusion diagram block "Align Timestamps" (no equation in the reference; proposed form).
+
+### odometry_fusion.compute_interpolated_odometry_pose
+
+Proposed stub. Compute the odometry pose at the estimate's time from the two bracketing samples.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_interpolated_odometry_pose( times : np.ndarray, positions : np.ndarray, rotations : np.ndarray, query_time : float ) -> tuple[ np.ndarray, np.ndarray ]:
+```
+
+#### Parameters
+
+- `times` (`np.ndarray`): t_a <= t <= t_b, stamps of the two odometry samples, s; shape (2,).
+- `positions` (`np.ndarray`): p_a, p_b in the odometry frame, m; shape (2, 3).
+- `rotations` (`np.ndarray`): R_a, R_b, odometry frame <- base; shape (2, 3, 3).
+- `query_time` (`float`): t, the estimate's stamp, s.
+
+#### Returns
+
+- `tuple[ np.ndarray, np.ndarray ]`: p( t ), shape (3,), and R( t ), shape (3, 3), in the odometry frame.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\alpha = \frac{t - t_a}{t_b - t_a},\qquad \mathbf p(t) = \mathbf p_a + \alpha(\mathbf p_b - \mathbf p_a),\qquad \mathbf R(t) = \mathbf R_a\,\mathrm{Exp}\big(\alpha\,\mathrm{Log}(\mathbf R_a^\top\mathbf R_b)\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+alpha = ( t - t_a ) / ( t_b - t_a )
+p = p_a + alpha ( p_b - p_a )
+R = R_a Exp( alpha Log( R_a^T R_b ) )
+```
+
+#### References
+
+- Go2 equation reference: odometry-fusion diagram block "Align Timestamps" (no equation in the reference; proposed form).
+
+### odometry_fusion.compute_odometry_pose_in_world
+
+Proposed stub. Compute the odometry pose in the filter's world frame W.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_odometry_pose_in_world( transform_world_odom : np.ndarray, odometry_position : np.ndarray, odometry_rotation : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
+```
+
+#### Parameters
+
+- `transform_world_odom` (`np.ndarray`): T_W<-odom = [ R_Wo, t_Wo ; 0, 1 ], fixed transform from the odometry frame to W; shape (4, 4).
+- `odometry_position` (`np.ndarray`): p_odo in the odometry frame, m; shape (3,).
+- `odometry_rotation` (`np.ndarray`): R_odo, odometry frame <- base; shape (3, 3).
+
+#### Returns
+
+- `tuple[ np.ndarray, np.ndarray ]`: p_odo^W, shape (3,), and R_odo^W, shape (3, 3).
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf p_{\mathrm{odo}}^W = \mathbf R_{Wo}\,\mathbf p_{\mathrm{odo}} + \mathbf t_{Wo},\qquad \mathbf R_{\mathrm{odo}}^W = \mathbf R_{Wo}\,\mathbf R_{\mathrm{odo}}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+p_W = R_Wo p_odo + t_Wo
+R_W = R_Wo R_odo
+```
+
+#### Assumptions and Limitations
+
+- Open for review: how T_W<-odom is obtained (first matched pair at start-up, or a static TF), and whether the odometry base frame equals ours.
+
+#### References
+
+- Go2 equation reference: odometry-fusion diagram block "Transform Odometry Frame" (T_W<-odom).
+
+### odometry_fusion.compute_odometry_covariance_in_world
+
+Proposed stub. Compute the odometry pose covariance R_odo in the residual's coordinates.
+nav_msgs/Odometry gives the position covariance in the odometry frame and the orientation covariance about that frame's fixed axes; the residual uses the world position and the right (base-axis) rotation error.
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_odometry_covariance_in_world( rotation_world_odom : np.ndarray, odometry_rotation : np.ndarray, odometry_pose_covariance : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `rotation_world_odom` (`np.ndarray`): R_Wo, rotation part of T_W<-odom; shape (3, 3).
+- `odometry_rotation` (`np.ndarray`): R_odo, odometry frame <- base; shape (3, 3).
+- `odometry_pose_covariance` (`np.ndarray`): Sigma_odo, ( position, orientation ) covariance as in nav_msgs/Odometry; shape (6, 6).
+
+#### Returns
+
+- `ndarray, shape (6, 6)`: R_odo = A Sigma_odo A^T.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf R_{\mathrm{odo}} = \mathbf A\,\boldsymbol\Sigma_{\mathrm{odo}}\,\mathbf A^\top,\qquad \mathbf A = \operatorname{blockdiag}\big(\mathbf R_{Wo},\ \mathbf R_{\mathrm{odo}}^\top\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+A     = blockdiag( R_Wo, R_odo^T )
+R_odo = A Sigma_odo A^T
+```
+
+#### Assumptions and Limitations
+
+- Open for review: derived here; the diagram only says "covariance rotation".
+
+#### References
+
+- Go2 equation reference: odometry-fusion diagram block "Transform Odometry Frame" ("covariance rotation"; proposed form).
+
+### odometry_fusion.compute_odometry_residual
+
+Proposed stub. Compute the pose residual between the odometry and the filter.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_odometry_residual( state : EkfState, odometry_position : np.ndarray, odometry_rotation : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Corrected state X' (supplies p and R).
+- `odometry_position` (`np.ndarray`): p_odo, world frame, m; shape (3,).
+- `odometry_rotation` (`np.ndarray`): R_odo, world <- base; shape (3, 3).
+
+#### Returns
+
+- `ndarray, shape (6,)`: r_odo = [ r_p ; r_R ], m and rad.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf r_{\mathrm{odo}} = \begin{bmatrix} \mathbf p_{\mathrm{odo}} - \hat{\mathbf p} \\ \mathrm{Log}\big(\hat{\mathbf R}^\top\mathbf R_{\mathrm{odo}}\big) \end{bmatrix} \in \mathbb R^6
+$$
+
+#### Mathematical Pseudocode
+
+```text
+r_p = p_odo - p
+r_R = Log( R^T R_odo )
+r   = [ r_p ; r_R ]
+```
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Odometry fusion (proposed)" (odometry residual).
+
+### odometry_fusion.compute_odometry_jacobian
+
+Proposed stub. Get the Jacobian of the pose residual with respect to the error state.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_odometry_jacobian() -> np.ndarray:
+```
+
+#### Returns
+
+- `ndarray, shape (6, 27)`: H: identity on dp (rows 0:3) and on dtheta (rows 3:6), zero elsewhere.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf H = \begin{bmatrix} \mathbf I_3 & \mathbf 0 & \mathbf 0 & \mathbf 0 \\ \mathbf 0 & \mathbf 0 & \mathbf I_3 & \mathbf 0 \end{bmatrix} \quad\text{(columns } \delta\mathbf p, \delta\mathbf v, \delta\boldsymbol\theta, \text{rest)}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+H = zeros( 6, 27 ) ; H[ 0:3, dp ] = I3 ; H[ 3:6, dtheta ] = I3
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the reference writes H without its blocks.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Odometry fusion (proposed)" (H of the pose residual).
+
+### odometry_fusion.compute_covariance_intersection_information
+
+Proposed stub. Compute the fused information matrix of covariance intersection.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_covariance_intersection_information( covariance : np.ndarray, jacobian : np.ndarray, odometry_covariance : np.ndarray, weight : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `covariance` (`np.ndarray`): P, filter error covariance; shape (27, 27).
+- `jacobian` (`np.ndarray`): H from compute_odometry_jacobian; shape (6, 27).
+- `odometry_covariance` (`np.ndarray`): R_odo from compute_odometry_covariance_in_world; shape (6, 6).
+- `weight` (`float`): omega in [0, 1].
+
+#### Returns
+
+- `ndarray, shape (27, 27)`: Lambda.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\boldsymbol\Lambda = \omega\,\mathbf P^{-1} + (1 - \omega)\,\mathbf H^\top\mathbf R_{\mathrm{odo}}^{-1}\mathbf H
+$$
+
+#### Mathematical Pseudocode
+
+```text
+Lambda = omega inverse( P ) + ( 1 - omega ) H^T inverse( R_odo ) H
+```
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Odometry fusion (proposed)" (fused information matrix).
+
+### odometry_fusion.compute_covariance_intersection_error
+
+Proposed stub. Compute the fused error estimate of covariance intersection.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_covariance_intersection_error( information : np.ndarray, jacobian : np.ndarray, odometry_covariance : np.ndarray, residual : np.ndarray, weight : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `information` (`np.ndarray`): Lambda from compute_covariance_intersection_information; shape (27, 27).
+- `jacobian` (`np.ndarray`): H; shape (6, 27).
+- `odometry_covariance` (`np.ndarray`): R_odo; shape (6, 6).
+- `residual` (`np.ndarray`): r_odo from compute_odometry_residual; shape (6,).
+- `weight` (`float`): omega in [0, 1].
+
+#### Returns
+
+- `ndarray, shape (27,)`: dx, to be injected; the fused covariance is P+ = Lambda^-1.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\delta\mathbf x = \boldsymbol\Lambda^{-1}(1 - \omega)\,\mathbf H^\top\mathbf R_{\mathrm{odo}}^{-1}\,\mathbf r_{\mathrm{odo}},\qquad \mathbf P^+ = \boldsymbol\Lambda^{-1}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+dx = inverse( Lambda ) ( 1 - omega ) H^T inverse( R_odo ) r
+
+alternative: Kalman form with P / omega and R_odo / ( 1 - omega ), reusing compute_kalman_gain
+```
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Odometry fusion (proposed)" (fused error estimate).
+
+### odometry_fusion.compute_covariance_intersection_weight
+
+Proposed stub. Compute the covariance-intersection weight omega that minimizes the chosen criterion.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_covariance_intersection_weight( covariance          : np.ndarray,
+                                            jacobian            : np.ndarray,
+                                            odometry_covariance : np.ndarray,
+                                            criterion           : IntersectionCriterion ) -> float:
+```
+
+#### Parameters
+
+- `covariance` (`np.ndarray`): P; shape (27, 27).
+- `jacobian` (`np.ndarray`): H; shape (6, 27).
+- `odometry_covariance` (`np.ndarray`): R_odo; shape (6, 6).
+- `criterion` (`IntersectionCriterion`): DETERMINANT or TRACE.
+
+#### Returns
+
+- `float`: omega* in [0, 1].
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\omega^* = \arg\min_{\omega \in [0, 1]}\ -\log\det\boldsymbol\Lambda(\omega) \quad\text{or}\quad \omega^* = \arg\min_{\omega \in [0, 1]}\ \operatorname{tr}\big(\boldsymbol\Lambda(\omega)^{-1}\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+DETERMINANT: omega = argmin over [0, 1] of -log det( omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H )
+TRACE:       omega = argmin over [0, 1] of tr( inverse( omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H ) )
+1-D search: golden section on [0, 1]
+```
+
+#### Assumptions and Limitations
+
+- Open for review: which criterion; for TRACE, over the 6 observed coordinates or with unit scaling.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Choosing omega".
+
+### odometry_fusion.compute_odometry_mahalanobis_distance
+
+Proposed stub. Compute the squared Mahalanobis distance of the odometry residual.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def compute_odometry_mahalanobis_distance( residual : np.ndarray, jacobian : np.ndarray, covariance : np.ndarray, odometry_covariance : np.ndarray ) -> float:
+```
+
+#### Parameters
+
+- `residual` (`np.ndarray`): r_odo; shape (6,).
+- `jacobian` (`np.ndarray`): H; shape (6, 27).
+- `covariance` (`np.ndarray`): P; shape (27, 27).
+- `odometry_covariance` (`np.ndarray`): R_odo; shape (6, 6).
+
+#### Returns
+
+- `float`: D^2, dimensionless.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf S = \mathbf H\mathbf P\mathbf H^\top + \mathbf R_{\mathrm{odo}},\qquad D^2 = \mathbf r_{\mathrm{odo}}^\top\,\mathbf S^{-1}\,\mathbf r_{\mathrm{odo}}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+S   = H P H^T + R_odo
+D^2 = r^T inverse( S ) r
+```
+
+#### Assumptions and Limitations
+
+- Open for review: S assumes independent errors, which covariance intersection does not; an alternative gate uses P / omega and R_odo / ( 1 - omega ).
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Odometry fusion (proposed)" ("fails a Mahalanobis gate"); diagram block "Gate & Fall Back".
+
+### odometry_fusion.is_odometry_accepted
+
+Proposed stub. Determine whether the odometry passes the chi-square gate.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def is_odometry_accepted( mahalanobis_distance : float, gate_threshold : float ) -> bool:
+```
+
+#### Parameters
+
+- `mahalanobis_distance` (`float`): D^2 from compute_odometry_mahalanobis_distance.
+- `gate_threshold` (`float`): chi^2_6 bound, e.g. 12.59 for 95 % with six degrees of freedom.
+
+#### Returns
+
+- `bool`: D^2 <= chi^2_6.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathrm{accepted} = D^2 \le \chi^2_{6,\,1-\alpha}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+accepted = D^2 <= chi2_threshold
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the gate level, and how many rejections in a row reset T_W<-odom.
+
+#### References
+
+- Go2 equation reference: odometry-fusion diagram block "Gate & Fall Back".
+
+### odometry_fusion.update_state_with_odometry
+
+Proposed stub. Fuse one time-aligned, world-frame odometry pose into the state by covariance intersection.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_fusion.py](odometry_fusion.py)
+
+**Declaration:**
+
+```python
+def update_state_with_odometry( state               : EkfState,
+                                odometry_position   : np.ndarray,
+                                odometry_rotation   : np.ndarray,
+                                odometry_covariance : np.ndarray,
+                                gate_threshold      : float,
+                                criterion           : IntersectionCriterion ) -> EkfState:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Corrected state X'.
+- `odometry_position` (`np.ndarray`): p_odo, world frame, m; shape (3,).
+- `odometry_rotation` (`np.ndarray`): R_odo, world <- base; shape (3, 3).
+- `odometry_covariance` (`np.ndarray`): R_odo, in the residual's coordinates; shape (6, 6).
+- `gate_threshold` (`float`): chi^2_6 bound.
+- `criterion` (`IntersectionCriterion`): Criterion that chooses omega.
+
+#### Returns
+
+- `EkfState`: X+: the fused state, or X' unchanged when the odometry fails the gate.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+X^+ = \begin{cases} X' \boxplus \delta\mathbf x,\ \ \mathbf P^+ = \boldsymbol\Lambda^{-1}, & D^2 \le \chi^2_6 \\ X', & \text{otherwise} \end{cases}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+r = compute_odometry_residual( x, p_odo, R_odo ) ; H = compute_odometry_jacobian()
+if not is_odometry_accepted( compute_odometry_mahalanobis_distance( r, H, P, R_odo ), chi2 ): return x
+omega  = compute_covariance_intersection_weight( P, H, R_odo, criterion )
+Lambda = compute_covariance_intersection_information( P, H, R_odo, omega )
+dx     = compute_covariance_intersection_error( Lambda, H, R_odo, r, omega )
+x      = update_state_with_error( x, dx, inverse( Lambda ) ) ; apply_error_reset( x, dx )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the reference marks this form as a local linearized adaptation that must be validated before it is implemented.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Odometry fusion (proposed)"; diagram "External Odometry Fusion" group.
+
 ### odometry_output.compute_twist
 
 Compute the (linear, angular) velocity in the requested frame.
@@ -3187,6 +4937,112 @@ def compute_twist_covariance( state : EkfState, twist_frame : TwistFrame, gyro_n
 ```text
 Sigma_twist = blockdiag( P_vv in the twist frame, sigma_g^2 I )
 ```
+
+### odometry_output.build_rigid_body_state
+
+Proposed stub. Build OCS2's 36-entry rigid-body state from the estimate and the joint states.
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_output.py](odometry_output.py)
+
+**Declaration:**
+
+```python
+def build_rigid_body_state( state : EkfState, gyro_measured : np.ndarray, joint_positions : np.ndarray, joint_velocities : np.ndarray ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Posterior estimate X+.
+- `gyro_measured` (`np.ndarray`): Latest gyroscope sample, body frame, rad/s; shape (3,).
+- `joint_positions` (`np.ndarray`): q_j, FL, FR, RL, RR x ( hip, thigh, calf ), rad; shape (12,).
+- `joint_velocities` (`np.ndarray`): q_dot_j, same order, rad/s; shape (12,).
+
+#### Returns
+
+- `ndarray, shape (36,)`: x_rbd = ( theta_b, p_b, q_j, omega_b, v_b, q_dot_j ).
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\mathbf x_{\mathrm{rbd}} = (\boldsymbol\theta_b,\ \mathbf p_b,\ \mathbf q_j,\ \boldsymbol\omega_b,\ \mathbf v_b,\ \dot{\mathbf q}_j) \in \mathbb R^{36}
+$$
+
+$$
+\boldsymbol\theta_b = \mathrm{zyx}(\hat{\mathbf R}_{WB}),\qquad \boldsymbol\omega_b = \hat{\mathbf R}_{WB}(\tilde{\boldsymbol\omega} - \hat{\mathbf b}_g),\qquad \mathbf v_b = \hat{\mathbf v}
+$$
+
+#### Mathematical Pseudocode
+
+```text
+( roll, pitch, yaw ) = compute_euler_zyx( R )   (evaluation module) ; theta_b = ( yaw, pitch, roll )
+( v_W, omega_W )     = compute_twist( x, w_m, WORLD )
+x_rbd = [ theta_b, p, q_j, omega_W, v_W, q_dot_j ]
+```
+
+#### Assumptions and Limitations
+
+- Open for review: state_output_review.md recommends not exporting x_rbd (the MPC builds it from Odometry and JointState); keep or drop.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Output assembly" (exported state, Euler angles, world angular velocity); diagram block "Assemble Rigid-Body State".
+
+### odometry_output.compute_base_state_covariance
+
+Proposed stub. Compute the covariance of the base state x_b = ( theta_b, p_b, omega_b, v_b ).
+
+**Status:** proposed stub, needs review.
+
+**File:** [odometry_output.py](odometry_output.py)
+
+**Declaration:**
+
+```python
+def compute_base_state_covariance( state : EkfState, gyro_noise : float, dt : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `state` (`EkfState`): Posterior estimate.
+- `gyro_noise` (`float`): sigma_g, gyroscope white-noise density, rad/s/sqrt(Hz).
+- `dt` (`float`): IMU sample period, s (turns the density into a per-sample variance).
+
+#### Returns
+
+- `ndarray, shape (12, 12)`: Sigma_b, block diagonal in the order ( theta_b ZYX, p, omega_W, v_W ).
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\boldsymbol\Sigma_b = \operatorname{blockdiag}\big(\mathbf E\,\mathbf P_{\theta\theta}\mathbf E^\top,\ \mathbf P_{pp},\ \hat{\mathbf R}(\sigma_g^2/\Delta t\,\mathbf I + \mathbf P_{b_gb_g})\hat{\mathbf R}^\top,\ \mathbf P_{vv}\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+E           = Jacobian of the ZYX angles with respect to the right rotation error at R
+Sigma_theta = E P_thth E^T ; Sigma_p = P_pp ; Sigma_v = P_vv
+Sigma_omega = R ( sigma_g^2 / dt I3 + P_bgbg ) R^T
+Sigma_b     = blockdiag( Sigma_theta, Sigma_p, Sigma_omega, Sigma_v )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the reference gives no equation; keep the cross terms (P_p theta, P_v theta) or not; who consumes Sigma_b.
+
+#### References
+
+- Go2 equation reference: odometry-fusion-and-output diagram block "Export Covariance" (Sigma_b, 12 x 12; no equation in the reference, see code_vs_design_review.md item C4).
 
 ### replay.get_latest_indices
 
@@ -3617,6 +5473,102 @@ def convert_ground_truth_sample_to_odometry_message( sample : GroundTruthSample,
 pose = ( p, quaternion( R ) ) ; twist = ( v_body, w_body ) ; stamp = t
 ```
 
+### ros_conversions.convert_contact_flags_to_message
+
+Proposed stub. Convert the measured contact flags and mode to a contact message.
+The message type does not exist yet. Proposed: traversability_aware_legged_interfaces/msg/ContactFlags with std_msgs/Header header, bool[4] contact (FL, FR, RL, RR) and uint8 mode (8 c_FL + 4 c_FR + 2 c_RL + c_RR), published per processed IMU sample on a proposed topic state_estimation/contact_flags.
+
+
+**Status:** proposed stub, needs review.
+
+**File:** [ros_conversions.py](ros_conversions.py)
+
+**Declaration:**
+
+```python
+def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode : int, stamp : Time ) -> object:
+```
+
+#### Parameters
+
+- `contact_flags` (`np.ndarray`): c_meas (or c_valid), order FL, FR, RL, RR; shape (4,).
+- `contact_mode` (`int`): mode_meas from contact.compute_contact_mode.
+- `stamp` (`Time`): Stamp of the estimate (the IMU sample's).
+
+#### Returns
+
+- `object`: The proposed ContactFlags message.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+\text{message} = \big(t,\ \mathbf c_{\mathrm{meas}},\ \mathrm{mode}_{\mathrm{meas}}\big)
+$$
+
+#### Mathematical Pseudocode
+
+```text
+message = ( header.stamp = stamp, contact = ( c_FL, c_FR, c_RL, c_RR ), mode = mode_meas )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the message design (add float64[4] confidence?), measured or valid flags, the topic name, and adding the interfaces package to package.xml.
+
+#### References
+
+- Go2 equation reference: 03_state_estimation/03_odometry_fusion_and_output.md, "Output assembly" (contact flags and mode); docs/state_output_review.md section 5, gap 1.
+
+### ros_conversions.convert_odometry_message_to_pose
+
+Proposed stub. Convert an external odometry message to its stamp, pose and pose covariance.
+
+**Status:** proposed stub, needs review.
+
+**File:** [ros_conversions.py](ros_conversions.py)
+
+**Declaration:**
+
+```python
+def convert_odometry_message_to_pose( message : Odometry ) -> tuple[ float, np.ndarray, np.ndarray, np.ndarray ]:
+```
+
+#### Parameters
+
+- `message` (`Odometry`): External (visual- or lidar-inertial) odometry.
+
+#### Returns
+
+- `tuple[ float, np.ndarray, np.ndarray, np.ndarray ]`: Stamp (s); position (3,) in header.frame_id, m; rotation (3, 3), header.frame_id <- child_frame_id; pose covariance (6, 6) as in the message.
+
+#### Exceptions
+
+- `NotImplementedError`: Always: proposed stub, needs review.
+
+#### Mathematical Formulation
+
+$$
+(t,\ \mathbf p_{\mathrm{odo}},\ \mathbf R(\mathbf q_{\mathrm{odo}}),\ \boldsymbol\Sigma_{\mathrm{odo}})
+$$
+
+#### Mathematical Pseudocode
+
+```text
+t = stamp( message ) ; p = pose.position ; R = rotation( pose.orientation ) ; Sigma = reshape( pose.covariance, 6, 6 )
+```
+
+#### Assumptions and Limitations
+
+- Open for review: the input topic and the proposed callback name (external_odometry_callback in the node).
+
+#### References
+
+- Go2 equation reference: odometry-fusion diagram data object "External Odometry" (nav_msgs/msg/Odometry (?), T_odo and Sigma_odo).
+
 ### StateEstimationNode.__init__
 
 Declare parameters, load the kinematics, and create subscriptions and publishers.
@@ -3637,7 +5589,7 @@ def __init__( self ) -> None:
 #### Algorithmic Pseudocode
 
 ```text
-read the topics, frames, contact policy, output options and EKF noise from the parameters
+read the topics, frames, contact policy, output options, time-gap limit, gravity and EKF noise from the parameters
 kinematics = load_leg_kinematics_model( urdf_path )
 state = none until the first IMU sample ; subscribe to the IMU, joint states and four foot forces ; create the publisher
 ```
@@ -3714,7 +5666,7 @@ if initialized and this sample is decimated: return
 foot_body = forward_kinematics(joint_positions)
 if uninitialized: initialize state and timestamps; return
 dt = stamp - last_imu_time; update last_imu_time
-if dt <= 0 or dt > MAX_DT: return
+if dt <= 0 or dt > max_dt: return
 if any foot is in contact: update last_contact_time
 if no-contact hold is active: reinitialize state; publish; return
 if rolling correction enabled: apply rolling foot motion
@@ -3796,7 +5748,7 @@ The default child-frame twist follows the Odometry message contract. World-frame
 - `compute_process_jacobian(state: EkfState, accel_corrected: np.ndarray, gyro_corrected: np.ndarray, dt: float)` → `np.ndarray`: Linearize the discrete IMU propagation with respect to the error state.
 - `compute_process_noise(contact_flags: np.ndarray, dt: float, noise: EkfNoise)` → `np.ndarray`: Compute the discrete process-noise covariance Q.
 - `compute_predicted_covariance(covariance: np.ndarray, jacobian: np.ndarray, process_noise: np.ndarray)` → `np.ndarray`: Compute the predicted error-state covariance.
-- `apply_imu_prediction(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise)` → `EkfState`: Apply the IMU motion model: propagate the state with one IMU sample.
+- `apply_imu_prediction(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, gravity: float = GRAVITY)` → `EkfState`: Apply the IMU motion model: propagate the state with one IMU sample.
 - `compute_rolled_foot_positions(foot_positions: np.ndarray, rotation: np.ndarray, foot_center_velocities_body: np.ndarray, contact_flags: np.ndarray, dt: float)` → `np.ndarray`: Compute the stance-foot positions after the foot spheres roll for one step.
 - `apply_rolling_foot_motion(state: EkfState, foot_center_velocities_body: np.ndarray, contact_flags: np.ndarray, dt: float)` → `EkfState`: Apply the rolling-foot motion to the nominal stance-foot positions.
 - `compute_predicted_foot_positions_body(state: EkfState)` → `np.ndarray`: Predict the forward-kinematics measurement from the state.
@@ -3812,7 +5764,7 @@ The default child-frame twist follows the Odometry message contract. World-frame
 - `compute_orientation_jacobian()` → `np.ndarray`: Get the Jacobian of the full orientation measurement with respect to the error state.
 - `update_state_with_measurement(state: EkfState, residual: np.ndarray, jacobian: np.ndarray, measurement_noise: np.ndarray)` → `EkfState`: Correct the state with one linearized measurement (generic EKF update, Joseph form).
 - [`update_state_with_imu_orientation(state: EkfState, rotation_measured: np.ndarray, source: OrientationSource, noise: EkfNoise)`](#ekf_coreupdate_state_with_imu_orientation) → `EkfState`: Correct the state with the IMU's orientation output, as chosen by `source`.
-- `update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER)` → `EkfState`: Fold one IMU sample and one kinematics measurement (and, unless `FILTER`, the IMU orientation) into the state (one predict-correct cycle).
+- `update_state_estimate(state: EkfState, accel_measured: np.ndarray, gyro_measured: np.ndarray, foot_positions_body_measured: np.ndarray, contact_flags: np.ndarray, dt: float, noise: EkfNoise, rotation_measured: np.ndarray | None = None, orientation_source: OrientationSource = OrientationSource.FILTER, gravity: float = GRAVITY)` → `EkfState`: Fold one IMU sample and one kinematics measurement (and, unless `FILTER`, the IMU orientation) into the state (one predict-correct cycle).
 - `get_body_linear_velocity(state: EkfState)` → `np.ndarray`: Get the base linear velocity in the base frame.
 - `get_body_angular_velocity(state: EkfState, gyro_measured: np.ndarray)` → `np.ndarray`: Get the bias-corrected angular velocity in the base frame.
 
@@ -3835,7 +5787,7 @@ The default child-frame twist follows the Odometry message contract. World-frame
 - `build_schedule(scenario: Scenario, speed: float = 0.2, side_length: float = 2.0, stand_time: float = 30.0, speed_scale: float = 1.0, turn_scale: float = 1.0, turn_mode: TurnMode = TurnMode.ARC, turn_rx: float = -1.0, ramp_time: float = 0.0, turn_angle_deg: float = 45.0)` → `list[CommandSegment]`: Build a named command schedule.
 - `build_turn_segments(name: str, turn_time: float, ly: float, rx: float, ramp_time: float)` → `list[CommandSegment]`: Build one turn, optionally with stepped ramps in and out.
 - `compute_schedule_duration(segments: list[CommandSegment])` → `float`: Compute the total schedule length.
-- `get_command_at(segments: list[CommandSegment], elapsed: float)` → `tuple[CommandSegment | None, ControllerCommand]`: Get the active segment and the command value at a time.
+- `get_command_at(segments: list[CommandSegment], elapsed: float, command_hold_s: float = COMMAND_HOLD_S)` → `tuple[CommandSegment | None, ControllerCommand]`: Get the active segment and the command value at a time.
 - `has_joints_moved(joint_positions: np.ndarray, initial_joint_positions: np.ndarray, threshold: float)` → `bool`: Determine whether any joint has moved more than a threshold from its initial angle.
 
 **[ground_truth.py](ground_truth.py)**
@@ -4471,7 +6423,7 @@ def __init__( self ) -> None:
 #### Algorithmic Pseudocode
 
 ```text
-waypoints = get_square_waypoints( side ) ; gains, dwell and timeout from the parameters
+waypoints = get_square_waypoints( side ) ; gains, dwell, timeout, command period and events wait from the parameters
 pose and origin = none until feedback arrives ; corner 0, phase MOVE
 subscribe to the feedback ; create the control input and events publishers and the steady-clock control timer
 ```

@@ -38,7 +38,7 @@ How the diagram's blocks map onto the implementation:
   - $\tilde{\boldsymbol\omega}$ (rad/s, base frame);
   - the orientation quaternion, used only for initialization, the no-contact hold and the optional orientation update.
 - Contact flags $c_i$ from [contact detection](contact_and_kinematic_correction.md#31-contact-detection).
-- The time step $\Delta t$, the difference between consecutive processed IMU stamps. A sample with $\Delta t \le 0$ or $\Delta t >$ `MAX_DT` is skipped.
+- The time step $\Delta t$, the difference between consecutive processed IMU stamps. A sample with $\Delta t \le 0$ or $\Delta t >$ `max_dt` (node parameter, 0.1 s; `MAX_DT` in the replay) is skipped.
 
 **Output**
 
@@ -116,7 +116,7 @@ $$
 \hat{\mathbf R}^- = \hat{\mathbf R}\,\mathrm{Exp}\big((\tilde{\boldsymbol\omega} - \hat{\mathbf b}_g)\Delta t\big)
 $$
 
-Here $\mathbf g = (0, 0, -9.81)$ m/s².
+Here $\mathbf g = (0, 0, -g)$ with $g$ = `gravity` = 9.81 m/s² (node parameter; Gazebo's default is 9.8 m/s², and the 0.01 m/s² difference is absorbed by $b_{a,z}$).
 
 ### 3.3 Error-state covariance propagation
 
@@ -188,7 +188,7 @@ $$
   - $\sigma_{st}, \sigma_{sw}$: `foot_stance_walk`, `foot_swing_walk`;
   - $\sigma_{pw}$: `position_walk`.
 - Initial standard deviations: $\sigma_{p_0} \ldots \sigma_{b_g0}$ are `noise.init_*`.
-- $\mathbf g$: `GRAVITY_WORLD`.
+- $\mathbf g$: $(0, 0, -g)$, with $g$ the `gravity` argument of `apply_imu_prediction` and `update_state_estimate` (default `GRAVITY` = 9.81; the node passes its `gravity` parameter).
 
 ## 4. Pseudocode and Implementation
 
@@ -209,7 +209,7 @@ on each IMU message:
     skip if no joint state yet, or the sample is decimated ( imu_decimation )
     s = forward kinematics of the latest joint angles
     first sample: state = initial state( R_imu, s ) ; return
-    dt = stamp - last stamp ; skip if dt <= 0 or dt > MAX_DT
+    dt = stamp - last stamp ; skip if dt <= 0 or dt > max_dt
     no stance foot for longer than no_contact_hold_time: state = reinitialized state ; publish ; return
     rolling_foot_radius > 0: shift the stance feet by their rolling motion
     state = update_state_estimate( state, a_m, w_m, s, contact, dt, noise, R_imu, orientation_source )

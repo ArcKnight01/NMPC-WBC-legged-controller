@@ -14,12 +14,14 @@ Publishes
                         or in the world/odom frame if twist_frame is "world")
     /tf                 odom_frame -> base_frame, only if publish_tf is true
 
-The filter runs once per IMU message: predict with the IMU, then correct with
-forward kinematics from the latest joint states. A foot is in stance when its
-latest force magnitude exceeds foot_force_threshold. If any foot's force is
-missing or older than foot_force_timeout, the filter either assumes all feet
-are in stance (assume_stance_without_force) or skips the sample, and logs a
-throttled warning either way.
+The filter runs once per IMU message: predict with the IMU (gravity magnitude
+from the gravity parameter), then correct with forward kinematics from the
+latest joint states. A gap between IMU stamps larger than max_dt resets the
+time reference and skips that sample. A foot is in stance when its latest
+force magnitude exceeds foot_force_threshold. If any foot's force is missing
+or older than foot_force_timeout, the filter either assumes all feet are in
+stance (assume_stance_without_force) or skips the sample, and logs a throttled
+warning either way.
 
 If rolling_foot_radius is positive, the stance feet's nominal world positions
 move by the pure-rolling velocity of the foot sphere before each step, which
@@ -52,6 +54,7 @@ from tf2_ros import TransformBroadcaster
 
 from state_estimation.contact import compute_force_magnitude, is_foot_force_stale, is_foot_in_stance
 from state_estimation.ekf_core import (
+    GRAVITY,
     EkfNoise,
     OrientationSource,
     apply_rolling_foot_motion,
@@ -76,7 +79,7 @@ from state_estimation.ros_conversions import (
 )
 
 
-MAX_DT              = 0.1   # s; larger gaps reset the time reference instead of propagating
+MAX_DT              = 0.1   # s; default of the max_dt parameter: larger gaps reset the time reference instead of propagating
 WARN_THROTTLE_S     = 5.0   # s between repeated missing-force warnings
 MIN_QUATERNION_NORM = 0.5   # an IMU orientation with a smaller norm is treated as unset (identity)
 
@@ -97,9 +100,8 @@ DEFAULT_ROLLING_FOOT_RADIUS         = 0.0                             # m: 0 tur
 DEFAULT_NO_CONTACT_HOLD_TIME        = 0.5                             # s without any stance foot before the state is held from IMU + kinematics; 0 turns it off
 DEFAULT_SENSOR_QOS_DEPTH            = 50                              # sensor messages queued per subscription: 50 ms of backlog at 1 kHz
 DEFAULT_ORIENTATION_SOURCE          = OrientationSource.FILTER        # the IMU orientation only at start-up; imu_tilt / imu_full add it as a measurement
-
-ODOMETRY_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
-                           depth = 10 )   # consumers want the latest estimate
+DEFAULT_ODOMETRY_QOS_DEPTH          = 10                              # odometry messages queued for the publisher; consumers want the latest estimate
+DEFAULT_GRAVITY                     = GRAVITY                         # m/s^2: standard gravity, 9.81 (Gazebo's default is 9.8; the accelerometer bias absorbs the difference)
 
 
 class StateEstimationNode( Node ):
@@ -111,7 +113,7 @@ class StateEstimationNode( Node ):
 
 
         # pseudo-code:
-        # read the topics, frames, contact policy, output options and EKF noise from the parameters
+        # read the topics, frames, contact policy, output options, time-gap limit, gravity and EKF noise from the parameters
         # kinematics = load_leg_kinematics_model( urdf_path )
         # state = none until the first IMU sample ; subscribe to the IMU, joint states and four foot forces ; create the publisher
 
@@ -147,6 +149,12 @@ class StateEstimationNode( Node ):
                                                                           ParameterDescriptor( description = "Queue depth of the sensor subscriptions; smaller drops stale samples instead of queueing them (lower latency, fewer samples)." ) ).value )
         self.__orientation_source          = OrientationSource( self.declare_parameter( "orientation_source", str( DEFAULT_ORIENTATION_SOURCE ),
                                                                                         ParameterDescriptor( description = "filter, imu_tilt (IMU roll and pitch as a measurement) or imu_full (full IMU orientation as a measurement)." ) ).value )
+        self.__max_dt                      = float( self.declare_parameter( "max_dt", MAX_DT,
+                                                                            ParameterDescriptor( description = "Largest IMU time step propagated, s; a larger gap resets the time reference and skips the sample." ) ).value )
+        odometry_qos_depth                 = int( self.declare_parameter( "odometry_qos_depth", DEFAULT_ODOMETRY_QOS_DEPTH,
+                                                                          ParameterDescriptor( description = "Queue depth of the odometry publisher." ) ).value )
+        self.__gravity                     = float( self.declare_parameter( "gravity", DEFAULT_GRAVITY,
+                                                                            ParameterDescriptor( description = "Gravity magnitude used in the IMU prediction, m/s^2." ) ).value )
 
 
         defaults     = EkfNoise()
@@ -175,13 +183,15 @@ class StateEstimationNode( Node ):
 
         sensor_qos                       = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
                                                        depth = max( 1, sensor_qos_depth ) )   # 1 kHz sensors; older samples are useless to the filter
+        odometry_qos                     = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
+                                                       depth = max( 1, odometry_qos_depth ) )   # consumers want the latest estimate
         self.__imu_subscription          = self.create_subscription( Imu, imu_topic, self.imu_callback, sensor_qos )
         self.__joint_states_subscription = self.create_subscription( JointState, joint_topic, self.joint_states_callback, sensor_qos )
         self.__foot_force_subscriptions  = [ self.create_subscription( WrenchStamped, topic,
                                                                        lambda message, i = foot_index: self.foot_force_callback( message, i ),
                                                                        sensor_qos )
                                              for foot_index, topic in enumerate( force_topics ) ]
-        self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, ODOMETRY_QOS )
+        self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, odometry_qos )
         self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
 
 
@@ -261,7 +271,7 @@ class StateEstimationNode( Node ):
         # foot_body = forward_kinematics(joint_positions)
         # if uninitialized: initialize state and timestamps; return
         # dt = stamp - last_imu_time; update last_imu_time
-        # if dt <= 0 or dt > MAX_DT: return
+        # if dt <= 0 or dt > max_dt: return
         # if any foot is in contact: update last_contact_time
         # if no-contact hold is active: reinitialize state; publish; return
         # if rolling correction enabled: apply rolling foot motion
@@ -294,7 +304,7 @@ class StateEstimationNode( Node ):
 
         dt                   = stamp - self.__last_imu_time
         self.__last_imu_time = stamp
-        if dt <= 0.0 or dt > MAX_DT:
+        if dt <= 0.0 or dt > self.__max_dt:
             return
 
 
@@ -320,7 +330,7 @@ class StateEstimationNode( Node ):
         rotation_measured = ( compute_rotation_from_quaternion( quat ) if self.__orientation_source != OrientationSource.FILTER
                               and np.linalg.norm( quat ) > MIN_QUATERNION_NORM else None )
         self.__state      = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
-                                                   self.__orientation_source )
+                                                   self.__orientation_source, self.__gravity )
         self.publish_odometry( message, gyro )
 
 

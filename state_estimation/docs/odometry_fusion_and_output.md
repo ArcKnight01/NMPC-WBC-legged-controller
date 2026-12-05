@@ -53,7 +53,7 @@ How the diagram's blocks map onto the implementation:
   - `child_frame_id` = `base_frame` (`base`).
 - With `publish_tf: true`, the transform `odom` → `base`.
 
-QoS: the odometry publisher uses reliable delivery with depth 10 (`ODOMETRY_QOS`).
+QoS: the odometry publisher uses reliable delivery with depth `odometry_qos_depth` (10 in `config/state_estimation.yaml`).
 
 ## 3. Equations
 

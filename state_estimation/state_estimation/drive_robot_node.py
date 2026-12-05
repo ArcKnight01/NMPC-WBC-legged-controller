@@ -14,6 +14,8 @@ Publishes
 Usage
 -----
 ros2 run state_estimation drive_robot --ros-args -p scenario:=square -p use_sim_time:=true
+ros2 run state_estimation drive_robot --ros-args --params-file $(ros2 pkg prefix state_estimation)/share/state_estimation/config/drive_robot.yaml \
+    -p scenario:=square -p use_sim_time:=true
 
 @author: Andrew Schwebel
 """
@@ -30,6 +32,7 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import String
 
 from state_estimation.gait_commands import (
+    COMMAND_HOLD_S,
     Scenario,
     TurnMode,
     build_schedule,
@@ -40,9 +43,10 @@ from state_estimation.gait_commands import (
 from state_estimation.ros_conversions import convert_joint_state_message_to_position_array, convert_sticks_to_inputs_message
 
 
+# Defaults of the timing parameters of the same name in lower case
 PUBLISH_PERIOD_S        = 0.02   # s: 50 Hz command stream
 DISCOVERY_MARGIN_S      = 2.0    # s of sim time after the controller subscribes, before the schedule starts
-JOINT_MOTION_RAD        = 0.05   # joint change that confirms the first transition (Passive -> FixedDown) happened
+JOINT_MOTION_RAD        = 0.05   # rad: joint change that confirms the first transition (Passive -> FixedDown) happened
 FIRST_COMMAND_TIMEOUT_S = 60.0   # s: give up if the robot never leaves Passive
 
 DEFAULT_SCENARIO       = Scenario.STAND     # the scenario that moves nothing but the stand-up, the safe default
@@ -71,7 +75,7 @@ class DriveRobotNode( Node ):
 
 
         # pseudo-code:
-        # segments = build_schedule( scenario and its parameters )
+        # segments = build_schedule( scenario and its parameters ) ; timing and detection settings from the parameters
         # start time, subscription time and initial joints = none until the controller is ready
         # subscribe to the joint states ; create the control input and segment publishers and the steady-clock command timer
 
@@ -92,6 +96,13 @@ class DriveRobotNode( Node ):
                                           turn_angle_deg = float( self.declare_parameter( "turn_angle_deg", DEFAULT_TURN_ANGLE_DEG, ParameterDescriptor( description = "Turn angle for turn_test, deg." ) ).value ) )
 
 
+        publish_period_s               = float( self.declare_parameter( "publish_period_s", PUBLISH_PERIOD_S, ParameterDescriptor( description = "Time between published commands, s (steady clock)." ) ).value )
+        self.__discovery_margin_s      = float( self.declare_parameter( "discovery_margin_s", DISCOVERY_MARGIN_S, ParameterDescriptor( description = "Sim time after the controller subscribes before the schedule starts, s." ) ).value )
+        self.__joint_motion_rad        = float( self.declare_parameter( "joint_motion_rad", JOINT_MOTION_RAD, ParameterDescriptor( description = "Joint change that confirms the first transition, rad." ) ).value )
+        self.__first_command_timeout_s = float( self.declare_parameter( "first_command_timeout_s", FIRST_COMMAND_TIMEOUT_S, ParameterDescriptor( description = "Give up if the legs have not moved this long after the controller subscribed, s." ) ).value )
+        self.__command_hold_s          = float( self.declare_parameter( "command_hold_s", COMMAND_HOLD_S, ParameterDescriptor( description = "How long each transition command is sent before it resets to 0, s." ) ).value )
+
+
         self.__start_time        = None
         self.__subscribed_time   = None
         self.__initial_joints    = None
@@ -103,7 +114,7 @@ class DriveRobotNode( Node ):
         self.__joint_states_subscription = self.create_subscription( JointState, "joint_states", self.joint_states_callback, SENSOR_QOS )
         self.__control_input_publisher   = self.create_publisher( Inputs, "control_input", COMMAND_QOS )
         self.__segment_publisher         = self.create_publisher( String, "drive_robot/segment", COMMAND_QOS )
-        self.__command_timer             = self.create_timer( PUBLISH_PERIOD_S, self.command_timer_callback,
+        self.__command_timer             = self.create_timer( publish_period_s, self.command_timer_callback,
                                                               clock = Clock( clock_type = ClockType.STEADY_TIME ) )
 
 
@@ -148,7 +159,7 @@ class DriveRobotNode( Node ):
         joint_positions = convert_joint_state_message_to_position_array( message )
         if self.__initial_joints is None or len( self.__initial_joints ) != len( joint_positions ):
             self.__initial_joints = joint_positions
-        elif has_joints_moved( joint_positions, self.__initial_joints, JOINT_MOTION_RAD ):
+        elif has_joints_moved( joint_positions, self.__initial_joints, self.__joint_motion_rad ):
             self.__has_joints_moved = True
 
 
@@ -159,7 +170,7 @@ class DriveRobotNode( Node ):
         # pseudo-code:
         # t = sim time ; return before /clock arrives
         # not started: wait for the controller and the first transition, then start
-        # ( segment, command ) = get_command_at( segments, t - t_start )
+        # ( segment, command ) = get_command_at( segments, t - t_start, hold )
         # past the end: publish a zero input and finish ; otherwise publish ( command, lx, ly, rx ) and the segment name
 
 
@@ -171,7 +182,7 @@ class DriveRobotNode( Node ):
             return
 
 
-        segment, command = get_command_at( self.__segments, now - self.__start_time )
+        segment, command = get_command_at( self.__segments, now - self.__start_time, self.__command_hold_s )
         if segment is None:
             self.__control_input_publisher.publish( convert_sticks_to_inputs_message() )
 
@@ -215,7 +226,7 @@ class DriveRobotNode( Node ):
             self.__subscribed_time = now
 
             self.get_logger().info( "Controller subscribed to /control_input" )
-        if now - self.__subscribed_time < DISCOVERY_MARGIN_S:
+        if now - self.__subscribed_time < self.__discovery_margin_s:
             self.__control_input_publisher.publish( convert_sticks_to_inputs_message() )
             return
 
@@ -224,7 +235,7 @@ class DriveRobotNode( Node ):
         # short pulse can be missed: keep sending the first transition
         # command until the legs start moving, then start the schedule
         if not self.__has_joints_moved:
-            if now - self.__subscribed_time > FIRST_COMMAND_TIMEOUT_S:
+            if now - self.__subscribed_time > self.__first_command_timeout_s:
                 self.get_logger().error( "Robot never left Passive; giving up." )
 
                 self.__is_done = True
