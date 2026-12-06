@@ -88,11 +88,37 @@ Findings:
 
     The square and boards tests were not run, on either stack: the custom stack cannot hold a trot yet, so there was nothing to compare. The legubiao baseline (`stack:=baseline` in the harness) was not re-run.
 
-## 5. Suggested next steps (not implemented)
+## 5. Fixes and second round of runs (later on 2026-12-06)
 
-- Remove the 50 ms estimator lag:
-    - publish the IMU-propagated state without waiting for force samples;
-    - or find why the gz force-torque samples arrive late.
+Findings 2–4 above describe the first runs. These changes made the custom stack walk:
+
+| Problem | Cause found | Change |
+|---|---|---|
+| Odometry and measured contacts 50 ms late | Saturated Python estimator: depth-50 sensor queues backed up | `sensor_qos_depth` 1 and `imu_decimation` 2. Latency 52 → 2 ms (odometry), 49 → 1 ms (contacts) |
+| Estimator still CPU-bound (272 Hz output, height error up to 9 cm against an offline replay of the same bag) | rclpy default-executor overhead at ~6 kHz of messages; a contact message per 1 kHz force sample | `EventsExecutor`; contacts published on a change or every `measured_contact_period` (5 ms). Estimator about 70 % of one core |
+| Height drifted 4–10 cm while trotting; a run fell after the estimate dropped 80 cm | Noise tuned on smooth OCS2-controller runs trusted the accelerometer through foot impacts | `noise.accel_noise` 0.00625 → 0.2, `noise.kinematics_noise` 0.02 → 0.005 (offline replay of four trot bags: 0.3–0.8 cm RMS, same XY error) |
+| WBC rejected samples as future stamps | Gazebo-clock stamps a few ms ahead of the node clock | WBC `clock_skew_tolerance` (0.005 s in `wbc.yaml`) |
+| No joint damping (legubiao sends kd 5.5 with the planned joint rates) | `execution_interface` sent effort only, and the hardware kept the old controller's kp/kd | WBC publishes `ctrl_msgs/joint_velocity_reference`; `execution_interface` sends velocity, kp 0 and kd `joint_damping` (5.5) with each torque on three forward command controllers |
+| Falls within 1 s of the hand-off (about half the runs) | The harness deactivated legubiao, then spawned the effort group 1.5–3.5 s later; in that gap the robot sometimes sagged on legubiao's leftover hold | Harness: the effort group is loaded inactive during the stand, then one atomic `switch_controllers` call deactivates legubiao and activates it |
+| MPC solves 42 ms | (node-versus-test gap still unexplained) | Sim overlay `task_file` with `sqp.nThreads` 8 (21 ms) or 4 (36.5 ms, cooler) |
+
+Results on flat ground, headless, custom MPC + WBC, `mpc_sim.yaml` overlay (flat_ground terrain, zero cmd_vel when stale), WBC trial ages from §4:
+- **Trot in place**, after the atomic hand-off: 5 of 5 runs without a fall, 25 s each (e11–e15). Base drift 0.4–0.8 m over 25 s; estimated height within 2 cm of ground truth.
+- **Waypoint square** (`test_go2_waypoints.sh`'s 2 m square [2,0] [2,2] [0,2] [0,0], `trajectory_follower` `pd` with `go2.yaml`, steering on `/state_estimation/odom`, cmd_vel straight to the MPC): **4 of 4 waypoints**, no fall, about 51 s from the first waypoint to the last. Ground-truth distances at the waypoints: 0.21, 0.27, 0.38 and 0.23 m. The README's run on the OCS2 controller: 0.06, 0.64, 0.62 and 0.21 m. One run, with `sqp.nThreads` 4; with 8 the CPU reached 91 °C and the harness watchdog stopped the run after waypoint 0.
+- **Timed square** (open-loop cmd_vel 0.2 m/s, 6 s sides, 0.5 rad/s corners): no fall. The sides were about 0.9 m instead of 1.2 m, with sideways drift, and the robot ended 1.5 m from the start. The OCS2 controller in the same test: 1.2 m straight sides, ending 0.35 m from the start. Before the atomic hand-off, so one run only.
+
+Best configuration so far (simulation): the repository estimator config; `wbc.yaml` + trial `wbc_commissioning_sim.yaml` (ages 0.15/0.1/0.25 s, swing 10000, base 1, contact 0.0025 = legubiao's task.info weights squared, as `computeWeightedTask` takes the square root); `execution_interface` `joint_damping` 5.5; MPC `mpc_sim.yaml` with `sqp.nThreads` 4–8.
+
+Still open:
+- The node-versus-test MPC CPU gap: the node does about 2.6× the work per solve under the same load.
+- Velocity tracking: short, drifting sides in the open-loop square. The base reference restarts at the measured pose every solve (velocity tracking only, as in legubiao's TargetManager), so the cause is elsewhere.
+- About 4k "Non-increasing source stamp" joint-state rejections per run (duplicate broadcaster stamps).
+- Steady planned/measured contact disagreements.
+- Boards, multi-terrain and Baylands are not run yet.
+
+## 6. Suggested next steps (not implemented)
+
+- (Done, §5: the 50 ms estimator lag.)
 - Find the node-versus-test LQ gap. The node is about 2× slower than the unit test under the same load; check thread affinity and priority.
 - Log the dispatch-gate reason per condition (deadline, expiry or phase) to see which one fires.
 - Let the WBC accept repeated joint-state stamps as duplicates, without a rejection status.

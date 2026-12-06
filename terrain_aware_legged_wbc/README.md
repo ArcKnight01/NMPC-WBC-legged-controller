@@ -31,9 +31,11 @@ Terrain-aware nonlinear model predictive control and whole-body control for the 
 - Subscribes to `odom` (`nav_msgs/msg/Odometry`) for the base estimate.
 - Subscribes to `joint_states` (`sensor_msgs/msg/JointState`) for joint positions and velocities.
 - Advertises `ctrl_msgs/torque_output` (`std_msgs/msg/Float64MultiArray`) for the 12 feedforward joint torques $\boldsymbol{\tau}_{\mathrm{ff}} = \mathbf{z}^{*}[30{:}42]$. Best effort, depth 1, matching the subscription in `execution_interface`.
+- Advertises `ctrl_msgs/joint_velocity_reference` (`std_msgs/msg/Float64MultiArray`): the policy's 12 planned joint rates $\dot{\mathbf{q}}_j^{*}$ of each torque, published just before the torque, best effort, depth 1. `execution_interface` sends them as the velocity target of the hardware's joint damping (legubiao's `StateOCS2` does the same with `default_kd`).
 - Parameter `control_rate` (default 200.0 Hz, the Gazebo controller rate) sets the timer that runs the control update.
+- Parameter `clock_skew_tolerance` (default 0.0 s; 0.005 in `config/wbc.yaml`): how far an input stamp may lie ahead of the node's clock and still count as fresh. In simulation, stamps from the Gazebo clock arrive up to a few milliseconds ahead of the node's `/clock`, and a zero tolerance rejected them as future stamps.
 
-Callbacks and the control update are empty: the scaffold does not evaluate the policy, solve the QP or publish torques yet. The terrain contact geometry input (normals, contact frames, $\mu$) and the measured-contact input for the consistency check are deferred until their message contracts are defined.
+The node evaluates the policy, assembles and solves the QP with qpOASES and publishes the torques; its parameters are in `config/wbc.yaml` and `config/wbc_commissioning.yaml`. The terrain contact geometry input (normals, contact frames, $\mu$) is not consumed yet (see `docs/notes/mpc_wbc_gap_map_and_sim_findings_2026-12-06.md`).
 
 ## Build
 

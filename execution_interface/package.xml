@@ -16,6 +16,7 @@
   <!-- runtime of scripts/connect_controller.sh: ros2 control, the spawner and the effort controller it loads -->
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>effort_controllers</exec_depend>
+  <exec_depend>forward_command_controller</exec_depend>
   <exec_depend>ros2controlcli</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>

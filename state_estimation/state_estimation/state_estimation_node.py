@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import numpy as np
 import rclpy
+from rclpy.experimental import EventsExecutor
 from geometry_msgs.msg import WrenchStamped
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import ParameterDescriptor
@@ -94,12 +95,13 @@ DEFAULT_BASE_FRAME                  = BASE_LINK                       # the Go2 
 DEFAULT_FOOT_FORCE_THRESHOLD        = 15.0                            # N: measured swing 0.5-8 N, stance 33-100 N in simulation
 DEFAULT_FOOT_FORCE_TIMEOUT          = 0.05                            # s: older force readings count as missing (sensors run at 1 kHz)
 DEFAULT_ASSUME_STANCE_WITHOUT_FORCE = False                           # skip samples rather than pin every foot
-DEFAULT_IMU_DECIMATION              = 1                               # process every IMU message
+DEFAULT_IMU_DECIMATION              = 2                               # process every second IMU message (the Python node cannot keep up with 1 kHz)
 DEFAULT_PUBLISH_TF                  = False                           # opt-in: the team planner may need odom -> base
 DEFAULT_TWIST_FRAME                 = TwistFrame.BASE                 # REP 105
 DEFAULT_ROLLING_FOOT_RADIUS         = 0.0                             # m: 0 turns the rolling-foot term off; the Go2 foot sphere is 0.02 m
 DEFAULT_NO_CONTACT_HOLD_TIME        = 0.5                             # s without any stance foot before the state is held from IMU + kinematics; 0 turns it off
-DEFAULT_SENSOR_QOS_DEPTH            = 50                              # sensor messages queued per subscription: 50 ms of backlog at 1 kHz
+DEFAULT_SENSOR_QOS_DEPTH            = 1                               # newest sample only: a deeper queue becomes backlog (50 = 50 ms behind at 1 kHz)
+DEFAULT_MEASURED_CONTACT_PERIOD     = 0.0                             # s between a foot's unchanged measured-contact messages; 0 = every force sample
 DEFAULT_ORIENTATION_SOURCE          = OrientationSource.FILTER        # the IMU orientation only at start-up; imu_tilt / imu_full add it as a measurement
 DEFAULT_ODOMETRY_QOS_DEPTH          = 10                              # odometry messages queued for the publisher; consumers want the latest estimate
 DEFAULT_GRAVITY                     = GRAVITY                         # m/s^2: standard gravity, 9.81 (Gazebo's default is 9.8; the accelerometer bias absorbs the difference)
@@ -154,6 +156,8 @@ class StateEstimationNode( Node ):
                                                                             ParameterDescriptor( description = "Largest IMU time step propagated, s; a larger gap resets the time reference and skips the sample." ) ).value )
         odometry_qos_depth                 = int( self.declare_parameter( "odometry_qos_depth", DEFAULT_ODOMETRY_QOS_DEPTH,
                                                                           ParameterDescriptor( description = "Queue depth of the odometry publisher." ) ).value )
+        self.__measured_contact_period     = float( self.declare_parameter( "measured_contact_period", DEFAULT_MEASURED_CONTACT_PERIOD,
+                                                                            ParameterDescriptor( description = "Smallest time between a foot's measured-contact messages while its flag and touchdown do not change, s; 0 publishes every force sample." ) ).value )
         self.__gravity                     = float( self.declare_parameter( "gravity", DEFAULT_GRAVITY,
                                                                             ParameterDescriptor( description = "Gravity magnitude used in the IMU prediction, m/s^2." ) ).value )
 
@@ -179,6 +183,7 @@ class StateEstimationNode( Node ):
         self.__force_magnitudes  = np.zeros( len( FOOT_NAMES ) )
         self.__touchdown_times   = np.zeros( len( FOOT_NAMES ) )   # s, last swing-to-stance edge per foot; 0 when unknown
         self.__last_force_times  = np.full( len( FOOT_NAMES ), np.nan )
+        self.__last_contact_messages = [ None ] * len( FOOT_NAMES )        # ( stamp, in_contact, touchdown ) last published per foot
         self.__imu_count         = 0
         self.__last_contact_time = None
 
@@ -227,8 +232,9 @@ class StateEstimationNode( Node ):
 
     def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> None:
         """
-        Store one foot's force magnitude and stamp, refresh the contact flags, and publish the foot's measured
-        contact with the stamp of its last observed swing-to-stance edge.
+        Store one foot's force magnitude and stamp and refresh the contact flags.
+
+        Publishes the foot's measured contact with the stamp of its last observed swing-to-stance edge.
 
         Parameters
         ----------
@@ -251,7 +257,8 @@ class StateEstimationNode( Node ):
         # touchdown_time[i] = 0      if foot i is in swing, or the previous sample is missing or older than the timeout
         #                   = stamp  if foot i just changed from swing to stance
         #                   (kept)   otherwise
-        # publish MeasuredFootContact( header, i, touchdown_time[i], contact_flags[i] )
+        # publish MeasuredFootContact( header, i, touchdown_time[i], contact_flags[i] ) if the flag or touchdown changed,
+        #     or measured_contact_period has passed since foot i's last message (every sample when the period is 0)
 
 
         stamp            = convert_stamp_to_seconds( message )
@@ -274,10 +281,17 @@ class StateEstimationNode( Node ):
             self.__touchdown_times[ foot_index ] = stamp
 
 
+        # each message costs the Python executor time that the IMU callback needs (four 1 kHz force topics)
+        in_contact = bool( self.__contact_flags[ foot_index ] )
+        touchdown  = float( self.__touchdown_times[ foot_index ] )
+        last       = self.__last_contact_messages[ foot_index ]
+        if last is not None and last[ 1 ] == in_contact and last[ 2 ] == touchdown and stamp - last[ 0 ] < self.__measured_contact_period:
+            return
+        self.__last_contact_messages[ foot_index ] = ( stamp, in_contact, touchdown )
         self.__measured_contact_publisher.publish( MeasuredFootContact( header         = message.header,
                                                                         foot_index     = foot_index,
-                                                                        touchdown_time = float( self.__touchdown_times[ foot_index ] ),
-                                                                        in_contact     = bool( self.__contact_flags[ foot_index ] ) ) )
+                                                                        touchdown_time = touchdown,
+                                                                        in_contact     = in_contact ) )
 
 
     def imu_callback( self, message : Imu ) -> None:
@@ -481,15 +495,19 @@ def main( args : list[ str ] | None = None ) -> None:
 
 
     # pseudo-code:
-    # initialize rclpy ; node = StateEstimationNode() ; spin until shutdown ; destroy the node
+    # initialize rclpy ; node = StateEstimationNode()
+    # spin until shutdown on the events executor (the default executor's per-message overhead at ~6 kHz of
+    # sensor messages left the node CPU-bound in simulation: 272 Hz of output for 500 Hz of IMU) ; destroy the node
 
 
     rclpy.init( args = args )
     node = StateEstimationNode()
+    executor = EventsExecutor()
+    executor.add_node( node )
 
 
     try:
-        rclpy.spin( node )
+        executor.spin()
     except KeyboardInterrupt:
         pass
     finally:

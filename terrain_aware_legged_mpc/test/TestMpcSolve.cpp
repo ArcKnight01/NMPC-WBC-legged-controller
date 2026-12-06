@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <ctime>
 #include <cstdlib>
 #include <numeric>
 #include <functional>
@@ -332,6 +333,21 @@ TEST( MpcSolve, ImplementationMixesUnderAPlannedTrot )
         EXPECT_TRUE( u0.allFinite() );
         EXPECT_LT( forceDifference, 0.5 );
         EXPECT_LT( rateDifference, 0.05 );
+    }
+
+    // the same update time with all four feet in stance (twice the trot's stance constraints per node), for comparison
+    // with the node's wall-time log while the robot stands
+    for ( const Mix & mix : { mixes[ 0 ], mixes[ 3 ] } )
+    {
+        StandingMpc         built = buildStandingMpc( mix.implementation );
+        std::vector<double> solveTimes;
+        const std::clock_t  cpuStart = std::clock();    // process CPU time, all threads
+        runStandingLoop( built, []( double ){ return ocs2::ModeSchedule( {}, { 15 } ); }, &solveTimes );
+        const double        cpuPerSolve = 1e3 * ( std::clock() - cpuStart ) / CLOCKS_PER_SEC / solveTimes.size();
+        solveTimes.erase( solveTimes.begin() );
+        std::cout << "[ stand mix: " << mix.name << " ] update mean "
+                  << std::accumulate( solveTimes.begin(), solveTimes.end(), 0.0 ) / solveTimes.size() << " ms, process CPU "
+                  << cpuPerSolve << " ms per solve (loop, cold start included)\n";
     }
 }
 
