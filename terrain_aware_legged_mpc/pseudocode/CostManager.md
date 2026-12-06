@@ -14,7 +14,7 @@ $$
 - Outputs: $\delta\mathbf x \in \mathbb R^{24}$.
 
 ```cpp
-Eigen::VectorXd computeStateDeviation( const Eigen::VectorXd & state,
+Eigen::VectorXd computeStateTrackingResidual( const Eigen::VectorXd & state,
                                        const Eigen::VectorXd & stateReference )
 {
 
@@ -36,7 +36,7 @@ $$
 - Outputs: $\delta\mathbf u \in \mathbb R^{24}$.
 
 ```cpp
-Eigen::VectorXd computeInputDeviation( const Eigen::VectorXd & input,
+Eigen::VectorXd computeInputTrackingResidual( const Eigen::VectorXd & input,
                                        const Eigen::VectorXd & inputReference )
 {
 
@@ -58,7 +58,7 @@ $$
 - Outputs: $\mathbf R \in \mathbb R^{24\times 24}$.
 
 ```cpp
-Eigen::MatrixXd computeInputWeight( const Eigen::MatrixXd & forceWeight,
+Eigen::MatrixXd computeInputWeightMatrix( const Eigen::MatrixXd & forceWeight,
                                     const Eigen::MatrixXd & footVelocityWeight,
                                     const Eigen::MatrixXd & footJacobian )
 {
@@ -74,6 +74,17 @@ Eigen::MatrixXd computeInputWeight( const Eigen::MatrixXd & forceWeight,
 
 $\tfrac12\mathbf u_j^\top\mathbf J^\top\mathbf R_v\mathbf J\,\mathbf u_j = \tfrac52\sum_i\|\mathbf J_i\mathbf u_j\|^2$ penalizes foot speed relative to the base, not raw joint speed.
 
+## 3a. Pull the foot-velocity weight back to the joint rates
+
+Implemented inline in `computeInputWeightMatrix`. Proposed extraction:
+
+```cpp
+Eigen::MatrixXd computeJointVelocityWeightMatrix( const Eigen::MatrixXd & footVelocityWeight,
+                                                 const Eigen::MatrixXd & footJacobian );
+```
+
+Inputs are $R_v\in\mathbb R^{12\times12}$ in cost per squared m/s and the world-aligned joint-column foot Jacobian $J\in\mathbb R^{12\times12}$ at the nominal posture, mapping rad/s to m/s. Return $J^\top R_v J\in\mathbb R^{12\times12}$ in cost per squared rad/s. The wrapper joins it with the force weight in the existing 24 × 24 block diagonal input matrix.
+
 ## 4. Compute the tracking stage cost
 
 $$
@@ -84,7 +95,7 @@ $$
 - Outputs: $\ell$, the stage cost.
 
 ```cpp
-double computeStageCost( const Eigen::VectorXd & stateDeviation,
+double computeTrackingStageCost( const Eigen::VectorXd & stateDeviation,
                          const Eigen::VectorXd & inputDeviation,
                          const Eigen::MatrixXd & stateWeight,
                          const Eigen::MatrixXd & inputWeight )
@@ -97,6 +108,8 @@ double computeStageCost( const Eigen::VectorXd & stateDeviation,
 ```
 
 Its quadratic model is exact: gradient $\mathbf Q\delta\mathbf x$, $\mathbf R\delta\mathbf u$ and Hessian $\mathbf Q$, $\mathbf R$.
+
+Interchangeable in the solve: blocks 1 to 4 run as `BuildingBlockTrackingCost` (`BuildingBlockTerms.md` block 3), or OCS2's `LeggedRobotStateInputQuadraticCost` computes the same cost in one class (`OptimalControlProblem.md` block 2).
 
 ## 5. Track the swing-foot positions (tentative)
 
@@ -122,6 +135,8 @@ double computeSwingFootCost( const std::array<Eigen::Vector3d, 4> & footPosition
 
 A target-design addition; the running controller tracks only the vertical swing velocity, as a constraint.
 
+$FK_i(\mathbf q)$ comes from `computeFootPositions` (`PredictionModel.md` block 2) or `buildFootKinematics` (`OptimalControlProblem.md` block 3); this cost consumes the positions and does no FK itself.
+
 ## 6. Penalize an inequality (relaxed barrier)
 
 $$
@@ -144,6 +159,8 @@ double computeRelaxedBarrierPenalty( double value, double barrierWeight, double 
 
 Value, slope and curvature are continuous at $h = \delta$, so a violated cone costs a finite quadratic amount; $w$ is not the friction coefficient.
 
+In the solve, both friction cone paths are softened by OCS2's `RelaxedBarrierPenalty` inside `StateInputSoftConstraint`, which is this function; this block is the reference for tests.
+
 ## 7. Sum the friction cone cost over the stance feet
 
 $$
@@ -154,7 +171,7 @@ $$
 - Outputs: $\ell_{\mathrm{cone}}$, the friction cone cost at $t$.
 
 ```cpp
-double computeFrictionConeCost( const std::array<double, 4> & penalties,
+double computeCombinedFrictionConeCost( const std::array<double, 4> & penalties,
                                 const ContactFlags &          contactFlags )
 {
 
@@ -165,6 +182,8 @@ double computeFrictionConeCost( const std::array<double, 4> & penalties,
 ```
 
 Under SQP the cone is soft: a solution may violate it slightly, and the hard form is enforced only by the IPM solver.
+
+OCS2 forms the same sum by adding one `"<foot>_frictionCone"` soft term per foot (`OptimalControlProblem.md` block 4).
 
 ## 8. Compute the cost over the horizon
 

@@ -3,6 +3,9 @@
  * @brief Declarations of the conversions between ROS 2 messages and the MPC core types, used only by
  *        the MPC node: inputs (odometry, joint states, rigid-body state, twist, gait schedule,
  *        footholds, gait template) and output (the solved policy).
+ *
+ * Frames: W is the world frame (z up, gravity-aligned) and B the base frame. The ROS TF2 frame ID of W
+ * is odom (REP 105); literal ROS names, topics and configuration keep the name odom.
  */
 
 #pragma once
@@ -23,6 +26,7 @@
 #include <ocs2_msgs/msg/mpc_flattened_controller.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
+#include <traversability_aware_legged_interfaces/msg/foothold_plan.hpp>
 #include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
 #include <traversability_aware_legged_interfaces/msg/rigid_body_state.hpp>
 
@@ -52,23 +56,42 @@ namespace terrain_aware_legged_mpc{
      * @param stamp  ROS time stamp.
      * @return       s, t, on the clock of the stamp (simulation time under use_sim_time).
      */
-    double computeTimeInSeconds( const builtin_interfaces::msg::Time & stamp );
+    double convertTimeToSeconds( const builtin_interfaces::msg::Time & stamp );
 
 
     // 2. State inputs
 
     /**
-     * Convert a joint state message to joint vectors in the model's joint order.
+     * Get the index of each model joint in a joint state message (reorder only, no values read).
      *
      * pseudo-code:
      *     for each model joint j:
-     *         n = index of jointNames[ j ] in message.name
-     *         q_j[ j ]    = message.position[ n ]
-     *         qdot_j[ j ] = message.velocity[ n ]
+     *         n[ j ] = index of jointNames[ j ] in messageJointNames
+     *         if jointNames[ j ] is missing: error naming the joint
+     *
+     * @param messageJointNames  message.name, joints in any order.
+     * @param jointNames         The 12 model joint names, in the model's order.
+     * @return                   n, the message index of each model joint, model order.
+     * @throws std::runtime_error  if a model joint is not in the message.
+     */
+    std::vector<std::size_t> getMessageJointIndices( const std::vector<std::string> & messageJointNames,
+                                                     const std::vector<std::string> & jointNames );
+
+    /**
+     * Convert a joint state message to joint vectors in the model's joint order.
+     *
+     * pseudo-code:
+     *     if message.position or message.velocity is shorter than message.name: error
+     *
+     *     n = getMessageJointIndices( message.name, jointNames )
+     *     for each model joint j:
+     *         q_j[ j ]    = message.position[ n[ j ] ]
+     *         qdot_j[ j ] = message.velocity[ n[ j ] ]
      *
      * @param message     sensor_msgs/JointState, joints in any order.
      * @param jointNames  The 12 model joint names, in the model's order.
      * @return            Joint positions and velocities, model order.
+     * @throws std::runtime_error  if a model joint, its position or its velocity is missing.
      */
     JointVectors convertJointStateMessageToJointVectors( const sensor_msgs::msg::JointState & message,
                                                          const std::vector<std::string> &     jointNames );
@@ -81,36 +104,97 @@ namespace terrain_aware_legged_mpc{
      *     theta = asin( clip( 2*( w*y - z*x ), -1, 1 ) )
      *     phi   = atan2( 2*( w*x + y*z ), 1 - 2*( x^2 + y^2 ) )
      *
-     * @param orientation  Unit quaternion ( w, x, y, z ), base in odom.
+     * @param orientation  Unit quaternion ( w, x, y, z ), base in W.
      * @return             rad, theta_b = ( yaw, pitch, roll ).
      */
-    Eigen::Vector3d computeEulerAnglesFromQuaternion( const Eigen::Quaterniond & orientation );
+    Eigen::Vector3d convertQuaternionToZyxEulerAngles( const Eigen::Quaterniond & orientation );
 
     /**
-     * Compute a base-frame vector expressed in odom.
+     * Convert ZYX Euler angles to a unit quaternion (the inverse of convertQuaternionToZyxEulerAngles).
+     *
+     * pseudo-code:
+     *     q = q_z( psi ) * q_y( theta ) * q_x( phi )        (R_WB = R_z( psi ) R_y( theta ) R_x( phi ))
+     *
+     * @param zyxEulerAngles  rad, ( yaw, pitch, roll ).
+     * @return                Unit quaternion ( w, x, y, z ), base in W.
+     */
+    Eigen::Quaterniond convertZyxEulerAnglesToQuaternion( const Eigen::Vector3d & zyxEulerAngles );
+
+    /**
+     * Compute the rotation matrix R_WB from ZYX Euler angles.
+     *
+     * pseudo-code:
+     *     R_WB = R_z( psi ) * R_y( theta ) * R_x( phi )
+     *
+     * @param zyxEulerAngles  rad, ( yaw, pitch, roll ).
+     * @return                R_WB, rotation of the base frame B relative to W.
+     */
+    Eigen::Matrix3d computeRotationMatrixFromZyxEulerAngles( const Eigen::Vector3d & zyxEulerAngles );
+
+    /**
+     * Convert a rotation matrix R_WB to ZYX Euler angles.
+     *
+     * pseudo-code:
+     *     psi   = atan2( R( 1, 0 ), R( 0, 0 ) )
+     *     theta = asin( clip( -R( 2, 0 ), -1, 1 ) )
+     *     phi   = atan2( R( 2, 1 ), R( 2, 2 ) )
+     *
+     * @param rotation  R_WB.
+     * @return          rad, ( yaw, pitch, roll ).
+     */
+    Eigen::Vector3d convertRotationMatrixToZyxEulerAngles( const Eigen::Matrix3d & rotation );
+
+    /**
+     * Rotate a base-frame vector into W (the vector is the same quantity, re-expressed; nothing is translated).
      *
      * pseudo-code:
      *     v_W = R_WB( quaternion ) * v_B
      *
-     * @param orientation  Unit quaternion of the base in odom.
-     * @param vector       Vector in the base frame (for example the odometry twist).
-     * @return             The same vector in odom.
+     * @param orientation  Unit quaternion of the base in W; it specifies the rotation, not the rotated quantity.
+     * @param vector       v_B, a vector in the base frame (for example the odometry twist).
+     * @return             v_W, the same vector in W.
      */
-    Eigen::Vector3d computeWorldFrameVector( const Eigen::Quaterniond & orientation,
+    Eigen::Vector3d rotateBaseVectorToWorld( const Eigen::Quaterniond & orientation,
+                                             const Eigen::Vector3d &    vector );
+
+    /**
+     * Rotate a base-frame vector into W, rotation given as a matrix.
+     *
+     * pseudo-code:
+     *     v_W = R_WB * v_B
+     *
+     * @param rotation  R_WB.
+     * @param vector    v_B.
+     * @return          v_W.
+     */
+    Eigen::Vector3d rotateBaseVectorToWorld( const Eigen::Matrix3d & rotation,
+                                             const Eigen::Vector3d & vector );
+
+    /**
+     * Rotate a W vector into the base frame (the reverse of rotateBaseVectorToWorld).
+     *
+     * pseudo-code:
+     *     v_B = R_WB( quaternion )^T * v_W
+     *
+     * @param orientation  Unit quaternion of the base in W.
+     * @param vector       v_W.
+     * @return             v_B.
+     */
+    Eigen::Vector3d rotateWorldVectorToBase( const Eigen::Quaterniond & orientation,
                                              const Eigen::Vector3d &    vector );
 
     /**
      * Build the rigid-body state from the odometry and joint state messages.
      *
      * pseudo-code:
-     *     theta_b = computeEulerAnglesFromQuaternion( odometry.pose.orientation )
+     *     theta_b = convertQuaternionToZyxEulerAngles( odometry.pose.orientation )
      *     p_b     = odometry.pose.position
-     *     omega_W = computeWorldFrameVector( orientation, odometry.twist.angular )        (twist is in child_frame_id)
-     *     pdot_b  = computeWorldFrameVector( orientation, odometry.twist.linear )
+     *     omega_W = rotateBaseVectorToWorld( orientation, odometry.twist.angular )        (twist is in child_frame_id)
+     *     pdot_b  = rotateBaseVectorToWorld( orientation, odometry.twist.linear )
      *
      *     s = [ theta_b, p_b, q_j, omega_W, pdot_b, qdot_j ]
      *
-     * @param odometryMessage  nav_msgs/Odometry, pose in odom, twist in the base frame.
+     * @param odometryMessage  nav_msgs/Odometry, pose in W, twist in the base frame.
      * @param jointVectors     Joint positions and velocities, model order.
      * @return                 The rigid-body state, OCS2 order.
      */
@@ -144,13 +228,26 @@ namespace terrain_aware_legged_mpc{
     VelocityCommand convertTwistMessageToVelocityCommand( const geometry_msgs::msg::Twist & message );
 
     /**
+     * Convert a twist message to the spatial velocity command, keeping all six components.
+     *
+     * pseudo-code:
+     *     v_cmd     = ( message.linear.x, message.linear.y, message.linear.z )
+     *     omega_cmd = ( message.angular.x, message.angular.y, message.angular.z )
+     *
+     * @param message  geometry_msgs/Twist from cmd_vel.
+     * @return         The spatial velocity command (command frame not yet decided; see SpatialVelocityCommand).
+     */
+    SpatialVelocityCommand convertTwistMessageToSpatialVelocityCommand( const geometry_msgs::msg::Twist & message );
+
+    /**
      * Convert a gait schedule message to the planned contact schedule.
      *
      * pseudo-code:
-     *     switch_times = message.event_times[ 1 : ]        (event_times[ 0 ] is the start of the first phase)
+     *     t_w          = message.event_times[ 0 ]          (the stamp: the window starts inside the first phase)
+     *     switch_times = message.event_times[ 1 : ]
      *
      *     for each phase k:
-     *         c_k = computeContactFlags( message.contacts[ k ] )        (bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR)
+     *         c_k = computeContactFlagsFromMode( message.contacts[ k ] )        (bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR)
      *
      * @param message  traversability_aware_legged_interfaces/GaitSchedule.
      * @return         Switch times and contact flags per phase.
@@ -162,13 +259,30 @@ namespace terrain_aware_legged_mpc{
      *
      * pseudo-code:
      *     for each foot i ( FL, FR, RL, RR ):
-     *         p_i = ( data[ 3*i ], data[ 3*i + 1 ], data[ 3*i + 2 ] )        (odom, m)
-     *         n_i = ( 0, 0, 1 )        (the message carries no normal yet)
+     *         p_i = ( data[ 3*i ], data[ 3*i + 1 ], data[ 3*i + 2 ] )        (W, m)
+     *         n_i = ( 0, 0, 1 )        (the message carries no normal)
+     *         valid_i = true           (the message carries no validity)
      *
      * @param message  std_msgs/Float64MultiArray, [ FL x, y, z, FR x, y, z, RL x, y, z, RR x, y, z ].
      * @return         The four planned footholds, order FL, FR, RL, RR.
      */
     std::vector<Foothold> convertFootholdsMessageToFootholds( const std_msgs::msg::Float64MultiArray & message );
+
+    /**
+     * Convert the foothold plan message to the planned footholds (terrain source option T2).
+     *
+     * pseudo-code:
+     *     for each foot i ( FL, FR, RL, RR ):
+     *         p_i     = message.footholds[ i ].position        (W, m, foot-frame height: the centre of the foot sphere)
+     *         n_i     = message.footholds[ i ].normal / | normal |
+     *         valid_i = message.footholds[ i ].is_valid        (false: flat-ground fallback, not from the terrain map)
+     *
+     *     the caller checks message.header.frame_id against the odometry frame and keeps message.header.stamp
+     *
+     * @param message  traversability_aware_legged_interfaces/FootholdPlan.
+     * @return         The four planned footholds, order FL, FR, RL, RR.
+     */
+    std::vector<Foothold> convertFootholdPlanMessageToFootholds( const traversability_aware_legged_interfaces::msg::FootholdPlan & message );
 
     /**
      * Convert an OCS2 gait template message, as OCS2's gait keyboard publisher sends on <robot>_mpc_mode_schedule,

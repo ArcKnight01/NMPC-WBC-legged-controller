@@ -8,15 +8,16 @@
 
 Custom ROS 2 interfaces (messages, services, actions) shared by the traversability-aware legged controller packages. It is an interface-only `ament_cmake` package with no code, built as [Creating custom msg and srv files](https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Custom-ROS2-Interfaces.html) describes.
 
-**Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [rosidl_default_generators](https://github.com/ros2/rosidl_defaults/tree/jazzy)
+**Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [rosidl_default_generators](https://github.com/ros2/rosidl_defaults/tree/jazzy), `std_msgs`, `geometry_msgs`
 
 ## Interfaces
 
 ### Messages
 
 - `traversability_aware_legged_interfaces/msg/RigidBodyState`: the quadruped's rigid-body state as one `float64[36] state` vector. It is a placeholder, laid out like legged_control's `rbdState`: base ZYX orientation and position, 12 joint positions, then base angular and linear velocity and 12 joint velocities. The field comments in `msg/RigidBodyState.msg` give the index ranges.
-- `traversability_aware_legged_interfaces/msg/Foothold`: the planned touchdown of one foot: `geometry_msgs/Point position` (m, odom frame), `geometry_msgs/Vector3 normal` (unit terrain surface normal, odom frame, +z up) and `bool is_valid` (true when both came from the elevation map, false for the flat-ground fallback, whose normal is +z).
-- `traversability_aware_legged_interfaces/msg/FootholdPlan`: `std_msgs/Header header` (stamp: when the plan was computed; frame_id: the odom frame) and `Foothold[4] footholds` in the order FL, FR, RL, RR. Published by `locomotion_reference`'s `foothold_planner` on `/foothold_planner/foothold_plan`.
+- `traversability_aware_legged_interfaces/msg/GaitSchedule`: the planned contact schedule from `gait_scheduler`: event times from the stamp and a 4-bit contact mask per phase (bit 3 FL ... bit 0 RR).
+- `traversability_aware_legged_interfaces/msg/Foothold`: one foot's planned touchdown: `geometry_msgs/Point position` (m, odom frame, foot-frame origin including the height offset), `geometry_msgs/Vector3 normal` (unit terrain normal in the same frame), and `bool is_valid` (false for the flat-ground fallback, whose normal is +z).
+- `traversability_aware_legged_interfaces/msg/FootholdPlan`: `std_msgs/Header header` (planning stamp and odom frame) and `Foothold[4] footholds`, ordered FL, FR, RL, RR. The foothold planner publishes it on `/foothold_planner/foothold_plan`; custom MPC subscribes in its FootholdPlan terrain mode. It carries one foothold per leg and no touchdown time or phase index, so associating it with the leg's next touchdown remains a consumer responsibility.
 
 ## Build
 

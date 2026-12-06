@@ -1,8 +1,12 @@
 # WbcConstraints
 
+Implementation: [`WbcConstraints.cpp`](../src/WbcConstraints.cpp). See [implementation review](ImplementationReview.md) for unresolved decisions and caller preconditions.
+
 [`WbcConstraints.hpp`](../include/terrain_aware_legged_wbc/WbcConstraints.hpp)
 
-![WBC: Model Evaluation & Constraints](../../docs/diagrams/components/WBC/subcomponents/Model_Evaluation_and_Constraints/wbc_model_evaluation_and_constraints.svg)
+Diagram key `wbc_con` under `wbc` (Constraints). The updated export is pending.
+
+The implemented row and bound helpers are called by proposed [`buildWbcConstraints`](wbc_pseudo.md#wbc-q1-compose-solve-and-validate). The implemented measured-model aggregator and proposed primitive split are in [WbcModelEvaluation](WbcModelEvaluation.md).
 
 ## 1. Compute the measured model terms
 
@@ -52,7 +56,7 @@ $$
 - Outputs: 18 equality rows on $\mathbf z = (\ddot{\mathbf q}, \mathbf f, \boldsymbol\tau) \in \mathbb R^{42}$.
 
 ```cpp
-Task buildFloatingBaseDynamicsConstraint( const MeasuredModelTerms & measured )
+Task buildRigidBodyDynamicsConstraint( const MeasuredModelTerms & measured )
 {
 
 
@@ -80,7 +84,7 @@ $$
 - Outputs: $3N_{\mathrm{st}}$ equality rows.
 
 ```cpp
-Task buildStanceNoAccelerationConstraint( const MeasuredModelTerms & measured, const ContactFlags & contactFlags )
+Task buildPlannedStanceZeroAccelerationConstraint( const MeasuredModelTerms & measured, const ContactFlags & contactFlags )
 {
 
 
@@ -110,7 +114,7 @@ $$
 - Outputs: $3(4 - N_{\mathrm{st}})$ equality rows.
 
 ```cpp
-Task buildSwingZeroForceConstraint( const ContactFlags & contactFlags )
+Task buildPlannedSwingZeroForceConstraint( const ContactFlags & contactFlags )
 {
 
 
@@ -138,7 +142,7 @@ $$
 - Outputs: $\mathbf D \in \mathbb R^{5\times3}$, the four pyramid faces and the unilateral row, in the contact frame.
 
 ```cpp
-Eigen::Matrix<double, 5, 3> buildFrictionPyramidMatrix( double frictionCoefficient )
+Eigen::Matrix<double, 5, 3> computeFrictionPyramidMatrix( double frictionCoefficient )
 {
 
 
@@ -165,7 +169,7 @@ $$
 - Outputs: $5N_{\mathrm{st}}$ inequality rows, $\mathbf A_{\mathrm{ineq}}\mathbf z \le \mathbf b_{\mathrm{ineq}}$.
 
 ```cpp
-InequalityTask buildFrictionPyramidConstraint( const Eigen::Matrix<double, 5, 3> &     D,
+InequalityTask buildPlannedStanceFrictionPyramidConstraint( const Eigen::Matrix<double, 5, 3> &     D,
                                                const std::array<Eigen::Matrix3d, 4> &  contactFrames,
                                                const ContactFlags &                    contactFlags )
 {
@@ -183,7 +187,7 @@ InequalityTask buildFrictionPyramidConstraint( const Eigen::Matrix<double, 5, 3>
 }
 ```
 
-With $\mathbf R_{WC,i} = \mathbf I$ this is the world-aligned pyramid of the running code; the terrain frame comes from the surface normal under the foot.
+Identity frames give the proposed flat-ground inner pyramid. The legubiao reference uses world axes with the outer slope. Terrain-frame ownership remains open.
 
 ## 7. Build the torque limit bounds
 

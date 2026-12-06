@@ -6,13 +6,31 @@
 #ifndef TERRAIN_AWARE_LEGGED_MPC__MPC_NODE_HPP_
 #define TERRAIN_AWARE_LEGGED_MPC__MPC_NODE_HPP_
 
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include <geometry_msgs/msg/twist.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <ocs2_centroidal_model/CentroidalModelInfo.h>
+#include <ocs2_centroidal_model/CentroidalModelRbdConversions.h>
+#include <ocs2_core/initialization/Initializer.h>
+#include <ocs2_legged_robot/gait/ModeSequenceTemplate.h>
 #include <ocs2_msgs/msg/mode_schedule.hpp>
 #include <ocs2_msgs/msg/mpc_flattened_controller.hpp>
+#include <ocs2_pinocchio_interface/PinocchioInterface.h>
+#include <ocs2_sqp/SqpMpc.h>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
+#include <traversability_aware_legged_interfaces/msg/foothold_plan.hpp>
 #include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
+
+#include "terrain_aware_legged_mpc/MpcSolver.hpp"
+#include "terrain_aware_legged_mpc/OptimalControlProblem.hpp"
+#include "terrain_aware_legged_mpc/ReferenceManager.hpp"
 
 namespace terrain_aware_legged_mpc{
 
@@ -27,17 +45,54 @@ namespace terrain_aware_legged_mpc{
             // Contact schedule: both callbacks exist; the constructor subscribes to one of them (option A or B)
             void gaitScheduleCallback( traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr message );
             void modeScheduleCallback( ocs2_msgs::msg::ModeSchedule::ConstSharedPtr message );
+            // Terrain source T2: the foothold plan (subscribed only when terrainSource is FootholdPlan)
+            void footholdPlanCallback( traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr message );
             void mpcUpdate();
+
+            bool hasReceivedInputs() const;
 
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometrySubscription;
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr jointStatesSubscription;
             rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmdVelSubscription;
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;    // option A
             rclcpp::Subscription<ocs2_msgs::msg::ModeSchedule>::SharedPtr modeScheduleSubscription;                                  // option B
-            
+            rclcpp::Subscription<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr footholdPlanSubscription;    // terrain source T2
+
             rclcpp::Publisher<ocs2_msgs::msg::MpcFlattenedController>::SharedPtr policyPublisher;
 
             rclcpp::TimerBase::SharedPtr mpcTimer;
+
+            // robot model and solver, built once in the constructor
+            std::vector<std::string>                                            jointNames;
+            std::unique_ptr<ocs2::PinocchioInterface>                           pinocchioInterface;
+            std::unique_ptr<ocs2::CentroidalModelRbdConversions>                rbdConversions;
+            ocs2::CentroidalModelInfo                                           centroidalModelInfo;
+            std::shared_ptr<TerrainAwareReferenceManager>                       referenceManager;
+            std::unique_ptr<ocs2::Initializer>                                  initializer;
+            std::unique_ptr<ocs2::SqpMpc>                                       mpc;
+            ReferenceParameters                                                 referenceParameters;
+            double                                                              timeHorizon;
+            double                                                              footRadius;
+
+            // implementation choices, set once in the constructor (REVIEW: one place to swap OCS2 and building blocks)
+            Implementation     observationImplementation;
+            TerrainSource      terrainSource;
+
+            // latest inputs, stored by the callbacks
+            nav_msgs::msg::Odometry::ConstSharedPtr                  latestOdometry;
+            sensor_msgs::msg::JointState::ConstSharedPtr             latestJointStates;
+            std::optional<VelocityCommand>                           latestVelocityCommand;
+            std::optional<PlannedContactSchedule>                    latestPlannedContactSchedule;    // option A
+            std::optional<ocs2::legged_robot::ModeSequenceTemplate>  latestModeSequenceTemplate;      // option B
+            std::vector<Foothold>                                    latestFootholds;                 // terrain source T2; empty until a plan arrives
+
+            // solve state
+            std::optional<double>                          previousYaw;
+            std::optional<std::array<Eigen::Vector3d, 4>>  supportPositions;    // p_sup,i: each foot's position at its last planned stance, W
+            std::optional<MpcPolicy> latestPolicy;
+            bool                     isMpcInitialized = false;
+            std::uint64_t            resetEpoch       = 1;
+            std::uint64_t            policySequence   = 0;
     };
 
 }  // namespace terrain_aware_legged_mpc

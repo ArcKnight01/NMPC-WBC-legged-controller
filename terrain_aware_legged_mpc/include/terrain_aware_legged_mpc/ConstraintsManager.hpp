@@ -2,6 +2,9 @@
  * @file ConstraintsManager.hpp
  * @brief Declarations of the MPC contact constraints: terrain contact frame, friction cone value,
  *        stance and swing equalities, and the terrain-aware foothold and clearance terms.
+ *
+ * Frames: W is the world frame (z up, gravity-aligned) and B the base frame. The ROS TF2 frame ID of W
+ * is odom (REP 105); literal ROS names, topics and configuration keep the name odom.
  */
 
 #pragma once
@@ -39,7 +42,7 @@ namespace terrain_aware_legged_mpc{
      * Determine whether a foot is planned in stance at a time, which selects its active constraints.
      *
      * pseudo-code:
-     *     c = computeContactFlags( modeSchedule.modeAtTime( t ) )
+     *     c = computeContactFlagsFromMode( modeSchedule.modeAtTime( t ) )
      *
      *     return c[ footIndex ] == 1
      *
@@ -57,10 +60,10 @@ namespace terrain_aware_legged_mpc{
      * Get the planned surface normal under a foot.
      *
      * pseudo-code:
-     *     n_i = foothold_i.normal        (unit, odom; from terrain processing via the foothold planner)
+     *     n_i = foothold_i.normal        (unit, W; from terrain processing via the foothold planner)
      *
      * @param foothold  Planned foothold of the foot.
-     * @return          Unit surface normal n_i, odom.
+     * @return          Unit surface normal n_i, W.
      */
     Eigen::Vector3d getSurfaceNormal( const Foothold & foothold );
 
@@ -82,11 +85,11 @@ namespace terrain_aware_legged_mpc{
      *     a_t = a - ( a^T n ) n
      *     t_1 = a_t / || a_t ||
      *
-     * @param referenceAxis  Reference axis a, odom (for example the robot heading).
-     * @param normal         Unit surface normal n, odom.
-     * @return               Unit first tangent t_1, odom.
+     * @param referenceAxis  Reference axis a, W (for example the robot heading).
+     * @param normal         Unit surface normal n, W.
+     * @return               Unit first tangent t_1, W.
      */
-    Eigen::Vector3d computeFirstTangent( const Eigen::Vector3d & referenceAxis,
+    Eigen::Vector3d computeFirstContactFrameTangent( const Eigen::Vector3d & referenceAxis,
                                          const Eigen::Vector3d & normal );
 
     /**
@@ -95,24 +98,24 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     t_2 = n x t_1
      *
-     * @param normal        Unit surface normal n, odom.
-     * @param firstTangent  Unit first tangent t_1, odom.
-     * @return              Unit second tangent t_2, odom.
+     * @param normal        Unit surface normal n, W.
+     * @param firstTangent  Unit first tangent t_1, W.
+     * @return              Unit second tangent t_2, W.
      */
-    Eigen::Vector3d computeSecondTangent( const Eigen::Vector3d & normal,
+    Eigen::Vector3d computeSecondContactFrameTangent( const Eigen::Vector3d & normal,
                                           const Eigen::Vector3d & firstTangent );
 
     /**
      * Build the contact frame of one foot from its surface normal.
      *
      * pseudo-code:
-     *     t_1 = computeFirstTangent( a, n )
-     *     t_2 = computeSecondTangent( n, t_1 )
+     *     t_1 = computeFirstContactFrameTangent( a, n )
+     *     t_2 = computeSecondContactFrameTangent( n, t_1 )
      *
      *     R_WC = [ t_1  t_2  n ]
      *
-     * @param referenceAxis  Reference axis a, odom.
-     * @param normal         Unit surface normal n, odom.
+     * @param referenceAxis  Reference axis a, W.
+     * @param normal         Unit surface normal n, W.
      * @return               R_WC, shape (3, 3), columns t_1, t_2, n.
      */
     Eigen::Matrix3d buildContactFrame( const Eigen::Vector3d & referenceAxis,
@@ -128,10 +131,10 @@ namespace terrain_aware_legged_mpc{
      *     f_C = R_WC^T * f_W
      *
      * @param contactFrame  R_WC, shape (3, 3).
-     * @param force         N, contact force f_W in odom.
+     * @param force         N, contact force f_W in W.
      * @return              N, contact force f_C = ( f_t1, f_t2, f_n ) in the contact frame.
      */
-    Eigen::Vector3d computeContactFrameForce( const Eigen::Matrix3d & contactFrame,
+    Eigen::Vector3d expressContactForceInContactFrame( const Eigen::Matrix3d & contactFrame,
                                               const Eigen::Vector3d & force );
 
     /**
@@ -158,7 +161,7 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     r_i = f_i        (required: r_i = 0 when c_i = 0)
      *
-     * @param force  N, contact force f_i in odom.
+     * @param force  N, contact force f_i in W.
      * @return       N, residual, shape (3,).
      */
     Eigen::Vector3d computeZeroForceResidual( const Eigen::Vector3d & force );
@@ -169,7 +172,7 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     r_i = J_i( q ) * qdot        (required: r_i = 0 when c_i = 1)
      *
-     * @param footJacobian         Translational Jacobian J_i, shape (3, 18), odom.
+     * @param footJacobian         Translational Jacobian J_i, shape (3, 18), W.
      * @param generalizedVelocity  qdot, shape (18,): base then joints.
      * @return                     m/s, foot velocity residual, shape (3,).
      */
@@ -182,9 +185,9 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     r_i = n^T v_i - n^T v_i_ref( t )        (required: r_i = 0 when c_i = 0; running code: n = z)
      *
-     * @param footVelocity           m/s, foot velocity v_i, odom.
-     * @param referenceFootVelocity  m/s, swing-curve velocity v_i_ref( t ), odom.
-     * @param normal                 Unit surface normal n, odom.
+     * @param footVelocity           m/s, foot velocity v_i, W.
+     * @param referenceFootVelocity  m/s, swing-curve velocity v_i_ref( t ), W.
+     * @param normal                 Unit surface normal n, W.
      * @return                       m/s, residual.
      */
     double computeNormalVelocityResidual( const Eigen::Vector3d & footVelocity,
@@ -200,8 +203,12 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     r_i = FK_i( q( t_td,i ) ) - p_td,i        (required: r_i = 0 at touchdown)
      *
-     * @param footPosition      m, foot position FK_i( q ) at the touchdown time, odom.
-     * @param footholdPosition  m, planned foothold p_td,i, odom.
+     * The foot position comes from the candidate base pose and joint angles of the state evaluated at the
+     * touchdown time, through computeFootPositions (PredictionModel.hpp) or, inside OCS2, the foot kinematics of
+     * buildFootKinematics (OptimalControlProblem.hpp). This residual consumes that position; it does not do FK again.
+     *
+     * @param footPosition      m, foot position FK_i( q ) at the touchdown time, W.
+     * @param footholdPosition  m, planned foothold p_td,i, W.
      * @return                  m, residual, shape (3,).
      */
     Eigen::Vector3d computeTouchdownResidual( const Eigen::Vector3d & footPosition,
@@ -213,8 +220,8 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     h_i = p_i,z - h_terrain( p_i,xy ) - d_i( t )
      *
-     * @param footPosition    m, foot position p_i, odom.
-     * @param terrainHeight   m, terrain height h_terrain( p_i,xy ) under the foot, odom.
+     * @param footPosition    m, foot position p_i, W.
+     * @param terrainHeight   m, terrain height h_terrain( p_i,xy ) under the foot, W.
      * @param clearance       m, required clearance d_i( t ).
      * @return                m, clearance margin.
      */

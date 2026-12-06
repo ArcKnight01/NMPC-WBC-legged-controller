@@ -2,6 +2,77 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 5th, 2026 (no commit, expanded MPC child diagrams and WBC five-part split):
+    - New folder `docs/diagrams/expanded/` with 20 diagram views (.drawio and .svg), built with the EECE555x_Project_Diagrams generator, which is imported read-only. Nothing in that repository was edited.
+    - MPC: 11 child diagrams, one for each box that hides several steps inside one OCS2 or Pinocchio call:
+        - Centroidal Momentum Matrix;
+        - Terrain Parameters;
+        - Swing Reference Adaptation;
+        - Pre-Computation;
+        - Foot Kinematics;
+        - Derivative Generation (CppAD and finite differences);
+        - LQ Approximation;
+        - QP Solve (HPIPM);
+        - Step-Length Search;
+        - Policy Generation;
+        - MPC Update.
+    - WBC: an alternative five-part split, made of:
+        - Model Evaluation, with Desired and Measured children;
+        - Constraints (all hard);
+        - Tracking Tasks (soft, weighted least squares);
+        - QP Assembly;
+        - QP Solve & Torque Extraction, with a qpOASES child (REVIEW).
+    - `build_expanded.py`, `d_mpc_expanded.py`, `d_wbc_split.py`; `README.md` maps each view to its parent box, code functions and equation sections, and lists the REVIEW flags. All 20 views pass the generator's validation.
+
+- Dec 5th, 2026 (no commit, Go2 MPC review items integrated, OCS2 and building-block paths):
+    - Every review suggestion is integrated, with the decisions given: terrain from the stance footholds, `computeCombinedFrictionConeCost`, OCS2's defect sign, the zero-velocity position gain, `rotateBaseVectorToWorld`, swing heights minus the 0.02 m foot radius.
+    - Interchangeable implementations: where the diagrams or the equation reference spell out steps that OCS2 does in one call, both run. `enum class Implementation { Ocs2, BuildingBlocks }` and one REVIEW block in the `MpcNode` constructor select:
+        - the observation path (default building blocks);
+        - the terrain source (default T2);
+        - the swing height source (default terrain aware);
+        - the prediction model, tracking cost, friction cone and contact constraints (default OCS2).
+    - New `BuildingBlockTerms.hpp/.cpp`: OCS2 dynamics, cost and constraint classes built from this package's functions, with central finite-difference derivatives (the tracking cost and zero force are analytic). The friction cone uses the terrain-plane normal. New companion `pseudocode/BuildingBlockTerms.md`.
+    - Interfaces: new `Foothold.msg` and `FootholdPlan.msg`, with the `geometry_msgs` dependency. `locomotion_reference` builds again.
+    - ReferenceManager:
+        - Terrain plane: `updateFootSupportPositions`, `buildTerrainSupportPoints`, `computeTerrainPlaneFromFootPositions`, `computeTerrainHeightAtPosition`, `computeTerrainAlignedPitchRoll`, `computeTerrainNormal`. Sources T1 (measured stance feet) and T2 (foothold plan) are flagged REVIEW.
+        - The base reference follows the plane: height, pitch, roll, vertical velocity.
+        - New state-reference helpers.
+        - `buildSwingHeightSequences` is implemented and wired through the new `TerrainAwareReferenceManager` (a `modifyReferences` override).
+    - MessageConversions:
+        - Joint-state checks (`getMessageJointIndices`, throws).
+        - Euler/quaternion/matrix conversions.
+        - Base/world rotations.
+        - `convertFootholdPlanMessageToFootholds`.
+    - PredictionModel: `computeFootJacobian`, `buildGeneralizedVelocityFromCentroidalState`, `integrateStateDerivative`. The defect is now F − x_next.
+    - OCP: every `set*` takes an `Implementation`. `ProblemImplementation` and the gravity parameter are new. The zero-velocity constraint gets A_x(2, 2) = positionErrorGain when nonzero (REVIEW).
+    - MpcNode: new `foot_radius` parameter, a `FootholdPlan` subscription (T2, frame checked), FK support positions each tick, terrain references handed to the reference manager, and joint-state messages validated.
+    - Docs:
+        - Every companion now shows both stubs of each pair, and all stub signatures and pseudocode were checked against the headers. CentroidalObservation.md is the entry point.
+        - The audit was rewritten: swappable pairs, timings, and the legged_control / legubiao / OCS2 comparison including updateMpc against advanceMpc.
+        - New `docs/diagram_suggestions.md` (REVIEW; diagrams repo not edited).
+        - README, `config/mpc.yaml` and the response doc were updated.
+        - The code-format prefix list gained advance, express, sample, rotate, pack and integrate (both copies).
+    - Tests: 47 pass, 0 failures. New `test_building_block_terms`, `test_message_conversions`, and five terrain and swing tests.
+    - Timing (synthetic inputs): all OCS2, LQ 24 ms (about 37 Hz); all building blocks, LQ 73 ms (about 13 Hz). The OCS2 path measured LQ 8.3 ms earlier the same day. The cause of the tripling is not found: it persists with the terrain features off and on an idle machine, and there is no baseline to bisect.
+
+- Dec 5th, 2026 (no commit, Go2 MPC design review applied):
+    - Response: `docs/handoffs/Go2_MPC_Design_Review_Claude_Response.md`, for `Go2_MPC_Design_Review_Claude_Handoff.md`. The renames, the requested stubs and the review items are kept separate in it.
+    - Renames: the 26 approved names in the `terrain_aware_legged_mpc` headers, companions and `MpcNode`, and in the docs that cite them (`state_estimation/docs`, `locomotion_reference/docs`, both `companion-doc-format.md`, `DIAGRAM_CODE_ANNOTATIONS.md` in EECE555x_Project_Diagrams). The math is unchanged. W replaces the frame `odom` in the math; ROS names keep `odom`.
+    - Stubs and helpers:
+        - Implemented: `advancePlanarReferencePose`, `SpatialVelocityCommand`/`SpatialReferencePose`, `getPlanarVelocityCommand`, `convertTwistMessageToSpatialVelocityCommand`, `computeUnwrappedAngle`, `convertRigidBodyStateToCentroidalState`.
+        - Declared only: `advanceSpatialReferencePose` and `buildSwingHeightSequences` (the foothold-height gap).
+        - FK cross-links added in the headers and companions.
+    - `terrain_aware_legged_mpc` implemented. New sources (one per header) build the `mpc_core` library. `MpcNode` loads the Go2 task, builds the OCP from OCS2 classes, runs one SQP iteration per tick and publishes `mpc_policy`. It is registered as a component and as the executable `mpc_node`. New `config/mpc.yaml` and `launch/mpc.launch.py`.
+    - Changes the pseudocode did not cover:
+        - The zero-velocity config is b = 0, A_v = I (OCS2's default is empty).
+        - The OCP builders take a non-const reference manager.
+        - New `updatePlannedContactSchedule` and a stance prefix in `buildOcs2ModeSchedule`. Without them the first solve threw: no lift-off time for the swing in progress. `PlannedContactSchedule.windowStartTime` is new.
+        - New `computeFootJointJacobian`.
+        - `observation.mode` is the planned mode.
+    - New `docs/ocs2_equivalence_audit.md`: OCS2 counterparts and a contract trace. It records that the OCS2 shooting defect has the opposite sign. README rewritten.
+    - Tests: 4 gtests (30 cases), 0 failures. The explicit and OCS2 centroidal states agree to 1e-9; `buildStateDerivative` and `PinocchioCentroidalDynamics` agree to 1e-8.
+    - Smoke test with synthetic inputs: policy published at about 79 Hz (SQP takes about 11 ms per iteration). Not run in Gazebo.
+
 - Dec 5th, 2026 (commit: ff2fbb5, "Kinematics/dynamics references and proposed state_estimation stubs"):
     - New `docs/references/kinematics_dynamics/`, linked from the README. It holds Python Pinocchio reference implementations for the Go2, adapted from the Pinocchio path of the G1 IK (sslab_rl_deployment `PythonIK_Code/NumericalIKSolverG1.py`). Each file runs a self-check:
         - `fk_reference.py`: frame poses, foot positions, Jacobians, J v and J̇ v.

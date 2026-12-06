@@ -22,7 +22,7 @@ namespace terrain_aware_legged_wbc{
             void policyCallback( ocs2_msgs::msg::MpcFlattenedController::ConstSharedPtr message );
             void odometryCallback( nav_msgs::msg::Odometry::ConstSharedPtr message );
             void jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr message );
-            void controlUpdate();
+            void controlTimerCallback();
 
             rclcpp::Subscription<ocs2_msgs::msg::MpcFlattenedController>::SharedPtr policySubscription;
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometrySubscription;
