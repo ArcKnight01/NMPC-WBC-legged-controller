@@ -2,6 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 6th, 2026 (commit: cf32555, "Bringup: diag profiles in source"): `diag_board_strict`, `diag_board_strict_ours`, `diag_gt_odom` and `diag_gt_map` copied unchanged from the install space; new `diag_cupy_rough_gt_odom` (sim_cupy_rough on ground-truth odometry, frame world). Plus the `code_format.md` §6.5.1 naming scheme.
 - Dec 6th, 2026 (commit: 9796d18, "analysis/: rosbag reader and trajectory analysis"):
     - `analysis/` (new, `COLCON_IGNORE`): `data/` holds the rosbags that the traversability launch files record when `record_bag` is on. Bags are gitignored; only README and .gitignore are tracked. `scripts/` holds offline analysis. `README.md` covers recording, ground truth in use, why a script and not a node, and the suggested bags and plots.
     - `scripts/read_bags.py`: a generic `rosbag2_py` reader (eece5554 LAB4 approach). The topic types come from the bag. Odometry, Twist, JointState, Imu and control_input Inputs are flattened into DataFrame columns. The last message of each `nav_msgs/Path` goes into `.paths`. Times: `bag_time_ns`, `header_time_ns`, and `t` from the first message.
