@@ -105,12 +105,17 @@ TEST( WbcTick, StandingQpForcesCarryTheWeightAndRespectTheFrictionPyramid )
     const MeasuredModelTerms   measured    = computeMeasuredModelTerms( model.pinocchioInterface.getModel(), model.pinocchioInterface.getData(), q, v );
     ocs2::PinocchioInterface   desiredModel = model.pinocchioInterface;
     const DesiredModelTerms    desired     = computeDesiredModelTerms( desiredModel.getModel(), desiredModel.getData(), q, v );
-    const WbcConstraintsResult constraints = buildWbcConstraints( measured, flags, inputs.contactFrames, parameters.frictionCoefficient, parameters.torqueLimits );
+    const WbcConstraintsResult constraints = buildWbcConstraints( measured, flags, inputs.contactFrames, parameters.frictionCoefficient, parameters.isOuterFrictionPyramid, parameters.torqueLimits );
     const WeightedQp           qp          = buildWeightedQp( buildWbcCost( measured, desired, Eigen::Matrix<double, 6, 1>::Zero(), inputs.sample.input, flags, parameters.taskSettings ),
                                                               constraints );
     const QpSolution solution = solveWeightedQp( qp.H, qp.g, qp.bounds, qp.rows, parameters.maximumWorkingSetRecalculations );
     ASSERT_EQ( solution.status, qpOASES::SUCCESSFUL_RETURN );
     ASSERT_EQ( solution.primalStatus, qpOASES::SUCCESSFUL_RETURN );
+
+    // R2: the reduced Hessian is positive definite here, so qpOASES regularisation leaves the optimum unchanged
+    const QpSolution regularised = solveWeightedQp( qp.H, qp.g, qp.bounds, qp.rows, parameters.maximumWorkingSetRecalculations, true );
+    ASSERT_EQ( regularised.status, qpOASES::SUCCESSFUL_RETURN );
+    EXPECT_LT( ( regularised.solution - solution.solution ).cwiseAbs().maxCoeff(), 1e-6 );
     EXPECT_EQ( qp.rows.A.rows(), 30 + 5 * 4 );
 
     double verticalForce = 0.0;
@@ -172,32 +177,73 @@ TEST( WbcTick, JointVelocityHistoryPrimesDifferencesAndStopsAtEvents )
     DesiredJointVelocityHistory history;
     const std::vector<double>   events = { 1.10 };
 
-    DesiredJointAccelerationResult first = updateDesiredJointVelocityHistory( history, 1.000, sample, events, 0.02 );
+    DesiredJointAccelerationResult first = updateDesiredJointVelocityHistory( history, 1.000, sample, events, 0.02, false );
     EXPECT_FALSE( first.isAvailable );
     EXPECT_TRUE( history.hasSample );
 
 
     sample.input.tail<12>().setConstant( 0.05 );
-    DesiredJointAccelerationResult second = updateDesiredJointVelocityHistory( history, 1.005, sample, events, 0.02 );
+    DesiredJointAccelerationResult second = updateDesiredJointVelocityHistory( history, 1.005, sample, events, 0.02, false );
     ASSERT_TRUE( second.isAvailable ) << second.reason;
     EXPECT_TRUE( second.acceleration.isApprox( JointVector::Constant( 10.0 ), 1e-9 ) );
 
 
     // repeated time: rejected, history unchanged
-    DesiredJointAccelerationResult repeated = updateDesiredJointVelocityHistory( history, 1.005, sample, events, 0.02 );
+    DesiredJointAccelerationResult repeated = updateDesiredJointVelocityHistory( history, 1.005, sample, events, 0.02, false );
     EXPECT_FALSE( repeated.isAvailable );
     EXPECT_DOUBLE_EQ( history.time, 1.005 );
 
 
     // a gap above the maximum interval and an event inside ( t_prev, t ] both prime instead of differencing
-    EXPECT_FALSE( updateDesiredJointVelocityHistory( history, 1.050, sample, events, 0.02 ).isAvailable );
-    EXPECT_FALSE( updateDesiredJointVelocityHistory( history, 1.100, sample, events, 0.06 ).isAvailable );
-    EXPECT_TRUE( updateDesiredJointVelocityHistory( history, 1.105, sample, events, 0.02 ).isAvailable );
+    EXPECT_FALSE( updateDesiredJointVelocityHistory( history, 1.050, sample, events, 0.02, false ).isAvailable );
+    EXPECT_FALSE( updateDesiredJointVelocityHistory( history, 1.100, sample, events, 0.06, false ).isAvailable );
+    EXPECT_TRUE( updateDesiredJointVelocityHistory( history, 1.105, sample, events, 0.02, false ).isAvailable );
 
 
     // a mode change primes
     sample.mode = FL_RR_STANCE;
-    EXPECT_FALSE( updateDesiredJointVelocityHistory( history, 1.110, sample, events, 0.02 ).isAvailable );
+    EXPECT_FALSE( updateDesiredJointVelocityHistory( history, 1.110, sample, events, 0.02, false ).isAvailable );
+}
+
+
+TEST( WbcTick, ContinuousJointVelocityHistoryKeepsDispatchingAcrossSwitches )
+{
+    Go2WbcModel                 model  = loadGo2WbcModel();
+    NominalSample               sample = buildStandingSample( model, Eigen::VectorXd::Zero( 18 ), STANCE_MODE );
+    DesiredJointVelocityHistory history;
+    const std::vector<double>   events = { 1.10 };
+
+    // no predecessor: zero acceleration instead of a rejection
+    DesiredJointAccelerationResult first = updateDesiredJointVelocityHistory( history, 1.000, sample, events, 0.02, true );
+    ASSERT_TRUE( first.isAvailable );
+    EXPECT_TRUE( first.acceleration.isZero() );
+
+
+    // a usable pair differences as in strict mode, and a repeated stamp returns the same acceleration
+    sample.input.tail<12>().setConstant( 0.05 );
+    const DesiredJointAccelerationResult second = updateDesiredJointVelocityHistory( history, 1.005, sample, events, 0.02, true );
+    ASSERT_TRUE( second.isAvailable );
+    EXPECT_TRUE( second.acceleration.isApprox( JointVector::Constant( 10.0 ), 1e-9 ) );
+    const DesiredJointAccelerationResult repeated = updateDesiredJointVelocityHistory( history, 1.005, sample, events, 0.02, true );
+    ASSERT_TRUE( repeated.isAvailable );
+    EXPECT_TRUE( repeated.acceleration.isApprox( second.acceleration ) );
+
+
+    // an event in ( t_prev, t ] and a mode change: zero acceleration, still available; a regressed time is still rejected
+    EXPECT_TRUE( updateDesiredJointVelocityHistory( history, 1.100, sample, events, 0.2, true ).acceleration.isZero() );
+    sample.mode = FL_RR_STANCE;
+    const DesiredJointAccelerationResult switched = updateDesiredJointVelocityHistory( history, 1.105, sample, events, 0.02, true );
+    EXPECT_TRUE( switched.isAvailable && switched.acceleration.isZero() );
+    EXPECT_FALSE( updateDesiredJointVelocityHistory( history, 1.000, sample, events, 0.02, true ).isAvailable );
+}
+
+
+TEST( WbcTick, OuterFrictionPyramidAdmitsTheCoulombConeOfTheMpc )
+{
+    // a force on the Coulomb cone edge along t1 ( |f_t| = mu f_n ) violates the inner pyramid and satisfies the outer one
+    const Eigen::Vector3d force( 0.3 * 100.0, 0.0, 100.0 );
+    EXPECT_GT( ( computeFrictionPyramidMatrix( 0.3 ) * force ).maxCoeff(), 0.0 );
+    EXPECT_LE( ( computeOuterFrictionPyramidMatrix( 0.3 ) * force ).maxCoeff(), 1e-12 );
 }
 
 
@@ -211,6 +257,23 @@ TEST( WbcTick, RowTolerancesFollowTheConstraintRowOrder )
     EXPECT_TRUE( ( rows.segment( 18, 6 ).array() == 3.0 ).all() );
     EXPECT_TRUE( ( rows.segment( 24, 6 ).array() == 4.0 ).all() );
     EXPECT_TRUE( ( rows.segment( 30, 10 ).array() == 5.0 ).all() );
+}
+
+
+TEST( WbcSampling, RecordBufferReplacesARepeatedStampOnlyWhenSelected )
+{
+    // R3: stamps 0.00, 0.01, then 0.01 again with new data
+    std::deque<StampedJoints> buffer;
+    StampedJoints             first{ 0.01, {} }, repeat{ 0.01, {} };
+    first.values.positions.setConstant( 1.0 );
+    repeat.values.positions.setConstant( 2.0 );
+    updateRecordBuffer( buffer, StampedJoints{ 0.0, {} }, 1.0 );
+    updateRecordBuffer( buffer, first, 1.0 );
+    EXPECT_THROW( updateRecordBuffer( buffer, repeat, 1.0, false ), std::runtime_error );    // reject (default)
+    updateRecordBuffer( buffer, repeat, 1.0, true );                                         // replace
+    ASSERT_EQ( buffer.size(), 2u );
+    EXPECT_DOUBLE_EQ( buffer.back().values.positions( 0 ), 2.0 );
+    EXPECT_THROW( updateRecordBuffer( buffer, StampedJoints{ 0.005, {} }, 1.0, true ), std::runtime_error );   // older still rejected
 }
 
 

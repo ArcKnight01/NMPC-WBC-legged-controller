@@ -32,6 +32,11 @@ The node fills $\mathbf h_i$ from `geometry.nominal_foot_offsets` and $h$ from `
 
 ## 2. Compute the nominal foothold of every leg
 
+<a id="computenominalfootholds-pseudocode"></a>
+
+[alg:locomotion-compute-nominal-footholds](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-compute-nominal-footholds) · [`foothold_nominal` / `rai`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computenominalfootholds) · [`locomotion_reference::RaibertHeuristics::computeNominalFootholds()`](../src/foothold_planner/RaibertHeuristics.cpp#L28) · Exact · live level-heading foothold reference.
+
+
 $$
 \mathbf p_{i,xy} = \mathbf h_i + \frac{T_{st}}{2}\,\mathbf v_{cmd,xy} + \sqrt{\frac{h}{g}}\,\big(q^{-1}\mathbf v_w - \mathbf v_{cmd}\big)_{xy}
 $$
@@ -98,6 +103,11 @@ std::array<Eigen::Vector3d, NUM_LEGS> RaibertHeuristics::computeNominalFootholds
 The node passes the heading orientation and the filtered velocity of block 3, so "body frame" is the level heading frame here.
 
 ## 3. Low-pass filter the horizontal base velocity
+
+<a id="computefilteredbasevelocity-pseudocode"></a>
+
+[alg:locomotion-compute-filtered-base-velocity](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-compute-filtered-base-velocity) · [`foothold_nominal` / `filter`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefilteredbasevelocity) · [`locomotion_reference::computeFilteredBaseVelocity()`](../src/foothold_planner/RaibertHeuristics.cpp#L79) · Exact · live foothold reference.
+
 
 **Analytical (continuous).**
 

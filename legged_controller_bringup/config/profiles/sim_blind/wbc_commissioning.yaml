@@ -1,0 +1,32 @@
+# Profile sim_blind: SIM TRIAL values (Gazebo, 2026-12-06). Not validated and not commissioning results: they are the
+# values the custom stack walked with in simulation (trot in place 5/5, waypoint square 4/4, NMPC 1fbd175). Replaces
+# terrain_aware_legged_wbc config/wbc_commissioning.yaml, which stays all .nan. Never use this profile on hardware.
+wbc_node:
+  ros__parameters:
+    # ages and timing (s)
+    state_max_age: 0.15
+    state_max_skew: 0.1
+    policy_max_age: 0.25
+    control_deadline: 0.004
+
+    # conditioning
+    minimum_reciprocal_condition: 1.0e-3
+
+    # reconstruction residuals
+    linear_momentum_tolerance: 0.05        # kg m/s
+    angular_momentum_tolerance: 0.05       # kg m^2/s
+    linear_momentum_rate_tolerance: 0.5    # N
+    angular_momentum_rate_tolerance: 0.5   # N m
+
+    # QP primal acceptance
+    base_force_residual: 1.0e-3            # N
+    generalized_torque_residual: 1.0e-3    # N m
+    stance_acceleration_residual: 1.0e-3   # m/s^2
+    swing_force_residual: 1.0e-3           # N
+    friction_force_residual: 1.0e-3        # N
+
+    # task weights: labelled comparison values, legubiao's task.info row multipliers (swingLeg 100, baseAccel 1,
+    # contactForce 0.05) squared, as computeWeightedTask applies sqrt( w ). Not approved weights (R19).
+    base_acceleration_weight: 1.0
+    swing_weight: 10000.0
+    contact_force_weight: 0.0025

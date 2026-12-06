@@ -25,6 +25,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-desired-configuration
+        // Companion: ../pseudocode/WbcCost.md#getdesiredconfigurationfromplannedstate-pseudocode
         // pseudo-code:
         //     q_star = x_star.segment( 6, 18 )        (base position, ZYX Euler angles, 12 joints)
 
@@ -40,6 +42,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-desired-base-velocity
+        // Companion: ../pseudocode/wbc_pseudo.md#computedesiredbasevelocity-pseudocode
         // pseudo-code:
         //     v_b* = inverse( A_b ) * ( m * h_bar* - A_j * qdot_j* )
         //
@@ -57,6 +61,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-desired-map-rate
+        // Companion: ../pseudocode/wbc_pseudo.md#computecentroidalmomentummatrixrate-pseudocode
         // pseudo-code:
         //     Adot_G = ( A_G( q + h v ) - A_G( q - h v ) ) / ( 2 h )        (central difference along the motion)
         //     A_G    = computeCentroidalMap( q )                               (leaves data.Ag at q, as dccrba did)
@@ -79,6 +85,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-desired-centre-of-mass
+        // Companion: ../pseudocode/wbc_pseudo.md#computecenterofmass-pseudocode
         // pseudo-code:
         //     p_G* = centerOfMass( q* )
 
@@ -94,6 +102,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-desired-generalized-velocity
+        // Companion: ../pseudocode/WbcCost.md#computedesiredgeneralizedvelocity-pseudocode
         // pseudo-code:
         //     A_b = A_G.leftCols( 6 ), A_j = A_G.rightCols( 12 )
         //     qdot_j_star = u_star.segment( 12, 12 )
@@ -117,6 +127,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-desired-model
+        // Companion: ../pseudocode/WbcCost.md#computedesiredmodelterms-pseudocode
         // pseudo-code:
         //     Adot_G = computeCentroidalMomentumMatrixRate( q_star, qdot_star ),  A_G = data.Ag
         //     p_G    = computeCenterOfMass( q_star )
@@ -155,6 +167,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-linear-momentum-rate
+        // Companion: ../pseudocode/wbc_pseudo.md#computedesiredlinearmomentumrate-pseudocode
         // pseudo-code:
         //     hdot_lin* = m g_W + sum_i f_i*
 
@@ -176,6 +190,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-angular-momentum-rate
+        // Companion: ../pseudocode/wbc_pseudo.md#computedesiredangularmomentumrate-pseudocode
         // pseudo-code:
         //     hdot_ang* = sum_i ( p_i* - p_G* ) x f_i*
 
@@ -198,6 +214,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-desired-momentum-rate
+        // Companion: ../pseudocode/WbcCost.md#computedesiredcentroidalmomentumratefromplannedcontactforces-pseudocode
         // pseudo-code:
         //     hdot_lin = computeDesiredLinearMomentumRate( u_star, m, g_W )        (g_W = ( 0, 0, -9.81 ))
         //     hdot_ang = computeDesiredAngularMomentumRate( u_star, p_i_star, p_G_star )
@@ -219,6 +237,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-joint-rate-difference
+        // Companion: ../pseudocode/WbcCost.md#computedesiredjointacceleration-pseudocode
         // pseudo-code:
         //     qddot_j_star = ( qdot_j_star - qdot_j_star_prev ) / dt
         //     (pure: updateDesiredJointVelocityHistory owns the history and guarantees dt > 0)
@@ -240,6 +260,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-base-acceleration
+        // Companion: ../pseudocode/WbcCost.md#computedesiredbaseacceleration-pseudocode
         // pseudo-code:
         //     A_b = A_G.leftCols( 6 ), A_j = A_G.rightCols( 12 )
         //     qddot_b_star = A_b.inverse() * ( hdot_G_star - Adot_G * qdot_star - A_j * qddot_j_star )
@@ -253,6 +275,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-base-acceleration-task
+        // Companion: ../pseudocode/WbcCost.md#buildbaseaccelerationtrackingtask-pseudocode
         // pseudo-code:
         //     A = zeros( 6, 42 )
         //     A.block( 0, 0, 6, 6 ) = I_6
@@ -275,6 +299,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-swing-acceleration-command
+        // Companion: ../pseudocode/WbcCost.md#computeswingfootaccelerationcommand-pseudocode
         // pseudo-code:
         //     a_cmd = kp * ( p_i_star - p_i ) + kd * ( pdot_i_star - pdot_i )        (no feedforward pddot_i_star)
 
@@ -289,6 +315,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-swing-acceleration-task
+        // Companion: ../pseudocode/WbcCost.md#buildswingfootaccelerationtrackingtask-pseudocode
         // pseudo-code:
         //     A = zeros( 3*( 4 - N_st ), 42 ), b = zeros( 3*( 4 - N_st ) )
         //     row = 0
@@ -320,6 +348,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-contact-force-task
+        // Companion: ../pseudocode/WbcCost.md#buildcontactforcetrackingtask-pseudocode
         // pseudo-code:
         //     A = zeros( 12, 42 )
         //     A.block( 0, 18, 12, 12 ) = I_12
@@ -337,6 +367,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-weighted-task
+        // Companion: ../pseudocode/WbcCost.md#computeweightedtask-pseudocode
         // pseudo-code:
         //     s = sqrt( w_r )
         //     return Task{ s * A_r, s * b_r }

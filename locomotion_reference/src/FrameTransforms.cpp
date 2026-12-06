@@ -34,6 +34,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-world-position
+        // Companion: ../pseudocode/FrameTransforms.md#computeworldposition-pseudocode
         // pseudo-code:
         // p_world = p_frame + R_frame p_in_frame
 
@@ -48,6 +50,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-frame-position
+        // Companion: ../pseudocode/FrameTransforms.md#computeframeposition-pseudocode
         // pseudo-code:
         // p_in_frame = inverse( R_frame ) ( p_world - p_frame )
 

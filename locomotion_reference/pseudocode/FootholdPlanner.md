@@ -313,6 +313,11 @@ A map whose frame differs from the odometry's is used anyway, with one warning.
 
 ## 6. Plan and publish the footholds
 
+<a id="planningtimercallback-pseudocode"></a>
+
+[alg:locomotion-planning-timer-callback](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-planning-timer-callback) · [`lrg_system` / `select`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-planningtimercallback) · [`locomotion_reference::FootholdPlanner::planningTimerCallback()`](../src/nodes/FootholdPlanner.cpp#L301) · Exact · live planner callback.
+
+
 $$
 \mathbf f_i = \operatorname{solveFoothold}\Big(\big(\mathbf p + R(q_\psi)\,\mathbf p_i^{\mathrm{nom}}\big)_{xy},\ \mathcal M,\ \mathbf s_i,\ p_z - h\Big)
 $$

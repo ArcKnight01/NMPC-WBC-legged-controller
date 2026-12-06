@@ -399,6 +399,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-policy-message
+        // Companion: ../pseudocode/MessageConversions.md#convertmpcpolicytoflattenedcontrollermessage-pseudocode
         // pseudo-code:
         // return ocs2::MPC_ROS_Interface::createMpcPolicyMsg( policy.primalSolution, policy.commandData,
         //                                                     policy.performanceIndices,
@@ -407,6 +409,27 @@ namespace terrain_aware_legged_mpc
 
         return PolicyMessageBuilder::createMpcPolicyMsg( policy.primalSolution, policy.commandData, policy.performanceIndices,
                                                          resetEpoch, policySequence );
+    }
+
+
+    std::optional<std::size_t> selectJointStateAtOrBefore( const std::deque<sensor_msgs::msg::JointState::ConstSharedPtr> & history, double time )
+    {
+
+
+        // Reference: missing in the index (observation-timing contract; related: contract:mpc-node-tick)
+        // Companion: terrain_aware_legged_mpc/pseudocode/mpc_pseudo.md#select-joint-state-at-or-before-pseudocode
+        // pseudo-code:
+        // j* = the last index whose stamp <= time ( the history is ordered by stamp ); none if there is none
+
+
+        for ( std::size_t j = history.size(); j > 0; --j )
+        {
+            if ( convertTimeToSeconds( history[ j - 1 ]->header.stamp ) <= time )
+            {
+                return j - 1;
+            }
+        }
+        return std::nullopt;
     }
 
 }  // namespace terrain_aware_legged_mpc

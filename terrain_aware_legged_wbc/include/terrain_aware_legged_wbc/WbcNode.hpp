@@ -64,6 +64,11 @@ namespace terrain_aware_legged_wbc{
             void elevationMapCallback( grid_map_msgs::msg::GridMap::ConstSharedPtr message );
             void controlTimerCallback();
 
+            /** One control tick (the former timer body): true when a torque was published, false on a rejected tick. */
+            bool dispatchControlTick();
+
+            static bool isLastTorqueResendable( bool hasLastTorque, double now, double lastTime, double maximumAge );
+
             /**
              * Build the terrain contact frames of the planned stance feet: the elevation normal at the measured
              * touchdown position, frozen per physical contact. Measured contact also reports disagreement.
@@ -107,6 +112,17 @@ namespace terrain_aware_legged_wbc{
             double                   controlDeadline;
             bool                     isTerrainContactGeometry;
             bool                     isCurrentTickSampleTime;
+            bool                     isContinuousAcrossSwitches;    // contact_switch_handling: continuous | strict
+            bool                     isLastTorqueResent;            // rejected_tick_response: resend_last | hold
+            bool                     isEqualJointStampReplaced;     // joint_state_duplicate_stamps: replace | reject
+
+            /** The last dispatched joint-rate reference and torque, for rejected_tick_response resend_last. */
+            struct DispatchedCommand{
+                double                           time;                  // s, sample time
+                std_msgs::msg::Float64MultiArray jointRateReference;    // rad/s
+                std_msgs::msg::Float64MultiArray torque;                // N m
+            };
+            std::optional<DispatchedCommand> lastDispatch;
             bool                     isFeedbackDiagnosticEnabled;
 
             // models (separate measured and desired data)

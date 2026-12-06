@@ -6,6 +6,11 @@
 
 ## 1. Convert a gait schedule message
 
+<a id="convertgaitschedulemessagetocontactschedule-pseudocode"></a>
+
+[contract:locomotion-gait-message-decode](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#contract:locomotion-gait-message-decode) · [`gait_lookup` · proposed message decode before `mask`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertgaitschedulemessagetocontactschedule) · [`locomotion_reference::convertGaitScheduleMessageToContactSchedule()`](../src/nodes/MessageConversions.cpp#L19) · Exact · first-party message boundary.
+
+
 $$
 \mathcal S = (H, \mathbf t, \mathbf c) \leftarrow m
 $$
@@ -37,6 +42,11 @@ ContactSchedule convertGaitScheduleMessageToContactSchedule( const traversabilit
 The cores read the schedule only in this ROS-free form.
 
 ## 2. Convert a contact schedule into a message
+
+<a id="convertcontactscheduletogaitschedulemessage-pseudocode"></a>
+
+[alg:locomotion-convert-contact-schedule-to-gait-schedule-message](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-convert-contact-schedule-to-gait-schedule-message) · [`gait_trot` / `msg`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertcontactscheduletogaitschedulemessage) · [`locomotion_reference::convertContactScheduleToGaitScheduleMessage()`](../src/nodes/MessageConversions.cpp#L39) · Exact · live gait message boundary.
+
 
 $$
 m \leftarrow (t_{stamp}, H, \mathbf t, \mathbf c)
@@ -71,6 +81,11 @@ traversability_aware_legged_interfaces::msg::GaitSchedule convertContactSchedule
 A schedule is a timing, not a geometry, so it has no frame_id.
 
 ## 3. Convert odometry into the base state
+
+<a id="convertodometrymessagetobasestate-pseudocode"></a>
+
+[contract:locomotion-odometry-base-state](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#contract:locomotion-odometry-base-state) · [`foothold_nominal` · proposed odometry unpack before `filter`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertodometrymessagetobasestate) · [`locomotion_reference::convertOdometryMessageToBaseState()`](../src/nodes/MessageConversions.cpp#L61) · Exact · first-party message boundary.
+
 
 $$
 \mathbf v = R(q)\,\mathbf v_b
@@ -147,6 +162,11 @@ Twist convertTwistMessageToTwist( const geometry_msgs::msg::Twist & message )
 No rotation: both sides are in the body frame.
 
 ## 5. Convert a grid map into a terrain map
+
+<a id="convertgridmaptoterrainmap-pseudocode"></a>
+
+[contract:locomotion-grid-map-coordinate-order](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#contract:locomotion-grid-map-coordinate-order) · [`foothold_terrain_queries` · proposed GridMap unpack before terrain queries](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertgridmaptoterrainmap) · [`locomotion_reference::convertGridMapToTerrainMap()`](../src/nodes/MessageConversions.cpp#L107) · Exact · first-party message boundary.
+
 
 $$
 \mathbf o = \mathbf c_{map} - \tfrac12\,\mathbf L + \tfrac12\,r
@@ -284,6 +304,11 @@ Row by row: a 4×3 table, row = leg, column = $x\,y\,z$.
 
 ## 7. Convert the footholds into a foothold plan message
 
+<a id="convertfootholdstofootholdplanmessage-pseudocode"></a>
+
+[contract:locomotion-foothold-plan-message](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#contract:locomotion-foothold-plan-message) · [`foothold_sel` · proposed foothold message after `lift`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertfootholdstofootholdplanmessage) · [`locomotion_reference::convertFootholdsToFootholdPlanMessage()`](../src/nodes/MessageConversions.cpp#L213) · Exact · first-party message boundary.
+
+
 $$
 m = \big(\text{header}(t_{stamp}, \text{frame}),\ \{(\mathbf f_i,\ \boldsymbol\nu_i,\ \text{valid}_i)\}_{i = FL, FR, RL, RR}\big)
 $$
@@ -364,6 +389,11 @@ The inverse of block 6; the caller checks the size first.
 
 ## 9. Convert joint states into the joint vector
 
+<a id="convertjointstatemessagetojointvector-pseudocode"></a>
+
+[contract:locomotion-joint-state-admission](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-joint-state-admission) · [`swing_ik` · proposed measured joint order before `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertjointstatemessagetojointvector) · [`locomotion_reference::convertJointStateMessageToJointVector()`](../src/nodes/MessageConversions.cpp#L267) · Exact · first-party message boundary.
+
+
 $$
 q_k = m.\text{position}\big[\operatorname{index}(\text{jointNames}_k)\big]
 $$
@@ -417,6 +447,11 @@ std::optional<JointVector> convertJointStateMessageToJointVector( const sensor_m
 `/joint_states` is alphabetical, so every joint is matched by name.
 
 ## 10. Convert the joint vector into a message
+
+<a id="convertjointvectortojointpositionsmessage-pseudocode"></a>
+
+[contract:locomotion-joint-target-message](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-joint-target-message) · [`swing_ik` · proposed custom joint target output after `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertjointvectortojointpositionsmessage) · [`locomotion_reference::convertJointVectorToJointPositionsMessage()`](../src/nodes/MessageConversions.cpp#L309) · Exact · first-party message boundary.
+
 
 $$
 m = \mathbf q

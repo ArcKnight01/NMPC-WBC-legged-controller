@@ -23,135 +23,269 @@
 
 #include <chrono>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
-class ExecutionInterface : public rclcpp::Node{
-  public:
-    ExecutionInterface() : Node( "execution_interface" ){
-      RCLCPP_INFO( get_logger(), "execution_interface started" );
+class ExecutionInterface : public rclcpp::Node
+{
+public:
+    /**
+     * Declare the parameters and create the publishers, the subscriptions and the watchdog timer.
+     */
+    ExecutionInterface()
+    : Node( "execution_interface" )
+    {
 
-      // How long the WBC may be silent before the torques are zeroed (s)
-      commandTimeout = declare_parameter( "command_timeout", 0.1 );
-      // Joint damping kd of the hardware PD law, N m s/rad; 0 = torque only (kp is always sent as 0)
-      jointDamping   = declare_parameter( "joint_damping", 0.0 );
-      if( !std::isfinite( jointDamping ) || jointDamping < 0.0 ){
-        throw std::invalid_argument( "joint_damping must be finite and non-negative" );
-      }
 
-      // // Joint State Subscriber
-      // jointSubscriber = create_subscription<sensor_msgs::msg::JointState>( "/joint_states", rclcpp::QoS( 10 ).reliable(),
-      //   [this](const sensor_msgs::msg::JointState::SharedPtr msg ){
-      //     jointCallback(msg);
-      //   }
-      // );
+        // pseudo-code:
+        // command_timeout, joint_damping ( kd >= 0, finite )
+        // publishers: effort, velocity, kp and kd forward command controllers
+        // subscriptions: WBC torque, WBC planned joint rates ; watchdog every 20 ms on watchdog_clock ( steady | ros )
 
-      // Publisher of Torques to Robot
-      torquePublisher = create_publisher<std_msgs::msg::Float64MultiArray>("/effort_controller/commands", 10);
-      // Publishers of the hardware PD terms (forward command controllers on the velocity, kp and kd interfaces)
-      velocityPublisher = create_publisher<std_msgs::msg::Float64MultiArray>("/velocity_controller/commands", 10);
-      kpPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>("/kp_controller/commands", 10);
-      kdPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>("/kd_controller/commands", 10);
-      // Planned joint rates of each WBC torque, published by the WBC just before the torque
-      referenceSubscriber = create_subscription<std_msgs::msg::Float64MultiArray>("/ctrl_msgs/joint_velocity_reference", rclcpp::QoS( 1 ).best_effort(),
-        [this](const std_msgs::msg::Float64MultiArray::SharedPtr msg ){ onVelocityReference(msg);} );
 
-      // Subscriber from WBC
-      wbcSubscriber = create_subscription<std_msgs::msg::Float64MultiArray>("/ctrl_msgs/torque_output", rclcpp::QoS( 1 ).best_effort(),
-        [this](const std_msgs::msg::Float64MultiArray::SharedPtr msg ){ onWBCCommand(msg);} );
+        RCLCPP_INFO( get_logger(), "execution_interface started" );
 
-      // Watchdog on the steady clock: it measures real elapsed time, whether or not sim time runs
-      watchdogTimer = create_wall_timer( std::chrono::milliseconds( 20 ), [this]{ onWatchdog(); } );
+        // How long the WBC may be silent before the torques are zeroed (s)
+        commandTimeout = declare_parameter( "command_timeout", 0.1 );
+        // Joint damping kd of the hardware PD law, N m s/rad; 0 = torque only (kp is always sent as 0)
+        jointDamping   = declare_parameter( "joint_damping", 0.0 );
+        if ( !std::isfinite( jointDamping ) || jointDamping < 0.0 )
+        {
+            throw std::invalid_argument( "joint_damping must be finite and non-negative" );
+        }
+        // Clock of the watchdog: steady (real elapsed time) or ros (the node clock: simulated time with use_sim_time,
+        // which stops when the simulation stalls, so a stall the robot cannot feel does not zero the torques)
+        const std::string clockName = declare_parameter( "watchdog_clock", std::string( "steady" ) );
+        if ( clockName != "steady" && clockName != "ros" )
+        {
+            throw std::invalid_argument( "watchdog_clock must be steady or ros" );
+        }
+        watchdogClock   = ( clockName == "ros" ) ? get_clock() : std::make_shared<rclcpp::Clock>( RCL_STEADY_TIME );
+        lastCommandTime = watchdogClock->now();
+
+        // // Joint State Subscriber
+        // jointSubscriber = create_subscription<sensor_msgs::msg::JointState>( "/joint_states", rclcpp::QoS( 10 ).reliable(),
+        //   [this](const sensor_msgs::msg::JointState::SharedPtr msg ){
+        //     jointCallback(msg);
+        //   }
+        // );
+
+        // Publisher of Torques to Robot
+        torquePublisher   = create_publisher<std_msgs::msg::Float64MultiArray>( "/effort_controller/commands", 10 );
+        // Publishers of the hardware PD terms (forward command controllers on the velocity, kp and kd interfaces)
+        velocityPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "/velocity_controller/commands", 10 );
+        kpPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( "/kp_controller/commands", 10 );
+        kdPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( "/kd_controller/commands", 10 );
+        // Planned joint rates of each WBC torque, published by the WBC just before the torque
+        referenceSubscriber = create_subscription<std_msgs::msg::Float64MultiArray>( "/ctrl_msgs/joint_velocity_reference", rclcpp::QoS( 1 ).best_effort(),
+                                                                                     [ this ]( const std_msgs::msg::Float64MultiArray::SharedPtr msg ) { onVelocityReference( msg ); } );
+
+        // Subscriber from WBC
+        wbcSubscriber       = create_subscription<std_msgs::msg::Float64MultiArray>( "/ctrl_msgs/torque_output", rclcpp::QoS( 1 ).best_effort(),
+                                                                                     [ this ]( const std_msgs::msg::Float64MultiArray::SharedPtr msg ) { onWBCCommand( msg ); } );
+
+        // Watchdog every 20 ms, on the same clock it measures the silence with
+        watchdogTimer = ( clockName == "ros" ) ? rclcpp::create_timer( this, get_clock(), rclcpp::Duration( std::chrono::milliseconds( 20 ) ), [ this ]() { onWatchdog(); } )
+                                               : create_wall_timer( std::chrono::milliseconds( 20 ), [ this ]() { onWatchdog(); } );
     }
-  private:
+
+private:
     static constexpr std::size_t NUM_JOINTS = 12;
 
-    double       commandTimeout;
-    double       jointDamping;
+    double              commandTimeout;
+    double              jointDamping;
     std::vector<double> velocityReference;   // planned joint rates since the last torque; empty = none
-    rclcpp::Clock steadyClock{ RCL_STEADY_TIME };
-    rclcpp::Time  lastCommandTime{ 0, 0, RCL_STEADY_TIME };
-    bool          isZeroed = true;     // nothing has been forwarded yet
+    rclcpp::Clock::SharedPtr watchdogClock;    // steady, or the node clock ( watchdog_clock )
+    rclcpp::Time        lastCommandTime;
+    bool                isZeroed = true;     // nothing has been forwarded yet
 
     rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr wbcSubscriber;
-    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr torquePublisher;
-    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr velocityPublisher;
-    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr kpPublisher;
-    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr kdPublisher;
+    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    torquePublisher;
+    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    velocityPublisher;
+    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    kpPublisher;
+    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    kdPublisher;
     rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr referenceSubscriber;
+    rclcpp::TimerBase::SharedPtr                                      watchdogTimer;
 
-    static std_msgs::msg::Float64MultiArray makeArray( const std::vector<double> & values ){
-      std_msgs::msg::Float64MultiArray message;
-      message.data = values;
-      return message;
+    /**
+     * Wrap values in a Float64MultiArray message.
+     *
+     * @param values  Message data, one value per joint in the controller's joint order.
+     * @return        The message.
+     */
+    static std_msgs::msg::Float64MultiArray makeArray( const std::vector<double> & values )
+    {
+
+
+        // pseudo-code:
+        // message.data = values
+
+
+        std_msgs::msg::Float64MultiArray message;
+        message.data = values;
+
+
+        return message;
     }
 
-    void publishJointGains( const std::vector<double> & velocities ){
-      // kp = 0 always; kd = joint_damping; qdot_cmd = the planned joint rates (zeros without a reference)
-      velocityPublisher->publish( makeArray( velocities ) );
-      kpPublisher->publish( makeArray( std::vector<double>( NUM_JOINTS, 0.0 ) ) );
-      kdPublisher->publish( makeArray( std::vector<double>( NUM_JOINTS, jointDamping ) ) );
+    /**
+     * Publish the hardware PD terms that go with one torque command.
+     *
+     * @param velocities  Joint velocity targets qdot_cmd, rad/s, 12 values in the controller's joint order.
+     */
+    void publishJointGains( const std::vector<double> & velocities )
+    {
+
+
+        // Reference: contract:execution-effort-relay
+        // Companion: ../pseudocode/execution_interface.md#publishjointgains-pseudocode
+        // pseudo-code:
+        // kp = 0 always; kd = joint_damping; qdot_cmd = the planned joint rates (zeros without a reference)
+
+
+        velocityPublisher->publish( makeArray( velocities ) );
+        kpPublisher->publish( makeArray( std::vector<double>( NUM_JOINTS, 0.0 ) ) );
+        kdPublisher->publish( makeArray( std::vector<double>( NUM_JOINTS, jointDamping ) ) );
     }
 
-    void onVelocityReference( const std_msgs::msg::Float64MultiArray::SharedPtr msg ){
-      // keep a well-formed reference until the next torque pairs with it
-      if( msg->data.size() != NUM_JOINTS ){
-        return;
-      }
-      for( const double rate : msg->data ){
-        if( !std::isfinite( rate ) ){
-          return;
+    /**
+     * Keep the WBC's planned joint rates until the next torque pairs with them.
+     *
+     * @param msg  Planned joint rates, rad/s, 12 values in the controller's joint order.
+     */
+    void onVelocityReference( const std_msgs::msg::Float64MultiArray::SharedPtr msg )
+    {
+
+
+        // Reference: contract:execution-effort-relay
+        // Companion: ../pseudocode/execution_interface.md#onvelocityreference-pseudocode
+        // pseudo-code:
+        // keep a well-formed reference ( 12 finite values ) until the next torque pairs with it
+
+
+        if ( msg->data.size() != NUM_JOINTS )
+        {
+            return;
         }
-      }
-      velocityReference = msg->data;
-    }
-    rclcpp::TimerBase::SharedPtr watchdogTimer;
-
-    void onWBCCommand( const std_msgs::msg::Float64MultiArray::SharedPtr msg ){
-      // Only forward well-formed commands: the effort controller maps data[ i ] to its i-th joint
-      if( msg->data.size() != NUM_JOINTS ){
-        RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "WBC command has %zu torques, expected 12; ignored", msg->data.size() );
-        return;
-      }
-      for( const double torque : msg->data ){
-        if( !std::isfinite( torque ) ){
-          RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "WBC command has a NaN or infinite torque; ignored" );
-          return;
+        for ( const double rate : msg->data )
+        {
+            if ( !std::isfinite( rate ) )
+            {
+                return;
+            }
         }
-      }
-
-      // Generate the message to send to the torque publisher
-      std_msgs::msg::Float64MultiArray torqueMsg;
-      torqueMsg.data = msg->data;
-      publishJointGains( velocityReference.empty() ? std::vector<double>( NUM_JOINTS, 0.0 ) : velocityReference );
-      velocityReference.clear();
-      torquePublisher -> publish(torqueMsg);
-
-      lastCommandTime = steadyClock.now();
-      isZeroed        = false;
+        velocityReference = msg->data;
     }
 
-    void onWatchdog(){
-      // WBC silent too long: send zero torques once, so the effort controller does not hold the last command
-      if( isZeroed || ( steadyClock.now() - lastCommandTime ).seconds() <= commandTimeout ){
-        return;
-      }
+    /**
+     * Forward one WBC torque command, with its PD terms, to the effort controller.
+     *
+     * @param msg  Joint torques, N m, 12 values in the controller's joint order.
+     */
+    void onWBCCommand( const std_msgs::msg::Float64MultiArray::SharedPtr msg )
+    {
 
-      std_msgs::msg::Float64MultiArray zeroMsg;
-      zeroMsg.data.assign( NUM_JOINTS, 0.0 );
-      publishJointGains( std::vector<double>( NUM_JOINTS, 0.0 ) );
-      torquePublisher -> publish(zeroMsg);
-      isZeroed = true;
 
-      RCLCPP_WARN( get_logger(), "No WBC command for %.3f s (command_timeout): sent zero torques", commandTimeout );
+        // Reference: contract:execution-effort-relay
+        // Companion: ../pseudocode/execution_interface.md#onwbccommand-pseudocode
+        // pseudo-code:
+        // forward only 12 finite torques: the effort controller maps data[ i ] to its i-th joint
+        // publish ( qdot_cmd = reference or 0, kp = 0, kd ), then the torque ; clear the reference
+        // remember when the last command was forwarded
+
+
+        if ( msg->data.size() != NUM_JOINTS )
+        {
+            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "WBC command has %zu torques, expected 12; ignored", msg->data.size() );
+            return;
+        }
+        for ( const double torque : msg->data )
+        {
+            if ( !std::isfinite( torque ) )
+            {
+                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "WBC command has a NaN or infinite torque; ignored" );
+                return;
+            }
+        }
+
+
+        // Generate the message to send to the torque publisher
+        std_msgs::msg::Float64MultiArray torqueMsg;
+        torqueMsg.data = msg->data;
+        publishJointGains( velocityReference.empty() ? std::vector<double>( NUM_JOINTS, 0.0 ) : velocityReference );
+        velocityReference.clear();
+        torquePublisher->publish( torqueMsg );
+
+        lastCommandTime = watchdogClock->now();
+        isZeroed        = false;
+    }
+
+    /**
+     * Whether the WBC has been silent for longer than the timeout.
+     *
+     * @param now              Time now, on the watchdog clock.
+     * @param lastCommandTime  Time of the last forwarded command, on the same clock.
+     * @param commandTimeout   s, command_timeout.
+     * @return                 now - lastCommandTime > commandTimeout.
+     */
+    static bool isCommandTimedOut( const rclcpp::Time & now, const rclcpp::Time & lastCommandTime, double commandTimeout )
+    {
+
+
+        // Reference: contract:execution-watchdog
+        // Companion: ../pseudocode/execution_interface.md#iscommandtimedout-pseudocode
+        // pseudo-code:
+        // return now - lastCommandTime > commandTimeout        (both stamps from the same clock: steady or the node clock)
+
+
+        return ( now - lastCommandTime ).seconds() > commandTimeout;
+    }
+
+    /**
+     * Zero the torques once when the WBC has been silent for longer than command_timeout.
+     */
+    void onWatchdog()
+    {
+
+
+        // Reference: contract:execution-watchdog
+        // Companion: ../pseudocode/execution_interface.md#onwatchdog-pseudocode
+        // pseudo-code:
+        // WBC silent too long: send zero torques once, so the effort controller does not hold the last command
+        // qdot_cmd = 0, kp = 0, kd = joint_damping ( damped limp )
+
+
+        if ( isZeroed || !isCommandTimedOut( watchdogClock->now(), lastCommandTime, commandTimeout ) )
+        {
+            return;
+        }
+
+
+        std_msgs::msg::Float64MultiArray zeroMsg;
+        zeroMsg.data.assign( NUM_JOINTS, 0.0 );
+        publishJointGains( std::vector<double>( NUM_JOINTS, 0.0 ) );
+        torquePublisher->publish( zeroMsg );
+        isZeroed = true;
+
+        RCLCPP_WARN( get_logger(), "No WBC command for %.3f s (command_timeout): sent zero torques", commandTimeout );
     }
 };
 
 
-int main(int argc, char ** argv)
+int main( int argc, char ** argv )
 {
-  rclcpp::init( argc, argv );
-  rclcpp::spin(std::make_shared<ExecutionInterface>()); // Block until Ctrl+C
-  rclcpp::shutdown();
-  return 0;
+
+
+    // pseudo-code:
+    // initialize ROS ; spin the node until shutdown ; shut down
+
+
+    rclcpp::init( argc, argv );
+    rclcpp::spin( std::make_shared<ExecutionInterface>() );   // Block until Ctrl+C
+    rclcpp::shutdown();
+
+
+    return 0;
 }

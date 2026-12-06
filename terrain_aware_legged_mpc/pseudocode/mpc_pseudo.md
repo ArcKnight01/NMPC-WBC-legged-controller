@@ -39,3 +39,68 @@
 - An early touchdown can change the measured mode without changing the planned schedule. Verify the two do not share one source.
 - In a simple standing case with four symmetric stance feet, the nominal upward components sum to the robot's weight. Treat this as a reference check, not a substitute for dynamics or feasibility.
 - Confirm exact vector indexing, orientation convention and frames in the selected OCS2 adapter before coding. Keep this draft in Markdown; decide between C++ integration and Python math prototypes later.
+
+## `terrain_aware_legged_mpc::MpcNode::mpcUpdate()`
+
+<a id="mpcupdate-pseudocode"></a>
+
+[contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick) · [`mpc_terr` / `sel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpcupdate) · [`terrain_aware_legged_mpc::MpcNode::mpcUpdate()`](../src/MpcNode.cpp#L444) · Exact · live solver caller.
+
+Check the current input snapshot and assemble the estimated observation and selected references. Submit the observation and reference data to the solver. Publish an optimized policy only when the solve produces a new policy.
+
+## `terrain_aware_legged_mpc::selectJointStateAtOrBefore()`
+
+<a id="select-joint-state-at-or-before-pseudocode"></a>
+
+Reference: missing in the index (observation-timing contract; audit flag "time-matched MPC observation"; related: [contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick)) · [`terrain_aware_legged_mpc::selectJointStateAtOrBefore()`](../src/MessageConversions.cpp) · caller `MpcNode::mpcUpdate` under `observation_matching: stamp_matched`.
+
+Pair the odometry with the joint state measured at or just before it, so base and joint coordinates of the observation describe one instant.
+
+$$
+j^\star = \arg\max_{j} \{\, t_j : t_j \le t_{\mathrm{odom}} \,\}
+$$
+
+- Inputs: the buffered joint states $\{(t_j, \mathbf q_j, \dot{\mathbf q}_j)\}$ ordered by stamp (s; `jointStateHistory`, the last `input_timeout` seconds); $t_{\mathrm{odom}}$ (s), the odometry stamp.
+- Outputs: the index of the selected joint state, or none when every buffered joint state is newer than the odometry (the tick is then rejected as before).
+
+```cpp
+std::optional<size_t> selectJointStateAtOrBefore( const std::deque<sensor_msgs::msg::JointState::ConstSharedPtr> & history, double time )
+{
+
+
+    // pseudo-code:
+    // j* = the last index whose stamp <= time ( the history is ordered by stamp ); none if there is none
+}
+```
+
+Selection `observation_matching: latest | stamp_matched` (default `latest`, the earlier pairing of the newest odometry with the newest joint state). The legubiao controller builds its observation from one ros2_control update, so its base and joint coordinates share a time.
+
+
+## `terrain_aware_legged_mpc::MpcNode::mpcUpdate()` contact schedule, option C: OCS2's gait schedule
+
+<a id="ocs2-gait-schedule-pseudocode"></a>
+
+Reference: missing in the index (contact-schedule source selection; related: [contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick)) · OCS2 `ocs2::legged_robot::GaitSchedule::insertModeSequenceTemplate()` and `getModeSchedule()` (ocs2_legged_robot, the path legubiao's `SwitchedModelReferenceManager` uses) · caller `MpcNode::mpcUpdate` under `contact_schedule_source: ocs2_gait_schedule`.
+
+Take the contact schedule from OCS2's own gait schedule instead of locomotion_reference's gait_scheduler, so the planned contacts come from library code only. A sim A/B to rule our scheduler in or out; the foothold planner and swing controller still read gait_scheduler, so `terrain_source: foothold_plan` is refused with this option.
+
+$$
+\mathcal M(t) = \mathrm{GaitSchedule.getModeSchedule}(t - T_h,\ t + 2T_h), \qquad \mathcal G = \texttt{gait.info}[\texttt{ocs2\_gait}] \text{ inserted once at } t_0
+$$
+
+- Inputs: $\mathcal G$, the named template of `gait.info` (default `trot`: LF_RH, RF_LH, period 0.6 s, the gait_scheduler's period, duty factor and diagonal pairing); $t$, the observation time (s); $T_h$, the MPC horizon (s); $t_0$, the first accepted tick.
+- Outputs: $\mathcal M$, `ocs2::ModeSchedule` over $[t - T_h, t + 2T_h]$, the window legubiao's reference manager reads.
+
+```cpp
+// constructor
+// if contact_schedule_source == ocs2_gait_schedule:
+//     refuse terrain_source foothold_plan ( its plan carries gait_scheduler phase ids )
+//     template = ocs2::legged_robot::loadModeSequenceTemplate( gait_file, ocs2_gait )
+//     no gait_scheduler subscription; the template counts as the received contact schedule
+//
+// mpcUpdate, after the observation is accepted ( no gait-record age check under option C )
+// if template not inserted:  gaitSchedule.insertModeSequenceTemplate( template, t, t + T_h ); inserted = true
+// modeSchedule = gaitSchedule.getModeSchedule( t - T_h, t + 2 T_h )                                          (option C)
+```
+
+Selection `contact_schedule_source: gait_scheduler | ocs2_gait_schedule` (default `gait_scheduler`, option A). Option B (an OCS2 template received on `mpc_mode_schedule`) stays commented out.

@@ -8,6 +8,11 @@ Every term has two interchangeable implementations, picked per term by `ProblemI
 
 ## 1. Set the prediction model
 
+<a id="setpredictionmodel-pseudocode"></a>
+
+[contract:mpc-dynamics-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-dynamics-selection) · [`mpc_ocp` / `pm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setpredictionmodel) · [`terrain_aware_legged_mpc::setPredictionModel()`](../src/OptimalControlProblem.cpp#L250) · Exact · live selectable implementations.
+
+
 $$
 \dot{\mathbf x} = \mathbf f(\mathbf x, \mathbf u) = \Big(\frac{d}{dt}\frac{\mathbf h_G}{m},\ \dot{\mathbf q}_b,\ \dot{\mathbf q}_j\Big)
 $$
@@ -37,6 +42,11 @@ void setPredictionModel( ocs2::OptimalControlProblem &             problem,
 With `recompileLibrariesCppAd` false a changed URDF or mass silently loads the old generated library; delete the folder after any model change (OCS2 path only).
 
 ## 2. Set the tracking cost
+
+<a id="settrackingcost-pseudocode"></a>
+
+[contract:mpc-cost-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-cost-selection) · [`mpc_ocp` / `cst`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-settrackingcost) · [`terrain_aware_legged_mpc::setTrackingCost()`](../src/OptimalControlProblem.cpp#L278) · Exact · live selectable implementations.
+
 
 $$
 \ell(\mathbf x, \mathbf u, t) = \tfrac12\big(\mathbf x - \mathbf x_{\mathrm{ref}}(t)\big)^\top\mathbf Q\big(\mathbf x - \mathbf x_{\mathrm{ref}}(t)\big) + \tfrac12\big(\mathbf u - \mathbf u_{\mathrm{nom}}(t)\big)^\top\mathbf R\big(\mathbf u - \mathbf u_{\mathrm{nom}}(t)\big)
@@ -68,6 +78,11 @@ void setTrackingCost( ocs2::OptimalControlProblem &   problem,
 Both classes build $\mathbf u_{\mathrm{nom}}$ from the planned contact flags ($-m\mathbf g/N_{\mathrm{st}}$ per stance foot) and ignore the input knots of the targets.
 
 ## 3. Build the foot kinematics
+
+<a id="buildfootkinematics-pseudocode"></a>
+
+[contract:mpc-foot-kinematics-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-foot-kinematics-adapter) · [`mpc_ocp` / `fkad`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildfootkinematics) · [`terrain_aware_legged_mpc::buildFootKinematics()`](../src/OptimalControlProblem.cpp#L311) · Exact · live library adapter.
+
 
 $$
 \mathbf p_i = FK_i\big(\mathbf q(\mathbf x)\big), \qquad \dot{\mathbf p}_i = \mathbf J_i\big(\mathbf q(\mathbf x)\big)\,\mathbf v(\mathbf x, \mathbf u)
@@ -106,6 +121,11 @@ $\mathbf v(\mathbf x, \mathbf u)$ is the generalized velocity recovered from the
 The CppAD counterpart of `computeFootPositions` (`PredictionModel.md` block 2): the same $FK_i$, differentiated by CppAD, used by the contact constraints (`ConstraintsManager.md` blocks 10 to 12).
 
 ## 4. Set the soft friction cone
+
+<a id="setfrictionconeconstraint-pseudocode"></a>
+
+[contract:mpc-friction-registration](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-friction-registration) · [`mpc_ocp` · proposed friction registration beside `con`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setfrictionconeconstraint) · [`terrain_aware_legged_mpc::setFrictionConeConstraint()`](../src/OptimalControlProblem.cpp#L355) · Exact · live selectable soft constraint adapter.
+
 
 $$
 \ell_{\mathrm{cone}} = \sum_{i:\,c_i = 1} p\Big(\mu\,f^C_{i,z} - \sqrt{(f^C_{i,x})^2 + (f^C_{i,y})^2 + \epsilon^2}\Big)
@@ -147,6 +167,11 @@ void setFrictionConeConstraint( ocs2::OptimalControlProblem &           problem,
 The OCS2 class evaluates the cone with the normal fixed to z of W; the building-block class tilts it with the terrain-plane normal from the reference manager.
 
 ## 5. Set the contact equalities
+
+<a id="setcontactconstraints-pseudocode"></a>
+
+[contract:mpc-contact-equality-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-contact-equality-selection) · [`mpc_ocp` / `con`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setcontactconstraints) · [`terrain_aware_legged_mpc::setContactConstraints()`](../src/OptimalControlProblem.cpp#L401) · Exact · live selectable implementations.
+
 
 $$
 c_i = 0:\ \ \mathbf f_i = \mathbf 0,\ \ \dot p_{i,z} - \dot p^{\mathrm{ref}}_{i,z}(t) + k_p\big(p_{i,z} - p^{\mathrm{ref}}_{i,z}(t)\big) = 0, \qquad c_i = 1:\ \ \mathbf J_i(\mathbf q)\,\dot{\mathbf q} + k_p\,(0, 0, p_{i,z})^\top = \mathbf 0
@@ -196,6 +221,11 @@ Each term asks the reference manager for $c_i(t)$, so a foot contributes 3 equal
 
 ## 6. Set the shared pre-computation
 
+<a id="setprecomputation-pseudocode"></a>
+
+[contract:mpc-precomputation-registration](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-precomputation-registration) · [`mpc_ocp` · proposed installation adjacent to `pre`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setprecomputation) · [`terrain_aware_legged_mpc::setPreComputation()`](../src/OptimalControlProblem.cpp#L463) · Exact · live library adapter.
+
+
 $$
 \big\{\mathbf p_i(\mathbf q),\ \dot{\mathbf p}_i,\ \dot p^{\mathrm{ref}}_{i,z}(t)\big\}_{i=1}^{4}\ \ \text{computed once per node and shared by the terms}
 $$
@@ -225,6 +255,11 @@ void setPreComputation( ocs2::OptimalControlProblem &             problem,
 It also rebuilds the normal-velocity constraint configuration from the swing splines at every request; always set, since the OCS2 contact constraints read it and the building-block terms ignore it.
 
 ## 7. Build the optimal control problem
+
+<a id="buildoptimalcontrolproblem-pseudocode"></a>
+
+[contract:mpc-problem-assembly](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-problem-assembly) · [`mpc_ocp` / `ocpa`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildoptimalcontrolproblem) · [`terrain_aware_legged_mpc::buildOptimalControlProblem()`](../src/OptimalControlProblem.cpp#L487) · Exact · live assembly.
+
 
 **Analytical (continuous).**
 

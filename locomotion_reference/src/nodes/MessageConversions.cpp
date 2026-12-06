@@ -20,6 +20,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-gait-message-decode
+        // Companion: ../../pseudocode/MessageConversions.md#convertgaitschedulemessagetocontactschedule-pseudocode
         // pseudo-code:
         // schedule = ( horizon, event_times, contacts )
 
@@ -39,6 +41,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-convert-contact-schedule-to-gait-schedule-message
+        // Companion: ../../pseudocode/MessageConversions.md#convertcontactscheduletogaitschedulemessage-pseudocode
         // pseudo-code:
         // message = ( header.stamp = stamp, horizon, eventTimes, contacts )
 
@@ -58,6 +62,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-odometry-base-state
+        // Companion: ../../pseudocode/MessageConversions.md#convertodometrymessagetobasestate-pseudocode
         // pseudo-code:
         // p = pose position,  q = pose orientation                 odom frame
         // v = q v_body,       w = q w_body                         the twist is in the base frame
@@ -102,6 +108,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-grid-map-coordinate-order
+        // Companion: ../../pseudocode/MessageConversions.md#convertgridmaptoterrainmap-pseudocode
         // pseudo-code:
         // origin = map centre - length / 2 + resolution / 2            centre of the minimum x, minimum y cell
         // for each buffer index ( r, c ) with a position ( x, y ):
@@ -208,6 +216,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-foothold-plan-message
+        // Companion: ../../pseudocode/MessageConversions.md#convertfootholdstofootholdplanmessage-pseudocode
         // pseudo-code:
         // header           = ( stamp, frameId )
         // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg ),  leg = FL FR RL RR
@@ -259,6 +269,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-joint-state-admission
+        // Companion: ../../pseudocode/MessageConversions.md#convertjointstatemessagetojointvector-pseudocode
         // pseudo-code:
         // for each joint i: q_i = position of the entry named jointNames[ i ]
         // return q only when all 12 were found
@@ -298,6 +310,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-joint-target-message
+        // Companion: ../../pseudocode/MessageConversions.md#convertjointvectortojointpositionsmessage-pseudocode
         // pseudo-code:
         // data   = the 12 angles in the joint_names order
         // layout = joints ( 12, stride 12 )

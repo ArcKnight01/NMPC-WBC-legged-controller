@@ -18,6 +18,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-state-deviation
+        // Companion: ../pseudocode/CostManager.md#computestatetrackingresidual-pseudocode
         // pseudo-code:
         // dx = x - x_ref( t )
 
@@ -31,6 +33,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-input-deviation
+        // Companion: ../pseudocode/CostManager.md#computeinputtrackingresidual-pseudocode
         // pseudo-code:
         // du = u - u_nom( t )
 
@@ -45,6 +49,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-input-weight
+        // Companion: ../pseudocode/CostManager.md#computeinputweightmatrix-pseudocode
         // pseudo-code:
         // R = [ R_f   0           ]
         //     [ 0     J^T R_v J   ]
@@ -68,6 +74,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-stage-cost
+        // Companion: ../pseudocode/CostManager.md#computetrackingstagecost-pseudocode
         // pseudo-code:
         // l = 1/2 * dx^T Q dx + 1/2 * du^T R du
 
@@ -83,6 +91,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-swing-position-cost
+        // Companion: ../pseudocode/CostManager.md#computeswingfootcost-pseudocode
         // pseudo-code:
         // l_swing = 1/2 * sum over i with c_i = 0 of ( p_i - p_i_ref )^T W_i ( p_i - p_i_ref )
 
@@ -109,6 +119,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-relaxed-barrier
+        // Companion: ../pseudocode/CostManager.md#computerelaxedbarrierpenalty-pseudocode
         // pseudo-code:
         // p( h ) = -w * ln( h ),                                                        h > delta
         // p( h ) =  w * ( -ln( delta ) + 1/2 * ( ( h - 2*delta ) / delta )^2 - 1/2 ),   h <= delta
@@ -125,6 +137,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-stance-barrier-sum
+        // Companion: ../pseudocode/CostManager.md#computecombinedfrictionconecost-pseudocode
         // pseudo-code:
         // l_cone = sum over i with c_i = 1 of p( h_i )
 

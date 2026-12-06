@@ -1,0 +1,3 @@
+# Profile sim_blind_robust: sim_blind with the fall-audit fixes F1, F3-F6 (docs/notes/custom_stack_fall_audit_2026-12-06.md).
+# SIM TRIAL selections, 2026-12-06, not reviewed. Never on hardware.
+base: sim_blind                        # wbc_commissioning.yaml comes from sim_blind

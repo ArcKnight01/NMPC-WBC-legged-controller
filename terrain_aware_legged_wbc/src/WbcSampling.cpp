@@ -32,6 +32,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-base-measurement
+        // Companion: ../pseudocode/wbc_pseudo.md#convertmeasuredbase-pseudocode
         // pseudo-code:
         //     reject a nonfinite or non-unit quaternion
         //     v_W = R_WB v_B,  omega_W = R_WB omega_B
@@ -75,6 +77,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-measured-state-sampling
+        // Companion: ../pseudocode/wbc_pseudo.md#convertmeasuredstate-pseudocode
         // pseudo-code:
         //     ( a, b ), ( c, d ) = bounding records of t in base and joints
         //     u = ( t - t_a ) / ( t_b - t_a ),  v = ( t - t_c ) / ( t_d - t_c )
@@ -112,6 +116,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-policy-admission
+        // Companion: ../pseudocode/wbc_pseudo.md#decodewbcpolicy-pseudocode
         // pseudo-code:
         //     policy = readPolicyMsg( message )
         //     reject a broken Go2 contract (identity, knots, dimensions, modes)
@@ -170,6 +176,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-policy-sampling
+        // Companion: ../pseudocode/wbc_pseudo.md#samplewbcpolicy-pseudocode
         // pseudo-code:
         //     reject t outside [ t_0, t_N ], or t = t_0 on an event
         //     ( k, alpha ) = timeSegment( t, times );  x*, u* = interpolate;  mode = modeAtTime( t )

@@ -8,6 +8,11 @@ Entry point of the observation walkthrough. Each tick, `MpcNode` decodes `odom` 
 
 ## 1. Get the generalized configuration
 
+<a id="getgeneralizedconfigurationfromrigidbodystate-pseudocode"></a>
+
+[contract:mpc-configuration-chart](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-configuration-chart) · [`mpc_obs` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getgeneralizedconfigurationfromrigidbodystate) · [`terrain_aware_legged_mpc::getGeneralizedConfigurationFromRigidBodyState()`](../src/CentroidalObservation.cpp#L17) · Exact · default custom observation.
+
+
 $$
 \mathbf q = \begin{bmatrix}\mathbf p_b\\ \boldsymbol\theta_b\\ \mathbf q_j\end{bmatrix} \in \mathbb R^{18}
 $$
@@ -28,6 +33,11 @@ Eigen::VectorXd getGeneralizedConfigurationFromRigidBodyState( const RigidBodySt
 The rigid-body state puts orientation before position; the Pinocchio configuration puts position first.
 
 ## 2. Compute the Euler-angle rates
+
+<a id="computezyxeulerratesfromworldangularvelocity-pseudocode"></a>
+
+[contract:mpc-euler-rates](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-euler-rates) · [`mpc_obs` / `ear`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computezyxeulerratesfromworldangularvelocity) · [`terrain_aware_legged_mpc::computeZyxEulerRatesFromWorldAngularVelocity()`](../src/CentroidalObservation.cpp#L37) · Exact · default custom observation.
+
 
 $$
 \dot{\boldsymbol\theta}_b = \mathbf T^{-1}(\boldsymbol\theta_b)\,\boldsymbol\omega_W = \begin{bmatrix} c_\psi s_\theta / c_\theta & s_\psi s_\theta / c_\theta & 1 \\ -s_\psi & c_\psi & 0 \\ c_\psi / c_\theta & s_\psi / c_\theta & 0 \end{bmatrix}\boldsymbol\omega_W
@@ -55,6 +65,11 @@ Singular at $c_\theta = 0$ (pitch $\pm 90°$), far outside walking postures.
 
 ## 3. Build the generalized velocity
 
+<a id="buildgeneralizedvelocityfromrigidbodystate-pseudocode"></a>
+
+[contract:mpc-model-velocity](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-model-velocity) · [`mpc_obs` / `bgv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildgeneralizedvelocityfromrigidbodystate) · [`terrain_aware_legged_mpc::buildGeneralizedVelocityFromRigidBodyState()`](../src/CentroidalObservation.cpp#L67) · Exact · default custom observation.
+
+
 $$
 \mathbf v = \begin{bmatrix}\dot{\mathbf p}_b\\ \dot{\boldsymbol\theta}_b\\ \dot{\mathbf q}_j\end{bmatrix} \in \mathbb R^{18}
 $$
@@ -78,6 +93,11 @@ The base block holds Euler-angle rates, not $\boldsymbol\omega_W$, because the f
 
 ## 4. Compute the centroidal momentum matrix
 
+<a id="computecentroidalmomentummatrix-pseudocode"></a>
+
+[contract:mpc-centroidal-map](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-centroidal-map) · [`obs_momentum` / `map`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecentroidalmomentummatrix) · [`terrain_aware_legged_mpc::computeCentroidalMomentumMatrix()`](../src/CentroidalObservation.cpp#L93) · Exact · custom model path.
+
+
 $$
 \mathbf A_G(\mathbf q) = \begin{bmatrix}\mathbf A_b & \mathbf A_j\end{bmatrix} \in \mathbb R^{6\times 18}
 $$
@@ -99,6 +119,11 @@ Eigen::MatrixXd computeCentroidalMomentumMatrix( ocs2::PinocchioInterface & pino
 $\mathbf A_G$ depends on the joint angles, so leg motion moves the CoM and changes the momentum.
 
 ## 5. Compute the centroidal momentum
+
+<a id="computecentroidalmomentum-pseudocode"></a>
+
+[eq:mpc-observed-momentum](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-observed-momentum) · [`mpc_obs` / `mom`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecentroidalmomentum) · [`terrain_aware_legged_mpc::computeCentroidalMomentum()`](../src/CentroidalObservation.cpp#L108) · Exact · live custom path · matrix-vector product in the custom path.
+
 
 $$
 \mathbf h_G = \mathbf A_G(\mathbf q)\,\mathbf v = \mathbf A_b\,\dot{\mathbf q}_b + \mathbf A_j\,\dot{\mathbf q}_j
@@ -122,6 +147,11 @@ Measured velocities enter the MPC state only through this momentum, not as extra
 
 ## 6. Normalize the momentum
 
+<a id="computenormalizedmomentum-pseudocode"></a>
+
+[eq:mpc-observed-state](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-observed-state) · [`mpc_obs` · proposed substep within `norm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computenormalizedmomentum) · [`terrain_aware_legged_mpc::computeNormalizedMomentum()`](../src/CentroidalObservation.cpp#L123) · Exact · live custom path · mass normalization of the six momentum entries.
+
+
 $$
 \frac{\mathbf h_G}{m} = \frac{1}{m}\,\mathbf A_G(\mathbf q)\begin{bmatrix}\dot{\mathbf p}_b \\ \mathbf T^{-1}(\boldsymbol\theta_b)\,\boldsymbol\omega_W \\ \dot{\mathbf q}_j\end{bmatrix}
 $$
@@ -143,6 +173,11 @@ Eigen::Matrix<double, 6, 1> computeNormalizedMomentum( const Eigen::Matrix<doubl
 The linear part is the CoM velocity, which keeps the state entries on similar scales.
 
 ## 7. Unwrap the yaw
+
+<a id="computeunwrappedyaw-pseudocode"></a>
+
+[contract:mpc-unwrap-yaw](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-unwrap-yaw) · [`mpc_obs` / `yaw`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeunwrappedyaw) · [`terrain_aware_legged_mpc::computeUnwrappedYaw()`](../src/CentroidalObservation.cpp#L138) · Exact · custom observation and OCS2 conversion caller.
+
 
 $$
 \psi_k = \psi_{k-1} + \operatorname{wrap}_{(-\pi, \pi]}\big(\tilde\psi_k - \psi_{k-1}\big)
@@ -188,6 +223,11 @@ The general form of block 7, kept beside it in this package until its shared pla
 
 ## 8. Stack the estimated centroidal state
 
+<a id="getcentroidalstate-pseudocode"></a>
+
+[eq:mpc-observed-state](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-observed-state) · [`mpc_obs` · proposed substep within `norm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getcentroidalstate) · [`terrain_aware_legged_mpc::getCentroidalState()`](../src/CentroidalObservation.cpp#L174) · Exact · live custom path · 24-entry state stack.
+
+
 $$
 \mathbf x_{\mathrm{est}} = \begin{bmatrix}\mathbf h_G/m\\ \hat{\mathbf p}_b\\ \hat{\boldsymbol\theta}_b\\ \tilde{\mathbf q}_j\end{bmatrix} \in \mathbb R^{24}
 $$
@@ -211,6 +251,11 @@ Eigen::VectorXd getCentroidalState( const Eigen::Matrix<double, 6, 1> &  normali
 The order matches $\mathbf x_{\mathrm{ref}}$ in `ReferenceManager.hpp`, so the tracking error is a plain difference.
 
 ## 9. Build the estimated centroidal state
+
+<a id="buildcentroidalstate-pseudocode"></a>
+
+[eq:mpc-observed-state](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-observed-state) · [`mpc_obs` / `norm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildcentroidalstate) · [`terrain_aware_legged_mpc::buildCentroidalState()`](../src/CentroidalObservation.cpp#L198) · Exact · live custom path · default custom state conversion, with yaw unwrapped.
+
 
 $$
 \mathbf x_{\mathrm{est}} = \Big(\tfrac{1}{m}\mathbf A_G(\mathbf q)\,\mathbf v,\ \hat{\mathbf p}_b,\ (\psi_k, \hat\theta, \hat\phi),\ \tilde{\mathbf q}_j\Big), \qquad \mathbf q, \mathbf v\ \text{from blocks 1 and 3}
@@ -276,6 +321,11 @@ Eigen::VectorXd convertRigidBodyStateToCentroidalState( const RigidBodyState &  
 Pure conversion, kept separate from yaw continuity and observation assembly; the OCS2 path of block 9 runs it in the control loop when `observationImplementation = Implementation::Ocs2`, and `test/TestCentroidalObservation.cpp` shows it equals block 9 when the previous yaw equals the measured yaw.
 
 ## 10. Assemble the observation
+
+<a id="buildocs2systemobservation-pseudocode"></a>
+
+[contract:mpc-observation-packet](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-observation-packet) · [`mpc_obs` / `oasm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildocs2systemobservation) · [`terrain_aware_legged_mpc::buildOcs2SystemObservation()`](../src/CentroidalObservation.cpp#L246) · Exact · live observation.
+
 
 $$
 \mathcal O = \big(t,\ \mathbf x_{\mathrm{est}},\ \mathbf u_{\mathrm{last}},\ \mathrm{mode}_{\mathrm{plan}}\big), \qquad \mathrm{mode}_{\mathrm{plan}} = 8c_{FL} + 4c_{FR} + 2c_{RL} + c_{RR}

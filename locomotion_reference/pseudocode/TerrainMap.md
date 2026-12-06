@@ -132,6 +132,11 @@ $(u, v)$ is the continuous cell index, with cell centres at the integers.
 
 ## 5. Interpolate the terrain height
 
+<a id="computeelevation-pseudocode"></a>
+
+[alg:locomotion-compute-elevation](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-compute-elevation) · [`foothold_terrain_queries` / `h`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeelevation) · [`locomotion_reference::TerrainMap::computeElevation()`](../src/foothold_planner/TerrainMap.cpp#L87) · Exact · terrain query.
+
+
 $$
 z(\mathbf p) = (1 - f_u)(1 - f_v)\,z_{ij} + f_u(1 - f_v)\,z_{i+1,j} + (1 - f_u)f_v\,z_{i,j+1} + f_u f_v\,z_{i+1,j+1}
 $$
@@ -230,6 +235,11 @@ When any of the four heights is NaN, the height of the nearest valid cell among 
 
 ## 6. Look up the height variance
 
+<a id="getvariance-pseudocode"></a>
+
+[alg:locomotion-get-variance](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-get-variance) · [`foothold_terrain_queries` / `v`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getvariance) · [`locomotion_reference::TerrainMap::getVariance()`](../src/foothold_planner/TerrainMap.cpp#L173) · Exact · terrain query.
+
+
 $$
 \sigma_z^2(\mathbf p) = \operatorname{var}_{ij}
 $$
@@ -271,6 +281,11 @@ std::optional<double> TerrainMap::getVariance( const Eigen::Vector2d & position 
 A missing layer is one whose size differs from the elevation layer's, including 0×0.
 
 ## 7. Look up the traversability
+
+<a id="gettraversability-pseudocode"></a>
+
+[alg:locomotion-get-traversability](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-get-traversability) · [`foothold_terrain_queries` / `t`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-gettraversability) · [`locomotion_reference::TerrainMap::getTraversability()`](../src/foothold_planner/TerrainMap.cpp#L199) · Exact · terrain query.
+
 
 $$
 \tau(\mathbf p) = \tau_{ij}
@@ -461,6 +476,11 @@ std::optional<double> TerrainMap::computeMaximumElevationAlongSegment( const Eig
 The samples are at most half a cell apart, both ends included; the nodes do not call it.
 
 ## 10. Estimate the terrain surface normal
+
+<a id="computesurfacenormal-pseudocode"></a>
+
+[alg:locomotion-compute-surface-normal](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-compute-surface-normal) · [`foothold_terrain_queries` / `n`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computesurfacenormal) · [`locomotion_reference::TerrainMap::computeSurfaceNormal()`](../src/foothold_planner/TerrainMap.cpp#L341) · Exact · terrain query.
+
 
 **Analytical (continuous).**
 

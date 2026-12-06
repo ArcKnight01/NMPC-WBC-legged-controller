@@ -22,6 +22,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-central-jacobian
+        // Companion: ../pseudocode/BuildingBlockTerms.md#computefinitedifferencejacobian-pseudocode
         // pseudo-code:
         // for each coordinate j of z:
         //     J[ :, j ] = ( g( z + eps * e_j ) - g( z - eps * e_j ) ) / ( 2 * eps )
@@ -118,6 +120,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-tracking-deviations
+        // Companion: ../pseudocode/BuildingBlockTerms.md#computedeviations-pseudocode
         // pseudo-code:
         // c     = referenceManager.getContactFlags( t )
         // x_ref = targetTrajectories.getDesiredState( t )
@@ -164,6 +168,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-tracking-quadratic
+        // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-tracking-quadratic-pseudocode
         // pseudo-code:
         // l = computeTrackingStageCost( dx, du, Q, R )
         // dl/dx = Q dx, dl/du = R du, d2l/dx2 = Q, d2l/du2 = R, d2l/dudx = 0
@@ -315,6 +321,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-swing-force-adapter
+        // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-swing-force-adapter-pseudocode
         // pseudo-code:
         // r_i = computeZeroForceResidual( f_i )
 
@@ -376,6 +384,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-stance-velocity-adapter
+        // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-stance-velocity-adapter-pseudocode
         // pseudo-code:
         // q    = getConfigurationFromCentroidalState( x )
         // qdot = buildGeneralizedVelocityFromCentroidalState( x, u, model, m )
@@ -451,6 +461,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-swing-velocity-adapter
+        // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-swing-velocity-adapter-pseudocode
         // pseudo-code:
         // v_i    = computeFootJacobian( model, q, i ) * buildGeneralizedVelocityFromCentroidalState( x, u, model, m )
         // v_ref  = ( 0, 0, swingPlanner.getZvelocityConstraint( i, t ) )

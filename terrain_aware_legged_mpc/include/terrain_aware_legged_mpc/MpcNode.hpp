@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -18,6 +19,7 @@
 #include <ocs2_centroidal_model/CentroidalModelInfo.h>
 #include <ocs2_centroidal_model/CentroidalModelRbdConversions.h>
 #include <ocs2_core/initialization/Initializer.h>
+#include <ocs2_legged_robot/gait/GaitSchedule.h>
 #include <ocs2_legged_robot/gait/ModeSequenceTemplate.h>
 #include <ocs2_msgs/msg/mode_schedule.hpp>
 #include <ocs2_msgs/msg/mpc_flattened_controller.hpp>
@@ -84,6 +86,9 @@ namespace terrain_aware_legged_mpc{
             std::optional<VelocityCommand>                           latestVelocityCommand;
             std::optional<PlannedContactSchedule>                    latestPlannedContactSchedule;    // option A
             std::optional<ocs2::legged_robot::ModeSequenceTemplate>  latestModeSequenceTemplate;      // option B
+            std::shared_ptr<ocs2::legged_robot::GaitSchedule>        gaitSchedule;                    // OCS2 gait schedule, also read by option C
+            bool                                                     isOcs2GaitScheduleUsed = false;  // contact_schedule_source: ocs2_gait_schedule (option C)
+            bool                                                     isOcs2GaitInserted     = false;  // option C: template inserted at the first accepted tick
             traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr footholdRecord;   // stamped foothold plan, checked at the tick
             traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;       // newest accepted gait schedule (session, revision, phase ids)
             double                                                    commandReceipt = 0.0;   // s, node time the newest Twist arrived
@@ -95,6 +100,8 @@ namespace terrain_aware_legged_mpc{
             std::string                                               baseFrame;              // child frame of the odometry
             bool                                                      touchdownTracking;      // XY touchdown cost installed
             bool                                                      isStaleCommandZeroed;   // stale Twist: stand still instead of rejecting
+            bool                                                      isObservationStampMatched;   // observation_matching: stamp_matched | latest
+            std::deque<sensor_msgs::msg::JointState::ConstSharedPtr>  jointStateHistory;      // the last input_timeout s, stamp_matched
             std::vector<Foothold>                                    latestFootholds;                 // terrain source T2; empty until a plan arrives
 
             // solve state

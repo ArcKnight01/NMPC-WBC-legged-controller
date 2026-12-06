@@ -16,6 +16,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: eq:locomotion-contact-mode
+        // Companion: ../pseudocode/GaitScheduleLookup.md#isleginstance-pseudocode
         // pseudo-code:
         // c_i = ( contacts >> ( 3 - i ) ) & 1                bit 3 is FL, so leg i sits at bit 3 - i
 
@@ -28,6 +30,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-contacts-at
+        // Companion: ../pseudocode/GaitScheduleLookup.md#computecontactsat-pseudocode
         // pseudo-code:
         // k = largest index with eventTimes[ k ] <= t, or 0 when t is before eventTimes[ 1 ]
         // return contacts[ k ]
@@ -48,6 +52,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-next-touchdown-time
+        // Companion: ../pseudocode/GaitScheduleLookup.md#computenexttouchdowntime-pseudocode
         // pseudo-code:
         // return the first eventTimes[ k ] > t with leg i in stance in contacts[ k ], or nothing
 
@@ -69,6 +75,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-stance-duration
+        // Companion: ../pseudocode/GaitScheduleLookup.md#computestanceduration-pseudocode
         // pseudo-code:
         // T_stance = eventTimes[ 2 ] - eventTimes[ 1 ]      when there are at least three events
         //          = horizon / 2                            otherwise

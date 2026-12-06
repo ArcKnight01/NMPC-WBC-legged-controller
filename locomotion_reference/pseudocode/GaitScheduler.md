@@ -79,6 +79,11 @@ The publisher is reliable with depth 1, since only the latest schedule matters.
 
 ## 2. Publish the trot schedule
 
+<a id="scheduletimercallback-pseudocode"></a>
+
+[alg:locomotion-schedule-timer-callback](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-schedule-timer-callback) · [`lrg_system` / `schedule`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-scheduletimercallback) · [`locomotion_reference::GaitScheduler::scheduleTimerCallback()`](../src/nodes/GaitScheduler.cpp#L91) · Exact · live gait publisher.
+
+
 $$
 \mathcal S(t) = \operatorname{buildTrotSchedule}(t, T)
 $$

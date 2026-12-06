@@ -302,6 +302,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-planning-timer-callback
+        // Companion: ../../pseudocode/FootholdPlanner.md#planningtimercallback-pseudocode
         // pseudo-code:
         // wait for the schedule and the odometry; stop when either is older than input_timeout
         // terrain       = the map, or no map when it is older than terrain_timeout

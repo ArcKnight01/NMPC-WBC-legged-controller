@@ -28,6 +28,7 @@ effort_controller:
 execution_interface:
   ros__parameters:
     command_timeout: 0.1               # s; WBC silence before the torques are zeroed
+    watchdog_clock: steady             # steady (real time; hardware) | ros (node clock: simulated time in Gazebo, stops when the sim stalls)
     joint_damping: 5.5                 # N m s/rad
 
 # Forward command controllers for the other PD terms (type forward_command_controller/ForwardCommandController),

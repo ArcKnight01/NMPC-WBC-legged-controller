@@ -91,6 +91,7 @@ namespace terrain_aware_legged_mpc{
         const std::string taskFile      = declare_parameter( "task_file", descriptionShare + "/config/ocs2/task.info", describeParameter( "OCS2 task file: weights, solver and MPC settings." ) );
         const std::string referenceFile = declare_parameter( "reference_file", descriptionShare + "/config/ocs2/reference.info", describeParameter( "OCS2 reference file: default gait, standing joint angles, nominal height." ) );
         const std::string urdfFile      = declare_parameter( "urdf_file", descriptionShare + "/urdf/robot.urdf", describeParameter( "Robot URDF." ) );
+        const int64_t sqpThreads        = declare_parameter<int64_t>( "sqp_threads", 0, describeParameter( "SQP worker threads; 0 keeps the task file's sqp.nThreads." ) );
         std::string modelFolderCppAd    = declare_parameter( "model_folder_cpp_ad", std::string( DEFAULT_MODEL_FOLDER_CPP_AD ), describeParameter( "Folder of the generated CppAD libraries; relative paths start at $HOME." ) );
         jointNames                      = declare_parameter( "joint_names", DEFAULT_JOINT_NAMES, describeParameter( "The 12 joint names in the model's order FL, FR, RL, RR (hip, thigh, calf)." ) );
         const std::vector<std::string> footNames = declare_parameter( "foot_names", DEFAULT_FOOT_NAMES, describeParameter( "Foot frame names, order FL, FR, RL, RR." ) );
@@ -109,6 +110,7 @@ namespace terrain_aware_legged_mpc{
         //   contact_constraints:        ocs2 (CppAD contact constraints)          | building_blocks
         //   terrain_source:             foothold_plan (T2) | measured_stance_feet (T1) | flat_ground
         //   terrain_swing_heights:      true (TerrainAware) | false (Ocs2FlatGround)
+        //   contact_schedule_source:    gait_scheduler (option A) | ocs2_gait_schedule (option C, OCS2 GaitSchedule)
         const auto declareImplementation = [ this ]( const char * name, const char * value )
         {
             const std::string strategy = declare_parameter<std::string>( name, value, describeParameter( "ocs2 or building_blocks; read once at startup." ) );
@@ -153,6 +155,28 @@ namespace terrain_aware_legged_mpc{
         const SwingHeightSource swingHeightSource = isTerrainSwingHeight ? SwingHeightSource::TerrainAware : SwingHeightSource::Ocs2FlatGround;
 
 
+        // contact schedule source: option A, locomotion_reference's gait_scheduler, or option C, OCS2's own gait schedule
+        // with a gait.info template (sim A/B; companion ../pseudocode/mpc_pseudo.md#ocs2-gait-schedule-pseudocode)
+        const std::string contactScheduleSource = declare_parameter<std::string>( "contact_schedule_source", "gait_scheduler",
+                                                                                   describeParameter( "gait_scheduler (option A) or ocs2_gait_schedule (option C, OCS2 GaitSchedule with a gait.info template)." ) );
+        if ( contactScheduleSource != "gait_scheduler" && contactScheduleSource != "ocs2_gait_schedule" )
+        {
+            throw std::invalid_argument( "contact_schedule_source must be gait_scheduler or ocs2_gait_schedule" );
+        }
+        isOcs2GaitScheduleUsed = contactScheduleSource == "ocs2_gait_schedule";
+        const std::string gaitFile = declare_parameter( "gait_file", descriptionShare + "/config/ocs2/gait.info", describeParameter( "OCS2 gait templates (option C)." ) );
+        const std::string ocs2Gait = declare_parameter<std::string>( "ocs2_gait", "trot", describeParameter( "Template name in gait_file used by option C." ) );
+        if ( isOcs2GaitScheduleUsed )
+        {
+            if ( terrainSource == TerrainSource::FootholdPlan )
+            {
+                throw std::invalid_argument( "contact_schedule_source ocs2_gait_schedule cannot be used with terrain_source foothold_plan (its plan carries gait_scheduler phase ids)" );
+            }
+            latestModeSequenceTemplate = ocs2::legged_robot::loadModeSequenceTemplate( gaitFile, ocs2Gait, false );
+            RCLCPP_INFO( get_logger(), "Contact schedule: OCS2 gait schedule, template %s from %s", ocs2Gait.c_str(), gaitFile.c_str() );
+        }
+
+
         // XY touchdown tracking (R17): a soft pre-jump cost at each in-horizon touchdown event. Its weight has no verified
         // value, so it has no usable default: enabling tracking requires a positive finite touchdown_xy_weight.
         touchdownTracking            = declare_parameter( "touchdown_xy_tracking", DEFAULT_TOUCHDOWN_XY_TRACKING,
@@ -190,6 +214,13 @@ namespace terrain_aware_legged_mpc{
             throw std::invalid_argument( "stale_cmd_vel_response must be reject or zero_command" );
         }
         isStaleCommandZeroed = staleCommandResponse == "zero_command";
+        const std::string observationMatching = declare_parameter<std::string>( "observation_matching", "latest",
+                                                                                 describeParameter( "latest (newest odometry with the newest joint state) or stamp_matched (the joint state at or before the odometry stamp)." ) );
+        if ( observationMatching != "latest" && observationMatching != "stamp_matched" )
+        {
+            throw std::invalid_argument( "observation_matching must be latest or stamp_matched" );
+        }
+        isObservationStampMatched = observationMatching == "stamp_matched";
         inputTimeout   = declare_parameter( "input_timeout", DEFAULT_INPUT_TIMEOUT, describeParameter( "Largest source age of odometry, joint states, gait schedule and foothold plan, s." ) );
         terrainTimeout = declare_parameter( "terrain_timeout", DEFAULT_TERRAIN_TIMEOUT, describeParameter( "Largest age of the map behind the foothold plan, s." ) );
         odomFrame      = declare_parameter<std::string>( "odom_frame", DEFAULT_ODOM_FRAME, describeParameter( "Frame of the odometry and foothold plan." ) );
@@ -222,7 +253,11 @@ namespace terrain_aware_legged_mpc{
         modelSettings.modelFolderCppAd = modelFolderCppAd;
 
         const ocs2::mpc::Settings mpcSettings = ocs2::mpc::loadSettings( taskPath, "mpc", false );
-        const ocs2::sqp::Settings sqpSettings = ocs2::sqp::loadSettings( taskPath, "sqp", false );
+        ocs2::sqp::Settings sqpSettings       = ocs2::sqp::loadSettings( taskPath, "sqp", false );
+        if ( sqpThreads > 0 )
+        {
+            sqpSettings.nThreads = static_cast<size_t>( sqpThreads );    // a run setting (CPU load and heat), not a model value
+        }
         timeHorizon = mpcSettings.timeHorizon_;
 
         pinocchioInterface  = std::make_unique<ocs2::PinocchioInterface>( ocs2::centroidal_model::createPinocchioInterface( urdfPath, jointNames ) );
@@ -234,7 +269,7 @@ namespace terrain_aware_legged_mpc{
 
 
         // --- reference manager: OCS2 gait schedule (overwritten by our planned schedule each solve) and swing planner
-        auto gaitSchedule = std::make_shared<ocs2::legged_robot::GaitSchedule>( ocs2::legged_robot::loadModeSchedule( referencePath, "initialModeSchedule", false ),
+        gaitSchedule = std::make_shared<ocs2::legged_robot::GaitSchedule>( ocs2::legged_robot::loadModeSchedule( referencePath, "initialModeSchedule", false ),
                                                                                 ocs2::legged_robot::loadModeSequenceTemplate( referencePath, "defaultModeSequenceTemplate", false ),
                                                                                 modelSettings.phaseTransitionStanceTime );
         auto swingTrajectoryPlanner = std::make_shared<ocs2::legged_robot::SwingTrajectoryPlanner>( ocs2::legged_robot::loadSwingTrajectorySettings( taskPath, "swing_trajectory_config", false ),
@@ -297,7 +332,10 @@ namespace terrain_aware_legged_mpc{
 
         // Contact schedule source: keep exactly one of the two options (and the matching line in mpcUpdate).
         // Option A: locomotion_reference's gait_scheduler, the schedule its foothold planner and swing controller also use
-        gaitScheduleSubscription = create_subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>( "gait_scheduler/gait_schedule", latestQos, std::bind( &MpcNode::gaitScheduleCallback, this, std::placeholders::_1 ) );
+        if ( !isOcs2GaitScheduleUsed )
+        {
+            gaitScheduleSubscription = create_subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>( "gait_scheduler/gait_schedule", latestQos, std::bind( &MpcNode::gaitScheduleCallback, this, std::placeholders::_1 ) );
+        }
         // Option B: an OCS2 gait template ( event times 0..T, mode sequence ), as OCS2's gait keyboard publisher sends
         // modeScheduleSubscription = create_subscription<ocs2_msgs::msg::ModeSchedule>( "mpc_mode_schedule", latestQos, std::bind( &MpcNode::modeScheduleCallback, this, std::placeholders::_1 ) );
 
@@ -330,6 +368,19 @@ namespace terrain_aware_legged_mpc{
         {
             convertJointStateMessageToJointVectors( *message, jointNames );
             latestJointStates = message;
+            if ( isObservationStampMatched )    // keep the last input_timeout seconds, ordered by stamp
+            {
+                const double stamp = convertTimeToSeconds( message->header.stamp );
+                if ( !jointStateHistory.empty() && stamp <= convertTimeToSeconds( jointStateHistory.back()->header.stamp ) )
+                {
+                    jointStateHistory.clear();
+                }
+                jointStateHistory.push_back( message );
+                while ( jointStateHistory.size() > 1 && convertTimeToSeconds( jointStateHistory[ 1 ]->header.stamp ) < stamp - inputTimeout )
+                {
+                    jointStateHistory.pop_front();
+                }
+            }
         }
         catch ( const std::runtime_error & error )
         {
@@ -440,9 +491,12 @@ namespace terrain_aware_legged_mpc{
     {
 
 
+        // Reference: contract:mpc-node-tick
+        // Companion: ../pseudocode/mpc_pseudo.md#mpcupdate-pseudocode
         // pseudo-code:
         // if the odometry, joint states, command or contact schedule ( option A or B ) has not arrived yet: return
         //
+        // joint states = newest ( latest ) | history[ selectJointStateAtOrBefore( history, t_odom ) ] ( stamp_matched; none: return )
         // s           = buildRigidBodyState( odometry, convertJointStateMessageToJointVectors( joint states, names ) )
         // x_est       = buildCentroidalState( s, previous yaw, model, m )                                         (building blocks)
         //             = convertRigidBodyStateToCentroidalState( s ), yaw = computeUnwrappedYaw( yaw, previous )   (OCS2)
@@ -451,6 +505,8 @@ namespace terrain_aware_legged_mpc{
         // keep the line of the contact schedule option chosen in the constructor:
         // modeSchedule = buildOcs2ModeSchedule( extendPlannedContactSchedule( plannedContactSchedule, t + 2 T ) )  (option A)
         // modeSchedule = buildModeScheduleFromOcs2GaitTemplate( modeSequenceTemplate, t, t + horizon )               (option B)
+        // modeSchedule = gaitSchedule.getModeSchedule( t - horizon, t + 2 horizon ), template inserted once         (option C)
+        // Companion: ../pseudocode/mpc_pseudo.md#ocs2-gait-schedule-pseudocode
         //
         // p_sup        = updateFootSupportPositions( p_sup, computeFootPositions( model, q( x_est ) ), planned flags at t )
         // plane        = ( 0, 0, 0 )                                                                         (FlatGround)
@@ -483,9 +539,9 @@ namespace terrain_aware_legged_mpc{
         // input acceptance: matching frames, unit quaternion, fresh source stamps, finite command, a newer observation
         const geometry_msgs::msg::Quaternion & orientation = latestOdometry->pose.pose.orientation;
         const double quaternionNormSquared = Eigen::Quaterniond( orientation.w, orientation.x, orientation.y, orientation.z ).squaredNorm();
-        const bool   isStateAccepted       = gaitRecord && time > lastSolveTime && isFresh( time, inputTimeout ) &&
+        const bool   isScheduleAccepted    = isOcs2GaitScheduleUsed || ( gaitRecord && isFresh( convertTimeToSeconds( gaitRecord->header.stamp ), inputTimeout ) );
+        const bool   isStateAccepted       = isScheduleAccepted && time > lastSolveTime && isFresh( time, inputTimeout ) &&
                                              isFresh( convertTimeToSeconds( latestJointStates->header.stamp ), inputTimeout ) &&
-                                             isFresh( convertTimeToSeconds( gaitRecord->header.stamp ), inputTimeout ) &&
                                              latestOdometry->header.frame_id == odomFrame && latestOdometry->child_frame_id == baseFrame &&
                                              std::abs( quaternionNormSquared - 1.0 ) <= Eigen::NumTraits<double>::dummy_precision();
         const bool   isCommandFinite       = latestVelocityCommand->planarVelocity.allFinite() && std::isfinite( latestVelocityCommand->yawRate );
@@ -509,7 +565,19 @@ namespace terrain_aware_legged_mpc{
         }
 
 
-        const JointVectors   jointVectors   = convertJointStateMessageToJointVectors( *latestJointStates, jointNames );
+        // observation_matching: the newest joint state, or the one at or before the odometry stamp
+        sensor_msgs::msg::JointState::ConstSharedPtr jointStates = latestJointStates;
+        if ( isObservationStampMatched )
+        {
+            const std::optional<std::size_t> matched = selectJointStateAtOrBefore( jointStateHistory, time );
+            if ( !matched )
+            {
+                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected MPC tick: no joint state at or before the odometry stamp" );
+                return;
+            }
+            jointStates = jointStateHistory[ *matched ];
+        }
+        const JointVectors   jointVectors   = convertJointStateMessageToJointVectors( *jointStates, jointNames );
         const RigidBodyState rigidBodyState = buildRigidBodyState( *latestOdometry, jointVectors );
 
         if ( !rigidBodyState.allFinite() )
@@ -537,7 +605,15 @@ namespace terrain_aware_legged_mpc{
         // keep the line of the contact schedule option chosen in the constructor
         // option A: the gait scheduler's window (one period) is shorter than the horizon, so its cycle is repeated past
         // the window until twice the horizon (as far as OCS2's own gait schedule is read), and every swing has a touchdown
-        const ocs2::ModeSchedule modeSchedule = buildOcs2ModeSchedule( extendPlannedContactSchedule( *latestPlannedContactSchedule, time + 2.0 * timeHorizon ) );   // option A
+        // option C: OCS2's GaitSchedule, the template inserted once, read over legubiao's window [ t - T, t + 2T ]
+        if ( isOcs2GaitScheduleUsed && !isOcs2GaitInserted )
+        {
+            gaitSchedule->insertModeSequenceTemplate( *latestModeSequenceTemplate, time, time + timeHorizon );
+            isOcs2GaitInserted = true;
+        }
+        const ocs2::ModeSchedule modeSchedule = isOcs2GaitScheduleUsed
+                                              ? gaitSchedule->getModeSchedule( time - timeHorizon, time + 2.0 * timeHorizon )                                       // option C
+                                              : buildOcs2ModeSchedule( extendPlannedContactSchedule( *latestPlannedContactSchedule, time + 2.0 * timeHorizon ) );   // option A
         // const ocs2::ModeSchedule modeSchedule = buildModeScheduleFromOcs2GaitTemplate( *latestModeSequenceTemplate, time, time + timeHorizon );   // option B
 
 

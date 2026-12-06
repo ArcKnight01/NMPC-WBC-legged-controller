@@ -92,6 +92,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-schedule-timer-callback
+        // Companion: ../../pseudocode/GaitScheduler.md#scheduletimercallback-pseudocode
         // pseudo-code:
         // t        = now
         // schedule = buildTrotSchedule( t, T )             the current phase, then every phase boundary in ( t, t + T )

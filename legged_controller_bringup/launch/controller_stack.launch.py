@@ -1,0 +1,196 @@
+"""
+Created on Sun Dec 06 14:00:00 2026
+
+Starts the custom Go2 controller stack with one named parameter profile: state_estimation, gait_scheduler, mpc_node,
+wbc_node and execution_interface. It does not start Gazebo, the robot, ros2_control or the controller switch.
+
+Usage: ros2 launch legged_controller_bringup controller_stack.launch.py profile:=sim_blind
+
+A profile is a folder config/profiles/<profile>/ holding any of mpc.yaml (overlay on terrain_aware_legged_mpc
+config/mpc.yaml), wbc.yaml (overlay on terrain_aware_legged_wbc config/wbc.yaml), wbc_commissioning.yaml (replaces
+config/wbc_commissioning.yaml), execution_interface.yaml (overlay on execution_interface's config) and
+state_estimation.yaml (overlay on state_estimation's config, below the estimator's launch arguments), plus
+profile.yaml naming an optional base profile. A file the profile lacks comes from its base profile, then from the
+package's own config. An empty profile uses the package configs only, so wbc_node refuses to start on the .nan
+commissioning values until a filled file is given.
+
+Arguments: profile (default empty), use_sim_time (default true), world_name (default empty, the Gazebo world whose
+pose topic the ground truth node reads), publish_tf (default false).
+
+@author: Aidan Carrier
+"""
+
+import os
+
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, OpaqueFunction
+from launch.launch_context import LaunchContext
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+
+
+PROFILES_DIRECTORY = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "profiles" )
+
+
+def get_profile_chain( profile : str ) -> list:
+    """
+    Get the profile folders to search, the named profile first, then its base profiles in order.
+
+    Parameters
+    ----------
+    profile : str
+        Profile name, a folder of config/profiles; empty for none.
+
+    Returns
+    -------
+    list
+        Absolute folder paths, most specific first; empty for an empty profile.
+    """
+
+
+    # Reference: contract:controller-profile-selection
+    # Companion: ../pseudocode/controller_stack.md#get-profile-chain-pseudocode
+    # pseudo-code:
+    # chain = []
+    # while profile is not empty:
+    #     folder = PROFILES_DIRECTORY / profile, which must exist
+    #     chain += [ folder ];  profile = base in folder/profile.yaml ( empty when absent )
+
+
+    chain = []
+    while profile:
+        folder = os.path.join( PROFILES_DIRECTORY, profile )
+        if not os.path.isdir( folder ):
+            raise RuntimeError( f"Unknown profile '{profile}'; available: {', '.join( sorted( os.listdir( PROFILES_DIRECTORY ) ) )}" )
+        chain.append( folder )
+        description_file = os.path.join( folder, "profile.yaml" )
+        description      = yaml.safe_load( open( description_file ) ) if os.path.isfile( description_file ) else None
+        profile          = ( description or {} ).get( "base", "" ) or ""
+    return chain
+
+
+def get_profile_file( chain : list, file_name : str, default_file : str ) -> str:
+    """
+    Get a profile's file: the first folder of the chain that holds it, else the default.
+
+    Parameters
+    ----------
+    chain : list
+        Profile folders, most specific first (get_profile_chain).
+    file_name : str
+        File name inside a profile folder, for example mpc.yaml.
+    default_file : str
+        Path returned when no profile holds the file; empty for none.
+
+    Returns
+    -------
+    str
+        Path of the file to load, or default_file.
+    """
+
+
+    # Reference: contract:controller-profile-selection
+    # Companion: ../pseudocode/controller_stack.md#get-profile-file-pseudocode
+    # pseudo-code:
+    # return the first folder/file_name that exists, else default_file
+
+
+    return next( ( os.path.join( folder, file_name ) for folder in chain if os.path.isfile( os.path.join( folder, file_name ) ) ), default_file )
+
+
+def build_controller_stack( context : LaunchContext ) -> list:
+    """
+    Build the stack's launch actions with the selected profile's files.
+
+    Parameters
+    ----------
+    context : LaunchContext
+        Launch context, used to read profile, use_sim_time, world_name, publish_tf and odometry_topic.
+
+    Returns
+    -------
+    list
+        The included estimator, gait scheduler, MPC and WBC launch descriptions and the execution_interface node.
+    """
+
+
+    # Reference: contract:controller-profile-selection
+    # Companion: ../pseudocode/controller_stack.md#build-controller-stack-pseudocode
+    # pseudo-code:
+    # chain = get_profile_chain( profile )
+    # estimator: state_estimation.launch.py with overlay_config_file = profile state_estimation.yaml ( or its own config )
+    # gait scheduler: its own launch file and config
+    # mpc: mpc.launch.py with odometry_topic and overlay_parameters_file = profile mpc.yaml ( or none )
+    # wbc: wbc.launch.py with odometry_topic, overlay_parameters_file = profile wbc.yaml ( or none ),
+    #      commissioning_file = profile wbc_commissioning.yaml ( or the package's .nan file )
+    # scope each include so its launch arguments cannot become defaults for sibling includes
+    # execution_interface: its config, then profile execution_interface.yaml ( if any ), then use_sim_time
+
+
+    chain         = get_profile_chain( LaunchConfiguration( "profile" ).perform( context ) )
+    use_sim_time  = LaunchConfiguration( "use_sim_time" ).perform( context )
+    odometry_topic = LaunchConfiguration( "odometry_topic" ).perform( context )
+    share         = lambda package : get_package_share_directory( package )
+    launch_file   = lambda package, name : PythonLaunchDescriptionSource( os.path.join( share( package ), "launch", name ) )
+    wbc_config    = os.path.join( share( "terrain_aware_legged_wbc" ), "config" )
+    relay_config  = os.path.join( share( "execution_interface" ), "config", "execution_interface.yaml" )
+    relay_overlay = get_profile_file( chain, "execution_interface.yaml", "" )
+    estimation_overlay = get_profile_file( chain, "state_estimation.yaml", os.path.join( share( "state_estimation" ), "config", "state_estimation.yaml" ) )
+
+    estimation = IncludeLaunchDescription( launch_file( "state_estimation", "state_estimation.launch.py" ),
+                                           launch_arguments = { "use_sim_time"        : use_sim_time,
+                                                                "world_name"          : LaunchConfiguration( "world_name" ).perform( context ),
+                                                                "publish_tf"          : LaunchConfiguration( "publish_tf" ).perform( context ),
+                                                                "overlay_config_file" : estimation_overlay }.items() )
+    gait       = IncludeLaunchDescription( launch_file( "locomotion_reference", "gait_scheduler.launch.py" ),
+                                           launch_arguments = { "use_sim_time" : use_sim_time }.items() )
+    mpc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_mpc", "mpc.launch.py" ),
+                                           launch_arguments = { "use_sim_time"            : use_sim_time,
+                                                                "odometry_topic"          : odometry_topic,
+                                                                "overlay_parameters_file" : get_profile_file( chain, "mpc.yaml", "" ) }.items() )
+    wbc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_wbc", "wbc.launch.py" ),
+                                           launch_arguments = { "use_sim_time"            : use_sim_time,
+                                                                "odometry_topic"          : odometry_topic,
+                                                                "overlay_parameters_file" : get_profile_file( chain, "wbc.yaml", "" ),
+                                                                "commissioning_file"      : get_profile_file( chain, "wbc_commissioning.yaml",
+                                                                                                              os.path.join( wbc_config, "wbc_commissioning.yaml" ) ) }.items() )
+    relay      = Node( package    = "execution_interface",
+                       executable = "execution_interface",
+                       output     = "screen",
+                       parameters = [ relay_config ] + ( [ relay_overlay ] if relay_overlay else [] )
+                                    + [ { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) } ] )
+    return [ GroupAction( actions = [ include ] ) for include in ( estimation, gait, mpc, wbc ) ] + [ relay ]
+
+
+def generate_launch_description() -> LaunchDescription:
+    """
+    Build the launch description: the launch arguments and the stack, built when the launch runs.
+
+    Returns
+    -------
+    LaunchDescription
+        The launch arguments profile, use_sim_time, world_name and publish_tf, and build_controller_stack.
+    """
+
+
+    # Reference: contract:controller-launch-entry
+    # Companion: ../pseudocode/controller_stack.md#generate-launch-description-pseudocode
+    # pseudo-code:
+    # arguments: profile, use_sim_time, world_name, publish_tf
+    # actions = build_controller_stack( context )        (when the launch runs)
+
+
+    return LaunchDescription( [
+        DeclareLaunchArgument( "profile",      default_value = "",      description = "Parameter profile, a folder of config/profiles (sim_blind, sim_blind_threads8); empty: package configs only." ),
+        DeclareLaunchArgument( "use_sim_time", default_value = "true",  description = "Follow the simulation clock." ),
+        DeclareLaunchArgument( "world_name",   default_value = "empty", description = "Gazebo world name whose pose topic the ground truth node reads." ),
+        DeclareLaunchArgument( "odometry_topic", default_value = "state_estimation/odom", description = "Odometry the MPC and WBC read (our estimator's by default)." ),
+        DeclareLaunchArgument( "publish_tf",   default_value = "false", description = "Broadcast odom -> base from the estimate." ),
+
+
+        OpaqueFunction( function = build_controller_stack ),
+    ] )

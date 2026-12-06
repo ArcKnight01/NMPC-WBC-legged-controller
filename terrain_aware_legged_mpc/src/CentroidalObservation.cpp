@@ -18,6 +18,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-configuration-chart
+        // Companion: ../pseudocode/CentroidalObservation.md#getgeneralizedconfigurationfromrigidbodystate-pseudocode
         // pseudo-code:
         // q = [ p_b (3), theta_b (3), q_j (12) ]        (position before orientation, as Pinocchio expects)
 
@@ -37,6 +39,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-euler-rates
+        // Companion: ../pseudocode/CentroidalObservation.md#computezyxeulerratesfromworldangularvelocity-pseudocode
         // pseudo-code:
         // T^-1( theta_b ) = [ c_psi*s_theta/c_theta   s_psi*s_theta/c_theta   1 ]
         //                   [ -s_psi                  c_psi                   0 ]
@@ -64,6 +68,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-model-velocity
+        // Companion: ../pseudocode/CentroidalObservation.md#buildgeneralizedvelocityfromrigidbodystate-pseudocode
         // pseudo-code:
         // thetadot_b = computeZyxEulerRatesFromWorldAngularVelocity( theta_b, omega_W )
         //
@@ -89,6 +95,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-centroidal-map
+        // Companion: ../pseudocode/CentroidalObservation.md#computecentroidalmomentummatrix-pseudocode
         // pseudo-code:
         // A_G( q ) = pinocchio::computeCentroidalMap( model, data, q )        (6 x 18)
 
@@ -102,6 +110,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-observed-momentum
+        // Companion: ../pseudocode/CentroidalObservation.md#computecentroidalmomentum-pseudocode
         // pseudo-code:
         // h_G = A_G( q ) * v = A_b * qdot_b + A_j * qdot_j
 
@@ -115,6 +125,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-observed-state
+        // Companion: ../pseudocode/CentroidalObservation.md#computenormalizedmomentum-pseudocode
         // pseudo-code:
         // h_G / m
 
@@ -127,6 +139,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-unwrap-yaw
+        // Companion: ../pseudocode/CentroidalObservation.md#computeunwrappedyaw-pseudocode
         // pseudo-code:
         // psi_k = psi_(k-1) + wrap_(-pi, pi]( psi_measured - psi_(k-1) )
         //
@@ -164,6 +178,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-observed-state
+        // Companion: ../pseudocode/CentroidalObservation.md#getcentroidalstate-pseudocode
         // pseudo-code:
         // x_est = [ h_G/m (6), p_b (3), theta_b (3), q_j (12) ]
 
@@ -186,6 +202,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-observed-state
+        // Companion: ../pseudocode/CentroidalObservation.md#buildcentroidalstate-pseudocode
         // pseudo-code:
         // q       = getGeneralizedConfigurationFromRigidBodyState( s )
         // v       = buildGeneralizedVelocityFromRigidBodyState( s )
@@ -232,6 +250,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-observation-packet
+        // Companion: ../pseudocode/CentroidalObservation.md#buildocs2systemobservation-pseudocode
         // pseudo-code:
         // mode = computeContactModeFromFlags( measured contact flags )        (measured, not planned)
         //

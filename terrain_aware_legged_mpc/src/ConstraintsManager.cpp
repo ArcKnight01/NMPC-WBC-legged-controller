@@ -17,6 +17,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-stance-gate
+        // Companion: ../pseudocode/ConstraintsManager.md#isfootinstance-pseudocode
         // pseudo-code:
         // c = computeContactFlagsFromMode( modeSchedule.modeAtTime( t ) )
         //
@@ -61,6 +63,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-contact-tangent-one
+        // Companion: ../pseudocode/ConstraintsManager.md#computefirstcontactframetangent-pseudocode
         // pseudo-code:
         // a_t = a - ( a^T n ) n
         // t_1 = a_t / || a_t ||
@@ -78,6 +82,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-contact-tangent-two
+        // Companion: ../pseudocode/ConstraintsManager.md#computesecondcontactframetangent-pseudocode
         // pseudo-code:
         // t_2 = n x t_1
 
@@ -91,6 +97,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-contact-frame
+        // Companion: ../pseudocode/ConstraintsManager.md#buildcontactframe-pseudocode
         // pseudo-code:
         // t_1 = computeFirstContactFrameTangent( a, n )
         // t_2 = computeSecondContactFrameTangent( n, t_1 )
@@ -117,6 +125,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-contact-force-coordinates
+        // Companion: ../pseudocode/ConstraintsManager.md#expresscontactforceincontactframe-pseudocode
         // pseudo-code:
         // f_C = R_WC^T * f_W
 
@@ -131,6 +141,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-friction-cone
+        // Companion: ../pseudocode/ConstraintsManager.md#computefrictionconevalue-pseudocode
         // pseudo-code:
         // h_i = mu * f_C,z - sqrt( f_C,x^2 + f_C,y^2 + epsilon^2 )
 
@@ -185,6 +197,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-zero-force-residual
+        // Companion: ../pseudocode/ConstraintsManager.md#computezeroforceresidual-pseudocode
         // pseudo-code:
         // r_i = f_i        (required: r_i = 0 when c_i = 0)
 
@@ -198,6 +212,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-stance-velocity-kernel
+        // Companion: ../pseudocode/ConstraintsManager.md#computezerovelocityresidual-pseudocode
         // pseudo-code:
         // r_i = J_i( q ) * qdot        (required: r_i = 0 when c_i = 1)
 
@@ -212,6 +228,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-normal-velocity-kernel
+        // Companion: ../pseudocode/ConstraintsManager.md#computenormalvelocityresidual-pseudocode
         // pseudo-code:
         // r_i = n^T v_i - n^T v_i_ref( t )        (required: r_i = 0 when c_i = 0; running code: n = z)
 
@@ -227,6 +245,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-touchdown-residual
+        // Companion: ../pseudocode/ConstraintsManager.md#computetouchdownresidual-pseudocode
         // pseudo-code:
         // r_i = FK_i( q( t_td,i ) ) - p_td,i        (required: r_i = 0 at touchdown)
 
@@ -241,6 +261,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-swing-clearance
+        // Companion: ../pseudocode/ConstraintsManager.md#computeswingclearancevalue-pseudocode
         // pseudo-code:
         // h_i = p_i,z - h_terrain( p_i,xy ) - d_i( t )
 

@@ -32,6 +32,11 @@ The node fills them from the `selector.*` parameters.
 
 ## 2. Select the cheapest foothold near the nominal one
 
+<a id="solvefoothold-pseudocode"></a>
+
+[alg:locomotion-solve-foothold](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-solve-foothold) · [`foothold_sel` / `arg`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-solvefoothold) · [`locomotion_reference::FootholdSelector::solveFoothold()`](../src/foothold_planner/FootholdSelector.cpp#L42) · Exact · terrain-aware foothold path.
+
+
 $$
 J(\mathbf p) = w_d\|\mathbf p - \mathbf n\|^2 + w_s\|\mathbf p - \mathbf s\|^2 + w_e\max\big(0, \sigma(\mathbf p) - \sigma_0\big) + w_t\big(1 - \tau(\mathbf p)\big) + w_v\,\sigma_z^2(\mathbf p)
 $$
@@ -193,6 +198,11 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
 A term is dropped when its input is unknown, and ties keep the earlier candidate, so the nominal point wins a tie.
 
 ## 3. Size the swing apex to clear the terrain
+
+<a id="computeswingapexheight-pseudocode"></a>
+
+[alg:locomotion-compute-swing-apex-height](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#alg:locomotion-compute-swing-apex-height) · [`swing_clearance` / `h`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingapexheight) · [`locomotion_reference::computeSwingApexHeight()`](../src/foothold_planner/FootholdSelector.cpp#L184) · Exact · terrain clearance path.
+
 
 $$
 h_k = \frac{T_k + z_f - \big(p_{0,z} + (p_{1,z} - p_{0,z})\,b(s_k)\big)}{\beta(s_k)} + c

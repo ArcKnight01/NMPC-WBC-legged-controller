@@ -252,6 +252,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-control-timer-callback
+        // Companion: ../../pseudocode/SwingLegControllerNode.md#controltimercallback-pseudocode
         // pseudo-code:
         // wait for every input; stop when any is older than input_timeout
         // for each leg i:

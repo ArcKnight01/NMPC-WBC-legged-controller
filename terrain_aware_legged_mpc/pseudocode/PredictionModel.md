@@ -6,6 +6,11 @@
 
 ## 1. Get the configuration from the state
 
+<a id="getconfigurationfromcentroidalstate-pseudocode"></a>
+
+[contract:mpc-state-configuration](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-state-configuration) · [`mpc_pred` / `gcq`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getconfigurationfromcentroidalstate) · [`terrain_aware_legged_mpc::getConfigurationFromCentroidalState()`](../src/PredictionModel.cpp#L22) · Exact · custom model.
+
+
 $$
 \mathbf q = (\mathbf p_b,\ \boldsymbol\theta_b,\ \mathbf q_j) = \mathbf x_{6:24} \in \mathbb R^{18}
 $$
@@ -26,6 +31,11 @@ Eigen::VectorXd getConfigurationFromCentroidalState( const Eigen::VectorXd & sta
 The configuration is the last 18 entries of the state, already in the Pinocchio order.
 
 ## 2. Compute the foot positions
+
+<a id="computefootpositions-pseudocode"></a>
+
+[contract:mpc-model-foot-positions](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-model-foot-positions) · [`mpc_pred` / `fkin`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootpositions) · [`terrain_aware_legged_mpc::computeFootPositions()`](../src/PredictionModel.cpp#L36) · Exact · custom model.
+
 
 $$
 \mathbf p_i = FK_i(\mathbf q), \qquad i = FL, FR, RL, RR
@@ -52,6 +62,11 @@ The same $FK_i$ is read by the touchdown residual (`ConstraintsManager.md` block
 
 ## 2a. Compute the stacked foot Jacobian
 
+<a id="computefootjointjacobian-pseudocode"></a>
+
+[contract:mpc-stacked-joint-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-stacked-joint-jacobian) · [`mpc_ocp` · proposed nominal joint Jacobian before `cst`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootjointjacobian) · [`terrain_aware_legged_mpc::computeFootJointJacobian()`](../src/PredictionModel.cpp#L66) · Exact · live nominal cost setup.
+
+
 $$
 \mathbf J = \begin{bmatrix}\mathbf J_{FL}\\ \mathbf J_{FR}\\ \mathbf J_{RL}\\ \mathbf J_{RR}\end{bmatrix} \in \mathbb R^{12 \times 12}, \qquad \mathbf J_i = \frac{\partial \mathbf p_i}{\partial \mathbf q_j}\ \text{(translational rows, joint columns, in W)}
 $$
@@ -76,6 +91,11 @@ Eigen::Matrix<double, 12, 12> computeFootJointJacobian( ocs2::PinocchioInterface
 The $\mathbf J$ of the input weight (`CostManager.md` block 3), evaluated at the nominal posture; added so the node can build $\mathbf R$ from `task.info`.
 
 ## 2b. Compute the Jacobian of one foot
+
+<a id="computefootjacobian-predictionmodel-pseudocode"></a>
+
+[contract:mpc-world-foot-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-world-foot-jacobian) · [`mpc_alt_contact_bb` / `vel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootjacobian-predictionmodel) · [`terrain_aware_legged_mpc::computeFootJacobian()`](../src/PredictionModel.cpp#L101) · Exact · live custom contact model.
+
 
 $$
 \mathbf v_i = \mathbf J_i(\mathbf q)\,\dot{\mathbf q}, \qquad \mathbf J_i = \frac{\partial \mathbf p_i}{\partial \mathbf q} \in \mathbb R^{3 \times 18}\ \text{(translational rows, in W)}
@@ -103,6 +123,11 @@ The $\mathbf J_i$ of the building-block contact constraints (`BuildingBlockTerms
 
 ## 3. Compute the centre of mass
 
+<a id="computecenterofmassposition-pseudocode"></a>
+
+[contract:mpc-model-centre-of-mass](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-model-centre-of-mass) · [`mpc_pred` / `com`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecenterofmassposition) · [`terrain_aware_legged_mpc::computeCenterOfMassPosition()`](../src/PredictionModel.cpp#L129) · Exact · custom model.
+
+
 $$
 \mathbf p_G = \frac{1}{m}\sum_{\text{links } \ell} m_\ell\,\mathbf p_{\ell}(\mathbf q)
 $$
@@ -124,6 +149,11 @@ Eigen::Vector3d computeCenterOfMassPosition( ocs2::PinocchioInterface & pinocchi
 With the full centroidal model the CoM moves with the legs; the single-rigid-body model fixes it in the base frame.
 
 ## 4. Momentum rate from the contact forces (centroidal dynamics)
+
+<a id="computecentroidalmomentumratefromcontactforces-pseudocode"></a>
+
+[eq:mpc-momentum-rate](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-momentum-rate) · [`mpc_pred` / `mb`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecentroidalmomentumratefromcontactforces) · [`terrain_aware_legged_mpc::computeCentroidalMomentumRateFromContactForces()`](../src/PredictionModel.cpp#L146) · Exact · custom implementation substep.
+
 
 $$
 \frac{d}{dt}\Big(\frac{\mathbf h_G}{m}\Big) = \frac{1}{m}\begin{bmatrix} m\,\mathbf g + \sum_{i=1}^{4}\mathbf f_i \\ \sum_{i=1}^{4}(\mathbf p_i - \mathbf p_G)\times\mathbf f_i \end{bmatrix}
@@ -150,6 +180,11 @@ Eigen::Matrix<double, 6, 1> computeCentroidalMomentumRateFromContactForces( cons
 Called by `buildStateDerivative` after computing the foot and CoM positions in odom. It returns mass-normalized momentum rate. The only dynamics in the model: whole-body Newton-Euler, with no joint torques; swing forces are zero through the zero-force constraint.
 
 ## 5. Invert the base block of the momentum matrix
+
+<a id="computebasemomentummatrixinverse-pseudocode"></a>
+
+[contract:mpc-inverse-base-block](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-inverse-base-block) · [`mpc_pred` / `abi`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computebasemomentummatrixinverse) · [`terrain_aware_legged_mpc::computeBaseMomentumMatrixInverse()`](../src/PredictionModel.cpp#L181) · Exact · custom prediction.
+
 
 $$
 \mathbf A_b = \begin{bmatrix} m\,\mathbf I_3 & \mathbf A_{b,12} \\ \mathbf 0 & \mathbf A_{b,22} \end{bmatrix}
@@ -181,6 +216,11 @@ Only the $3\times 3$ block $\mathbf A_{b,22}$ is inverted; it is singular at pit
 
 ## 6. Base pose rate from the momentum (kinematics)
 
+<a id="computebaseposeratefromcentroidalkinematics-pseudocode"></a>
+
+[eq:mpc-base-pose-rate](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-base-pose-rate) · [`mpc_alt_pred_bb` / `vb`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computebaseposeratefromcentroidalkinematics) · [`terrain_aware_legged_mpc::computeBasePoseRateFromCentroidalKinematics()`](../src/PredictionModel.cpp#L212) · Exact · custom implementation substep.
+
+
 $$
 \begin{bmatrix}\dot{\mathbf p}_b \\ \dot{\boldsymbol\theta}_b\end{bmatrix} = \mathbf A_b^{-1}\Big(m\,\frac{\mathbf h_G}{m} - \mathbf A_j\,\mathbf u_j\Big)
 $$
@@ -206,6 +246,11 @@ The momentum the legs carry is removed first, and the rest moves the base: a kin
 
 ## 7. Joint rate (kinematics)
 
+<a id="getjointrate-pseudocode"></a>
+
+[eq:mpc-joint-rate](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-joint-rate) · [`mpc_pred` / `gjr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getjointrate) · [`terrain_aware_legged_mpc::getJointRate()`](../src/PredictionModel.cpp#L230) · Exact · custom implementation substep.
+
+
 $$
 \dot{\mathbf q}_j = \mathbf u_j
 $$
@@ -226,6 +271,11 @@ Eigen::Matrix<double, 12, 1> getJointRate( const Eigen::VectorXd & input )
 The legs are planned kinematically: there is no joint acceleration or torque here; the WBC computes the torques.
 
 ## 7a. Build the generalized velocity from the centroidal state
+
+<a id="buildgeneralizedvelocityfromcentroidalstate-pseudocode"></a>
+
+[contract:mpc-velocity-reconstruction](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-velocity-reconstruction) · [`mpc_pred` / `vrec`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildgeneralizedvelocityfromcentroidalstate) · [`terrain_aware_legged_mpc::buildGeneralizedVelocityFromCentroidalState()`](../src/PredictionModel.cpp#L246) · Exact · custom model.
+
 
 $$
 \dot{\mathbf q} = \big(\dot{\mathbf q}_b,\ \dot{\mathbf q}_j\big), \qquad \dot{\mathbf q}_b\ \text{from block 6}, \qquad \dot{\mathbf q}_j\ \text{from block 7}
@@ -265,6 +315,11 @@ Eigen::VectorXd buildGeneralizedVelocityFromCentroidalState( const Eigen::Vector
 The same chain as the base and joint rows of block 8; the two agree to round-off (`TestBuildingBlockTerms`).
 
 ## 8. Build the state derivative
+
+<a id="buildstatederivative-pseudocode"></a>
+
+[eq:mpc-state-derivative](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-state-derivative) · [`mpc_pred` / `sd`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildstatederivative) · [`terrain_aware_legged_mpc::buildStateDerivative()`](../src/PredictionModel.cpp#L282) · Exact · custom implementation substep.
+
 
 $$
 \dot{\mathbf x} = \mathbf f(\mathbf x, \mathbf u) = \Big(\frac{d}{dt}\frac{\mathbf h_G}{m},\ \dot{\mathbf q}_b,\ \dot{\mathbf q}_j\Big), \qquad \text{from blocks 4, 6 and 7}

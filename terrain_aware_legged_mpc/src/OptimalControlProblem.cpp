@@ -256,6 +256,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-dynamics-selection
+        // Companion: ../pseudocode/OptimalControlProblem.md#setpredictionmodel-pseudocode
         // pseudo-code:
         // Ocs2:            problem.dynamicsPtr = LeggedRobotDynamicsAD( pinocchioInterface, centroidalModelInfo, "dynamics", modelSettings )
         // BuildingBlocks:  problem.dynamicsPtr = BuildingBlockCentroidalDynamics( pinocchioInterface, m, g )
@@ -283,6 +285,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-cost-selection
+        // Companion: ../pseudocode/OptimalControlProblem.md#settrackingcost-pseudocode
         // pseudo-code:
         // Ocs2:            cost = LeggedRobotStateInputQuadraticCost( Q, R, centroidalModelInfo, referenceManager )
         // BuildingBlocks:  cost = BuildingBlockTrackingCost( Q, R, m, g, referenceManager )
@@ -311,6 +315,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-foot-kinematics-adapter
+        // Companion: ../pseudocode/OptimalControlProblem.md#buildfootkinematics-pseudocode
         // pseudo-code:
         // infoCppAd             = centroidalModelInfo.toCppAd()
         // pinocchioMappingCppAd = ocs2::CentroidalModelPinocchioMappingCppAd( infoCppAd )
@@ -356,6 +362,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-friction-registration
+        // Companion: ../pseudocode/OptimalControlProblem.md#setfrictionconeconstraint-pseudocode
         // pseudo-code:
         // Ocs2:            frictionCone = FrictionConeConstraint( referenceManager, Config( mu, epsilon^2 ), contactIndex, centroidalModelInfo )
         // BuildingBlocks:  frictionCone = BuildingBlockFrictionConeConstraint( referenceManager, ( mu, epsilon^2 ), contactIndex )
@@ -402,6 +410,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-contact-equality-selection
+        // Companion: ../pseudocode/OptimalControlProblem.md#setcontactconstraints-pseudocode
         // pseudo-code:
         // zero-velocity configuration: b = 0, Av = I, Ax( 2, 2 ) = k_p when k_p != 0
         //
@@ -458,6 +468,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-precomputation-registration
+        // Companion: ../pseudocode/OptimalControlProblem.md#setprecomputation-pseudocode
         // pseudo-code:
         // problem.preComputationPtr.reset( new ocs2::legged_robot::LeggedRobotPreComputation(
         //                                      pinocchioInterface, centroidalModelInfo,
@@ -481,6 +493,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-problem-assembly
+        // Companion: ../pseudocode/OptimalControlProblem.md#buildoptimalcontrolproblem-pseudocode
         // pseudo-code:
         // ocs2::OptimalControlProblem problem
         //

@@ -31,6 +31,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-swing-stored-height
+        // Companion: ../../pseudocode/SwingTrajectory.md#locomotion-swing-stored-height-pseudocode
         // pseudo-code:
         // reference = computeFootReference( p0, p1, t, T, stored swing height )
 
@@ -47,6 +49,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-swing-explicit-height
+        // Companion: ../../pseudocode/SwingTrajectory.md#locomotion-swing-explicit-height-pseudocode
         // pseudo-code:
         // s        = swingTime / swingDuration                      progress through the swing, 0 to 1
         //
@@ -96,6 +100,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-swing-duration
+        // Companion: ../../pseudocode/SwingTrajectory.md#computeswingduration-pseudocode
         // pseudo-code:
         // T_swing = max( ( t_touchdown - t_liftoff ) * swingTimeFraction, minimumDuration )
 
@@ -110,6 +116,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-swing-time
+        // Companion: ../../pseudocode/SwingTrajectory.md#computeswingtime-pseudocode
         // pseudo-code:
         // t_swing = min( t - t_liftoff, T_swing )
 
