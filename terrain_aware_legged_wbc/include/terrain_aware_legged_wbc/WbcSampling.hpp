@@ -53,26 +53,37 @@ namespace terrain_aware_legged_wbc{
      * Fold a new stamped record into a time-ordered buffer and drop records older than the retention window.
      *
      * pseudo-code:
+     *     equal stamp and replace: buffer.back() = record; return
      *     reject a stamp that does not increase
      *     buffer.append( record )
      *     while the second record is older than newest - retention: drop the first
      *
      * @param buffer     Records ordered by stamp; at least one record older than the window is kept as a bracket.
      * @param record     The new record; its member stamp is in s.
-     * @param retention  s, how far back the buffer must reach.
-     * @throws std::runtime_error  if the stamp does not increase.
+     * @param retention             s, how far back the buffer must reach.
+     * @param isEqualStampReplaced  A record with the newest record's stamp replaces it (joint_state_duplicate_stamps: replace).
+     * @throws std::runtime_error  if the stamp does not increase (and is not an accepted replacement).
      */
     template<class Record>
     void updateRecordBuffer( std::deque<Record> & buffer,
                              Record               record,
-                             double               retention )
+                             double               retention,
+                             bool                 isEqualStampReplaced = false )
     {
 
 
+        // Reference: missing in the index (record-buffer contract)
+        // Companion: terrain_aware_legged_wbc/pseudocode/wbc_pseudo.md#r3-accept-a-repeated-joint-state-stamp-as-a-replacement
         // pseudo-code:
+        //     equal stamp and replace: overwrite the newest record
         //     reject a non-increasing stamp, append, drop records older than the window (keep one bracket)
 
 
+        if ( isEqualStampReplaced && !buffer.empty() && record.stamp == buffer.back().stamp )
+        {
+            buffer.back() = std::move( record );
+            return;
+        }
         if ( !buffer.empty() && record.stamp <= buffer.back().stamp )
         {
             throw std::runtime_error( "Non-increasing source stamp" );

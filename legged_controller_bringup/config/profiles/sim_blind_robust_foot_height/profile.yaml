@@ -1,0 +1,4 @@
+# Profile sim_blind_robust_foot_height: sim_blind_robust plus F2, the EKF's stance-foot height measurement (flat start
+# plane, as legubiao's KF). SIM TRIAL selection, 2026-12-06. Flat ground only: on tiles or boards the height is off by
+# the height climbed.
+base: sim_blind_robust

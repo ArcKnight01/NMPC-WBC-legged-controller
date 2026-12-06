@@ -84,7 +84,7 @@ namespace terrain_aware_legged_wbc{
      *     equalities = [ buildRigidBodyDynamicsConstraint( measured ),
      *                    buildPlannedStanceZeroAccelerationConstraint( measured, flags ),
      *                    buildPlannedSwingZeroForceConstraint( flags ) ]
-     *     friction   = buildPlannedStanceFrictionPyramidConstraint( computeFrictionPyramidMatrix( mu ), R_WC, flags )
+     *     friction   = buildPlannedStanceFrictionPyramidConstraint( outer ? computeOuterFrictionPyramidMatrix( mu ) : computeFrictionPyramidMatrix( mu ), R_WC, flags )
      *     bounds     = buildTorqueLimitBounds( tau_max )
      *
      * @param measured  M, b, J, Jdot qdot at the measured state.
@@ -98,6 +98,7 @@ namespace terrain_aware_legged_wbc{
                                               const ContactFlags &                   flags,
                                               const std::array<Eigen::Matrix3d, 4> & frames,
                                               double                                 friction,
+                                              bool                                   isOuterFrictionPyramid,
                                               const Eigen::Matrix<double, 12, 1> &   limits );
 
     /**
@@ -225,8 +226,9 @@ namespace terrain_aware_legged_wbc{
      *
      *     qpOASES::Options options
      *     options.setToMPC()
-     *     options.enableEqualities = qpOASES::BT_TRUE
-     *     options.printLevel       = qpOASES::PL_LOW
+     *     options.enableEqualities     = qpOASES::BT_TRUE
+     *     options.enableRegularisation = isRegularised            (qp_regularisation: qpoases; qpOASES picks epsilon)
+     *     options.printLevel           = qpOASES::PL_LOW
      *     qp.setOptions( options )
      *
      *     H_rm = convertMatrixToRowMajor( H ), A_rm = convertMatrixToRowMajor( A )
@@ -240,20 +242,22 @@ namespace terrain_aware_legged_wbc{
      *
      *     primalStatus = qp.getPrimalSolution( z_star.data() )
      *
-     *     return QpSolution{ status, z_star, primalStatus }        (no regularisation; nonfinite or inconsistent input is rejected first)
+     *     return QpSolution{ status, z_star, primalStatus }        (nonfinite or inconsistent input is rejected first)
      *
      * @param H                            Hessian, shape (42, 42).
      * @param g                            Gradient, shape (42,).
      * @param bounds                       Bounds on z (torque limits).
      * @param constraints                  Constraint rows and their bounds.
      * @param maxWorkingSetRecalculations  nWSR, the active-set iteration limit (20).
+     * @param isRegularised                qpOASES enableRegularisation (qp_regularisation: qpoases); false keeps it off.
      * @return                             Status and z*.
      */
     QpSolution solveWeightedQp( const Eigen::MatrixXd & H,
                                 const Eigen::VectorXd & g,
                                 const VariableBounds &  bounds,
                                 const ConstraintRows &  constraints,
-                                int                     maxWorkingSetRecalculations );
+                                int                     maxWorkingSetRecalculations,
+                                bool                    isRegularised = false );
 
     /**
      * Get the feedforward joint torques from the QP solution.

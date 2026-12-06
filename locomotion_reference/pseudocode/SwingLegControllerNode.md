@@ -264,6 +264,11 @@ A partial message can neither mix old and new angles nor refresh the age.
 
 ## 6. Compute and publish the joint references
 
+<a id="controltimercallback-pseudocode"></a>
+
+[alg:locomotion-control-timer-callback](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#alg:locomotion-control-timer-callback) · [`lrg_system` / `swing`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-controltimercallback) · [`locomotion_reference::SwingLegControllerNode::controlTimerCallback()`](../src/nodes/SwingLegControllerNode.cpp#L251) · Exact · live when swing controller is launched.
+
+
 $$
 \mathbf q_i = \operatorname{IK}_i\Big(R(q)^{-1}\big(\mathbf x_i(t) - \mathbf p\big),\ \mathbf q_{meas}\Big)
 $$

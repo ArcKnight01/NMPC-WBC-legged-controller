@@ -32,6 +32,10 @@ The node passes `swing.height`, 0.08 m, the Go2's `swingHeight` in OCS2.
 
 ## 2. Evaluate the swing with the stored height
 
+<a id="locomotion-swing-stored-height-pseudocode"></a>
+
+[contract:locomotion-swing-stored-height](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-swing-stored-height) · [`swing_sample` / `trajectory`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-locomotion-swing-stored-height) · [`locomotion_reference::SwingTrajectory::computeFootReference()`](../src/swing_leg_controller/SwingTrajectory.cpp#L27) · Exact · first-party selected implementation substep.
+
 $$
 \mathbf p(t) = \mathbf p_0 + (\mathbf p_1 - \mathbf p_0)\,b(s) + h\,\beta(s)\,\hat{\mathbf z}
 $$
@@ -60,6 +64,10 @@ FootReference SwingTrajectory::computeFootReference( const Eigen::Vector3d & sta
 A forwarding overload; block 3 holds the curve.
 
 ## 3. Evaluate the swing with a given height
+
+<a id="locomotion-swing-explicit-height-pseudocode"></a>
+
+[contract:locomotion-swing-explicit-height](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-swing-explicit-height) · [`swing_clearance` / `s`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-locomotion-swing-explicit-height) · [`locomotion_reference::SwingTrajectory::computeFootReference()`](../src/swing_leg_controller/SwingTrajectory.cpp#L44) · Exact · first-party selected implementation substep.
 
 $$
 \mathbf p(s) = \mathbf p_0 + (\mathbf p_1 - \mathbf p_0)\,b(s) + h\,\beta(s)\,\hat{\mathbf z}
@@ -133,6 +141,11 @@ $b' = \beta = 0$ at both ends, so the foot leaves and lands with zero velocity, 
 
 ## 4. Compute the swing duration
 
+<a id="computeswingduration-pseudocode"></a>
+
+[alg:locomotion-compute-swing-duration](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#alg:locomotion-compute-swing-duration) · [`swing_sample` / `duration`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingduration) · [`locomotion_reference::computeSwingDuration()`](../src/swing_leg_controller/SwingTrajectory.cpp#L96) · Exact · live swing phase timing.
+
+
 $$
 T_{sw} = \max\big((t_{td} - t_{lo})\,\phi,\ T_{min}\big)
 $$
@@ -161,6 +174,11 @@ double computeSwingDuration( double liftOffTime,
 With $\phi = 0.85$ the foot reaches the foothold early and holds it, and $T_{min}$ keeps $s$ finite.
 
 ## 5. Compute the swing time
+
+<a id="computeswingtime-pseudocode"></a>
+
+[alg:locomotion-compute-swing-time](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#alg:locomotion-compute-swing-time) · [`swing_sample` / `elapsed`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingtime) · [`locomotion_reference::computeSwingTime()`](../src/swing_leg_controller/SwingTrajectory.cpp#L113) · Exact · live swing phase timing.
+
 
 $$
 t_{sw} = \min(t - t_{lo},\ T_{sw})

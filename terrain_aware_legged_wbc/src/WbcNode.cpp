@@ -50,6 +50,12 @@ namespace terrain_aware_legged_wbc{
         constexpr char   DEFAULT_BASE_FRAME[]                    = "base";  // state_estimation.yaml base_frame
         constexpr char   DEFAULT_CONTACT_GEOMETRY[]              = "terrain";        // terrain | world_up
         constexpr char   DEFAULT_SAMPLE_TIME[]                   = "aligned_state";  // aligned_state | current_tick
+        constexpr char   DEFAULT_CONTACT_SWITCH_HANDLING[]       = "strict";         // strict | continuous (fall audit 2026-12-06, F3)
+        constexpr char   DEFAULT_CONTROL_CLOCK[]                 = "steady";         // steady | ros (F4)
+        constexpr char   DEFAULT_FRICTION_PYRAMID[]              = "inner";          // inner | outer (F6)
+        constexpr char   DEFAULT_REJECTED_TICK_RESPONSE[]        = "hold";           // hold | resend_last (R26)
+        constexpr char   DEFAULT_QP_REGULARISATION[]             = "none";           // none | qpoases (R21)
+        constexpr char   DEFAULT_JOINT_STATE_DUPLICATE_STAMPS[]  = "reject";         // reject | replace
         constexpr double MISSING_COMMISSIONING_VALUE             = std::numeric_limits<double>::quiet_NaN();   // no default exists
 
         const std::vector<std::string> DEFAULT_JOINT_NAMES = { "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
@@ -260,6 +266,38 @@ namespace terrain_aware_legged_wbc{
         }
         isTerrainContactGeometry    = contactGeometry == "terrain";
         isCurrentTickSampleTime     = sampleTime == "current_tick";
+
+        // fall-audit selections (docs/notes/custom_stack_fall_audit_2026-12-06.md): the defaults keep the earlier behaviour
+        const std::string switchHandling  = declare_parameter( "contact_switch_handling", std::string( DEFAULT_CONTACT_SWITCH_HANDLING ),
+                                                               describeParameter( "strict (reject ticks across a contact switch) or continuous (qddot* = 0 without a predecessor, interpolate and dispatch across switches)." ) );
+        const std::string controlClock    = declare_parameter( "control_clock", std::string( DEFAULT_CONTROL_CLOCK ),
+                                                               describeParameter( "steady (wall timer) or ros (node clock: simulated time with use_sim_time)." ) );
+        const std::string frictionPyramid = declare_parameter( "friction_pyramid", std::string( DEFAULT_FRICTION_PYRAMID ),
+                                                               describeParameter( "inner (mu / sqrt 2 per face, inside the cone) or outer (mu per face, legubiao's)." ) );
+        if ( ( switchHandling != "strict" && switchHandling != "continuous" ) || ( controlClock != "steady" && controlClock != "ros" ) ||
+             ( frictionPyramid != "inner" && frictionPyramid != "outer" ) )
+        {
+            throw std::invalid_argument( "contact_switch_handling must be strict or continuous, control_clock steady or ros, friction_pyramid inner or outer" );
+        }
+        isContinuousAcrossSwitches            = switchHandling == "continuous";
+        tickParameters.isOuterFrictionPyramid = frictionPyramid == "outer";
+        const bool isNodeClockTimer           = controlClock == "ros";
+
+        const std::string tickResponse    = declare_parameter( "rejected_tick_response", std::string( DEFAULT_REJECTED_TICK_RESPONSE ),
+                                                               describeParameter( "hold (send nothing on a rejected tick) or resend_last (re-send the last torque while younger than state_max_age)." ) );
+        const std::string regularisation  = declare_parameter( "qp_regularisation", std::string( DEFAULT_QP_REGULARISATION ),
+                                                               describeParameter( "none or qpoases (qpOASES enableRegularisation)." ) );
+        const std::string duplicateStamps = declare_parameter( "joint_state_duplicate_stamps", std::string( DEFAULT_JOINT_STATE_DUPLICATE_STAMPS ),
+                                                               describeParameter( "reject or replace (a joint state repeating the previous stamp replaces it)." ) );
+        if ( ( tickResponse != "hold" && tickResponse != "resend_last" ) || ( regularisation != "none" && regularisation != "qpoases" ) ||
+             ( duplicateStamps != "reject" && duplicateStamps != "replace" ) )
+        {
+            throw std::invalid_argument( "rejected_tick_response must be hold or resend_last, qp_regularisation none or qpoases, joint_state_duplicate_stamps reject or replace" );
+        }
+        isLastTorqueResent             = tickResponse == "resend_last";
+        tickParameters.isQpRegularised = regularisation == "qpoases";
+        isEqualJointStampReplaced      = duplicateStamps == "replace";
+
         isFeedbackDiagnosticEnabled = declare_parameter( "feedback_diagnostics", true, describeParameter( "Publish u_ff + K (x_meas - x_nom) on ~/evaluated_policy_input; never dispatched." ) );
 
 
@@ -291,7 +329,10 @@ namespace terrain_aware_legged_wbc{
         }
 
 
-        controlTimer = create_wall_timer( std::chrono::duration<double>( 1.0 / controlRate ), std::bind( &WbcNode::controlTimerCallback, this ) );
+        // control_clock: steady ticks on wall time; ros ticks on the node clock, which follows /clock in simulation
+        const std::chrono::duration<double> controlPeriod( 1.0 / controlRate );
+        controlTimer = isNodeClockTimer ? rclcpp::create_timer( this, get_clock(), rclcpp::Duration( controlPeriod ), std::bind( &WbcNode::controlTimerCallback, this ) )
+                                        : create_wall_timer( controlPeriod, std::bind( &WbcNode::controlTimerCallback, this ) );
     }
 
 
@@ -397,7 +438,7 @@ namespace terrain_aware_legged_wbc{
             {
                 throw std::runtime_error( "Nonfinite joint state" );
             }
-            updateRecordBuffer( jointRecords, StampedJoints{ stamp, values }, stateMaxAge + contactMaxAge );
+            updateRecordBuffer( jointRecords, StampedJoints{ stamp, values }, stateMaxAge + contactMaxAge, isEqualJointStampReplaced );
         }
         catch ( const std::exception & error )
         {
@@ -464,6 +505,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-terrain-contact-frames
+        // Companion: ../pseudocode/wbc_pseudo.md#buildterraincontactframes-pseudocode
         // pseudo-code:
         // for each foot i: record = newest measured contact at or before t (fresh); report a planned / measured disagreement
         //     lift-off or a different touchdown: retire the frozen contact
@@ -580,6 +623,7 @@ namespace terrain_aware_legged_wbc{
         contactRecords       = {};
         frozenContacts       = {};
         jointVelocityHistory = DesiredJointVelocityHistory();
+        lastDispatch.reset();
     }
 
 
@@ -589,6 +633,55 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: missing in the index (contract; audit R26)
+        // Companion: ../pseudocode/wbc_pseudo.md#r1-respond-to-a-rejected-tick
+        // pseudo-code:
+        // if dispatchControlTick(): return
+        // resend_last and isLastTorqueResendable( last dispatch, now, state_max_age ): publish the last reference and torque again
+        // hold: nothing ( the effort controller keeps the last torque until the execution_interface watchdog )
+
+
+        if ( dispatchControlTick() || !isLastTorqueResent )
+        {
+            return;
+        }
+        if ( isLastTorqueResendable( lastDispatch.has_value(), now().seconds(), lastDispatch ? lastDispatch->time : 0.0, stateMaxAge ) )
+        {
+            jointVelocityReferencePublisher->publish( lastDispatch->jointRateReference );
+            torquePublisher->publish( lastDispatch->torque );
+        }
+    }
+
+
+    /**
+     * Whether the last dispatched torque may be sent again on a rejected tick.
+     *
+     * @param hasLastTorque  A torque has been dispatched since the last input reset.
+     * @param now            s, node clock at the tick.
+     * @param lastTime       s, sample time of the last dispatched torque.
+     * @param maximumAge     s, state_max_age.
+     * @return               hasLastTorque and now - lastTime <= maximumAge.
+     */
+    bool WbcNode::isLastTorqueResendable( bool hasLastTorque, double now, double lastTime, double maximumAge )
+    {
+
+
+        // Reference: missing in the index (contract; audit R26)
+        // Companion: ../pseudocode/wbc_pseudo.md#r1-respond-to-a-rejected-tick
+        // pseudo-code:
+        // return hasLastTorque and now - lastTime <= maximumAge
+
+
+        return hasLastTorque && now - lastTime <= maximumAge;
+    }
+
+
+    bool WbcNode::dispatchControlTick()
+    {
+
+
+        // Reference: contract:wbc-tick-dispatch
+        // Companion: ../pseudocode/wbc_pseudo.md#controltimercallback-wbcnode-pseudocode
         // pseudo-code:
         // clock went back: resetInputs
         // require a policy, measurements, a fresh policy and bounded odometry / joint-state skew
@@ -598,8 +691,8 @@ namespace terrain_aware_legged_wbc{
         // feedback diagnostic: u = controller( t, x_est ), published, never dispatched
         // result = runWbc( { t, s, sample, qddot_j*, R_WC }, parameters, models )
         // require: accepted, policy and state still fresh at dispatch, same contact phase, deadline met
-        // publish qdot_j*( t ) on ctrl_msgs/joint_velocity_reference, then tau on ctrl_msgs/torque_output; otherwise publish
-        // the reason and no torque
+        // publish qdot_j*( t ) on ctrl_msgs/joint_velocity_reference, then tau on ctrl_msgs/torque_output, remember them and
+        // return true; otherwise publish the reason, no torque, and return false
 
 
         const std::chrono::steady_clock::time_point started  = std::chrono::steady_clock::now();
@@ -615,33 +708,36 @@ namespace terrain_aware_legged_wbc{
         if ( !policy || baseRecords.empty() || jointRecords.empty() )
         {
             publishStatus( "Waiting for policy and measurements" );
-            return;
+            return false;
         }
         if ( !isSourceStampFresh( policyOrigin, tickTime, policyMaxAge, clockSkewTolerance ) || std::abs( baseRecords.back().stamp - jointRecords.back().stamp ) > stateMaxSkew )
         {
             publishStatus( "Stale policy or odometry / joint-state skew" );
-            return;
+            return false;
         }
         const double time = isCurrentTickSampleTime ? tickTime : std::min( baseRecords.back().stamp, jointRecords.back().stamp );
         if ( !isSourceStampFresh( time, tickTime, stateMaxAge, clockSkewTolerance ) )
         {
             publishStatus( "Stale evaluation time" );
-            return;
+            return false;
         }
 
 
         try
         {
             const NominalSample                  sample       = sampleWbcPolicy( *policy, time );
-            const DesiredJointAccelerationResult acceleration = updateDesiredJointVelocityHistory( jointVelocityHistory, time, sample, policy->modeSchedule_.eventTimes, stateMaxAge );
+            const DesiredJointAccelerationResult acceleration = updateDesiredJointVelocityHistory( jointVelocityHistory, time, sample, policy->modeSchedule_.eventTimes, stateMaxAge,
+                                                                                                     isContinuousAcrossSwitches );
             if ( !acceleration.isAvailable )
             {
                 publishStatus( acceleration.reason );
-                return;
+                return false;
             }
 
 
-            const terrain_aware_legged_mpc::RigidBodyState measuredState = convertMeasuredState( baseRecords, jointRecords, time, stateMaxSkew, policy->modeSchedule_ );
+            // continuous: the measured state is interpolated across a contact switch (an empty schedule has no events)
+            const terrain_aware_legged_mpc::RigidBodyState measuredState = convertMeasuredState( baseRecords, jointRecords, time, stateMaxSkew,
+                                                                                                 isContinuousAcrossSwitches ? ocs2::ModeSchedule() : policy->modeSchedule_ );
             const ContactFlags                             flags         = terrain_aware_legged_mpc::computeContactFlagsFromMode( sample.mode );
             std::array<Eigen::Matrix3d, 4>                 frames;
             if ( isTerrainContactGeometry )
@@ -670,20 +766,21 @@ namespace terrain_aware_legged_wbc{
             if ( !result.isAccepted )
             {
                 publishStatus( result.reason );
-                return;
+                return false;
             }
 
 
             // dispatch gate: the solution must still be valid when it is sent
             const double dispatchTime = now().seconds();
             const std::vector<double> & events = policy->modeSchedule_.eventTimes;
-            const bool isSamePhase = std::lower_bound( events.begin(), events.end(), time ) == std::lower_bound( events.begin(), events.end(), dispatchTime );
+            const bool isSamePhase = isContinuousAcrossSwitches ||    // continuous: a switch between sample and dispatch is allowed
+                                     std::upper_bound( events.begin(), events.end(), time ) == std::upper_bound( events.begin(), events.end(), dispatchTime );   // k( t ), R4
             const double elapsed   = std::chrono::duration<double>( std::chrono::steady_clock::now() - started ).count();
             if ( dispatchTime < tickTime || dispatchTime > policy->timeTrajectory_.back() || !isSourceStampFresh( policyOrigin, dispatchTime, policyMaxAge, clockSkewTolerance ) ||
                  !isSourceStampFresh( time, dispatchTime, stateMaxAge, clockSkewTolerance ) || !isSamePhase || elapsed > controlDeadline )
             {
                 publishStatus( "Dispatch gate: policy or state expired, contact phase changed, or deadline exceeded" );
-                return;
+                return false;
             }
 
 
@@ -697,11 +794,14 @@ namespace terrain_aware_legged_wbc{
             std_msgs::msg::Float64MultiArray command;
             command.data.assign( result.torque.data(), result.torque.data() + result.torque.size() );
             torquePublisher->publish( command );
+            lastDispatch = DispatchedCommand{ time, reference, command };
+            return true;
         }
         catch ( const std::exception & error )
         {
             publishStatus( error.what() );
         }
+        return false;
     }
 
 }  // namespace terrain_aware_legged_wbc

@@ -201,6 +201,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-mode-schedule
+        // Companion: ../pseudocode/ReferenceManager.md#buildocs2modeschedule-pseudocode
         // pseudo-code:
         // for each phase i:
         //     modes[ i ] = computeContactModeFromFlags( phaseContactFlags[ i ] )
@@ -287,6 +289,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-support-memory
+        // Companion: ../pseudocode/ReferenceManager.md#updatefootsupportpositions-pseudocode
         // pseudo-code:
         // for each foot i:
         //     p_sup,i = FK_i( q ),          c_i = 1 (planned stance now)
@@ -313,6 +317,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-support-selection
+        // Companion: ../pseudocode/ReferenceManager.md#buildterrainsupportpoints-pseudocode
         // pseudo-code:
         // for each foot i:
         //     s_i = foothold_i.position,   c_i = 0 and foothold_i is valid        (a swing foot: where it will land)
@@ -338,6 +344,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-support-fit
+        // Companion: ../pseudocode/ReferenceManager.md#computeterrainplanefromfootpositions-pseudocode
         // pseudo-code:
         // z_i = s_i,z - r_foot                    (foot frame to terrain surface)
         //
@@ -364,6 +372,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-support-height
+        // Companion: ../pseudocode/ReferenceManager.md#computeterrainheightatposition-pseudocode
         // pseudo-code:
         // h( x, y ) = a + b*x + c*y
 
@@ -376,6 +386,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-support-attitude
+        // Companion: ../pseudocode/ReferenceManager.md#computeterrainalignedpitchroll-pseudocode
         // pseudo-code:
         // s_x = b*cos( yaw ) + c*sin( yaw )            (slope along the heading)
         // s_y = -b*sin( yaw ) + c*cos( yaw )           (slope to the left)
@@ -402,6 +414,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-support-normal
+        // Companion: ../pseudocode/ReferenceManager.md#computeterrainnormal-pseudocode
         // pseudo-code:
         // n = ( -b, -c, 1 ) / sqrt( 1 + b^2 + c^2 )
 
@@ -526,6 +540,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-base-trajectory
+        // Companion: ../pseudocode/ReferenceManager.md#buildbasereferencetrajectory-pseudocode
         // pseudo-code:
         // p_ref_xy[ 0 ] = estimated base XY
         // yaw_ref[ 0 ]  = estimated base yaw
@@ -664,6 +680,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-stance-count
+        // Companion: ../pseudocode/ReferenceManager.md#computestancefootcount-pseudocode
         // pseudo-code:
         // N_st = sum_i( c_i ) = c_FL + c_FR + c_RL + c_RR
 
@@ -686,6 +704,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-stance-force-reference
+        // Companion: ../pseudocode/ReferenceManager.md#computefootforcereference-pseudocode
         // pseudo-code:
         // f_ref,i = -m*g_W/N_st,   c_i = 1 and N_st > 0
         // f_ref,i = 0,                c_i = 0 (swing) or N_st = 0
@@ -721,6 +741,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-input-reference
+        // Companion: ../pseudocode/ReferenceManager.md#buildinputreference-pseudocode
         // pseudo-code:
         // N_st = computeStanceFootCount( c )
         //
@@ -755,6 +777,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-target-trajectories
+        // Companion: ../pseudocode/ReferenceManager.md#buildocs2targettrajectories-pseudocode
         // pseudo-code:
         // for each sample k:
         //     c[ k ]          = computeContactFlagsFromMode( modeSchedule.modeAtTime( t[ k ] ) )
@@ -791,6 +815,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-reference-assembly
+        // Companion: ../pseudocode/ReferenceManager.md#buildmpcreferences-pseudocode
         // pseudo-code:
         // MPC reference generation only: the measured contact mode belongs in the observation.
         //
@@ -815,6 +841,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-reference-handoff
+        // Companion: ../pseudocode/ReferenceManager.md#setocs2references-pseudocode
         // pseudo-code:
         // referenceManager.setTargetTrajectories( targetTrajectories )   (cost references)
         // referenceManager.setModeSchedule( modeSchedule )               (planned modes, passed separately)
@@ -836,6 +864,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-swing-heights
+        // Companion: ../pseudocode/ReferenceManager.md#buildswingheightsequences-pseudocode
         // pseudo-code:
         // for each foot i ( FL, FR, RL, RR ):
         //     h = p_sup,i,z - r_foot
@@ -942,6 +972,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-terrain-normal-read
+        // Companion: ../pseudocode/ReferenceManager.md#getterrainnormal-pseudocode
         // pseudo-code:
         // n = computeTerrainNormal( plane ),   ( 0, 0, 1 ) before the first setTerrainReferences
 
@@ -1035,6 +1067,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-swing-reference-selection
+        // Companion: ../pseudocode/ReferenceManager.md#modifyreferences-pseudocode
         // pseudo-code:
         // if no planned schedule was ever set: modeSchedule = gaitSchedule.getModeSchedule( t_0 - T, t_f + T )
         // else: keep modeSchedule (the planned schedule swapped in from the buffer by preSolverRun); if it ends in a

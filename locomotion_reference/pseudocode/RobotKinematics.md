@@ -65,6 +65,11 @@ A fixed-base model puts every position in the base frame, the URDF root link.
 
 ## 2. Compute a foot position
 
+<a id="computefootposition-robotkinematics-pseudocode"></a>
+
+[contract:locomotion-pinocchio-foot-position](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#contract:locomotion-pinocchio-foot-position) · [`swing_ik` · proposed Pinocchio forward model supporting `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootposition-robotkinematics) · [`locomotion_reference::RobotKinematics::computeFootPosition()`](../src/swing_leg_controller/RobotKinematics.cpp#L87) · Exact · first-party locomotion function.
+
+
 $$
 \mathbf p_i = \operatorname{FK}_i(\mathbf q)
 $$
@@ -96,6 +101,11 @@ Eigen::Vector3d RobotKinematics::computeFootPosition( int leg, const JointVector
 Pinocchio's `forwardKinematics` and `updateFramePlacement`, read at the foot frame.
 
 ## 3. Solve a leg's inverse kinematics
+
+<a id="solveinversekinematics-pseudocode"></a>
+
+[alg:locomotion-solve-inverse-kinematics](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#alg:locomotion-solve-inverse-kinematics) · [`swing_ik` / `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-solveinversekinematics) · [`locomotion_reference::RobotKinematics::solveInverseKinematics()`](../src/swing_leg_controller/RobotKinematics.cpp#L107) · Exact · Pinocchio model variant.
+
 
 $$
 \mathbf e = \mathbf p^* - \operatorname{FK}_i(\mathbf q)
@@ -179,6 +189,11 @@ Eigen::Vector3d RobotKinematics::solveInverseKinematics( int                    
 Seeding with the measured angles keeps the solution on the measured knee branch; the robust alternative to the inverse is in the pseudocode.
 
 ## 4. Convert joint angles to Pinocchio's configuration
+
+<a id="convertjointvectortopinocchioconfiguration-pseudocode"></a>
+
+[contract:locomotion-pinocchio-joint-order](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#contract:locomotion-pinocchio-joint-order) · [`swing_ik` · proposed model configuration before `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertjointvectortopinocchioconfiguration) · [`locomotion_reference::RobotKinematics::convertJointVectorToPinocchioConfiguration()`](../src/swing_leg_controller/RobotKinematics.cpp#L65) · Exact · first-party locomotion function.
+
 
 $$
 \mathbf q^{\mathrm{pin}}_{\iota(k)} = q_k

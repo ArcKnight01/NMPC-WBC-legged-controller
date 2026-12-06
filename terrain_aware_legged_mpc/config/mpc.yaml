@@ -4,6 +4,7 @@ mpc_node:
   ros__parameters:
     mpc_rate: 100.0                    # Hz; one SQP iteration takes about 27 ms on this laptop (OCS2 terms), so about 37 Hz is reached
     task_file: ""                      # empty: <go2_description>/config/ocs2/task.info
+    sqp_threads: 0                     # SQP worker threads; 0 keeps task.info sqp.nThreads (3)
     reference_file: ""                 # empty: <go2_description>/config/ocs2/reference.info
     urdf_file: ""                      # empty: <go2_description>/urdf/robot.urdf
     model_folder_cpp_ad: "ocs2_cpp_ad/terrain_aware_legged_mpc"   # relative to $HOME; the first start generates the libraries (minutes)
@@ -23,6 +24,8 @@ mpc_node:
     contact_constraints: ocs2                      # ocs2 | building_blocks
     terrain_source: foothold_plan                  # foothold_plan (T2) | measured_stance_feet (T1) | flat_ground
     terrain_swing_heights: true                    # true: terrain-aware swing heights | false: OCS2 flat ground
+    contact_schedule_source: gait_scheduler        # gait_scheduler (option A) | ocs2_gait_schedule (option C: OCS2 GaitSchedule, ocs2_gait template of gait_file)
+    ocs2_gait: trot                                # option C template in go2_description config/ocs2/gait.info (same 0.6 s period and diagonal pairs as gait.yaml)
 
     # XY touchdown tracking (soft pre-jump cost at each in-horizon touchdown): off in this profile, because its
     # weight has no verified value. Enable it with the overlay config/mpc_touchdown_xy.yaml after filling its weight.
@@ -33,6 +36,7 @@ mpc_node:
 
     # input acceptance (sources: locomotion_reference footholds.yaml and state_estimation.yaml)
     input_timeout: 0.1                 # s; odometry, joint states, gait schedule and foothold plan source age (footholds.yaml input_timeout)
+    observation_matching: latest       # latest: newest odometry with the newest joint state | stamp_matched: joint state at or before the odometry stamp
     cmd_vel_timeout: 0.5               # s; receipt age of the Twist command (footholds.yaml cmd_vel_timeout)
     terrain_timeout: 2.0               # s; age of the map behind the foothold plan (footholds.yaml terrain_timeout)
     odom_frame: odom                   # state_estimation.yaml odom_frame

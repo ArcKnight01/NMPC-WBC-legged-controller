@@ -4,6 +4,7 @@ and the foothold plan
 */
 
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 #include <gtest/gtest.h>
@@ -87,4 +88,22 @@ TEST( MessageConversions, FootholdPlanKeepsPositionNormalAndValidity )
     EXPECT_NEAR( ( footholds[ 1 ].normal - Eigen::Vector3d::UnitZ() ).norm(), 0.0, 1e-12 );
     EXPECT_FALSE( footholds[ 2 ].isValid );
     EXPECT_TRUE( footholds[ 0 ].isValid );
+}
+
+
+TEST( MessageConversions, SelectsTheJointStateAtOrBeforeTheOdometryStamp )
+{
+    // joint states stamped 1.000, 1.002, 1.004 s; odometry at 1.003 s pairs with 1.002, at 1.004 with 1.004, at 0.999 with none
+    std::deque<sensor_msgs::msg::JointState::ConstSharedPtr> history;
+    for ( int k = 0; k < 3; ++k )
+    {
+        auto message = std::make_shared<sensor_msgs::msg::JointState>();
+        message->header.stamp.sec     = 1;
+        message->header.stamp.nanosec = 2000000u * k;
+        history.push_back( message );
+    }
+    EXPECT_EQ( terrain_aware_legged_mpc::selectJointStateAtOrBefore( history, 1.003 ), std::optional<std::size_t>( 1 ) );
+    EXPECT_EQ( terrain_aware_legged_mpc::selectJointStateAtOrBefore( history, 1.004 ), std::optional<std::size_t>( 2 ) );
+    EXPECT_FALSE( terrain_aware_legged_mpc::selectJointStateAtOrBefore( history, 0.999 ).has_value() );
+    EXPECT_FALSE( terrain_aware_legged_mpc::selectJointStateAtOrBefore( {}, 1.0 ).has_value() );
 }

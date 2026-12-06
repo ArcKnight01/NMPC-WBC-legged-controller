@@ -55,6 +55,7 @@ A wall timer at `mpc_rate` waits until odometry, joint states, the command and a
 | Parameter | Default | Meaning |
 |---|---|---|
 | `task_file` | `""` | OCS2 task file; empty means `<go2_description>/config/ocs2/task.info` |
+| `sqp_threads` | 0 | SQP worker threads; 0 keeps the task file's `sqp.nThreads` |
 | `reference_file` | `""` | empty means `<go2_description>/config/ocs2/reference.info` |
 | `urdf_file` | `""` | empty means `<go2_description>/urdf/robot.urdf` |
 | `model_folder_cpp_ad` | `ocs2_cpp_ad/terrain_aware_legged_mpc` | CppAD library folder, relative to `$HOME`; the first start generates the libraries (minutes) |

@@ -32,6 +32,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-flat-contact-frames
+        // Companion: ../pseudocode/wbc_pseudo.md#buildflatgroundcontactframes-pseudocode
         // pseudo-code:
         //     return [ I_3, I_3, I_3, I_3 ]
 
@@ -40,47 +42,80 @@ namespace terrain_aware_legged_wbc{
     }
 
 
+    bool isDesiredJointVelocityPairUsable( const DesiredJointVelocityHistory & previous,
+                                           double                              time,
+                                           size_t                              mode,
+                                           const std::vector<double> &         eventTimes,
+                                           double                              maximumInterval )
+    {
+
+
+        // Reference: contract:wbc-joint-rate-history
+        // Companion: ../pseudocode/wbc_pseudo.md#isdesiredjointvelocitypairusable-pseudocode
+        // pseudo-code:
+        //     usable = previous exists and t - t_prev <= maximumInterval and mode = mode_prev and k( t ) = k( t_prev )
+        //     k( t ) = number of event times <= t
+
+
+        const bool isSamePhase = std::upper_bound( eventTimes.begin(), eventTimes.end(), previous.time ) ==
+                                 std::upper_bound( eventTimes.begin(), eventTimes.end(), time );
+        return previous.hasSample && time - previous.time <= maximumInterval && previous.mode == mode && isSamePhase;
+    }
+
+
     DesiredJointAccelerationResult updateDesiredJointVelocityHistory( DesiredJointVelocityHistory & history,
                                                                       double                        time,
                                                                       const NominalSample &         sample,
                                                                       const std::vector<double> &   eventTimes,
-                                                                      double                        maximumInterval )
+                                                                      double                        maximumInterval,
+                                                                      bool                          isContinuousAcrossSwitches )
     {
 
 
+        // Reference: contract:wbc-joint-rate-history
+        // Companion: ../pseudocode/wbc_pseudo.md#updatedesiredjointvelocityhistory-pseudocode
         // pseudo-code:
-        //     reject t <= t_prev (history unchanged)
-        //     previous = history;  history = { t, mode, qdot_j* }
-        //     usable pair: previous exists, t - t_prev <= maximumInterval, same mode, no event in ( t_prev, t ]
-        //     qddot_j* = ( qdot_j* - qdot_j,prev ) / ( t - t_prev )
+        //     if t < t_prev, or t = t_prev under strict:  reject (history unchanged)
+        //     if t = t_prev (continuous):                return qddot_j*( t_prev )
+        //     previous = history;  history = ( t, mode, qdot_j*( t ), 0 )
+        //     if isDesiredJointVelocityPairUsable( previous, t, mode, E, dt_max ):
+        //         qddot_j* = computeDesiredJointAcceleration( qdot_j*( t ), qdot_j*( t_prev ), t - t_prev );  keep it in the history
+        //     else strict: reject;  continuous: qddot_j* = 0
 
 
         DesiredJointAccelerationResult result;
-        if ( history.hasSample && time <= history.time )
+        if ( history.hasSample && ( time < history.time || ( time == history.time && !isContinuousAcrossSwitches ) ) )
         {
             result.reason = "Repeated or regressed derivative time";
+            return result;
+        }
+        if ( history.hasSample && time == history.time )
+        {
+            result.isAvailable  = true;
+            result.acceleration = history.acceleration;
             return result;
         }
 
 
         const DesiredJointVelocityHistory previous = history;
-        history.hasSample = true;
-        history.time      = time;
-        history.mode      = sample.mode;
-        history.velocity  = sample.input.tail<12>();
+        history.hasSample    = true;
+        history.time         = time;
+        history.mode         = sample.mode;
+        history.velocity     = sample.input.tail<12>();
+        history.acceleration = JointVector::Zero();
 
 
-        const bool isSamePhase = std::upper_bound( eventTimes.begin(), eventTimes.end(), previous.time ) ==
-                                 std::upper_bound( eventTimes.begin(), eventTimes.end(), time );
-        if ( !previous.hasSample || time - previous.time > maximumInterval || previous.mode != sample.mode || !isSamePhase )
+        if ( !isDesiredJointVelocityPairUsable( previous, time, sample.mode, eventTimes, maximumInterval ) )
         {
-            result.reason = "Derivative history primed; no usable predecessor";
+            result.isAvailable = isContinuousAcrossSwitches;    // continuous: qddot_j* = 0 across the switch
+            result.reason      = isContinuousAcrossSwitches ? std::string() : std::string( "Derivative history primed; no usable predecessor" );
             return result;
         }
 
 
-        result.isAvailable  = true;
-        result.acceleration = computeDesiredJointAcceleration( history.velocity, previous.velocity, time - previous.time );
+        result.isAvailable   = true;
+        result.acceleration  = computeDesiredJointAcceleration( history.velocity, previous.velocity, time - previous.time );
+        history.acceleration = result.acceleration;
 
 
         return result;
@@ -93,6 +128,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-row-tolerances
+        // Companion: ../pseudocode/wbc_pseudo.md#packqprowtolerances-pseudocode
         // pseudo-code:
         //     [ baseForce 1_3, generalizedTorque 1_15, stanceAcceleration 1_( 3 n_st ), swingForce 1_( 12 - 3 n_st ),
         //       frictionForce 1_( rest ) ]
@@ -118,6 +155,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-tick-solve
+        // Companion: ../pseudocode/wbc_pseudo.md#runwbc-pseudocode
         // pseudo-code:
         //     flags, measured = computeMeasuredModelTerms( q, v )
         //     A_G( q* ), v* = A_b^-1 ( m h_bar* - A_j qdot_j* ), desired = computeDesiredModelTerms( q*, v* )
@@ -172,12 +211,13 @@ namespace terrain_aware_legged_wbc{
 
 
         // hard constraints and weighted tasks, from the same frozen contact snapshot
-        const WbcConstraintsResult constraints = buildWbcConstraints( measured, flags, inputs.contactFrames, parameters.frictionCoefficient, parameters.torqueLimits );
+        const WbcConstraintsResult constraints = buildWbcConstraints( measured, flags, inputs.contactFrames, parameters.frictionCoefficient,
+                                                                         parameters.isOuterFrictionPyramid, parameters.torqueLimits );
         const std::vector<Task>    tasks       = buildWbcCost( measured, desired, baseAcceleration, inputs.sample.input, flags, parameters.taskSettings );
         const WeightedQp           qp          = buildWeightedQp( tasks, constraints );
 
 
-        const QpSolution solution = solveWeightedQp( qp.H, qp.g, qp.bounds, qp.rows, parameters.maximumWorkingSetRecalculations );
+        const QpSolution solution = solveWeightedQp( qp.H, qp.g, qp.bounds, qp.rows, parameters.maximumWorkingSetRecalculations, parameters.isQpRegularised );
         if ( solution.status != qpOASES::SUCCESSFUL_RETURN )
         {
             return rejectTick( "qpOASES initialization or solve failed (status " + std::to_string( solution.status ) + ")" );

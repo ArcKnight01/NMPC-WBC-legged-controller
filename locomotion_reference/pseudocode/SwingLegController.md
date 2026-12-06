@@ -119,6 +119,11 @@ A placeholder: the PD law, until the project's own law replaces it.
 
 ## 5. Build the configured controller
 
+<a id="buildswinglegcontroller-pseudocode"></a>
+
+[contract:locomotion-controller-selection](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-controller-selection) · [`lrg_system` · proposed controller selection before `swing`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildswinglegcontroller) · [`locomotion_reference::buildSwingLegController()`](../src/swing_leg_controller/SwingLegController.cpp#L71) · Exact · first-party locomotion function.
+
+
 $$
 \mathcal C = \begin{cases} \text{CustomSwingLegController}(k_p, k_d) & \text{name} = \texttt{custom} \\ \text{PdSwingLegController}(k_p, k_d) & \text{otherwise} \end{cases}
 $$

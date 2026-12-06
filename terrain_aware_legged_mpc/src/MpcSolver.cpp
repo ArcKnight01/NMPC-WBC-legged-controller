@@ -72,6 +72,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-solve-request
+        // Companion: ../pseudocode/MpcSolver.md#updatempc-pseudocode
         // pseudo-code:
         // return mpc.run( observation.time, observation.state )
         //     - swaps in the buffered references (modifyReferences) and the mode schedule
@@ -87,6 +89,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-primal-export
+        // Companion: ../pseudocode/MpcSolver.md#getmpcpolicy-pseudocode
         // pseudo-code:
         // mpc.getSolverPtr()->getPrimalSolution( mpc.getSolverPtr()->getFinalTime(), &policy.primalSolution )
         //

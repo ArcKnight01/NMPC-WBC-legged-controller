@@ -12,6 +12,8 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -95,6 +97,18 @@ namespace terrain_aware_legged_mpc{
      */
     JointVectors convertJointStateMessageToJointVectors( const sensor_msgs::msg::JointState & message,
                                                          const std::vector<std::string> &     jointNames );
+
+    /**
+     * Select the newest buffered joint state at or before a time (the odometry stamp).
+     *
+     * pseudo-code:
+     *     j* = the last index whose stamp <= time ( the history is ordered by stamp ); none if there is none
+     *
+     * @param history  Joint states ordered by stamp (the last input_timeout seconds).
+     * @param time     s, the odometry stamp.
+     * @return         Index of the selected joint state, or none if every buffered joint state is newer.
+     */
+    std::optional<std::size_t> selectJointStateAtOrBefore( const std::deque<sensor_msgs::msg::JointState::ConstSharedPtr> & history, double time );
 
     /**
      * Compute ZYX Euler angles from a unit quaternion.

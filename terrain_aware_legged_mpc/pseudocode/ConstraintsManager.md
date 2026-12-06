@@ -6,6 +6,11 @@
 
 ## 1. Select the active constraints of a foot
 
+<a id="isfootinstance-pseudocode"></a>
+
+[contract:mpc-stance-gate](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-stance-gate) · [`mpc_con` / `kact`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-isfootinstance) · [`terrain_aware_legged_mpc::isFootInStance()`](../src/ConstraintsManager.cpp#L16) · Exact · custom constraint selector.
+
+
 $$
 c_i(t) = \mathrm{flags}\big(\mathcal M(t)\big)_i, \qquad c_i = 1:\ \text{friction cone, zero velocity}, \qquad c_i = 0:\ \text{zero force, normal velocity}
 $$
@@ -73,6 +78,11 @@ A surface normal describes orientation, not grip: $\mu$ is configured, not measu
 
 ## 4. Compute the first tangent of the contact frame
 
+<a id="computefirstcontactframetangent-pseudocode"></a>
+
+[contract:mpc-contact-tangent-one](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-contact-tangent-one) · [`mpc_con` / `t1b`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefirstcontactframetangent) · [`terrain_aware_legged_mpc::computeFirstContactFrameTangent()`](../src/ConstraintsManager.cpp#L61) · Exact · custom friction substep.
+
+
 $$
 \mathbf t_1 = \frac{\mathbf a - (\mathbf a^\top\mathbf n)\,\mathbf n}{\big\|\mathbf a - (\mathbf a^\top\mathbf n)\,\mathbf n\big\|}
 $$
@@ -96,6 +106,11 @@ The projection is undefined when $\mathbf a$ is parallel to $\mathbf n$; a headi
 
 ## 5. Compute the second tangent of the contact frame
 
+<a id="computesecondcontactframetangent-pseudocode"></a>
+
+[contract:mpc-contact-tangent-two](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-contact-tangent-two) · [`mpc_con` / `t2b`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computesecondcontactframetangent) · [`terrain_aware_legged_mpc::computeSecondContactFrameTangent()`](../src/ConstraintsManager.cpp#L80) · Exact · custom friction substep.
+
+
 $$
 \mathbf t_2 = \mathbf n \times \mathbf t_1
 $$
@@ -117,6 +132,11 @@ Eigen::Vector3d computeSecondContactFrameTangent( const Eigen::Vector3d & normal
 $(\mathbf t_1, \mathbf t_2, \mathbf n)$ is right-handed, so the frame is a proper rotation.
 
 ## 6. Build the contact frame
+
+<a id="buildcontactframe-pseudocode"></a>
+
+[contract:mpc-contact-frame](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-contact-frame) · [`mpc_con` / `cfr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildcontactframe) · [`terrain_aware_legged_mpc::buildContactFrame()`](../src/ConstraintsManager.cpp#L95) · Exact · custom friction substep.
+
 
 $$
 \mathbf R_{WC,i} = \begin{bmatrix}\mathbf t_1 & \mathbf t_2 & \mathbf n_i\end{bmatrix} \in SO(3)
@@ -143,6 +163,11 @@ On flat ground $\mathbf n_i = \mathbf e_z$ and $\mathbf R_{WC,i}$ reduces to a y
 
 ## 7. Express the contact force in the contact frame
 
+<a id="expresscontactforceincontactframe-pseudocode"></a>
+
+[contract:mpc-contact-force-coordinates](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-contact-force-coordinates) · [`mpc_con` / `cff`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-expresscontactforceincontactframe) · [`terrain_aware_legged_mpc::expressContactForceInContactFrame()`](../src/ConstraintsManager.cpp#L123) · Exact · custom friction substep.
+
+
 $$
 \mathbf f_i^C = \mathbf R_{WC,i}^\top\,\mathbf f_i
 $$
@@ -164,6 +189,11 @@ Eigen::Vector3d expressContactForceInContactFrame( const Eigen::Matrix3d & conta
 The only change the terrain-aware cone needs: the running controller uses the world frame, $\mathbf R_{WC,i} = \mathbf I$.
 
 ## 8. Compute the friction cone value
+
+<a id="computefrictionconevalue-pseudocode"></a>
+
+[eq:mpc-friction-cone](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-friction-cone) · [`mpc_con` / `k_fr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefrictionconevalue) · [`terrain_aware_legged_mpc::computeFrictionConeValue()`](../src/ConstraintsManager.cpp#L138) · Exact · custom implementation substep.
+
 
 **Exact (Coulomb cone and unilateral contact).**
 
@@ -198,6 +228,11 @@ Interchangeable in the solve: blocks 4 to 8 with the terrain normal run as `Buil
 
 ## 9. Zero force on a swing foot
 
+<a id="computezeroforceresidual-pseudocode"></a>
+
+[eq:mpc-zero-force-residual](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-zero-force-residual) · [`mpc_con` / `k_sw`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computezeroforceresidual) · [`terrain_aware_legged_mpc::computeZeroForceResidual()`](../src/ConstraintsManager.cpp#L196) · Exact · custom implementation substep.
+
+
 $$
 \mathbf f_i = \mathbf 0, \qquad c_i = 0
 $$
@@ -220,6 +255,11 @@ A hard equality; OCS2 projects it out of each QP.
 Interchangeable: `BuildingBlockZeroForceConstraint` or OCS2's `ZeroForceConstraint` (`BuildingBlockTerms.md` block 5).
 
 ## 10. Zero velocity on a stance foot
+
+<a id="computezerovelocityresidual-pseudocode"></a>
+
+[contract:mpc-stance-velocity-kernel](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-stance-velocity-kernel) · [`mpc_con` / `k_st`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computezerovelocityresidual) · [`terrain_aware_legged_mpc::computeZeroVelocityResidual()`](../src/ConstraintsManager.cpp#L210) · Exact · custom constraint kernel.
+
 
 $$
 \dot{\mathbf p}_i = \mathbf J_i(\mathbf q)\,\dot{\mathbf q} = \mathbf 0, \qquad c_i = 1
@@ -244,6 +284,11 @@ A hard equality: a stance foot neither slides nor lifts.
 Interchangeable: `BuildingBlockZeroVelocityConstraint` (with $\mathbf J_i$ from `computeFootJacobian` and $\dot{\mathbf q}$ from `buildGeneralizedVelocityFromCentroidalState`) or OCS2's `ZeroVelocityConstraintCppAd` (`BuildingBlockTerms.md` block 6); both add the `positionErrorGain` term on z.
 
 ## 11. Track the swing curve along the normal
+
+<a id="computenormalvelocityresidual-pseudocode"></a>
+
+[contract:mpc-normal-velocity-kernel](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-normal-velocity-kernel) · [`mpc_con` / `k_nv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computenormalvelocityresidual) · [`terrain_aware_legged_mpc::computeNormalVelocityResidual()`](../src/ConstraintsManager.cpp#L225) · Exact · custom constraint kernel.
+
 
 $$
 \mathbf n^\top\dot{\mathbf p}_i - \mathbf n^\top\dot{\mathbf p}_i^{\mathrm{ref}}(t) = 0, \qquad c_i = 0
@@ -270,6 +315,11 @@ Interchangeable: `BuildingBlockNormalVelocityConstraint` or OCS2's `NormalVeloci
 
 ## 12. Touch down at the planned foothold (tentative)
 
+<a id="computetouchdownresidual-pseudocode"></a>
+
+[contract:mpc-touchdown-residual](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-touchdown-residual) · [`mpc_con` / `k_td`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computetouchdownresidual) · [`terrain_aware_legged_mpc::computeTouchdownResidual()`](../src/ConstraintsManager.cpp#L243) · Exact · available helper; equality is a target design.
+
+
 $$
 FK_i\big(\mathbf q(t_{\mathrm{td},i})\big) = \mathbf p_{\mathrm{td},i}
 $$
@@ -293,6 +343,11 @@ A target-design addition, not in the running controller.
 The foot position comes from `computeFootPositions` (`PredictionModel.md` block 2) or, inside OCS2, from the foot kinematics of `buildFootKinematics` (`OptimalControlProblem.md` block 3); this residual consumes it and does no FK itself.
 
 ## 13. Keep the swing foot clear of the terrain (tentative)
+
+<a id="computeswingclearancevalue-pseudocode"></a>
+
+[contract:mpc-swing-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-clearance) · [`mpc_con` / `k_cl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingclearancevalue) · [`terrain_aware_legged_mpc::computeSwingClearanceValue()`](../src/ConstraintsManager.cpp#L258) · Exact · available helper; constraint is a target design.
+
 
 $$
 p_{i,z} - h_{\mathrm{terrain}}(\mathbf p_{i,xy}) - d_i(t) \ge 0

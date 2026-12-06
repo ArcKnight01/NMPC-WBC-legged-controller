@@ -32,6 +32,7 @@ namespace terrain_aware_legged_wbc{
         double      time      = 0.0;      // s, evaluation time of the previous sample
         size_t      mode      = 0;        // planned mode of the previous sample
         JointVector velocity  = JointVector::Zero();    // rad/s, qdot_j* of the previous sample
+        JointVector acceleration = JointVector::Zero(); // rad/s^2, qddot_j* returned for the previous sample
     };
 
     /** The desired joint acceleration of one tick, or the reason it is unavailable. */
@@ -65,10 +66,12 @@ namespace terrain_aware_legged_wbc{
     struct WbcTickParameters{
         double                  mass;                              // kg, total model mass
         double                  frictionCoefficient;               // mu, dimensionless
+        bool                    isOuterFrictionPyramid = false;    // friction_pyramid: outer (mu per face) | inner (mu / sqrt( 2 ))
         JointVector             torqueLimits;                      // N m, controller joint order
         WbcTaskSettings         taskSettings;                      // swing gains and task weights
         WbcAcceptanceTolerances tolerances;
         int                     maximumWorkingSetRecalculations;   // qpOASES nWSR
+        bool                    isQpRegularised = false;           // qp_regularisation: qpoases | none
     };
 
     /** The frozen inputs of one tick. */
@@ -99,28 +102,51 @@ namespace terrain_aware_legged_wbc{
     std::array<Eigen::Matrix3d, 4> buildFlatGroundContactFrames();
 
     /**
+     * Decide whether the previous sample and the current one give a usable backward difference of the planned joint rates.
+     *
+     * pseudo-code:
+     *     usable = previous exists and t - t_prev <= maximumInterval and mode = mode_prev and k( t ) = k( t_prev )
+     *     k( t ) = number of event times <= t
+     *
+     * @param previous         The history before this sample.
+     * @param time             s, the evaluation time of the current sample.
+     * @param mode             Planned mode of the current sample.
+     * @param eventTimes       s, event times of the current policy's mode schedule.
+     * @param maximumInterval  s, the largest interval accepted for the difference.
+     * @return                 Whether ( qdot_j* - qdot_j,prev* ) / ( t - t_prev ) is a valid qddot_j*.
+     */
+    bool isDesiredJointVelocityPairUsable( const DesiredJointVelocityHistory & previous,
+                                           double                              time,
+                                           size_t                              mode,
+                                           const std::vector<double> &         eventTimes,
+                                           double                              maximumInterval );
+
+    /**
      * Update the joint-rate history with an admitted policy sample and return the backward-difference acceleration.
      * The history advances on every admitted sample, whether or not the tick's QP is later accepted.
      *
      * pseudo-code:
-     *     reject t <= t_prev (repeated or regressed time); the history is not changed
+     *     reject t < t_prev, and t = t_prev unless continuous (repeated or regressed time); the history is not changed
+     *     continuous and t = t_prev: return the previous qddot_j*
      *     previous = history;  history = { t, mode, qdot_j* }
-     *     unavailable unless previous exists, t - t_prev <= maximumInterval, mode = mode_prev and no event lies
-     *         in ( t_prev, t ]
-     *     qddot_j* = computeDesiredJointAcceleration( qdot_j*, qdot_j,prev, t - t_prev )
+     *     isDesiredJointVelocityPairUsable( previous, t, mode, eventTimes, maximumInterval ):
+     *         qddot_j* = computeDesiredJointAcceleration( qdot_j*, qdot_j,prev, t - t_prev )
+     *     else strict: unavailable;  continuous: qddot_j* = 0
      *
      * @param history          The node's history, updated in place.
      * @param time             s, the evaluation time of the sample.
      * @param sample           The admitted nominal sample (u* holds qdot_j* in its last 12 entries).
      * @param eventTimes       s, event times of the current policy's mode schedule.
      * @param maximumInterval  s, the largest interval accepted for the difference.
+     * @param isContinuousAcrossSwitches  contact_switch_handling continuous: never unavailable for a missing predecessor.
      * @return                 qddot_j*, or the reason it is unavailable.
      */
     DesiredJointAccelerationResult updateDesiredJointVelocityHistory( DesiredJointVelocityHistory & history,
                                                                       double                        time,
                                                                       const NominalSample &         sample,
                                                                       const std::vector<double> &   eventTimes,
-                                                                      double                        maximumInterval );
+                                                                      double                        maximumInterval,
+                                                                      bool                          isContinuousAcrossSwitches );
 
     /**
      * Pack one residual tolerance per QP constraint row, in the row order of buildQpConstraintRows.
@@ -150,7 +176,7 @@ namespace terrain_aware_legged_wbc{
      *     desired  = computeDesiredModelTerms( q*, v* )
      *     hdot*    = computeDesiredCentroidalMomentumRateFromPlannedContactForces( u*, p_i*, p_G*, m )
      *     a_b*     = computeDesiredBaseAcceleration( hdot*, A_G, Adot_G, v*, qddot_j* );  reject the rate residual
-     *     qp       = buildWeightedQp( buildWbcCost( ... ), buildWbcConstraints( measured, flags, R_WC, mu, tau_max ) )
+     *     qp       = buildWeightedQp( buildWbcCost( ... ), buildWbcConstraints( measured, flags, R_WC, mu, outer, tau_max ) )
      *     z*       = solveWeightedQp( qp );  accept only if isQpSolutionValid( z*, rows, bounds, packQpRowTolerances )
      *     return getFeedforwardTorque( z* )
      *

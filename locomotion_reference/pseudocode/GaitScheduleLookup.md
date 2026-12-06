@@ -6,6 +6,11 @@
 
 ## 1. Test whether a leg is in stance
 
+<a id="isleginstance-pseudocode"></a>
+
+[eq:locomotion-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#eq:locomotion-contact-mode) · [`gait_lookup` / `stance`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-isleginstance) · [`locomotion_reference::isLegInStance()`](../src/GaitScheduleLookup.cpp#L15) · Exact · live bit extraction from the contact-mode representation.
+
+
 $$
 s_i(c) = \left\lfloor \frac{c}{2^{3-i}} \right\rfloor \bmod 2
 $$
@@ -31,6 +36,11 @@ bool isLegInStance( uint8_t contacts, int leg )
 The bit order matches `GaitSchedule.msg`, so FL + RR is $1001_2 = 9$ and FR + RL is $0110_2 = 6$.
 
 ## 2. Look up the contact mask at a time
+
+<a id="computecontactsat-pseudocode"></a>
+
+[alg:locomotion-compute-contacts-at](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-contacts-at) · [`gait_lookup` / `mask`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecontactsat) · [`locomotion_reference::computeContactsAt()`](../src/GaitScheduleLookup.cpp#L29) · Exact · live schedule lookup.
+
 
 $$
 j^* = \max\big(\{\, j : t_j \le \tau \,\} \cup \{0\}\big)
@@ -70,6 +80,11 @@ A time before `eventTimes[ 1 ]`, including one before the stamp, returns the fir
 
 ## 3. Find a leg's next touchdown
 
+<a id="computenexttouchdowntime-pseudocode"></a>
+
+[alg:locomotion-compute-next-touchdown-time](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-next-touchdown-time) · [`gait_lookup` / `next`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computenexttouchdowntime) · [`locomotion_reference::computeNextTouchdownTime()`](../src/GaitScheduleLookup.cpp#L51) · Exact · live schedule lookup.
+
+
 $$
 t_{td,i}(\tau) = \min\{\, t_j : t_j > \tau,\ s_i(c_j) = 1 \,\}
 $$
@@ -104,6 +119,11 @@ std::optional<double> computeNextTouchdownTime( const ContactSchedule & schedule
 The swing leg controller falls back to the current time when there is none, which makes the swing last one control period.
 
 ## 4. Compute the stance duration
+
+<a id="computestanceduration-pseudocode"></a>
+
+[alg:locomotion-compute-stance-duration](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-stance-duration) · [`foothold_nominal` / `stance`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computestanceduration) · [`locomotion_reference::computeStanceDuration()`](../src/GaitScheduleLookup.cpp#L74) · Exact · live trot interval estimate.
+
 
 $$
 T_{st} = t_2 - t_1

@@ -118,6 +118,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-measured-model
+        // Companion: ../pseudocode/WbcConstraints.md#computemeasuredmodelterms-pseudocode
         // pseudo-code:
         //     M = computeMassMatrix( q ),  b = computeNonlinearEffects( q, qdot )
         //     pinocchio::computeJointJacobians( model, data, q )
@@ -161,6 +163,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-eom-rows
+        // Companion: ../pseudocode/WbcConstraints.md#buildrigidbodydynamicsconstraint-pseudocode
         // pseudo-code:
         //     A = zeros( 18, 42 )
         //     A.block( 0, 0, 18, 18 )  =  M
@@ -182,6 +186,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-stance-acceleration
+        // Companion: ../pseudocode/WbcConstraints.md#buildplannedstancezeroaccelerationconstraint-pseudocode
         // pseudo-code:
         //     N_st = number of feet with c_i = 1
         //     A = zeros( 3*N_st, 42 ), b = zeros( 3*N_st )
@@ -214,6 +220,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-swing-force
+        // Companion: ../pseudocode/WbcConstraints.md#buildplannedswingzeroforceconstraint-pseudocode
         // pseudo-code:
         //     A = zeros( 3*( 4 - N_st ), 42 ), b = zeros( 3*( 4 - N_st ) )
         //     row = 0
@@ -243,6 +251,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-inner-pyramid-matrix
+        // Companion: ../pseudocode/WbcConstraints.md#computefrictionpyramidmatrix-pseudocode
         // pseudo-code:
         //     mu_tilde = mu / sqrt( 2 )
         //     D = [  1,  0, -mu_tilde ]        (+t1 face)
@@ -259,12 +269,35 @@ namespace terrain_aware_legged_wbc{
     }
 
 
+    Eigen::Matrix<double, 5, 3> computeOuterFrictionPyramidMatrix( double frictionCoefficient )
+    {
+
+
+        // Reference: eq:wbc-outer-pyramid
+        // Companion: ../pseudocode/WbcConstraints.md#computeouterfrictionpyramidmatrix-pseudocode
+        // pseudo-code:
+        //     D = [  1,  0, -mu ]        (+t1 face)
+        //         [ -1,  0, -mu ]        (-t1 face)
+        //         [  0,  1, -mu ]        (+t2 face)
+        //         [  0, -1, -mu ]        (-t2 face)
+        //         [  0,  0, -1  ]        (f_n >= 0)
+
+
+        const double mu = frictionCoefficient;
+        Eigen::Matrix<double, 5, 3> D;
+        D << 1, 0, -mu, -1, 0, -mu, 0, 1, -mu, 0, -1, -mu, 0, 0, -1;
+        return D;
+    }
+
+
     InequalityTask buildPlannedStanceFrictionPyramidConstraint( const Eigen::Matrix<double, 5, 3> &     D,
                                                    const std::array<Eigen::Matrix3d, 4> &  contactFrames,
                                                    const ContactFlags &                    contactFlags )
     {
 
 
+        // Reference: contract:wbc-friction-rows
+        // Companion: ../pseudocode/WbcConstraints.md#buildplannedstancefrictionpyramidconstraint-pseudocode
         // pseudo-code:
         //     A = zeros( 5*N_st, 42 ), b = zeros( 5*N_st )
         //     row = 0
@@ -294,6 +327,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-torque-bounds
+        // Companion: ../pseudocode/WbcConstraints.md#buildtorquelimitbounds-pseudocode
         // pseudo-code:
         //     lower = -qpOASES::INFTY * ones( 42 ), upper = qpOASES::INFTY * ones( 42 )
         //     lower.segment( 30, 12 ) = -tau_max

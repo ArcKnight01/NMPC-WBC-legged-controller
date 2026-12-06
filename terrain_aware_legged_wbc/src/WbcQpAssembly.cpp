@@ -19,13 +19,16 @@ namespace terrain_aware_legged_wbc{
                                               const ContactFlags &                   flags,
                                               const std::array<Eigen::Matrix3d, 4> & frames,
                                               double                                 friction,
+                                              bool                                   isOuterFrictionPyramid,
                                               const Eigen::Matrix<double, 12, 1> &   limits )
     {
 
 
+        // Reference: contract:wbc-constraint-assembly
+        // Companion: ../pseudocode/WbcQpAssembly.md#buildwbcconstraints-pseudocode
         // pseudo-code:
         //     equalities = [ dynamics( measured ), stance zero acceleration( measured, flags ), swing zero force( flags ) ]
-        //     friction   = stance inner pyramid( pyramid matrix( mu ), R_WC, flags )
+        //     friction   = stance pyramid( outer ? outer pyramid matrix( mu ) : inner pyramid matrix( mu ), R_WC, flags )
         //     bounds     = torque limit bounds( tau_max )
 
 
@@ -33,7 +36,8 @@ namespace terrain_aware_legged_wbc{
         constraints.equalities = { buildRigidBodyDynamicsConstraint( measured ),
                                    buildPlannedStanceZeroAccelerationConstraint( measured, flags ),
                                    buildPlannedSwingZeroForceConstraint( flags ) };
-        constraints.friction   = buildPlannedStanceFrictionPyramidConstraint( computeFrictionPyramidMatrix( friction ), frames, flags );
+        constraints.friction   = buildPlannedStanceFrictionPyramidConstraint( isOuterFrictionPyramid ? computeOuterFrictionPyramidMatrix( friction )
+                                                                                                         : computeFrictionPyramidMatrix( friction ), frames, flags );
         constraints.bounds     = buildTorqueLimitBounds( limits );
 
 
@@ -50,6 +54,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-cost-assembly
+        // Companion: ../pseudocode/WbcQpAssembly.md#buildwbccost-pseudocode
         // pseudo-code:
         //     a_cmd,i = kp ( p_i* - p_i ) + kd ( pdot_i* - pdot_i )        for each planned swing foot
         //     tasks   = [ sqrt( w_base ) base task( a_b* ), sqrt( w_swing ) swing task( a_cmd ), sqrt( w_force ) force task( u* ) ]
@@ -82,6 +88,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-qp-assembly
+        // Companion: ../pseudocode/WbcQpAssembly.md#buildweightedqp-pseudocode
         // pseudo-code:
         //     [ A_w, b_w ] = stack( weightedTasks )
         //     H = A_w^T A_w,  g = -A_w^T b_w
@@ -106,6 +114,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-qp-stack
+        // Companion: ../pseudocode/WbcQpAssembly.md#buildstackedtask-pseudocode
         // pseudo-code:
         //     A_w = vertical concatenation of every A_r
         //     b_w = vertical concatenation of every b_r
@@ -129,6 +139,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-gram-hessian
+        // Companion: ../pseudocode/WbcQpAssembly.md#computeqphessian-pseudocode
         // pseudo-code:
         //     H = A_w^T * A_w
 
@@ -140,6 +152,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-qp-gradient
+        // Companion: ../pseudocode/WbcQpAssembly.md#computeqpgradient-pseudocode
         // pseudo-code:
         //     g = -A_w^T * b_w
 
@@ -153,6 +167,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-qp-rows
+        // Companion: ../pseudocode/WbcQpAssembly.md#buildqpconstraintrows-pseudocode
         // pseudo-code:
         //     [ A_eq, b_eq ]     = buildStackedTask( equalityConstraints )
         //     [ A_ineq, b_ineq ] = vertical concatenation of inequalityConstraints
@@ -183,6 +199,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-qp-memory
+        // Companion: ../pseudocode/WbcQpAssembly.md#convertmatrixtorowmajor-pseudocode
         // pseudo-code:
         //     return Eigen::Matrix<double, Dynamic, Dynamic, RowMajor>( matrix )        (pass .data() to qpOASES)
 
@@ -195,10 +213,13 @@ namespace terrain_aware_legged_wbc{
                                 const Eigen::VectorXd & g,
                                 const VariableBounds &  bounds,
                                 const ConstraintRows &  constraints,
-                                int                     maxWorkingSetRecalculations )
+                                int                     maxWorkingSetRecalculations ,
+                                bool                    isRegularised)
     {
 
 
+        // Reference: contract:wbc-qp-solve
+        // Companion: ../pseudocode/WbcQpAssembly.md#solveweightedqp-pseudocode
         // pseudo-code:
         //     reject nonfinite, asymmetric, mis-sized or inverted-bound data before qpOASES sees it
         //     qp = QProblem( 42, rows ), options setToMPC, no regularisation, equalities enabled, silent
@@ -228,7 +249,7 @@ namespace terrain_aware_legged_wbc{
         qpOASES::QProblem qp( 42, static_cast<qpOASES::int_t>( rows ) );
         qpOASES::Options  options;
         options.setToMPC();
-        options.enableRegularisation = qpOASES::BT_FALSE;
+        options.enableRegularisation = isRegularised ? qpOASES::BT_TRUE : qpOASES::BT_FALSE;    // qp_regularisation
         options.enableEqualities     = qpOASES::BT_TRUE;
         options.printLevel           = qpOASES::PL_NONE;
         qp.setOptions( options );
@@ -253,6 +274,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: contract:wbc-qp-admission
+        // Companion: ../pseudocode/WbcQpAssembly.md#isqpsolutionvalid-pseudocode
         // pseudo-code:
         //     both statuses SUCCESSFUL_RETURN, z* finite, lower <= z* <= upper
         //     r = A z*,  lbA - r <= tol  and  r - ubA <= tol  row by row
@@ -279,6 +302,8 @@ namespace terrain_aware_legged_wbc{
     {
 
 
+        // Reference: eq:wbc-torque-slice
+        // Companion: ../pseudocode/WbcQpAssembly.md#getfeedforwardtorque-pseudocode
         // pseudo-code:
         //     tau_ff = z_star.segment( 30, 12 )
 

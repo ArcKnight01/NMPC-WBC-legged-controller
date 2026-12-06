@@ -260,6 +260,21 @@ namespace terrain_aware_legged_wbc{
     Eigen::Matrix<double, 5, 3> computeFrictionPyramidMatrix( double frictionCoefficient );
 
     /**
+     * Build the outer friction pyramid matrix in the contact frame (legubiao's WbcBase pyramid).
+     *
+     * pseudo-code:
+     *     D = [  1,  0, -mu ]        (+t1 face)
+     *         [ -1,  0, -mu ]        (-t1 face)
+     *         [  0,  1, -mu ]        (+t2 face)
+     *         [  0, -1, -mu ]        (-t2 face)
+     *         [  0,  0, -1  ]        (f_n >= 0)
+     *
+     * @param frictionCoefficient  mu, Coulomb friction coefficient (0.3 on the Go2).
+     * @return                     D, shape (5, 3); the pyramid encloses the Coulomb cone.
+     */
+    Eigen::Matrix<double, 5, 3> computeOuterFrictionPyramidMatrix( double frictionCoefficient );
+
+    /**
      * Build the friction pyramid constraint, D R_WC_i^T f_i <= 0 for each stance foot.
      *
      * pseudo-code:

@@ -1,0 +1,9 @@
+# Profile sim_blind: SIM TRIAL values (Gazebo, 2026-12-06), not commissioning results. Overlay on
+# terrain_aware_legged_mpc config/mpc.yaml. Blind: no foothold plan and no elevation map are running, so the MPC
+# assumes flat ground. Used for the trot-in-place and waypoint-square runs of NMPC 1fbd175.
+mpc_node:
+  ros__parameters:
+    terrain_source: flat_ground          # no foothold_planner output to read
+    terrain_swing_heights: false         # OCS2 flat-ground swing heights
+    stale_cmd_vel_response: zero_command # a silent cmd_vel publisher means stand still
+    sqp_threads: 4                       # 8 solves faster (21 against 36.5 ms) but reached 91 C with Gazebo on this laptop

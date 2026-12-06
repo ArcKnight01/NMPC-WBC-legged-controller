@@ -66,6 +66,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-pinocchio-joint-order
+        // Companion: ../../pseudocode/RobotKinematics.md#convertjointvectortopinocchioconfiguration-pseudocode
         // pseudo-code:
         // q = neutral configuration
         // q[ q index_i ] = jointPositions[ i ] for each of the 12 joints
@@ -86,6 +88,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-pinocchio-foot-position
+        // Companion: ../../pseudocode/RobotKinematics.md#computefootposition-robotkinematics-pseudocode
         // pseudo-code:
         // p_foot = translation of the foot frame placement FK( q ), base frame
 
@@ -107,6 +111,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-solve-inverse-kinematics
+        // Companion: ../../pseudocode/RobotKinematics.md#solveinversekinematics-pseudocode
         // pseudo-code:
         // q = seed
         // repeat up to maximumIterations:

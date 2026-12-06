@@ -42,6 +42,11 @@ $\psi$ is the direction of the body $x$ axis projected on the world $xy$ plane, 
 
 ## 2. Express a frame point in the world
 
+<a id="computeworldposition-pseudocode"></a>
+
+[alg:locomotion-compute-world-position](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-compute-world-position) · [`foothold_nominal` / `world`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeworldposition) · [`locomotion_reference::computeWorldPosition()`](../src/FrameTransforms.cpp#L31) · Exact · live foothold and swing frame conversion.
+
+
 $$
 \mathbf x_w = \mathbf p + R(q)\,\mathbf x
 $$
@@ -69,6 +74,11 @@ Eigen::Vector3d computeWorldPosition( const Eigen::Vector3d &    framePosition,
 Used with the heading orientation for the footholds and with the base orientation for the measured foot positions.
 
 ## 3. Express a world point in a frame
+
+<a id="computeframeposition-pseudocode"></a>
+
+[alg:locomotion-compute-frame-position](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#alg:locomotion-compute-frame-position) · [`swing_ik` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeframeposition) · [`locomotion_reference::computeFramePosition()`](../src/FrameTransforms.cpp#L47) · Exact · live swing frame conversion.
+
 
 $$
 \mathbf x = R(q)^{-1}(\mathbf x_w - \mathbf p)

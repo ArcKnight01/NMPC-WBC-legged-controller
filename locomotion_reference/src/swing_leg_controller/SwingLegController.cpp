@@ -73,6 +73,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-controller-selection
+        // Companion: ../../pseudocode/SwingLegController.md#buildswinglegcontroller-pseudocode
         // pseudo-code:
         // controller = CustomSwingLegController( gains )   if name is "custom"
         //              PdSwingLegController( gains )       otherwise

@@ -31,6 +31,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-nominal-footholds
+        // Companion: ../../pseudocode/RaibertHeuristics.md#computenominalfootholds-pseudocode
         // pseudo-code:
         // k    = sqrt( h / g )                                  pendulum gain, s
         // v    = inverse( q ) v_world                           base velocity in the body frame
@@ -81,6 +83,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-filtered-base-velocity
+        // Companion: ../../pseudocode/RaibertHeuristics.md#computefilteredbasevelocity-pseudocode
         // pseudo-code:
         // v_h  = ( v_x, v_y, 0 )                                horizontal base velocity
         // v_f+ = v_f + min( dt / tau, 1 ) ( v_h - v_f )         first-order low-pass; the gain never overshoots past 1

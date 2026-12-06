@@ -6,6 +6,11 @@
 
 ## 1. Test whether the gait is the trot
 
+<a id="istrotgait-pseudocode"></a>
+
+[alg:locomotion-is-trot-gait](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-is-trot-gait) · [`gait_trot` / `gate`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-istrotgait) · [`locomotion_reference::isTrotGait()`](../src/gait_scheduler/TrotGait.cpp#L18) · Exact · live trot selection.
+
+
 $$
 \text{trot} \iff |\beta - 0.5| < \epsilon_p \;\wedge\; |\delta_i - \delta_i^{\mathrm{trot}}| < \epsilon_p \;\forall i
 $$
@@ -44,6 +49,11 @@ The node refuses any other gait at start-up instead of silently scheduling a tro
 
 ## 2. Find the trot phase that contains a time
 
+<a id="computetrotphaseindex-pseudocode"></a>
+
+[contract:locomotion-trot-schedule](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#contract:locomotion-trot-schedule) · [`gait_trot` / `phase`; `gait` / `clk`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computetrotphaseindex) · [`locomotion_reference::computeTrotPhaseIndex()`](../src/gait_scheduler/TrotGait.cpp#L42) · Exact · live selected trot substep.
+
+
 $$
 k(t) = \left\lfloor \frac{t}{T_h} + \epsilon \right\rfloor
 $$
@@ -69,6 +79,11 @@ long long computeTrotPhaseIndex( double t, double halfPeriod )
 $\epsilon$ makes a time on a boundary count as the new phase; it is absolute, so at wall-clock ROS times the division's rounding can exceed it.
 
 ## 3. Build the trot schedule over one period
+
+<a id="buildtrotschedule-pseudocode"></a>
+
+[contract:locomotion-trot-schedule](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#contract:locomotion-trot-schedule) · [`gait_trot` / `schedule`; `gait` / `asm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildtrotschedule) · [`locomotion_reference::buildTrotSchedule()`](../src/gait_scheduler/TrotGait.cpp#L56) · Exact · live selected trot substep.
+
 
 $$
 (t_0, c_0) = \big(t,\ c(k)\big)

@@ -34,6 +34,10 @@ if(BUILD_TESTING)
   # comment the line when this package is in a git repo and when
   # a copyright and license is added to all source files
   set(ament_cmake_cpplint_FOUND TRUE)
+  # uncrustify keeps every ament rule except the ones that reject this package's layout (four-space indentation,
+  # spaces inside brackets, aligned columns, braces on their own line, two blank lines inside a function, long lines);
+  # uncrustify.cfg lists each changed option
+  set(ament_cmake_uncrustify_ADDITIONAL_ARGS CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/uncrustify.cfg MAX_LINE_LENGTH 0)
   ament_lint_auto_find_test_dependencies()
 endif()
 

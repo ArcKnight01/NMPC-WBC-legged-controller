@@ -88,6 +88,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-elevation
+        // Companion: ../../pseudocode/TerrainMap.md#computeelevation-pseudocode
         // pseudo-code:
         // ( u, v )   = ( position - origin ) / resolution, clamped to the outermost cell centres
         // ( i, j )   = lower corner of the 2 x 2 block of cell centres around ( u, v ), ( fu, fv ) = fractions inside it
@@ -172,6 +174,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-get-variance
+        // Companion: ../../pseudocode/TerrainMap.md#getvariance-pseudocode
         // pseudo-code:
         // ( i, j )  = round( ( position - origin ) / resolution )      the containing cell
         // variance  = variance_ij, or nothing when outside, NaN or the layer is missing
@@ -196,6 +200,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-get-traversability
+        // Companion: ../../pseudocode/TerrainMap.md#gettraversability-pseudocode
         // pseudo-code:
         // ( i, j )        = round( ( position - origin ) / resolution )      the containing cell
         // traversability  = traversability_ij, or nothing when outside, NaN or the layer is missing
@@ -336,6 +342,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-surface-normal
+        // Companion: ../../pseudocode/TerrainMap.md#computesurfacenormal-pseudocode
         // pseudo-code:
         // z_0   = computeElevation( position )
         // dz/dx = ( z( x + r ) - z( x - r ) ) / 2r                          central difference, one cell r to either side

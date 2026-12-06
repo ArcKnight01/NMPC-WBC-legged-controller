@@ -6,6 +6,11 @@
 
 ## 1. Compute the state deviation
 
+<a id="computestatetrackingresidual-pseudocode"></a>
+
+[contract:mpc-state-deviation](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-state-deviation) · [`mpc_cost` / `sdev`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computestatetrackingresidual) · [`terrain_aware_legged_mpc::computeStateTrackingResidual()`](../src/CostManager.cpp#L16) · Exact · custom substep.
+
+
 $$
 \delta\mathbf x = \mathbf x - \mathbf x_{\mathrm{ref}}(t)
 $$
@@ -28,6 +33,11 @@ A plain difference works for the Euler angles because the observation unwraps th
 
 ## 2. Compute the input deviation
 
+<a id="computeinputtrackingresidual-pseudocode"></a>
+
+[contract:mpc-input-deviation](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-input-deviation) · [`mpc_cost` / `idev`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeinputtrackingresidual) · [`terrain_aware_legged_mpc::computeInputTrackingResidual()`](../src/CostManager.cpp#L31) · Exact · custom substep.
+
+
 $$
 \delta\mathbf u = \mathbf u - \mathbf u_{\mathrm{nom}}(t)
 $$
@@ -49,6 +59,11 @@ Eigen::VectorXd computeInputTrackingResidual( const Eigen::VectorXd & input,
 $\mathbf u_{\mathrm{nom}}$ shares $mg$ over the planned stance feet ($mg/N_{\mathrm{st}}$ each, 37.0 N per foot in four-foot stance on the Go2).
 
 ## 3. Compute the input weight
+
+<a id="computeinputweightmatrix-pseudocode"></a>
+
+[contract:mpc-input-weight](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-input-weight) · [`mpc_cost` / `iw`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeinputweightmatrix) · [`terrain_aware_legged_mpc::computeInputWeightMatrix()`](../src/CostManager.cpp#L46) · Exact · custom substep.
+
 
 $$
 \mathbf R = \begin{bmatrix}\mathbf R_f & \mathbf 0 \\ \mathbf 0 & \mathbf J^\top\mathbf R_v\,\mathbf J\end{bmatrix}, \qquad \mathbf J = \begin{bmatrix}\mathbf J_1 \\ \vdots \\ \mathbf J_4\end{bmatrix} \in \mathbb R^{12\times 12}
@@ -87,6 +102,11 @@ Inputs are $R_v\in\mathbb R^{12\times12}$ in cost per squared m/s and the world-
 
 ## 4. Compute the tracking stage cost
 
+<a id="computetrackingstagecost-pseudocode"></a>
+
+[eq:mpc-stage-cost](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-stage-cost) · [`mpc_cost` / `ct`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computetrackingstagecost) · [`terrain_aware_legged_mpc::computeTrackingStageCost()`](../src/CostManager.cpp#L70) · Exact · custom implementation substep.
+
+
 $$
 \ell(\mathbf x, \mathbf u, t) = \tfrac12\,\delta\mathbf x^\top\mathbf Q\,\delta\mathbf x + \tfrac12\,\delta\mathbf u^\top\mathbf R\,\delta\mathbf u
 $$
@@ -112,6 +132,11 @@ Its quadratic model is exact: gradient $\mathbf Q\delta\mathbf x$, $\mathbf R\de
 Interchangeable in the solve: blocks 1 to 4 run as `BuildingBlockTrackingCost` (`BuildingBlockTerms.md` block 3), or OCS2's `LeggedRobotStateInputQuadraticCost` computes the same cost in one class (`OptimalControlProblem.md` block 2).
 
 ## 5. Track the swing-foot positions (tentative)
+
+<a id="computeswingfootcost-pseudocode"></a>
+
+[contract:mpc-swing-position-cost](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-position-cost) · [`mpc_cost` / `cs`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingfootcost) · [`terrain_aware_legged_mpc::computeSwingFootCost()`](../src/CostManager.cpp#L87) · Exact · available helper for the tentative cost.
+
 
 $$
 \ell_{\mathrm{swing}} = \tfrac12\sum_{i:\,c_i = 0}\big\|FK_i(\mathbf q) - \mathbf p_i^{\mathrm{ref}}(t)\big\|^2_{\mathbf W_i}
@@ -139,6 +164,11 @@ $FK_i(\mathbf q)$ comes from `computeFootPositions` (`PredictionModel.md` block 
 
 ## 6. Penalize an inequality (relaxed barrier)
 
+<a id="computerelaxedbarrierpenalty-pseudocode"></a>
+
+[contract:mpc-relaxed-barrier](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-relaxed-barrier) · [`mpc_cost` / `rbp`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computerelaxedbarrierpenalty) · [`terrain_aware_legged_mpc::computeRelaxedBarrierPenalty()`](../src/CostManager.cpp#L118) · Exact · custom kernel.
+
+
 $$
 p(h) = \begin{cases} -w\ln h, & h > \delta \\ w\Big(-\ln\delta + \tfrac12\big(\tfrac{h - 2\delta}{\delta}\big)^2 - \tfrac12\Big), & h \le \delta \end{cases}
 $$
@@ -162,6 +192,11 @@ Value, slope and curvature are continuous at $h = \delta$, so a violated cone co
 In the solve, both friction cone paths are softened by OCS2's `RelaxedBarrierPenalty` inside `StateInputSoftConstraint`, which is this function; this block is the reference for tests.
 
 ## 7. Sum the friction cone cost over the stance feet
+
+<a id="computecombinedfrictionconecost-pseudocode"></a>
+
+[contract:mpc-stance-barrier-sum](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-stance-barrier-sum) · [`mpc_cost` / `fcc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecombinedfrictionconecost) · [`terrain_aware_legged_mpc::computeCombinedFrictionConeCost()`](../src/CostManager.cpp#L135) · Exact · available custom helper.
+
 
 $$
 \ell_{\mathrm{cone}}(t) = \sum_{i:\,c_i(t) = 1} p\big(h_i(\mathbf x, \mathbf u)\big)

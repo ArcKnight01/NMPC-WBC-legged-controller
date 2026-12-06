@@ -23,6 +23,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-state-configuration
+        // Companion: ../pseudocode/PredictionModel.md#getconfigurationfromcentroidalstate-pseudocode
         // pseudo-code:
         // q = [ p_b (3), theta_b (3), q_j (12) ] = x[ 6 : 24 ]
 
@@ -36,6 +38,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-model-foot-positions
+        // Companion: ../pseudocode/PredictionModel.md#computefootpositions-pseudocode
         // pseudo-code:
         // pinocchio::forwardKinematics( model, data, q )
         // p_i = data.oMf[ foot frame i ].translation        (i = FL, FR, RL, RR)
@@ -64,6 +68,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-stacked-joint-jacobian
+        // Companion: ../pseudocode/PredictionModel.md#computefootjointjacobian-pseudocode
         // pseudo-code:
         // pinocchio::computeJointJacobians( model, data, q ),  pinocchio::updateFramePlacements( model, data )
         // J_i = rows 0..2, joint columns 6..17 of pinocchio::getFrameJacobian( model, data, foot frame i, LOCAL_WORLD_ALIGNED )
@@ -98,6 +104,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-world-foot-jacobian
+        // Companion: ../pseudocode/PredictionModel.md#computefootjacobian-predictionmodel-pseudocode
         // pseudo-code:
         // pinocchio::computeJointJacobians( model, data, q ),  pinocchio::updateFramePlacements( model, data )
         // J_i = rows 0..2 of pinocchio::getFrameJacobian( model, data, foot frame i, LOCAL_WORLD_ALIGNED )
@@ -123,6 +131,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-model-centre-of-mass
+        // Companion: ../pseudocode/PredictionModel.md#computecenterofmassposition-pseudocode
         // pseudo-code:
         // p_G = pinocchio::centerOfMass( model, data, q )
 
@@ -141,6 +151,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-momentum-rate
+        // Companion: ../pseudocode/PredictionModel.md#computecentroidalmomentumratefromcontactforces-pseudocode
         // pseudo-code:
         // d/dt( l_G/m ) = 1/m * ( m*g + sum_i f_i )
         // d/dt( k_G/m ) = 1/m * sum_i ( p_i - p_G ) x f_i
@@ -171,6 +183,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-inverse-base-block
+        // Companion: ../pseudocode/PredictionModel.md#computebasemomentummatrixinverse-pseudocode
         // pseudo-code:
         // A_b = [ m*I_3   A_b12 ]
         //       [ 0       A_b22 ]
@@ -203,6 +217,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-base-pose-rate
+        // Companion: ../pseudocode/PredictionModel.md#computebaseposeratefromcentroidalkinematics-pseudocode
         // pseudo-code:
         // [ pdot_b; thetadot_b ] = A_b^-1 * ( m * h_G/m - A_j * u_j )
 
@@ -215,6 +231,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-joint-rate
+        // Companion: ../pseudocode/PredictionModel.md#getjointrate-pseudocode
         // pseudo-code:
         // qdot_j = u_j = u[ 12 : 24 ]
 
@@ -232,6 +250,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: contract:mpc-velocity-reconstruction
+        // Companion: ../pseudocode/PredictionModel.md#buildgeneralizedvelocityfromcentroidalstate-pseudocode
         // pseudo-code:
         // q      = getConfigurationFromCentroidalState( x )
         // A_G    = computeCentroidalMomentumMatrix( model, q )        (A_b, A_j its base and joint columns)
@@ -267,6 +287,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-state-derivative
+        // Companion: ../pseudocode/PredictionModel.md#buildstatederivative-pseudocode
         // pseudo-code:
         // q         = getConfigurationFromCentroidalState( x )
         // A_G       = computeCentroidalMomentumMatrix( model, q )        (A_b, A_j its base and joint columns)

@@ -83,6 +83,11 @@ The first solve then starts from the initializer alone, since there is no previo
 
 ## 4. Update the MPC (one receding-horizon solve)
 
+<a id="updatempc-pseudocode"></a>
+
+[contract:mpc-solve-request](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-solve-request) · [`mpc_system` / `ocs2`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-updatempc) · [`terrain_aware_legged_mpc::updateMpc()`](../src/MpcSolver.cpp#L71) · Exact · live OCS2 boundary.
+
+
 $$
 \pi \leftarrow \operatorname*{arg\,min}_{\mathbf x(\cdot),\,\mathbf u(\cdot)}\int_{t_{\mathrm{obs}}}^{t_{\mathrm{obs}} + T_h}\ell\,dt \quad \text{s.t.}\ \ \mathbf x(t_{\mathrm{obs}}) = \mathbf x_{\mathrm{obs}},\ \dot{\mathbf x} = \mathbf f(\mathbf x, \mathbf u),\ \dots
 $$
@@ -106,6 +111,11 @@ bool updateMpc( ocs2::SqpMpc & mpc, const ocs2::SystemObservation & observation 
 Called from the MPC node's 100 Hz timer; the first node is the old plan at $t_{\mathrm{obs}}$, so the observation enters through $\delta\mathbf x_0 = \mathbf x_{\mathrm{obs}} - \mathbf x_0$ in the QP.
 
 ## 5. Get the policy to publish
+
+<a id="getmpcpolicy-pseudocode"></a>
+
+[contract:mpc-primal-export](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-primal-export) · [`mpc_mrt` · proposed after solve and before `publish`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getmpcpolicy) · [`terrain_aware_legged_mpc::getMpcPolicy()`](../src/MpcSolver.cpp#L88) · Exact · live policy output.
+
 
 $$
 \pi = \Big(\big\{(t_k,\ \mathbf x_k^*,\ \mathbf u_k^*)\big\}_{k=0}^{N},\ \mathcal M\Big), \qquad \text{with}\ (\mathcal O,\ \mathcal T)\ \text{and the performance indices}

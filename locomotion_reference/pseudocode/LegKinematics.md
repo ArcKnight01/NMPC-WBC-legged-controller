@@ -32,6 +32,11 @@ The hip turns about $x$, the thigh and calf about $y$.
 
 ## 2. Compute the foot position
 
+<a id="computefootposition-pseudocode"></a>
+
+[eq:leg-foot-position](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#eq:leg-foot-position) · [`swing_ik` · proposed inside per-leg inverse kinematics `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootposition) · [`locomotion_reference::LegKinematics::computeFootPosition()`](../src/swing_leg_controller/LegKinematics.cpp#L32) · Exact · analytic leg-model substep.
+
+
 $$
 \mathbf p = \mathbf p_{hip} + R_x(q_h)\Big(\mathbf p_{thigh} + R_y(q_t)\big((0, 0, -L_{thigh}) + R_y(q_c)\,(0, 0, -L_{calf})\big)\Big)
 $$
@@ -66,6 +71,11 @@ Eigen::Vector3d LegKinematics::computeFootPosition( const Eigen::Vector3d & join
 On the Go2 at zero angles the FL foot is at $(0.1934, 0.142, -0.426)$ m.
 
 ## 3. Compute the foot Jacobian
+
+<a id="computefootjacobian-pseudocode"></a>
+
+[eq:leg-foot-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#eq:leg-foot-jacobian) · [`swing_ik` · proposed inside per-leg inverse kinematics `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootjacobian) · [`locomotion_reference::LegKinematics::computeFootJacobian()`](../src/swing_leg_controller/LegKinematics.cpp#L55) · Exact · analytic leg-model substep.
+
 
 $$
 J_{:,k} = \mathbf a_k \times (\mathbf p - \mathbf p_k)
@@ -116,6 +126,11 @@ Eigen::Matrix3d LegKinematics::computeFootJacobian( const Eigen::Vector3d & join
 A revolute joint moves the foot along its axis crossed with the lever arm; the test checks it against a finite difference.
 
 ## 4. Compute the bias acceleration
+
+<a id="computefootbiasacceleration-pseudocode"></a>
+
+[alg:locomotion-compute-foot-bias-acceleration](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#alg:locomotion-compute-foot-bias-acceleration) · [`swing_ik` · proposed analytic bias beside `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootbiasacceleration) · [`locomotion_reference::LegKinematics::computeFootBiasAcceleration()`](../src/swing_leg_controller/LegKinematics.cpp#L93) · Exact · analytic kinematics substep.
+
 
 **Analytical (continuous).**
 
@@ -204,6 +219,11 @@ Eigen::Vector3d LegKinematics::solveInverseKinematics( const Eigen::Vector3d & f
 Unlike block 3 of `RobotKinematics.md`, no joint limits are applied.
 
 ## 6. Build a swing leg's joint reference
+
+<a id="buildjointreference-pseudocode"></a>
+
+[alg:locomotion-build-joint-reference](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#alg:locomotion-build-joint-reference) · [`swing_ik` · proposed analytic reference beside `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildjointreference) · [`locomotion_reference::buildJointReference()`](../src/swing_leg_controller/LegKinematics.cpp#L147) · Exact · analytic kinematics substep.
+
 
 $$
 \mathbf r = R^\top(\mathbf p_r - \mathbf p_b)

@@ -10,6 +10,11 @@ The stack, linear term, row assembly, storage conversion and torque slice are im
 
 ## 1. Stack the weighted tasks
 
+<a id="buildstackedtask-pseudocode"></a>
+
+[contract:wbc-qp-stack](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-qp-stack) · [`wbc_qp` / `stk`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildstackedtask) · [`terrain_aware_legged_wbc::buildStackedTask()`](../src/WbcQpAssembly.cpp#L113) · Exact · live custom path.
+
+
 $$
 \mathbf A_w = \operatorname{col}_r\big(\sqrt{w_r}\,\mathbf A_r\big), \qquad \mathbf b_w = \operatorname{col}_r\big(\sqrt{w_r}\,\mathbf b_r\big), \qquad r \in \{\text{base acceleration, swing foot, contact force}\}
 $$
@@ -34,6 +39,11 @@ The same stacking, with no weights, joins the hard constraint blocks in block 4.
 
 ## 2. Compute the QP Hessian
 
+<a id="computeqphessian-pseudocode"></a>
+
+[eq:wbc-gram-hessian](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-gram-hessian) · [`wbc_qp` / `hg`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeqphessian) · [`terrain_aware_legged_wbc::computeQpHessian()`](../src/WbcQpAssembly.cpp#L138) · Exact · live custom path.
+
+
 $$
 \big\|\mathbf A_w\mathbf z - \mathbf b_w\big\|^2 = 2\big(\tfrac12\mathbf z^\top\mathbf H\mathbf z + \mathbf g^\top\mathbf z\big) + \mathbf b_w^\top\mathbf b_w, \qquad \mathbf H = \mathbf A_w^\top\mathbf A_w
 $$
@@ -55,6 +65,11 @@ The Gram Hessian is positive semidefinite and the torque columns are zero for th
 
 ## 3. Compute the QP gradient
 
+<a id="computeqpgradient-pseudocode"></a>
+
+[eq:wbc-qp-gradient](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-qp-gradient) · [`wbc_qp` / `grd`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeqpgradient) · [`terrain_aware_legged_wbc::computeQpGradient()`](../src/WbcQpAssembly.cpp#L151) · Exact · live custom path.
+
+
 $$
 \mathbf g = -\mathbf A_w^\top\mathbf b_w
 $$
@@ -75,6 +90,11 @@ Eigen::VectorXd computeQpGradient( const Task & stackedTask )
 The constant $\mathbf b_w^\top\mathbf b_w$ and the factor 2 do not move the minimizer, so they are dropped.
 
 ## 4. Build the constraint matrix and its bounds
+
+<a id="buildqpconstraintrows-pseudocode"></a>
+
+[contract:wbc-qp-rows](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-qp-rows) · [`wbc_qp` / `bnd`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildqpconstraintrows) · [`terrain_aware_legged_wbc::buildQpConstraintRows()`](../src/WbcQpAssembly.cpp#L165) · Exact · live custom path.
+
 
 $$
 \begin{bmatrix}\mathbf b_{\mathrm{eq}}\\ -\boldsymbol\infty\end{bmatrix} \le \begin{bmatrix}\mathbf A_{\mathrm{eq}}\\ \mathbf A_{\mathrm{ineq}}\end{bmatrix}\mathbf z \le \begin{bmatrix}\mathbf b_{\mathrm{eq}}\\ \mathbf b_{\mathrm{ineq}}\end{bmatrix}
@@ -105,6 +125,11 @@ qpOASES has no separate equality block: an equality is a row with equal lower an
 
 ## 5. Convert a matrix to a row-major array
 
+<a id="convertmatrixtorowmajor-pseudocode"></a>
+
+[contract:wbc-qp-memory](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-qp-memory) · [`wbc_qp` / `qpo`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertmatrixtorowmajor) · [`terrain_aware_legged_wbc::convertMatrixToRowMajor()`](../src/WbcQpAssembly.cpp#L198) · Exact · live custom path.
+
+
 $$
 \mathtt{array}[r\,n_{\mathrm{cols}} + c] = A_{rc}
 $$
@@ -125,6 +150,11 @@ Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> convertMa
 qpOASES reads $\mathbf H$ and $\mathbf A$ as dense row-major arrays; $\mathbf H$ is symmetric so either order works, but passing a column-major $\mathbf A$ silently transposes the constraints.
 
 ## 6. Solve the weighted QP
+
+<a id="solveweightedqp-pseudocode"></a>
+
+[contract:wbc-qp-solve](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-qp-solve) · [`wbc_qp` / `qpo`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-solveweightedqp) · [`terrain_aware_legged_wbc::solveWeightedQp()`](../src/WbcQpAssembly.cpp#L212) · Exact · live custom path.
+
 
 Declaration-only existing signature:
 
@@ -149,6 +179,11 @@ Solver instance lifecycle, options, numeric regularization, budget and deadline 
 
 ## 7. Check the QP solution
 
+<a id="isqpsolutionvalid-pseudocode"></a>
+
+[contract:wbc-qp-admission](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-qp-admission) · [`wbc_qp` / `val`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-isqpsolutionvalid) · [`terrain_aware_legged_wbc::isQpSolutionValid()`](../src/WbcQpAssembly.cpp#L269) · Exact · live custom path.
+
+
 Declaration-only existing signature:
 
 ```cpp
@@ -172,6 +207,11 @@ return acceptance of the primal checks
 Apply the qpOASES infinity convention when identifying inactive sides. Empty inequality blocks require no reduction. `runWbc` checks age, mode, joint order and deadline before calling the torque slice. Rejection returns a diagnostic to supervision.
 
 ## 8. Get the feedforward torques
+
+<a id="getfeedforwardtorque-pseudocode"></a>
+
+[eq:wbc-torque-slice](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-torque-slice) · [`wbc_qp` / `tx`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getfeedforwardtorque) · [`terrain_aware_legged_wbc::getFeedforwardTorque()`](../src/WbcQpAssembly.cpp#L300) · Exact · live custom path.
+
 
 $$
 \boldsymbol\tau_{\mathrm{ff}} = \mathbf z^*_{30:42}
@@ -204,3 +244,27 @@ The WBC node publishes $\boldsymbol\tau_{\mathrm{ff}}$; joint-level PD and clipp
 
 - `ConstraintRows` holds $(\mathbf A, \mathbf l_A, \mathbf u_A)$; `QpSolution` holds the simple status and $\mathbf z^*$.
 - The legubiao reference uses torque rows and ignores solver status. The custom helpers provide independent variable bounds. The two-status acceptance contract awaits implementation.
+
+## `terrain_aware_legged_wbc::buildWbcConstraints()`
+
+<a id="buildwbcconstraints-pseudocode"></a>
+
+[contract:wbc-constraint-assembly](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#contract:wbc-constraint-assembly) · [`wbc_system` / `constraints`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildwbcconstraints) · [`terrain_aware_legged_wbc::buildWbcConstraints()`](../src/WbcQpAssembly.cpp#L18) · Exact · live custom path.
+
+Compose the three equality blocks, stance friction with the selected pyramid, and torque bounds.
+
+## `terrain_aware_legged_wbc::buildWbcCost()`
+
+<a id="buildwbccost-pseudocode"></a>
+
+[contract:wbc-cost-assembly](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-cost-assembly) · [`wbc_system` / `cost`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildwbccost) · [`terrain_aware_legged_wbc::buildWbcCost()`](../src/WbcQpAssembly.cpp#L48) · Exact · live custom path.
+
+Compute swing commands, assemble the three tracking tasks, and apply their individual cost weights.
+
+## `terrain_aware_legged_wbc::buildWeightedQp()`
+
+<a id="buildweightedqp-pseudocode"></a>
+
+[contract:wbc-qp-assembly](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-qp-assembly) · [`wbc_qp` / `qpa`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildweightedqp) · [`terrain_aware_legged_wbc::buildWeightedQp()`](../src/WbcQpAssembly.cpp#L86) · Exact · live custom path.
+
+Stack weighted tasks, calculate the Hessian and gradient, and attach row and variable bounds.

@@ -46,6 +46,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-solve-foothold
+        // Companion: ../../pseudocode/FootholdSelector.md#solvefoothold-pseudocode
         // pseudo-code:
         // candidates = { nominal }  plus every cell centre c with |c - nominal| <= searchRadius
         // for each candidate p with a known elevation z( p ):
@@ -189,6 +191,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-swing-apex-height
+        // Companion: ../../pseudocode/FootholdSelector.md#computeswingapexheight-pseudocode
         // pseudo-code:
         // the swing curve (same as SwingTrajectory):
         //     b( s )      = 3 s^2 - 2 s^3,  bump( s ) = 16 s^2 ( 1 - s )^2

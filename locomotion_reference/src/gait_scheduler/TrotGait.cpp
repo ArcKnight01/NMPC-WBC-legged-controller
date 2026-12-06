@@ -19,6 +19,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-is-trot-gait
+        // Companion: ../../pseudocode/TrotGait.md#istrotgait-pseudocode
         // pseudo-code:
         // trot = | dutyFactor - 0.5 | < tolerance  and  | phi_i - phi_trot_i | < tolerance for every leg i,
         //        with phi_trot = [ 0, 0.5, 0.5, 0 ] (FL FR RL RR)
@@ -41,6 +43,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-trot-schedule
+        // Companion: ../../pseudocode/TrotGait.md#computetrotphaseindex-pseudocode
         // pseudo-code:
         // k = floor( t / ( T / 2 ) + epsilon )
 
@@ -53,6 +57,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: contract:locomotion-trot-schedule
+        // Companion: ../../pseudocode/TrotGait.md#buildtrotschedule-pseudocode
         // pseudo-code:
         // k         = computeTrotPhaseIndex( t, T / 2 )
         // t_0       = t,                c_0 = FL + RR if k is even, else FR + RL

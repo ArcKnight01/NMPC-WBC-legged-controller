@@ -431,6 +431,11 @@ Contact schedule option B, the alternative to block 8; [ReferenceManager block 4
 
 ## 11. Convert the solved policy to the policy message
 
+<a id="convertmpcpolicytoflattenedcontrollermessage-pseudocode"></a>
+
+[contract:mpc-policy-message](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-policy-message) · [`mpc_mrt` / `publish`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertmpcpolicytoflattenedcontrollermessage) · [`terrain_aware_legged_mpc::convertMpcPolicyToFlattenedControllerMessage()`](../src/MessageConversions.cpp#L396) · Exact · live policy transport.
+
+
 $$
 \pi = \Big(\big\{(t_k,\ \mathbf x_k^*,\ \mathbf u_k^*)\big\}_{k=0}^{N},\ \mathcal M,\ \mathcal O,\ \mathcal T\Big) \ \longrightarrow\ \texttt{MpcFlattenedController}
 $$

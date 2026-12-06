@@ -33,6 +33,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: eq:leg-foot-position
+        // Companion: ../../pseudocode/LegKinematics.md#computefootposition-pseudocode
         // pseudo-code:
         // p = p_hip + Rx( q_hip ) ( p_thigh + Ry( q_thigh ) ( ( 0, 0, -L_thigh ) + Ry( q_calf ) ( 0, 0, -L_calf ) ) )
 
@@ -54,6 +56,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: eq:leg-foot-jacobian
+        // Companion: ../../pseudocode/LegKinematics.md#computefootjacobian-pseudocode
         // pseudo-code:
         // column i = a_i x ( p_foot - p_i )        a revolute joint moves the foot along its axis crossed with the lever arm
         //   hip:   a = x,                      p_i = p_hip
@@ -91,6 +95,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-compute-foot-bias-acceleration
+        // Companion: ../../pseudocode/LegKinematics.md#computefootbiasacceleration-pseudocode
         // pseudo-code:
         // Along q( t ) = q + qdot t (no joint acceleration), d^2 p / dt^2 = Jdot qdot, so with a small step dt
         // Jdot qdot = ( p( q + qdot dt ) - 2 p( q ) + p( q - qdot dt ) ) / dt^2
@@ -145,6 +151,8 @@ namespace locomotion_reference
     {
 
 
+        // Reference: alg:locomotion-build-joint-reference
+        // Companion: ../../pseudocode/LegKinematics.md#buildjointreference-pseudocode
         // pseudo-code:
         // R = base orientation,  w = R^T w_world                        base angular velocity in the body frame
         // r      = R^T ( p_ref - p_base )                               foot relative to the body, body frame
