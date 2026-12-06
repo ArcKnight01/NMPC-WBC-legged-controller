@@ -13,7 +13,7 @@
 
 #include <qpOASES.hpp>
 
-#include "terrain_aware_legged_wbc/WbcConstraints.hpp"
+#include "terrain_aware_legged_wbc/WbcCost.hpp"
 
 
 namespace terrain_aware_legged_wbc{
@@ -30,8 +30,28 @@ namespace terrain_aware_legged_wbc{
     struct QpSolution{
         int                          status;      // qpOASES::getSimpleStatus: 0 solved, nonzero failed
         Eigen::Matrix<double, 42, 1> solution;    // z* = ( qddot, f, tau )
+        int primalStatus;
     };
 
+    // One tolerance per physical row. Variable bounds are enforced independently and exactly.
+    bool isQpSolutionValid( const QpSolution &, const ConstraintRows &, const VariableBounds &, const Eigen::VectorXd &rowTolerance );
+
+
+    struct WbcTaskSettings { double kp, kd, baseWeight, swingWeight, forceWeight; };
+    struct WbcConstraintsResult {
+        std::vector<Task> equalities;
+        InequalityTask friction;
+        VariableBounds bounds;
+    };
+    struct WeightedQp {
+        Eigen::MatrixXd H;
+        Eigen::VectorXd g;
+        ConstraintRows rows;
+        VariableBounds bounds;
+    };
+    WbcConstraintsResult buildWbcConstraints(const MeasuredModelTerms &measured, const ContactFlags &flags, const std::array<Eigen::Matrix3d,4> &frames, double friction, const Eigen::Matrix<double,12,1> &limits);
+    std::vector<Task> buildWbcCost(const MeasuredModelTerms &measured, const DesiredModelTerms &desired, const Eigen::Matrix<double,6,1> &baseAcceleration, const Eigen::VectorXd &plannedInput, const ContactFlags &flags, const WbcTaskSettings &settings);
+    WeightedQp buildWeightedQp(const std::vector<Task> &weightedTasks, const WbcConstraintsResult &constraints);
 
     // 1. Cost
 
@@ -58,7 +78,6 @@ namespace terrain_aware_legged_wbc{
      * @param stackedTask  A_w, b_w.
      * @return             H, shape (42, 42), symmetric positive semidefinite.
      */
-    // REVIEW: declaration only; see pseudocode/ImplementationReview.md.
     Eigen::MatrixXd computeQpHessian( const Task & stackedTask );
 
     /**
@@ -140,38 +159,11 @@ namespace terrain_aware_legged_wbc{
      * @param maxWorkingSetRecalculations  nWSR, the active-set iteration limit (20).
      * @return                             Status and z*.
      */
-    // REVIEW: declaration only; see pseudocode/ImplementationReview.md.
     QpSolution solveWeightedQp( const Eigen::MatrixXd & H,
                                 const Eigen::VectorXd & g,
                                 const VariableBounds &  bounds,
                                 const ConstraintRows &  constraints,
                                 int                     maxWorkingSetRecalculations );
-
-    /**
-     * Check that the QP solution may be sent to the joints.
-     *
-     * pseudo-code:
-     *     if solution.status != 0:            return false        (infeasible, or nWSR reached)
-     *     if not z_star.allFinite():          return false
-     *
-     *     r  = A * z_star
-     *     eq = rows with lbA == ubA
-     *     if max |r[ eq ] - ubA[ eq ]| > eps_eq:                return false
-     *     if max( r[ not eq ] - ubA[ not eq ] ) > eps_ineq:     return false
-     *
-     *     return true
-     *
-     * @param solution             Status and z*.
-     * @param constraints          Constraint rows and their bounds.
-     * @param equalityTolerance    eps_eq, largest equality residual accepted.
-     * @param inequalityTolerance  eps_ineq, largest inequality violation accepted.
-     * @return                     True when z* is valid; false lets the node hold the last valid torques.
-     */
-    // REVIEW: declaration only; see pseudocode/ImplementationReview.md.
-    bool isQpSolutionValid( const QpSolution &     solution,
-                            const ConstraintRows & constraints,
-                            double                 equalityTolerance,
-                            double                 inequalityTolerance );
 
     /**
      * Get the feedforward joint torques from the QP solution.

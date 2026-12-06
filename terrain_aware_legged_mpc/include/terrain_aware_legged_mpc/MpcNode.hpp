@@ -84,6 +84,11 @@ namespace terrain_aware_legged_mpc{
             std::optional<VelocityCommand>                           latestVelocityCommand;
             std::optional<PlannedContactSchedule>                    latestPlannedContactSchedule;    // option A
             std::optional<ocs2::legged_robot::ModeSequenceTemplate>  latestModeSequenceTemplate;      // option B
+            traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr footholdRecord;
+            traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;
+            double commandReceipt = 0, commandTimeout, inputTimeout, terrainTimeout, lastSolveTime = 0;
+            std::string odomFrame, baseFrame;
+            bool touchdownTracking;
             std::vector<Foothold>                                    latestFootholds;                 // terrain source T2; empty until a plan arrives
 
             // solve state

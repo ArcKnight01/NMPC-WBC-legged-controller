@@ -97,6 +97,11 @@ install(TARGETS gait_scheduler_component foothold_planner_component swing_leg_co
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin)
+install(TARGETS locomotion_reference_core foothold_planner_core swing_leg_controller_core message_conversions
+  EXPORT export_locomotion_reference ARCHIVE DESTINATION lib)
+install(DIRECTORY include/ DESTINATION include)
+ament_export_targets(export_locomotion_reference HAS_LIBRARY_TARGET)
+ament_export_dependencies(Eigen3 pinocchio ${NODE_DEPENDENCIES})
 install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)

@@ -34,7 +34,8 @@ namespace terrain_aware_legged_mpc{
         Eigen::MatrixXd      inputWeight;            // R, shape (24, 24), joint block mapped from foot velocities
         ConstraintParameters constraints;            // friction coefficient and cone regularization
         PenaltyParameters    frictionConePenalty;    // relaxed-barrier weight and threshold
-        Eigen::Vector3d      gravity;                // m/s^2, W, ( 0, 0, -9.81 ), used by the building-block terms
+        Eigen::Vector3d      gravity;
+        double               touchdownWeight = 0;                // m/s^2, W, ( 0, 0, -9.81 ), used by the building-block terms
     };
 
 

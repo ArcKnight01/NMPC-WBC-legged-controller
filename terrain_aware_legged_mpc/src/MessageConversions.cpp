@@ -59,7 +59,7 @@ namespace terrain_aware_legged_mpc
         for ( const std::string & jointName : jointNames )
         {
             const auto found = std::find( messageJointNames.begin(), messageJointNames.end(), jointName );
-            if ( found == messageJointNames.end() )
+            if ( found == messageJointNames.end() || std::find(std::next(found), messageJointNames.end(), jointName) != messageJointNames.end() )
             {
                 throw std::runtime_error( "joint state message has no joint " + jointName );
             }

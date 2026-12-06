@@ -28,6 +28,38 @@ OCS2's class or the building-block class of BuildingBlockTerms.hpp, chosen by Pr
 namespace terrain_aware_legged_mpc
 {
 
+    // SQP calls StateCost at the pre-jump state and the exact annotated event time.
+    class TouchdownPositionCost final : public ocs2::StateCost {
+        using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
+        const TerrainAwareReferenceManager & references;
+        std::unique_ptr<Kinematics> kinematics;
+        size_t leg;
+        double weight;
+    public:
+        TouchdownPositionCost( const TerrainAwareReferenceManager & manager, const Kinematics & foot, size_t index, double w )
+            : references(manager), kinematics(foot.clone()), leg(index), weight(w) {}
+        TouchdownPositionCost * clone() const override { return new TouchdownPositionCost(references, *kinematics, leg, weight); }
+        bool isActive(double t) const override { return references.getTouchdownTarget(leg, t).has_value(); }
+        double getValue(double t, const ocs2::vector_t & x, const ocs2::TargetTrajectories &, const ocs2::PreComputation &) const override {
+            const auto target = references.getTouchdownTarget(leg, t);
+            if (!target) return 0;
+            return 0.5 * weight * (kinematics->getPosition(x).front().head<2>() - *target).squaredNorm();
+        }
+        ocs2::ScalarFunctionQuadraticApproximation getQuadraticApproximation(double t, const ocs2::vector_t & x,
+                const ocs2::TargetTrajectories &, const ocs2::PreComputation &) const override {
+            auto cost = ocs2::ScalarFunctionQuadraticApproximation::Zero(x.size());
+            const auto target = references.getTouchdownTarget(leg, t);
+            if (!target) return cost;
+            const auto position = kinematics->getPositionLinearApproximation(x).front();
+            const Eigen::Vector2d error = position.f.head<2>() - *target;
+            const auto jacobian = position.dfdx.topRows<2>();
+            cost.f = 0.5 * weight * error.squaredNorm();
+            cost.dfdx = weight * jacobian.transpose() * error;
+            cost.dfdxx = weight * jacobian.transpose() * jacobian;
+            return cost;
+        }
+    };
+
     // 1. Prediction model
 
     void setPredictionModel( ocs2::OptimalControlProblem &             problem,
@@ -295,6 +327,9 @@ namespace terrain_aware_legged_mpc
             const std::unique_ptr<ocs2::EndEffectorKinematics<ocs2::scalar_t>> footKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo,
                                                                                                                     modelSettings, footName );
 
+            if ( parameters.touchdownWeight > 0 )
+                problem.preJumpCostPtr->add( footName + "_touchdown_xy", std::make_unique<TouchdownPositionCost>(
+                    referenceManager, *footKinematics, i, parameters.touchdownWeight ) );
             setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, footName, implementation.frictionCone );
             setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics, modelSettings.positionErrorGain,
                                    i, footName, implementation.contactConstraints );

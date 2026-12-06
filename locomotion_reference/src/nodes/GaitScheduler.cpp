@@ -5,6 +5,8 @@
 #include "locomotion_reference/nodes/GaitScheduler.hpp"
 
 #include <functional>
+#include <boost/uuid/random_generator.hpp>
+#include <boost/uuid/uuid_io.hpp>
 #include <stdexcept>
 
 #include <rcl_interfaces/msg/parameter_descriptor.hpp>
@@ -36,7 +38,7 @@ namespace locomotion_reference
         // create the gait schedule publisher and the schedule timer ( every publish period )
 
 
-        RCLCPP_INFO( get_logger(), "gait_scheduler started" );
+        session = boost::uuids::to_string( boost::uuids::random_generator()() );
 
 
         // Load the relevant parameters from the .yaml file
@@ -111,7 +113,14 @@ namespace locomotion_reference
 
 
         // Send it
-        gaitSchedulePublisher->publish( convertContactScheduleToGaitScheduleMessage( schedule, stamp ) );
+        auto message = convertContactScheduleToGaitScheduleMessage( schedule, stamp );
+        if ( tNow < lastPublishTime ) ++revision;
+        lastPublishTime = tNow;
+        message.gait_session = session;
+        message.gait_revision = revision;
+        const auto firstPhase = computeTrotPhaseIndex( tNow, period / 2 );
+        for ( size_t k = 0; k < message.contacts.size(); ++k ) message.phase_ids.push_back( firstPhase + k );
+        gaitSchedulePublisher->publish( message );
     }
 }
 

@@ -77,6 +77,13 @@ namespace terrain_aware_legged_wbc{
      * @param qdot   Measured generalized velocity, Pinocchio order.
      * @return       M, b, J, Jdot qdot, foot positions and velocities.
      */
+    Eigen::Matrix<double,18,18> computeMassMatrix(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q);
+    Eigen::VectorXd computeNonlinearEffects(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q, const Eigen::VectorXd &v);
+    Eigen::Vector3d computeFootPosition(const pinocchio::Data &data, pinocchio::FrameIndex frame);
+    Eigen::Matrix<double,3,18> computeFootJacobian(const pinocchio::Model &model, pinocchio::Data &data, pinocchio::FrameIndex frame);
+    Eigen::Vector3d computeFootVelocity(const Eigen::Matrix<double,3,18> &jacobian, const Eigen::VectorXd &velocity);
+    Eigen::Vector3d computeFootJacobianRateTimesVelocity(const pinocchio::Model &model, pinocchio::Data &data, pinocchio::FrameIndex frame, const Eigen::VectorXd &velocity);
+
     MeasuredModelTerms computeMeasuredModelTerms( const pinocchio::Model & model,
                                                   pinocchio::Data &        data,
                                                   const Eigen::VectorXd &  q,
