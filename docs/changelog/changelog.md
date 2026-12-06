@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 6th, 2026 (commit: COMMIT_PENDING, "analysis/: rosbag reader and trajectory analysis"):
+- Dec 6th, 2026 (commit: 9796d18, "analysis/: rosbag reader and trajectory analysis"):
     - `analysis/` (new, `COLCON_IGNORE`): `data/` holds the rosbags that the traversability launch files record when `record_bag` is on. Bags are gitignored; only README and .gitignore are tracked. `scripts/` holds offline analysis. `README.md` covers recording, ground truth in use, why a script and not a node, and the suggested bags and plots.
     - `scripts/read_bags.py`: a generic `rosbag2_py` reader (eece5554 LAB4 approach). The topic types come from the bag. Odometry, Twist, JointState, Imu and control_input Inputs are flattened into DataFrame columns. The last message of each `nav_msgs/Path` goes into `.paths`. Times: `bag_time_ns`, `header_time_ns`, and `t` from the first message.
     - `scripts/trajectory_analysis.py`: overlays N runs (e.g. hybrid vs Legubiao) and writes `trajectory_xy`, `tracking_error` (cross-track to the waypoint polyline, odometry drift), `velocity_tracking`, `attitude_height` and `summary.csv`. Metrics use ground truth (evaluation only).
