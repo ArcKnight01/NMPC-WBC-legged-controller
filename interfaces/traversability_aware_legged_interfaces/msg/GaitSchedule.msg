@@ -12,3 +12,6 @@ float64[] event_times       # Time of each mode, event_times[k] = start of conta
 uint8[] contacts            # Same length as event_times; contacts[k] holds from event_times[k] until event_times[k+1]
                             # (the last one until header.stamp + horizon). 4-bit contact mask, 1 = foot in stance:
                             # bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR (0bXXXX reads FL FR RL RR); leg i: (contacts[k] >> (3 - i)) & 1
+string gait_session
+uint64 gait_revision
+uint64[] phase_ids  # absolute trot half-cycle indices

@@ -1,10 +1,38 @@
 #include "terrain_aware_legged_wbc/WbcQpAssembly.hpp"
 #include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <type_traits>
 #include <qpOASES.hpp>
 
 
 namespace terrain_aware_legged_wbc{
 
+
+    WbcConstraintsResult buildWbcConstraints(const MeasuredModelTerms &measured, const ContactFlags &flags, const std::array<Eigen::Matrix3d,4> &frames, double friction, const Eigen::Matrix<double,12,1> &limits)
+    {
+        return {{buildRigidBodyDynamicsConstraint(measured), buildPlannedStanceZeroAccelerationConstraint(measured,flags),
+                 buildPlannedSwingZeroForceConstraint(flags)}, buildPlannedStanceFrictionPyramidConstraint(
+                 computeFrictionPyramidMatrix(friction), frames, flags), buildTorqueLimitBounds(limits)};
+    }
+
+    std::vector<Task> buildWbcCost(const MeasuredModelTerms &measured, const DesiredModelTerms &desired, const Eigen::Matrix<double,6,1> &baseAcceleration, const Eigen::VectorXd &plannedInput, const ContactFlags &flags, const WbcTaskSettings &settings)
+    {
+        std::array<Eigen::Vector3d,4> commands;
+        for (size_t i=0; i<4; ++i) if (!flags[i])
+            commands[i] = computeSwingFootAccelerationCommand(desired.footPositions[i], desired.footVelocities[i],
+                measured.footPositions[i], measured.footVelocities[i], settings.kp, settings.kd);
+        return {computeWeightedTask(buildBaseAccelerationTrackingTask(baseAcceleration),settings.baseWeight),
+                computeWeightedTask(buildSwingFootAccelerationTrackingTask(measured,commands,flags),settings.swingWeight),
+                computeWeightedTask(buildContactForceTrackingTask(plannedInput),settings.forceWeight)};
+    }
+
+    WeightedQp buildWeightedQp(const std::vector<Task> &weightedTasks, const WbcConstraintsResult &constraints)
+    {
+        const auto stacked = buildStackedTask(weightedTasks);
+        return {computeQpHessian(stacked), computeQpGradient(stacked),
+                buildQpConstraintRows(constraints.equalities,{constraints.friction}),constraints.bounds};
+    }
 
     Task buildStackedTask( const std::vector<Task> & weightedTasks )
     {
@@ -28,6 +56,11 @@ namespace terrain_aware_legged_wbc{
         return stacked;
     }
 
+
+    Eigen::MatrixXd computeQpHessian( const Task & stackedTask )
+    {
+        return stackedTask.A.transpose() * stackedTask.A;
+    }
 
     Eigen::VectorXd computeQpGradient( const Task & stackedTask )
     {
@@ -83,6 +116,48 @@ namespace terrain_aware_legged_wbc{
         return Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>( matrix );
     }
 
+
+    QpSolution solveWeightedQp( const Eigen::MatrixXd & H, const Eigen::VectorXd & g, const VariableBounds & bounds,
+                                const ConstraintRows & constraints, int maxWorkingSetRecalculations )
+    {
+        const auto rows = constraints.A.rows();
+        if ( H.rows() != 42 || H.cols() != 42 || g.size() != 42 || constraints.A.cols() != 42 ||
+             constraints.lowerA.size() != rows || constraints.upperA.size() != rows || maxWorkingSetRecalculations <= 0 ||
+             !H.allFinite() || !H.isApprox(H.transpose()) || !g.allFinite() || !constraints.A.allFinite() ||
+             !constraints.lowerA.allFinite() || !constraints.upperA.allFinite() || !bounds.lower.allFinite() || !bounds.upper.allFinite() ||
+             (bounds.lower.array() > bounds.upper.array()).any() || (constraints.lowerA.array() > constraints.upperA.array()).any() )
+            throw std::invalid_argument("Invalid WBC quadratic program");
+
+        static_assert(std::is_same<qpOASES::real_t, double>::value, "WBC expects double precision qpOASES");
+        const auto hessian = convertMatrixToRowMajor(H);
+        const auto matrix = convertMatrixToRowMajor(constraints.A);
+        qpOASES::QProblem qp(42, rows);
+        qpOASES::Options options;
+        options.setToMPC();
+        options.enableRegularisation = qpOASES::BT_FALSE;
+        options.enableEqualities = qpOASES::BT_TRUE;
+        options.printLevel = qpOASES::PL_NONE;
+        qp.setOptions(options);
+        qpOASES::int_t iterations = maxWorkingSetRecalculations;
+        QpSolution result{};
+        result.solution.setConstant(std::numeric_limits<double>::quiet_NaN());
+        result.status = qp.init(hessian.data(), g.data(), matrix.data(), bounds.lower.data(), bounds.upper.data(),
+                                constraints.lowerA.data(), constraints.upperA.data(), iterations);
+        result.primalStatus = qp.getPrimalSolution(result.solution.data());
+        return result;
+    }
+
+    bool isQpSolutionValid( const QpSolution & result, const ConstraintRows & constraints,
+                            const VariableBounds & bounds, const Eigen::VectorXd &rowTolerance )
+    {
+        if ( result.status != qpOASES::SUCCESSFUL_RETURN || result.primalStatus != qpOASES::SUCCESSFUL_RETURN ||
+             !result.solution.allFinite() || rowTolerance.size() != constraints.A.rows() || !rowTolerance.allFinite() ||
+             (rowTolerance.array() < 0).any() || (result.solution.array() < bounds.lower.array()).any() ||
+             (result.solution.array() > bounds.upper.array()).any() ) return false;
+        const Eigen::VectorXd values = constraints.A * result.solution;
+        return values.allFinite() && ((constraints.lowerA - values).array() <= rowTolerance.array()).all() &&
+                                     ((values - constraints.upperA).array() <= rowTolerance.array()).all();
+    }
 
     Eigen::Matrix<double, 12, 1> getFeedforwardTorque( const Eigen::VectorXd & solution )
     {

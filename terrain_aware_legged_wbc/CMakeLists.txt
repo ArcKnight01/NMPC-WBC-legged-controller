@@ -19,6 +19,11 @@ find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(ocs2_msgs REQUIRED)
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
+find_package(Boost REQUIRED COMPONENTS system filesystem log_setup log)
+set(WBC_DEPENDENCIES terrain_aware_legged_mpc locomotion_reference grid_map_ros traversability_aware_legged_interfaces ocs2_ros_interfaces ament_index_cpp)
+foreach(dependency IN LISTS WBC_DEPENDENCIES)
+  find_package(${dependency} REQUIRED)
+endforeach()
 find_package(pinocchio REQUIRED)        # WBC model: M, b, J, A_G
 find_package(qpoases_colcon REQUIRED)   # WBC weighted QP (qpOASES)
 
@@ -29,7 +34,7 @@ target_include_directories(wbc_node_component PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 ament_target_dependencies(wbc_node_component
-  rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs qpoases_colcon)
+  rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs qpoases_colcon ${WBC_DEPENDENCIES})
 target_link_libraries(wbc_node_component Eigen3::Eigen pinocchio::pinocchio)
 rclcpp_components_register_nodes(wbc_node_component "terrain_aware_legged_wbc::WbcNode")
 install(TARGETS wbc_node_component
@@ -54,7 +59,7 @@ ament_python_install_package(${PROJECT_NAME})
 #   endif()
 
 ament_export_targets(export_wbc_node_component HAS_LIBRARY_TARGET)
-ament_export_dependencies(rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs Eigen3 pinocchio qpoases_colcon)
+ament_export_dependencies(rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs Eigen3 pinocchio qpoases_colcon ${WBC_DEPENDENCIES})
 
 if(BUILD_TESTING)
   enable_testing()

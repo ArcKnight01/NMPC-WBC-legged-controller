@@ -15,6 +15,7 @@ find_package(geometry_msgs REQUIRED)
 set(interface_files
   "msg/RigidBodyState.msg"
   "msg/GaitSchedule.msg"
+  "msg/MeasuredFootContact.msg"
   "msg/Foothold.msg"
   "msg/FootholdPlan.msg"
 )

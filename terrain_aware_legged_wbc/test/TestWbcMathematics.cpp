@@ -49,7 +49,7 @@ int runMathematicsChecks(){
     if( !getDesiredConfigurationFromPlannedState( plannedState ).isApprox( plannedState.tail( 18 ) ) ) throw std::runtime_error( "State extraction" );
     Eigen::Matrix<double, 12, 1> previousDesiredJointVelocity = Eigen::Matrix<double, 12, 1>::Zero();
     Eigen::Matrix<double, 12, 1> desiredJointVelocity = Eigen::Matrix<double, 12, 1>::Ones();
-    if( !computeDesiredJointAcceleration( desiredJointVelocity, previousDesiredJointVelocity, 0.5 ).isApprox( 2.0 * desiredJointVelocity ) || !previousDesiredJointVelocity.isApprox( desiredJointVelocity ) ) throw std::runtime_error( "Difference and history" );
+    if( !computeDesiredJointAcceleration( desiredJointVelocity, previousDesiredJointVelocity, 0.5 ).isApprox( 2.0 * desiredJointVelocity ) || !previousDesiredJointVelocity.isZero() ) throw std::runtime_error( "Difference and history" );
     VariableBounds bounds = buildTorqueLimitBounds( 23.7 * desiredJointVelocity );
     if( !bounds.lower.tail( 12 ).isApprox( -23.7 * desiredJointVelocity ) || !getFeedforwardTorque( z ).isApprox( z.tail( 12 ) ) ) throw std::runtime_error( "Torque bounds/extraction" );
     return 0;

@@ -798,7 +798,8 @@ namespace terrain_aware_legged_mpc
                                                                                                : std::numeric_limits<double>::infinity();
 
                 double touchdownHeight = height;
-                if ( !isFootholdApplied && touchdownTime > initTime )
+                if ( !isFootholdApplied && touchdownTime > initTime &&
+                     ( !footholds[i].touchdownTime || *footholds[i].touchdownTime == touchdownTime ) )
                 {
                     touchdownHeight   = footholds[ i ].position.z() - footRadius;
                     isFootholdApplied = true;
@@ -867,6 +868,19 @@ namespace terrain_aware_legged_mpc
         return computeTerrainNormal( terrainPlane );
     }
 
+
+    std::optional<Eigen::Vector2d> TerrainAwareReferenceManager::getTouchdownTarget( size_t leg, double time ) const
+    {
+        std::lock_guard<std::mutex> lock( terrainReferencesMutex );
+        if ( leg >= footholds.size() || !footholds[leg].isValid || footholds[leg].touchdownTime != time ) return std::nullopt;
+        const auto & schedule = getModeSchedule();
+        const auto event = std::lower_bound( schedule.eventTimes.begin(), schedule.eventTimes.end(), time );
+        if ( event == schedule.eventTimes.end() || *event != time ) return std::nullopt;
+        const size_t k = event - schedule.eventTimes.begin();
+        if ( computeContactFlagsFromMode( schedule.modeSequence[k] )[leg] ||
+             !computeContactFlagsFromMode( schedule.modeSequence[k+1] )[leg] ) return std::nullopt;
+        return footholds[leg].position.head<2>();
+    }
 
     void TerrainAwareReferenceManager::modifyReferences( ocs2::scalar_t initTime, ocs2::scalar_t finalTime, const ocs2::vector_t & /*initState*/,
                                                          ocs2::TargetTrajectories & /*targetTrajectories*/, ocs2::ModeSchedule & modeSchedule )

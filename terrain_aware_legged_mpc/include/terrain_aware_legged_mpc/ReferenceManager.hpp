@@ -18,6 +18,7 @@
 #include <ocs2_core/reference/ModeSchedule.h>
 #include <ocs2_core/reference/TargetTrajectories.h>
 #include <mutex>
+#include <optional>
 
 #include <ocs2_legged_robot/gait/ModeSequenceTemplate.h>
 #include <ocs2_legged_robot/reference_manager/SwitchedModelReferenceManager.h>
@@ -137,7 +138,8 @@ namespace terrain_aware_legged_mpc{
     struct Foothold{
         Eigen::Vector3d position;    // m, W
         Eigen::Vector3d normal;      // unit surface normal, W
-        bool            isValid;     // false when the planner fell back to flat ground (no terrain map under the foot)
+        bool            isValid;
+        std::optional<double> touchdownTime = std::nullopt;     // false when the planner fell back to flat ground (no terrain map under the foot)
     };
 
 
@@ -885,6 +887,7 @@ namespace terrain_aware_legged_mpc{
              * @return  Unit normal n, W.
              */
             Eigen::Vector3d getTerrainNormal() const;
+            std::optional<Eigen::Vector2d> getTouchdownTarget( size_t leg, double time ) const;
 
         private:
             /**

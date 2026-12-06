@@ -87,18 +87,38 @@ namespace terrain_aware_legged_mpc{
         footRadius                      = declare_parameter<double>( "foot_radius", DEFAULT_FOOT_RADIUS, describeParameter( "Foot sphere radius, m: foot-frame heights minus this are terrain heights." ) );
 
 
-        // --- implementation choices (REVIEW): swap OCS2's single calls and our building blocks here, one word each.
-        // Both paths of every pair compute the same quantity (docs/ocs2_equivalence_audit.md); the building blocks spell
-        // out the intermediate steps of the equation reference and are slower inside the solver (finite differences).
-        observationImplementation = Implementation::BuildingBlocks;         // buildCentroidalState              or convertRigidBodyStateToCentroidalState
-        terrainSource             = TerrainSource::FootholdPlan;            // FlatGround, MeasuredStanceFeet (T1) or FootholdPlan (T2)
-        const SwingHeightSource swingHeightSource = SwingHeightSource::TerrainAware;   // TerrainAware or Ocs2FlatGround
-
+        const auto implementation = [this](const char * name, const char * value) {
+            const auto strategy = declare_parameter<std::string>(name, value);
+            if (strategy == "ocs2") return Implementation::Ocs2;
+            if (strategy == "building_blocks") return Implementation::BuildingBlocks;
+            throw std::invalid_argument(name);
+        };
+        observationImplementation = implementation("observation_implementation", "building_blocks");
         ProblemImplementation problemImplementation;
-        problemImplementation.predictionModel    = Implementation::Ocs2;    // LeggedRobotDynamicsAD               or BuildingBlockCentroidalDynamics
-        problemImplementation.trackingCost       = Implementation::Ocs2;    // LeggedRobotStateInputQuadraticCost  or BuildingBlockTrackingCost
-        problemImplementation.frictionCone       = Implementation::Ocs2;    // FrictionConeConstraint (normal z)   or BuildingBlockFrictionConeConstraint (terrain normal)
-        problemImplementation.contactConstraints = Implementation::Ocs2;    // OCS2 CppAD contact constraints      or the BuildingBlock ones
+        problemImplementation.predictionModel = implementation("prediction_model", "ocs2");
+        problemImplementation.trackingCost = implementation("tracking_cost", "ocs2");
+        problemImplementation.frictionCone = implementation("friction_cone", "ocs2");
+        problemImplementation.contactConstraints = implementation("contact_constraints", "ocs2");
+        const auto terrain = declare_parameter<std::string>("terrain_source", "foothold_plan");
+        if (terrain == "foothold_plan") terrainSource = TerrainSource::FootholdPlan;
+        else if (terrain == "measured_stance_feet") terrainSource = TerrainSource::MeasuredStanceFeet;
+        else if (terrain == "flat_ground") terrainSource = TerrainSource::FlatGround;
+        else throw std::invalid_argument("terrain_source");
+        const bool terrainSwing = declare_parameter("terrain_swing_heights", terrainSource != TerrainSource::FlatGround);
+        const auto swingHeightSource = terrainSwing ? SwingHeightSource::TerrainAware : SwingHeightSource::Ocs2FlatGround;
+        touchdownTracking = declare_parameter("touchdown_xy_tracking", terrainSource == TerrainSource::FootholdPlan);
+        const double touchdownWeight = declare_parameter("touchdown_xy_weight", 0.0);
+        if (touchdownTracking && (terrainSource != TerrainSource::FootholdPlan || !std::isfinite(touchdownWeight) || touchdownWeight <= 0))
+            throw std::invalid_argument("touchdown_xy_tracking requires foothold_plan and positive touchdown_xy_weight (cost/m^2)");
+        commandTimeout = declare_parameter("cmd_vel_timeout", 0.5);
+        inputTimeout = declare_parameter("input_timeout", 0.1);
+        terrainTimeout = declare_parameter("terrain_timeout", 2.0);
+        odomFrame = declare_parameter<std::string>("odom_frame", "odom");
+        baseFrame = declare_parameter<std::string>("base_frame", "base");
+        if (jointNames != DEFAULT_JOINT_NAMES || footNames != DEFAULT_FOOT_NAMES ||
+            !(inputTimeout > 0 && terrainTimeout > 0 && commandTimeout > 0 && mpcRate > 0) ||
+            !std::isfinite(inputTimeout + terrainTimeout + commandTimeout + mpcRate))
+            throw std::invalid_argument("Go2 order, input ages or mpc_rate");
 
         // an empty path in the YAML means the go2_description default
         const std::string taskPath      = taskFile.empty() ? descriptionShare + "/config/ocs2/task.info" : taskFile;
@@ -161,7 +181,7 @@ namespace terrain_aware_legged_mpc{
         ocs2::loadData::loadCppDataType( taskPath, "frictionConeSoftConstraint.delta", barrierRelaxation );
 
         const OptimalControlProblemParameters problemParameters{ stateWeight, inputWeight, { frictionCoefficient, coneRegularization },
-                                                                 { barrierWeight, barrierRelaxation }, Eigen::Vector3d( 0.0, 0.0, GRAVITY ) };
+                                                                 { barrierWeight, barrierRelaxation }, Eigen::Vector3d( 0.0, 0.0, GRAVITY ), touchdownTracking ? touchdownWeight : 0.0 };
 
 
         // --- optimal control problem and solver (the first start generates the CppAD libraries, which takes minutes)
@@ -235,6 +255,7 @@ namespace terrain_aware_legged_mpc{
     // Twist command input
     void MpcNode::cmdVelCallback( geometry_msgs::msg::Twist::ConstSharedPtr message )
     {
+        commandReceipt = now().seconds();
         latestVelocityCommand = convertTwistMessageToVelocityCommand( *message );
     }
 
@@ -248,6 +269,29 @@ namespace terrain_aware_legged_mpc{
         // plannedContactSchedule = updatePlannedContactSchedule( stored schedule, plannedContactSchedule, horizon )        (keeps the lift-off of the swing in progress)
 
 
+        if ( message->event_times.empty() || message->gait_session.empty() || !message->gait_revision ||
+             message->contacts.size() != message->event_times.size() || message->phase_ids.size() != message->contacts.size() ) {
+            latestPlannedContactSchedule.reset();
+            return;
+        }
+        for ( size_t k = 0; k < message->contacts.size(); ++k ) {
+            if ( message->contacts[k] > 15 || !std::isfinite(message->event_times[k]) ||
+                 (k && (message->phase_ids[k] <= message->phase_ids[k-1] || message->event_times[k] <= message->event_times[k-1])) ) {
+                latestPlannedContactSchedule.reset();
+                return;
+            }
+        }
+        if ( gaitRecord && (message->gait_session != gaitRecord->gait_session || message->gait_revision != gaitRecord->gait_revision) ) {
+            latestPlannedContactSchedule.reset();
+            latestPolicy.reset();
+            previousYaw.reset();
+            supportPositions.reset();
+            isMpcInitialized = false;
+            ++resetEpoch;
+            policySequence = 0;
+            lastSolveTime = 0;
+        } else if (gaitRecord && message->event_times.front() <= gaitRecord->event_times.front()) return;
+        gaitRecord = message;
         const PlannedContactSchedule receivedSchedule = convertGaitScheduleMessageToPlannedContactSchedule( *message );
 
         latestPlannedContactSchedule = latestPlannedContactSchedule.has_value()
@@ -278,14 +322,8 @@ namespace terrain_aware_legged_mpc{
         // footholds = convertFootholdPlanMessageToFootholds( message )
 
 
-        if ( latestOdometry != nullptr && message->header.frame_id != latestOdometry->header.frame_id )
-        {
-            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "Dropping foothold plan in frame %s (odometry is in %s)",
-                                  message->header.frame_id.c_str(), latestOdometry->header.frame_id.c_str() );
-            return;
-        }
+        footholdRecord = message;
 
-        latestFootholds = convertFootholdPlanMessageToFootholds( *message );
     }
 
 
@@ -338,9 +376,23 @@ namespace terrain_aware_legged_mpc{
 
         // observation: what is happening now
         const double         time           = convertTimeToSeconds( latestOdometry->header.stamp );
+        const double currentTime = now().seconds();
+        const auto fresh = [currentTime](double stamp, double age) {
+            return stamp > 0 && stamp <= currentTime && currentTime - stamp <= age;
+        };
+        const auto & orientation = latestOdometry->pose.pose.orientation;
+        if ( time <= lastSolveTime || !fresh(time,inputTimeout) || !fresh(convertTimeToSeconds(latestJointStates->header.stamp),inputTimeout) ||
+             !fresh(commandReceipt,commandTimeout) || !fresh(convertTimeToSeconds(gaitRecord->header.stamp),inputTimeout) ||
+             latestOdometry->header.frame_id != odomFrame || latestOdometry->child_frame_id != baseFrame ||
+              !Eigen::internal::isApprox(Eigen::Quaterniond(orientation.w,orientation.x,orientation.y,orientation.z).squaredNorm(), 1.0, Eigen::NumTraits<double>::dummy_precision()) ||
+             !latestVelocityCommand->planarVelocity.allFinite() || !std::isfinite(latestVelocityCommand->yawRate) ) {
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Rejected MPC state, command or schedule time/frame");
+            return;
+        }
         const JointVectors   jointVectors   = convertJointStateMessageToJointVectors( *latestJointStates, jointNames );
         const RigidBodyState rigidBodyState = buildRigidBodyState( *latestOdometry, jointVectors );
 
+        if (!rigidBodyState.allFinite()) return;
         // Observation: two interchangeable implementations (observationImplementation)
         Eigen::VectorXd estimatedState;
         if ( observationImplementation == Implementation::BuildingBlocks )
@@ -379,6 +431,32 @@ namespace terrain_aware_legged_mpc{
         supportPositions = supportPositions.has_value() ? updateFootSupportPositions( *supportPositions, footPositions, plannedContactFlags )
                                                         : footPositions;        // first tick: all four feet assumed on the ground
 
+        if (terrainSource == TerrainSource::FootholdPlan) {
+            if (!footholdRecord || footholdRecord->header.frame_id != odomFrame ||
+                footholdRecord->terrain_header.frame_id != odomFrame ||
+                !fresh(convertTimeToSeconds(footholdRecord->header.stamp),inputTimeout) ||
+                !fresh(convertTimeToSeconds(footholdRecord->terrain_header.stamp),terrainTimeout) ||
+                footholdRecord->gait_session != gaitRecord->gait_session || footholdRecord->gait_revision != gaitRecord->gait_revision) {
+                RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Rejected foothold plan provenance or age");
+                return;
+            }
+            latestFootholds = convertFootholdPlanMessageToFootholds(*footholdRecord);
+            for (size_t leg = 0; leg < 4; ++leg) {
+                const auto & foot = footholdRecord->footholds[leg];
+                auto & target = latestFootholds[leg];
+                if (!foot.has_touchdown && plannedContactFlags[leg]) { target.isValid = false; continue; }
+                const auto phase = std::find(gaitRecord->phase_ids.begin(), gaitRecord->phase_ids.end(), foot.touchdown_phase_id);
+                const size_t k = phase - gaitRecord->phase_ids.begin();
+                const unsigned mask = 1U << (3-leg);
+                if (!foot.has_touchdown || !foot.is_valid || !target.position.allFinite() || k == 0 || phase == gaitRecord->phase_ids.end() ||
+                    (gaitRecord->contacts[k-1] & mask) || !(gaitRecord->contacts[k] & mask) ||
+                    gaitRecord->event_times[k] != foot.touchdown_time || foot.touchdown_time <= time) {
+                    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Rejected touchdown for leg %zu",leg);
+                    return;
+                }
+                target.touchdownTime = foot.touchdown_time;
+            }
+        }
         const std::vector<Foothold> footholds = ( terrainSource == TerrainSource::FootholdPlan ) ? latestFootholds : std::vector<Foothold>();
 
         TerrainPlane terrainPlane = { 0.0, 0.0, 0.0 };                                                                                              // FlatGround
@@ -410,6 +488,7 @@ namespace terrain_aware_legged_mpc{
         {
             latestPolicy = getMpcPolicy( *mpc, observation );
             policySequence++;
+            lastSolveTime = time;
 
             policyPublisher->publish( convertMpcPolicyToFlattenedControllerMessage( *latestPolicy, resetEpoch, policySequence ) );
         }

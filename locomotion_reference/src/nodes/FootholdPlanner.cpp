@@ -204,8 +204,14 @@ namespace locomotion_reference
         // latestGaitSchedule = convert( message ),  arrival = now
 
 
+        if ( message->gait_session.empty() || message->phase_ids.size() != message->contacts.size() ||
+             message->event_times.size() != message->contacts.size() || message->contacts.empty() ) {
+            latestGaitSchedule.reset();
+            return;
+        }
+        gaitRecord = message;
         latestGaitSchedule = convertGaitScheduleMessageToContactSchedule( *message );
-        gaitScheduleTime   = now();
+        gaitScheduleTime   = message->header.stamp;
     }
 
 
@@ -219,7 +225,7 @@ namespace locomotion_reference
 
         latestOdometry  = convertOdometryMessageToBaseState( *message );
         odometryFrameId = message->header.frame_id;
-        odometryTime    = now();
+        odometryTime    = message->header.stamp;
     }
 
 
@@ -247,6 +253,7 @@ namespace locomotion_reference
 
 
         // only the layers the selector uses; fromMessage also undoes the message's circular buffer offset
+        terrain = emptyTerrain;
         grid_map::GridMap gridMap;
         if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { "elevation", "variance", "traversability" }, false, false ) )
         {
@@ -264,16 +271,9 @@ namespace locomotion_reference
         // The footholds are placed on the map in the odometry's frame, so the two must be the same frame. The names
         // agreeing is necessary, not sufficient: elevation mapping's odom -> base TF must also come from the same source
         // as the odometry topic (ground truth vs the state estimator), or footholds land on the wrong part of the map.
-        if ( latestOdometry && message->header.frame_id != odometryFrameId && !hasWarnedTerrainFrame )
-        {
-            RCLCPP_WARN( get_logger(), "Terrain map frame '%s' differs from the odometry frame '%s'; footholds will be placed "
-                         "as if they were the same", message->header.frame_id.c_str(), odometryFrameId.c_str() );
-            hasWarnedTerrainFrame = true;
-        }
-
-
-        terrain     = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap ) );
-        terrainTime = now();
+        terrainHeader = message->header;
+        terrainTime = message->header.stamp;
+        terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap ) );
     }
 
 
@@ -318,7 +318,7 @@ namespace locomotion_reference
         // downstream nodes stop too once the footholds go stale
         const double gaitScheduleAge = computeAge( gaitScheduleTime );
         const double odometryAge     = computeAge( odometryTime );
-        if ( gaitScheduleAge > inputTimeout || odometryAge > inputTimeout )
+        if ( odometryFrameId.empty() || gaitScheduleAge < 0 || odometryAge < 0 || gaitScheduleAge > inputTimeout || odometryAge > inputTimeout )
         {
             RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Input lost, not publishing footholds: gait schedule %.3f s old, "
                                   "odometry %.3f s old (input_timeout %.3f s)", gaitScheduleAge, odometryAge, inputTimeout );
@@ -327,7 +327,7 @@ namespace locomotion_reference
 
 
         // A stale map is treated as no map (flat ground at the fallback height)
-        const bool         isTerrainFresh = computeAge( terrainTime ) <= terrainTimeout;
+        const bool         isTerrainFresh = terrainHeader.frame_id == odometryFrameId && computeAge( terrainTime ) >= 0 && computeAge( terrainTime ) <= terrainTimeout;
         const TerrainMap & currentTerrain = isTerrainFresh ? *terrain : *emptyTerrain;
 
 
@@ -393,7 +393,24 @@ namespace locomotion_reference
 
         // 4. Publish the foothold plan: position, terrain normal and validity per leg, stamped now, in the odometry's frame
         const std::string footholdFrameId = odometryFrameId.empty() ? std::string( FALLBACK_FRAME_ID ) : odometryFrameId;
-        footholdPlanPublisher->publish( convertFootholdsToFootholdPlanMessage( latestFootholds, now(), footholdFrameId ) );
+        auto plan = convertFootholdsToFootholdPlanMessage( latestFootholds, now(), footholdFrameId );
+        plan.gait_session = gaitRecord->gait_session;
+        plan.gait_revision = gaitRecord->gait_revision;
+        plan.terrain_header = terrainHeader;
+        for ( int leg = 0; leg < NUM_LEGS; ++leg ) {
+            auto & foot = plan.footholds[leg];
+            foot.normal_valid = foot.is_valid && currentTerrain.computeSurfaceNormal( latestFootholds[leg].position.head<2>() ).has_value();
+            foot.normal_source = foot.normal_valid ? foot.NORMAL_ELEVATION_GRADIENT : foot.NORMAL_UNKNOWN;
+            for ( size_t k = 1; k < gaitRecord->contacts.size(); ++k ) {
+                if ( gaitRecord->event_times[k] <= rclcpp::Time( plan.header.stamp ).seconds() ||
+                     isLegInStance( gaitRecord->contacts[k-1], leg ) || !isLegInStance( gaitRecord->contacts[k], leg ) ) continue;
+                foot.has_touchdown = true;
+                foot.touchdown_time = gaitRecord->event_times[k];
+                foot.touchdown_phase_id = gaitRecord->phase_ids[k];
+                break;
+            }
+        }
+        footholdPlanPublisher->publish( plan );
     }
 }
 

@@ -27,6 +27,9 @@ namespace locomotion_reference
             explicit GaitScheduler( const rclcpp::NodeOptions & options );
 
         private:
+            std::string session;
+            uint64_t revision = 1;
+            double lastPublishTime = 0.0;
             double              period;
             double              dutyFactor;
             std::vector<double> phi;

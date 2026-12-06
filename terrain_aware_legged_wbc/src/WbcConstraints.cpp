@@ -13,6 +13,35 @@
 namespace terrain_aware_legged_wbc{
 
 
+    Eigen::Matrix<double,18,18> computeMassMatrix(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q) {
+        return pinocchio::crba(model,data,q).selfadjointView<Eigen::Upper>();
+    }
+
+    Eigen::VectorXd computeNonlinearEffects(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q, const Eigen::VectorXd &v) {
+        return pinocchio::nonLinearEffects(model,data,q,v);
+    }
+
+    Eigen::Vector3d computeFootPosition(const pinocchio::Data &data, pinocchio::FrameIndex frame) {
+        return data.oMf[frame].translation();
+    }
+
+    Eigen::Matrix<double,3,18> computeFootJacobian(const pinocchio::Model &model, pinocchio::Data &data, pinocchio::FrameIndex frame) {
+        Eigen::Matrix<double,6,18> jacobian = Eigen::Matrix<double,6,18>::Zero();
+        pinocchio::getFrameJacobian(model,data,frame,pinocchio::LOCAL_WORLD_ALIGNED,jacobian);
+        return jacobian.topRows<3>();
+    }
+
+    Eigen::Vector3d computeFootVelocity(const Eigen::Matrix<double,3,18> &jacobian, const Eigen::VectorXd &velocity) {
+        return jacobian * velocity;
+    }
+
+    Eigen::Vector3d computeFootJacobianRateTimesVelocity(const pinocchio::Model &model, pinocchio::Data &data, pinocchio::FrameIndex frame, const Eigen::VectorXd &velocity) {
+        Eigen::Matrix<double,6,18> rate = Eigen::Matrix<double,6,18>::Zero();
+        pinocchio::getFrameJacobianTimeVariation(model,data,frame,pinocchio::LOCAL_WORLD_ALIGNED,rate);
+        return rate.topRows<3>() * velocity;
+    }
+
+
     MeasuredModelTerms computeMeasuredModelTerms( const pinocchio::Model & model,
                                                   pinocchio::Data &        data,
                                                   const Eigen::VectorXd &  q,
@@ -38,23 +67,17 @@ namespace terrain_aware_legged_wbc{
 
         MeasuredModelTerms terms;
         const std::array<const char *, 4> footFrames = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };
-        pinocchio::forwardKinematics( model, data, q, qdot );
-        pinocchio::computeJointJacobians( model, data, q );
-        pinocchio::updateFramePlacements( model, data );
-        terms.massMatrix = pinocchio::crba( model, data, q );
-        terms.massMatrix.triangularView<Eigen::StrictlyLower>() = terms.massMatrix.transpose().triangularView<Eigen::StrictlyLower>();
-        terms.nonlinearEffects = pinocchio::nonLinearEffects( model, data, q, qdot );
-        pinocchio::computeJointJacobiansTimeVariation( model, data, q, qdot );
-        for( int i = 0; i < 4; ++i ){
-            const pinocchio::FrameIndex footFrame = model.getFrameId( footFrames[ i ] );
-            Eigen::Matrix<double, 6, 18> J = Eigen::Matrix<double, 6, 18>::Zero();
-            pinocchio::getFrameJacobian( model, data, footFrame, pinocchio::LOCAL_WORLD_ALIGNED, J );
-            terms.footPositions[ i ] = data.oMf[ footFrame ].translation();
-            terms.footVelocities[ i ] = J.topRows( 3 ) * qdot;
-            Eigen::Matrix<double, 6, 18> Jdot = Eigen::Matrix<double, 6, 18>::Zero();
-            pinocchio::getFrameJacobianTimeVariation( model, data, footFrame, pinocchio::LOCAL_WORLD_ALIGNED, Jdot );
-            terms.footJacobian.middleRows( 3 * i, 3 ) = J.topRows( 3 );
-            terms.footJacobianRateTimesVelocity.segment( 3 * i, 3 ) = Jdot.topRows( 3 ) * qdot;
+        terms.massMatrix = computeMassMatrix(model, data, q);
+        terms.nonlinearEffects = computeNonlinearEffects(model, data, q, qdot);
+        pinocchio::computeJointJacobiansTimeVariation(model, data, q, qdot);
+        pinocchio::updateFramePlacements(model, data);
+        for (size_t i = 0; i < footFrames.size(); ++i) {
+            const auto frame = model.getFrameId(footFrames[i]);
+            const auto jacobian = computeFootJacobian(model, data, frame);
+            terms.footPositions[i] = computeFootPosition(data, frame);
+            terms.footVelocities[i] = computeFootVelocity(jacobian, qdot);
+            terms.footJacobian.middleRows<3>(3*i) = jacobian;
+            terms.footJacobianRateTimesVelocity.segment<3>(3*i) = computeFootJacobianRateTimesVelocity(model, data, frame, qdot);
         }
         return terms;
     }

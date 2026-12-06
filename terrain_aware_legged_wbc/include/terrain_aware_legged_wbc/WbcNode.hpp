@@ -17,9 +17,12 @@ namespace terrain_aware_legged_wbc{
     class WbcNode : public rclcpp::Node{
         public:
             explicit WbcNode( const rclcpp::NodeOptions& options );
+            ~WbcNode() override;
 
         private:
-            void policyCallback( ocs2_msgs::msg::MpcFlattenedController::ConstSharedPtr message );
+            struct ControlState;
+            std::unique_ptr<ControlState> state;
+            void policyCallback( ocs2_msgs::msg::MpcFlattenedController::ConstSharedPtr message, const rclcpp::MessageInfo &info );
             void odometryCallback( nav_msgs::msg::Odometry::ConstSharedPtr message );
             void jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr message );
             void controlTimerCallback();

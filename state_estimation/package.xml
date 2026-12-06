@@ -49,4 +49,5 @@
   <export>
     <build_type>ament_python</build_type>
   </export>
+  <exec_depend>traversability_aware_legged_interfaces</exec_depend>
 </package>

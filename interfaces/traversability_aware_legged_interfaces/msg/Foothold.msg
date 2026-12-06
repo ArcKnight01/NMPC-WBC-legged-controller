@@ -2,5 +2,12 @@
 
 geometry_msgs/Point position    # Touchdown point (m), odom frame; z is the foot frame's height: ground height + foot_height_offset
 geometry_msgs/Vector3 normal    # Unit terrain surface normal at the touchdown point, odom frame, +z up
-bool is_valid                   # True when position and normal came from the elevation map; false when the flat-ground
+bool is_valid                   # True when the position came from the elevation map; false when the flat-ground
                                 # fallback was used (no map data near the foothold, or a stale map), and then normal = (0, 0, 1)
+bool normal_valid
+uint8 NORMAL_UNKNOWN=0
+uint8 NORMAL_ELEVATION_GRADIENT=1
+uint8 normal_source
+bool has_touchdown
+float64 touchdown_time
+uint64 touchdown_phase_id

@@ -60,6 +60,10 @@ namespace terrain_aware_legged_wbc{
      * @param totalMass                 kg, m.
      * @return                          qdot*, shape (18,).
      */
+    Eigen::Matrix<double,6,1> computeDesiredBaseVelocity(const Eigen::Matrix<double,6,1> &normalizedMomentum, const Eigen::Matrix<double,12,1> &jointVelocity, const Eigen::Matrix<double,6,18> &map, double mass);
+    Eigen::Matrix<double,6,18> computeCentroidalMomentumMatrixRate(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q, const Eigen::VectorXd &v);
+    Eigen::Vector3d computeCenterOfMass(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q);
+
     Eigen::VectorXd computeDesiredGeneralizedVelocity( const Eigen::VectorXd &              plannedState,
                                             const Eigen::VectorXd &              plannedInput,
                                             const Eigen::Matrix<double, 6, 18> & centroidalMomentumMatrix,
@@ -113,6 +117,9 @@ namespace terrain_aware_legged_wbc{
      * @param totalMass             kg, m.
      * @return                      hdot_G*, linear then angular, unnormalized.
      */
+    Eigen::Vector3d computeDesiredLinearMomentumRate(const Eigen::VectorXd &plannedInput, double totalMass, const Eigen::Vector3d &gravity);
+    Eigen::Vector3d computeDesiredAngularMomentumRate(const Eigen::VectorXd &plannedInput, const std::array<Eigen::Vector3d,4> &desiredFootPositions, const Eigen::Vector3d &desiredComPosition);
+
     Eigen::Matrix<double, 6, 1> computeDesiredCentroidalMomentumRateFromPlannedContactForces( const Eigen::VectorXd &                plannedInput,
                                                             const std::array<Eigen::Vector3d, 4> & desiredFootPositions,
                                                             const Eigen::Vector3d &                desiredComPosition,
@@ -134,7 +141,7 @@ namespace terrain_aware_legged_wbc{
      * @return                              rad/s^2, qddot_j*.
      */
     Eigen::Matrix<double, 12, 1> computeDesiredJointAcceleration( const Eigen::Matrix<double, 12, 1> & desiredJointVelocity,
-                                                                  Eigen::Matrix<double, 12, 1> &       previousDesiredJointVelocity,
+                                                                  const Eigen::Matrix<double, 12, 1> & previousDesiredJointVelocity,
                                                                   double                               period );
 
     /**

@@ -78,7 +78,8 @@ namespace locomotion_reference
             rclcpp::Time odometryTime{ 0, 0, RCL_ROS_TIME };
             rclcpp::Time cmdVelTime{ 0, 0, RCL_ROS_TIME };
             rclcpp::Time terrainTime{ 0, 0, RCL_ROS_TIME };
-            bool         hasWarnedTerrainFrame = false;
+            std_msgs::msg::Header terrainHeader;
+            traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;
 
             // planning state
             Eigen::Vector3d                                    filteredBaseVelocity = Eigen::Vector3d::Zero();   // odom frame, horizontal

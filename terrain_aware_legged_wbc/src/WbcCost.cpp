@@ -25,6 +25,20 @@ namespace terrain_aware_legged_wbc{
     }
 
 
+    Eigen::Matrix<double,6,1> computeDesiredBaseVelocity(const Eigen::Matrix<double,6,1> &normalizedMomentum, const Eigen::Matrix<double,12,1> &jointVelocity, const Eigen::Matrix<double,6,18> &map, double mass) {
+        return map.leftCols<6>().inverse() * (mass * normalizedMomentum - map.rightCols<12>() * jointVelocity);
+    }
+
+    Eigen::Matrix<double,6,18> computeCentroidalMomentumMatrixRate(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q, const Eigen::VectorXd &v) {
+        pinocchio::dccrba(model,data,q,v);
+        return data.dAg;
+    }
+
+    Eigen::Vector3d computeCenterOfMass(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q) {
+        return pinocchio::centerOfMass(model,data,q);
+    }
+
+
     Eigen::VectorXd computeDesiredGeneralizedVelocity( const Eigen::VectorXd &              plannedState,
                                             const Eigen::VectorXd &              plannedInput,
                                             const Eigen::Matrix<double, 6, 18> & centroidalMomentumMatrix,
@@ -41,7 +55,7 @@ namespace terrain_aware_legged_wbc{
 
         Eigen::VectorXd qdot_star( 18 );
         qdot_star.tail( 12 ) = plannedInput.segment( 12, 12 );
-        qdot_star.head( 6 ) = centroidalMomentumMatrix.leftCols( 6 ).inverse() * ( totalMass * plannedState.head( 6 ) - centroidalMomentumMatrix.rightCols( 12 ) * qdot_star.tail( 12 ) );
+        qdot_star.head( 6 ) = computeDesiredBaseVelocity(plannedState.head<6>(), qdot_star.tail<12>(), centroidalMomentumMatrix, totalMass);
         return qdot_star;
     }
 
@@ -71,18 +85,29 @@ namespace terrain_aware_legged_wbc{
         pinocchio::forwardKinematics( model, data, qStar, qdotStar );
         pinocchio::computeJointJacobians( model, data, qStar );
         pinocchio::updateFramePlacements( model, data );
-        pinocchio::dccrba( model, data, qStar, qdotStar );
+        terms.centroidalMomentumMatrixRate = computeCentroidalMomentumMatrixRate(model,data,qStar,qdotStar);
         terms.centroidalMomentumMatrix = data.Ag;
-        terms.centroidalMomentumMatrixRate = data.dAg;
-        terms.comPosition = pinocchio::centerOfMass( model, data, qStar );
+
+        terms.comPosition = computeCenterOfMass(model,data,qStar);
         for( int i = 0; i < 4; ++i ){
             const pinocchio::FrameIndex footFrame = model.getFrameId( footFrames[ i ] );
-            Eigen::Matrix<double, 6, 18> J = Eigen::Matrix<double, 6, 18>::Zero();
-            pinocchio::getFrameJacobian( model, data, footFrame, pinocchio::LOCAL_WORLD_ALIGNED, J );
-            terms.footPositions[ i ] = data.oMf[ footFrame ].translation();
-            terms.footVelocities[ i ] = J.topRows( 3 ) * qdotStar;
+            terms.footPositions[i] = computeFootPosition(data, footFrame);
+            terms.footVelocities[i] = computeFootVelocity(computeFootJacobian(model, data, footFrame), qdotStar);
         }
         return terms;
+    }
+
+
+    Eigen::Vector3d computeDesiredLinearMomentumRate(const Eigen::VectorXd &plannedInput, double totalMass, const Eigen::Vector3d &gravity) {
+        Eigen::Vector3d rate = totalMass * gravity;
+        for (int i=0; i<4; ++i) rate += plannedInput.segment<3>(3*i);
+        return rate;
+    }
+
+    Eigen::Vector3d computeDesiredAngularMomentumRate(const Eigen::VectorXd &plannedInput, const std::array<Eigen::Vector3d,4> &desiredFootPositions, const Eigen::Vector3d &desiredComPosition) {
+        Eigen::Vector3d rate = Eigen::Vector3d::Zero();
+        for (int i=0; i<4; ++i) rate += (desiredFootPositions[i]-desiredComPosition).cross(plannedInput.segment<3>(3*i));
+        return rate;
     }
 
 
@@ -104,18 +129,14 @@ namespace terrain_aware_legged_wbc{
 
 
         Eigen::Matrix<double, 6, 1> hdot = Eigen::Matrix<double, 6, 1>::Zero();
-        hdot.head( 3 ) = totalMass * Eigen::Vector3d( 0.0, 0.0, -9.81 );
-        for( int i = 0; i < 4; ++i ){
-            const Eigen::Vector3d f_i = plannedInput.segment( 3 * i, 3 );
-            hdot.head( 3 ) += f_i;
-            hdot.tail( 3 ) += ( desiredFootPositions[ i ] - desiredComPosition ).cross( f_i );
-        }
+        hdot.head<3>() = computeDesiredLinearMomentumRate(plannedInput,totalMass,{0,0,-9.81});
+        hdot.tail<3>() = computeDesiredAngularMomentumRate(plannedInput,desiredFootPositions,desiredComPosition);
         return hdot;
     }
 
 
     Eigen::Matrix<double, 12, 1> computeDesiredJointAcceleration( const Eigen::Matrix<double, 12, 1> & desiredJointVelocity,
-                                                                  Eigen::Matrix<double, 12, 1> &       previousDesiredJointVelocity,
+                                                                  const Eigen::Matrix<double, 12, 1> & previousDesiredJointVelocity,
                                                                   double                               period )
     {
 
@@ -126,8 +147,9 @@ namespace terrain_aware_legged_wbc{
         //     return qddot_j_star
 
 
+        if (!std::isfinite(period) || period <= 0) throw std::invalid_argument("Invalid derivative interval");
         const Eigen::Matrix<double, 12, 1> qddot_j_star = ( desiredJointVelocity - previousDesiredJointVelocity ) / period;
-        previousDesiredJointVelocity = desiredJointVelocity;
+
         return qddot_j_star;
     }
 

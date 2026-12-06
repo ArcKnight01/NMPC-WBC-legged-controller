@@ -21,6 +21,13 @@
   <depend>ocs2_msgs</depend>
 
   <!-- WBC model and QP solver -->
+  <depend>terrain_aware_legged_mpc</depend>
+  <depend>locomotion_reference</depend>
+  <depend>grid_map_ros</depend>
+  <depend>traversability_aware_legged_interfaces</depend>
+  <depend>ocs2_ros_interfaces</depend>
+  <depend>ament_index_cpp</depend>
+  <exec_depend>go2_description</exec_depend>
   <depend>eigen</depend>
   <depend>pinocchio</depend>
   <depend>qpoases_colcon</depend>
