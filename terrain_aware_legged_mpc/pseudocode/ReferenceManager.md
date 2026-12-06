@@ -553,6 +553,17 @@ std::vector<BaseReferenceSample> buildBaseReferenceTrajectory( const BaseEstimat
 
 Starts from the estimated base pose, so the reference is anchored on where the robot is now; the base follows the plane, not each step edge.
 
+## 10a. Compute the terrain vertical reference velocity
+
+Operation implemented inline by `buildDesiredBaseTrajectory`. Proposed extraction:
+
+```cpp
+double computeTerrainVerticalVelocity( const TerrainPlane & terrainPlane,
+                                       const Eigen::Vector2d & referenceVelocity );
+```
+
+For dimensionless odom plane slopes `slopeX`, `slopeY` and planar odom velocity `referenceVelocity` in m/s, return $v_z=s_x v_x+s_y v_y$ in m/s. `buildDesiredBaseTrajectory` stores the scalar with its pose and planar velocity. `computeReferenceMomentum` then consumes it with the planar rate to form the linear part of the mass-normalized momentum reference.
+
 ## 11. Stack the state reference
 
 $$
@@ -989,6 +1000,8 @@ void modifyReferences( ocs2::scalar_t initTime, ocs2::scalar_t finalTime, const 
 ```
 
 Overrides OCS2's private virtual; the only difference from the base class is the height arguments of the swing planner update.
+
+The reference join has three parts. `buildDesiredBaseTrajectory` advances the planar command and yaw, adds the terrain height plus nominal clearance, and calls `computeTerrainAlignedPitchRoll` for the terrain-aligned orientation. A separate terrain-input branch selects flat, measured support, or foothold-plan geometry. The source default is foothold-plan terrain, and the swing-height default is terrain-aware. `buildTerrainSupportPoints` substitutes an in-range, `isValid` foothold position only for a planned swing leg; each other slot holds the current or last support position. `buildSwingHeightSequences` owns the phase-height branch independently and uses a valid foothold for the first eligible future swing, subtracting foot radius from the foot-frame height. `buildMpcReferences` assembles the target trajectories and schedule. The node separately passes support positions, footholds, plane and radius through `setTerrainReferences` for swing-height adaptation and the terrain normal. This geometry is distinct from a WBC contact frame at touchdown.
 
 ## Sources
 

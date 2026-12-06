@@ -278,10 +278,10 @@ Pure conversion, kept separate from yaw continuity and observation assembly; the
 ## 10. Assemble the observation
 
 $$
-\mathcal O = \big(t,\ \mathbf x_{\mathrm{est}},\ \mathbf u_{\mathrm{last}},\ \mathrm{mode}_{\mathrm{meas}}\big), \qquad \mathrm{mode}_{\mathrm{meas}} = 8\tilde c_{FL} + 4\tilde c_{FR} + 2\tilde c_{RL} + \tilde c_{RR}
+\mathcal O = \big(t,\ \mathbf x_{\mathrm{est}},\ \mathbf u_{\mathrm{last}},\ \mathrm{mode}_{\mathrm{plan}}\big), \qquad \mathrm{mode}_{\mathrm{plan}} = 8c_{FL} + 4c_{FR} + 2c_{RL} + c_{RR}
 $$
 
-- Inputs: $t$ (s), the stamp of the estimate; $\mathbf x_{\mathrm{est}}$; $\tilde c_i$, the measured contact flags; $\mathbf u_{\mathrm{last}} \in \mathbb R^{24}$, the last evaluated policy input.
+- Inputs: $t$ (s), the stamp of the estimate; $\mathbf x_{\mathrm{est}}$; $c_i$, the measured contact flags; $\mathbf u_{\mathrm{last}} \in \mathbb R^{24}$, the last evaluated policy input.
 - Outputs: $\mathcal O$, `ocs2::SystemObservation`.
 
 ```cpp
@@ -293,7 +293,7 @@ ocs2::SystemObservation buildOcs2SystemObservation( double                  time
 
 
     // pseudo-code:
-    // mode = computeContactModeFromFlags( measured contact flags )        (measured, not planned)
+    // mode = computeContactModeFromFlags( measuredContactFlags )        (the caller supplies planned flags)
     //
     // observation.time  = t
     // observation.state = x_est
@@ -302,7 +302,11 @@ ocs2::SystemObservation buildOcs2SystemObservation( double                  time
 }
 ```
 
-The measured mode is kept separate from the planned mode schedule, so an early touchdown cannot rewrite the plan.
+The parameter name `measuredContactFlags` is retained from the implementation. The current MPC caller supplies planned flags.
+
+`MpcNode::mpcUpdate()` takes $t$ from the odometry stamp. The default `buildCentroidalState` unwraps yaw inside the conversion and divides only the six centroidal momentum entries by mass. The OCS2 alternative `convertRigidBodyStateToCentroidalState` builds the equivalent representation, with `computeUnwrappedYaw` applied to state index 9 afterwards by the node.
+
+The observation joins $t$, the estimated state, planned flags at $t$ and `lastInput`. With a prior policy, `lastInput = latestPolicy->primalSolution.controllerPtr_->computeInput(time, estimatedState)`; this is an evaluation of the prior controller at the current estimated state. The first-tick branch calls `buildInputReference(plannedContactFlags, referenceParameters)` for weight-compensating stance forces and zero joint rates. Both yield 24 entries, four odom forces on the robot in N followed by twelve joint rates in rad/s. `computeContactFlagsFromMode(modeSchedule.modeAtTime(time))` gives the current planned flags. The future event/mode schedule is a separate reference. Measured-contact input is future work.
 
 ## Sources
 

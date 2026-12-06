@@ -4,7 +4,9 @@ Implementation: [`WbcQpAssembly.cpp`](../src/WbcQpAssembly.cpp). See [implementa
 
 [`WbcQpAssembly.hpp`](../include/terrain_aware_legged_wbc/WbcQpAssembly.hpp)
 
-![WBC: Tasks & Weighted QP](../../docs/diagrams/components/WBC/subcomponents/Tasks_and_Weighted_QP/wbc_tasks_and_weighted_qp.svg)
+Diagram key `wbc_qp` under `wbc` (Weighted QP). The updated export is pending.
+
+The stack, linear term, row assembly, storage conversion and torque slice are implemented. The Hessian, solver and validity functions are declaration-only. Proposed [`buildWeightedQp`](wbc_pseudo.md#wbc-q1-compose-solve-and-validate) joins the independently produced rows and bounds.
 
 ## 1. Stack the weighted tasks
 
@@ -49,7 +51,7 @@ Eigen::MatrixXd computeQpHessian( const Task & stackedTask )
 }
 ```
 
-$\mathbf H$ is only semidefinite (the torques appear in no task), so the equality rows must pin down the null space; qpOASES `setToMPC` adds a small regularization when it detects this.
+The Gram Hessian is positive semidefinite and the torque columns are zero for this task set. Solver numerical regularization and an explicit objective penalty are separate, unselected choices.
 
 ## 3. Compute the QP gradient
 
@@ -124,78 +126,50 @@ qpOASES reads $\mathbf H$ and $\mathbf A$ as dense row-major arrays; $\mathbf H$
 
 ## 6. Solve the weighted QP
 
-$$
-\mathbf z^* = \operatorname*{arg\,min}_{\mathbf z}\ \tfrac12\mathbf z^\top\mathbf H\mathbf z + \mathbf g^\top\mathbf z \quad\text{s.t.}\quad \mathbf l \le \mathbf z \le \mathbf u,\quad \mathbf l_A \le \mathbf A\mathbf z \le \mathbf u_A
-$$
-
-- Inputs: $\mathbf H$, $\mathbf g$ from blocks 2 and 3; $\mathbf l$, $\mathbf u$ from `buildTorqueLimitBounds`; $\mathbf A$, $\mathbf l_A$, $\mathbf u_A$ from block 4; $n_{\mathrm{WSR}}$, the working-set recalculation limit (20).
-- Outputs: the qpOASES status and $\mathbf z^* \in \mathbb R^{42}$.
+Declaration-only existing signature:
 
 ```cpp
 QpSolution solveWeightedQp( const Eigen::MatrixXd & H,
                             const Eigen::VectorXd & g,
                             const VariableBounds &  bounds,
                             const ConstraintRows &  constraints,
-                            int                     maxWorkingSetRecalculations )
-{
-
-
-    // pseudo-code:
-    // qpOASES::QProblem qp( 42, A.rows() )
-    //
-    // qpOASES::Options options
-    // options.setToMPC()
-    // options.enableEqualities = qpOASES::BT_TRUE
-    // options.printLevel       = qpOASES::PL_LOW
-    // qp.setOptions( options )
-    //
-    // H_rm = convertMatrixToRowMajor( H ), A_rm = convertMatrixToRowMajor( A )
-    // qpOASES::int_t nWSR = maxWorkingSetRecalculations
-    //
-    // status = qp.init( H_rm.data(), g.data(), A_rm.data(),
-    //                   bounds.lower.data(), bounds.upper.data(),
-    //                   lbA.data(), ubA.data(), nWSR )
-    //
-    // z_star = zeros( 42 )
-    // qp.getPrimalSolution( z_star.data() )
-    //
-    // return QpSolution{ qpOASES::getSimpleStatus( status ), z_star }        (0 = solved)
-}
+                            int                     maxWorkingSetRecalculations );
 ```
 
-The problem is rebuilt and cold-started every tick, because the number of rows changes with the contact mode.
+Consume the Gram Hessian (42 × 42), linear term (42), row matrix ($n_c$ × 42), its two $n_c$-vectors and two independent 42-slot variable bounds. Units follow each coefficient's physical residual and decision units. The working-set budget is a count awaiting selection. Use `convertMatrixToRowMajor` for $H,A$, verify contiguous storage and the qpOASES scalar type and keep buffers alive through the adapter call. Existing `QpSolution` declares a single `int status` and a 42-vector. Proposed output carries separate qpOASES init and retrieval statuses and a primal vector only when available, in chart acceleration, world N and joint N·m.
+
+```text
+initStatus = qp.init(H, g, A, lower, upper, lowerA, upperA, workingSetBudget)
+if initialization fails: return initStatus and retrieval-not-attempted
+retrievalStatus = qp.getPrimalSolution(primalStorage)
+return both statuses and the primal value when retrieval succeeds
+```
+
+Solver instance lifecycle, options, numeric regularization, budget and deadline remain open.
 
 ## 7. Check the QP solution
 
-$$
-\mathrm{status} = 0, \qquad \mathbf z^* \in \mathbb R^{42}\ \text{finite}, \qquad \big\|\mathbf A_{\mathrm{eq}}\mathbf z^* - \mathbf b_{\mathrm{eq}}\big\|_\infty \le \epsilon_{\mathrm{eq}}, \qquad \max\big(\mathbf A_{\mathrm{ineq}}\mathbf z^* - \mathbf b_{\mathrm{ineq}}\big) \le \epsilon_{\mathrm{ineq}}
-$$
-
-- Inputs: the QP solution from block 6; the constraint rows from block 4; the tolerances $\epsilon_{\mathrm{eq}}$, $\epsilon_{\mathrm{ineq}}$.
-- Outputs: whether $\mathbf z^*$ may be sent to the joints.
+Declaration-only existing signature:
 
 ```cpp
 bool isQpSolutionValid( const QpSolution &     solution,
                         const ConstraintRows & constraints,
                         double                 equalityTolerance,
-                        double                 inequalityTolerance )
-{
-
-
-    // pseudo-code:
-    // if solution.status != 0:            return false        (infeasible, or nWSR reached)
-    // if not z_star.allFinite():          return false
-    //
-    // r   = A * z_star
-    // eq  = rows with lbA == ubA
-    // if max |r[ eq ] - ubA[ eq ]| > eps_eq:                        return false
-    // if max( r[ not eq ] - ubA[ not eq ] ) > eps_ineq:             return false
-    //
-    // return true
-}
+                        double                 inequalityTolerance );
 ```
 
-The running code ignores the qpOASES status; a failed check here lets the WBC node hold the last valid torques and report the failure.
+Proposed signature `isQpSolutionValid(const QpSolution & solution, const ConstraintRows & constraints, const VariableBounds & bounds, const QpAcceptanceTolerances & tolerances) -> bool`. Tolerances apply in physical units: dynamics in generalized N or N·m, stance in world m/s², swing force/friction in world or contact-frame N, and joint torque bounds in N·m. Future finite acceleration/force bounds use the corresponding decision units. Preserve equality-block identity for tolerance selection.
+
+```text
+require successful init and retrieval and finite primal z of size 42
+r = A * z
+for each equality row: require finite r and abs(r - target) <= block tolerance
+for each inequality row: check finite r and each applicable bound side
+for each variable: check each applicable lower and upper bound side
+return acceptance of the primal checks
+```
+
+Apply the qpOASES infinity convention when identifying inactive sides. Empty inequality blocks require no reduction. `runWbc` checks age, mode, joint order and deadline before calling the torque slice. Rejection returns a diagnostic to supervision.
 
 ## 8. Get the feedforward torques
 
@@ -229,4 +203,4 @@ The WBC node publishes $\boldsymbol\tau_{\mathrm{ff}}$; joint-level PD and clipp
 ## Notes
 
 - `ConstraintRows` holds $(\mathbf A, \mathbf l_A, \mathbf u_A)$; `QpSolution` holds the simple status and $\mathbf z^*$.
-- The running code passes no variable bounds (torque limits are rows) and ignores the status; here torque limits are bounds and the status and residuals are checked.
+- The legubiao reference uses torque rows and ignores solver status. The custom helpers provide independent variable bounds. The two-status acceptance contract awaits implementation.
