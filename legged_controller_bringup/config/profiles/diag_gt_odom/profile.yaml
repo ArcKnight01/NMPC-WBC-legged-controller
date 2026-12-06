@@ -1,0 +1,2 @@
+# SIM DIAGNOSTIC profile (Gazebo, 2026-12-06): MPC and WBC on ground-truth odometry, evaluation only
+base: sim_blind_robust

@@ -1,0 +1,9 @@
+# diag_cupy_rough_gt_odom: sim_cupy_rough wbc.yaml plus the ground-truth frame.
+wbc_node:
+  ros__parameters:
+    contact_geometry: terrain
+    contact_max_age: 0.15
+    contact_switch_handling: continuous
+    control_clock: ros
+    friction_pyramid: inner
+    odom_frame: world                  # ground_truth_node frame

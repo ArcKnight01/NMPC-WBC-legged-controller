@@ -1,0 +1,2 @@
+# SIM DIAGNOSTIC profile (Gazebo, 2026-12-06): ground-truth odometry and height map, evaluation only
+base: diag_gt_odom
