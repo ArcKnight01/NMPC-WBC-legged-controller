@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 6th, 2026 (COMMIT_PENDING, unit tests, three solver/WBC bugs found by them, code_format pass, rosdep/CMake audit):
+- Dec 6th, 2026 (ef8ee54, unit tests, three solver/WBC bugs found by them, code_format pass, rosdep/CMake audit):
     - Unit tests (gtest, no ROS running; all pass). WBC: new `TestWbcModel` (mass matrix, gravity, foot Jacobian and drift vs finite differences, A_G vs the MPC's, Adot_G vs finite difference, dynamics rows vs `rnea`) and `TestWbcTick` (standing and trot ticks accepted, friction pyramid, rejections, joint-rate history, row tolerances, record buffers, policy message round trip); `TestWbcMathematics` converted to gtest. MPC: new `TestMpcSolve` (whole MPC assembled as `MpcNode` does: standing solve, planned trot reaches the policy, OCS2 vs building blocks per term, touchdown target, planned-schedule extension).
     - Bug, MPC (design change): `TerrainAwareReferenceManager::modifyReferences` replaced the planned schedule with reference.info's STANCE gait on every solve, so the solver and the WBC never saw the gait scheduler's trot. It now keeps the planned schedule once one is set (`setModeSchedule` overrides set `hasPlannedModeSchedule`).
     - Bug, MPC: the gait scheduler's window (one 0.6 s period) is shorter than the 1 s horizon, so the last planned swing had no touchdown and OCS2's swing planner throws. New `extendPlannedContactSchedule` repeats the planned cycle past the window (called in `MpcNode::mpcUpdate` before `buildOcs2ModeSchedule`). `buildOcs2ModeSchedule`'s doc corrected: OCS2 does not tile its template past the last switch.
