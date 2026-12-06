@@ -28,6 +28,8 @@ Eigen::MatrixXd computeFiniteDifferenceJacobian( const std::function<Eigen::Vect
 
 The truncation error is $O(\varepsilon^2)$; OCS2's classes differentiate with CppAD instead, which is exact and, after code generation, several times faster.
 
+The [shared central-difference reference](../../../../../EECE555x_Project_Diagrams/equations_reference/00_foundations/07_time_discretization.md#mpc-fd1-central-difference-jacobian) gives adapter dimensions, units and exact-derivative exceptions.
+
 ## 2. Predict with the centroidal dynamics
 
 $$

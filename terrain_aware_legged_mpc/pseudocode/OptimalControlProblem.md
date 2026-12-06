@@ -277,6 +277,8 @@ ocs2::OptimalControlProblem buildOptimalControlProblem( const ocs2::PinocchioInt
 
 The solver copies the problem once per thread, so every term must be cloneable and read run-time data only through the reference manager.
 
+`buildOptimalControlProblem` installs prediction, tracking, stance friction, switched contact equalities and precomputation. The custom assembly has no self-collision registration. The vendor legged-control self-collision soft constraint remains a reference path.
+
 ## Sources
 
 - F. Farshidian et al., OCS2: An Open Source Library for Optimal Control of Switched Systems, https://github.com/leggedrobotics/ocs2

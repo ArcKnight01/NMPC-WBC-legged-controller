@@ -1,159 +1,57 @@
-# Go2 WBC pseudocode (qpOASES)
+# WBC control-tick design
 
-**Status:** Proposed, not fully fleshed out. This is a design draft, not executable code. It follows the WBC component diagram (`docs/diagrams/components/WBC/wbc.svg`) and the running baseline, legubiao's `WeightedWbc` (`ocs2_quadruped_controller/src/wbc/WeightedWbc.cpp`, `WbcBase.cpp`), which is the same code as qiayuanl's legged_control. The qpOASES calls are checked against qpOASES 3.2: the headers in `traversability/build/qpoases_colcon/download/include/qpOASES/` and the user manual in `docs/references/pdfs/qpOASES_user_manual.pdf`.
+Phase 1 design at controller `82f3d92` and diagram source `9a72510`. The [engineering review](../../docs/handoffs/Go2_WBC_Engineering_Review_Handoff.md) records the audit and approval gates. The custom WBC has numerical helpers and ROS scaffolding. `WbcNode`'s policy, odometry, joint-state and timer callbacks are empty. MPC publishes `mpc_policy` with the existing flattened-controller converter. The execution relay checks torque array length and finiteness, then sends effort. Its one-shot zero-on-silence watchdog is an existing relay behavior. The supervisor response to a failed control tick remains open.
 
-The line-by-line version with types is [`wbc_pseudo.py`](wbc_pseudo.py).
+## WBC-I1 Acquire one coherent tick snapshot
 
-## 0. What the WBC solves each tick
+The following interfaces are proposed. Value types in signatures describe the intended contract.
 
-- Decision vector: $\mathbf z = (\dot{\mathbf v}, \mathbf f, \boldsymbol\tau) \in \mathbb R^{42}$.
-  - $\dot{\mathbf v} \in \mathbb R^{18}$: generalized acceleration (6 base, 12 joints).
-  - $\mathbf f \in \mathbb R^{12}$: contact forces, 3 per foot, world frame, feet FL, FR, RL, RR.
-  - $\boldsymbol\tau \in \mathbb R^{12}$: joint torques.
-- Inputs (from `WbcNode`):
-  - $\mathbf x^{*} \in \mathbb R^{24}$, $\mathbf u^{*} \in \mathbb R^{24}$ and the planned mode, from the MRT (`mpc_policy`, evaluated at the current time).
-  - The measured rigid-body state $\mathbf x_{\mathrm{rbd}} \in \mathbb R^{36}$, from `odom` and `joint_states`.
-  - The tick period $\Delta t \in \mathbb R_{>0}$ (1 / `control_rate`).
-- Output: $\boldsymbol\tau_{\mathrm{ff}} = \mathbf z^{*}[30{:}42] \in \mathbb R^{12}$ on `ctrl_msgs/torque_output`.
+- `decodeWbcPolicy(const ocs2_msgs::msg::MpcFlattenedController & message) -> PolicyDecodeResult`. The policy subscriber uses OCS2 `MRT_ROS_Interface::readPolicyMsg` and feedforward or linear-controller unflattening as the wire reference. Preserve knots, post-event indices, schedule, controller type and payload, reset epoch and sequence. Publish a coherent accepted record to the timer's input buffer only after structural checks. OCS2's MPC/MRT buffering is a library reference.
+- `sampleWbcPolicy(const DecodedPolicy & policy, double time) -> PolicySampleResult`. Return nominal $x^*,u^*\in\mathbb R^{24}$ and discrete mode at the accepted command time in ROS seconds. Use decoded OCS2 interpolation and event-side semantics with post-event indices. Confirm exact knot-side behavior against `readPolicyMsg` and the evaluator during replay. Validate mode in $[0,15]$ and preserve it as an integer. $x^*=(\bar h_G^*,p_B^*,\theta_B^*,q_j^*)$ contains mass-normalized linear/angular momentum in m/s and m²/s, then the 18-slot configuration. $u^*=(f^*,\dot q_j^*)$ has four world-odom force-on-robot vectors in N and 12 joint rates in rad/s. Feedback evaluation $u_{ff}+K(x_{meas}-x_{nom})$ is a separate, unwired output with $K$ of shape $24\times24$ in input units per state unit.
+- `convertMeasuredState(const nav_msgs::msg::Odometry & odometry, const sensor_msgs::msg::JointState & jointStates, const JointNames & jointNames) -> MeasuredStateResult`. Reorder the 12 joint positions and rates by validated names. Apply verified odometry frame/twist transformations, quaternion-to-ZYX conversion and Euler-rate mapping before stacking $q,v\in\mathbb R^{18}$ as in [WbcModelEvaluation](WbcModelEvaluation.md#coordinate-and-workspace-contract). Preserve source stamps. Existing MPC `MessageConversions` and `CentroidalObservation` supply reference conversions. WBC ownership and the source alignment contract belong at the adapter.
+- `computeContactFlagsFromMode(std::size_t mode) -> ContactFlags` is implemented in MPC and proposed as the WBC decode contract with the same semantics. For validated planned mode use bits 3, 2, 1, 0 for FL, FR, RL, RR. Reuse after confirming the shared dependency boundary. The same snapshot flags feed constraints and swing task selection.
+- `buildFlatGroundContactFrames() -> std::array<Eigen::Matrix3d, 4>` is the proposed flat-ground geometry provider. Return four dimensionless $R_{WC,i}=I_3$. Terrain mode is an unwired provider contract. A future contact owner would validate and snapshot a per-foot normal at actual touchdown with frame, source, timestamp and quality, then apply approved updates and retire it on loss. A fitted MPC plane and future foothold geometry remain separate. The proposed flat frame supplies geometry only. The friction coefficient and torque bounds require verified configuration inputs.
 
-The QP qpOASES expects (manual §1.1, §3.2), with all matrices stored row-major:
+`WbcNode::controlTimerCallback()` is the proposed caller. It selects a single evaluation time, reads coherent policy and state records, checks clock domain, epoch, ordering and age, then freezes policy, measured state, flags and geometry for the tick. Coherence of odometry and joint times and the allowed skew, age and horizon extrapolation require approval. Invalid, stale or missing inputs return explicit status to supervision before a solve.
 
-$$
-\min_{\mathbf z}\ \tfrac12\,\mathbf z^\top\mathbf H\,\mathbf z + \mathbf z^\top\mathbf g \quad\text{s.t.}\quad \mathbf{lbA} \le \mathbf A\,\mathbf z \le \mathbf{ubA},\ \ \mathbf{lb} \le \mathbf z \le \mathbf{ub}
-$$
+## WBC-D1 Finish desired motion
 
-An equality row is a row with $\mathbf{lbA}_k = \mathbf{ubA}_k$.
+Use [WbcModelEvaluation](WbcModelEvaluation.md) to finish measured and desired models first. [WbcCost](WbcCost.md) preserves the declared signatures and equations for the existing helpers.
 
-## 1. Set up once
+- Proposed `computeDesiredLinearMomentumRate(const Eigen::VectorXd & plannedInput, double totalMass, const Eigen::Vector3d & gravity) -> Eigen::Vector3d`. Return $m g_W+\sum_i f_i^*$ in odom N, with mass in kg and gravity in m/s². The current combined helper uses world-down $g_W=(0,0,-9.81)$.
+- Proposed `computeDesiredAngularMomentumRate(const Eigen::VectorXd & plannedInput, const std::array<Eigen::Vector3d, 4> & desiredFootPositions, const Eigen::Vector3d & desiredComPosition) -> Eigen::Vector3d`. Sum $(p_i^*-p_G^*)\times f_i^*$ in world axes about the CoM, N·m. Positions are odom m and the four force slots are the first 12 entries of `plannedInput`.
+- Implemented `computeDesiredCentroidalMomentumRateFromPlannedContactForces` currently computes both terms together. Its proposed body calls the two extracted operations and returns their linear-then-angular 6-vector. Swing forces should be zero under the MPC constraint. Handling an inconsistent sample remains a contact/policy decision.
+- Proposed pure overload contract `computeDesiredJointAcceleration(const JointVector & desiredJointVelocity, const JointVector & previousDesiredJointVelocity, double period) -> JointVector` replaces the existing mutable-reference contract in a later implementation. `JointVector` is a 12-vector. Subtract previous from current rad/s and divide by actual accepted sample interval in seconds to obtain rad/s².
+- Proposed node-owned `updateDesiredJointVelocityHistory(DesiredJointVelocityHistory & history, const PolicySample & sample) -> DesiredJointAccelerationResult` owns the previous accepted time, epoch and 12 sampled rates. It calls the pure calculation only with a usable same-epoch pair and finite positive interval. Startup and epoch/time discontinuities invalidate the predecessor. First-sample handling, allowed gaps, event/policy revision continuity and the history commit point remain open. A missing valid derivative exits through supervision before the join. Same-policy derivative and explicit acceleration are unwired alternatives.
+- Implemented `computeDesiredBaseAcceleration` consumes the completed physical momentum rate, joint acceleration, $A_G$, $\dot A_G$ and $v^*$. Its existing base-block expression returns six desired chart accelerations in m/s² then rad/s². A direct momentum-rate task remains an unwired alternative.
 
-- Load the shared Go2 model (Pinocchio) and confirm joint order, foot order and frames against the MPC.
-- Load configuration: $\mu$, torque limits (23.7 / 23.7 / 35.5 N·m per leg), swing gains $k_p = 350$, $k_d = 37$, task weights (swing 100, base acceleration 1, contact force 0.05), the qpOASES `nWSR` limit and CPU-time limit.
-- Choose the qpOASES class. Use `qpOASES::SQProblem` if warm starting is wanted later: `QProblem::hotstart` keeps $\mathbf H$ and $\mathbf A$ fixed, but the WBC's $\mathbf H$ and $\mathbf A$ change every tick because they depend on $\mathbf q$. `SQProblem::hotstart` accepts new $\mathbf H$ and $\mathbf A$. The baseline builds a new `QProblem` each tick (cold start).
-- Set options once: `setToMPC()` (fast; turns on regularisation, which the semidefinite $\mathbf H$ needs, and equalities), `printLevel = PL_LOW` or `PL_NONE`.
+## WBC-Q1 Compose, solve and validate
 
-## 2. Each control tick: evaluate the models
+Proposed `runWbc(const WbcTickInputs & inputs, WbcModelWorkspaces & workspaces, DesiredJointVelocityHistory & history) -> WbcTickResult` is the mathematical tick boundary called by the timer. The node owns the workspaces and history and loans them to the tick. `WbcTickInputs` freezes sample metadata, $q,v,x^*,u^*$, planned mode, contact frames, friction, torque limits and task settings. Missing or rejected prerequisites return a diagnostic, with no torque value.
 
-1. Evaluate the measured model at $(\mathbf q, \mathbf v)$ from $\mathbf x_{\mathrm{rbd}}$: mass matrix $\mathbf M \in \mathbb R^{18\times18}$, nonlinear effects $\mathbf b \in \mathbb R^{18}$ (Coriolis and gravity), foot Jacobians $\mathbf J_i \in \mathbb R^{3\times18}$, and $\dot{\mathbf J}_i\mathbf v \in \mathbb R^3$.
-2. Evaluate the desired model at $(\mathbf x^{*}, \mathbf u^{*})$: desired foot positions $\mathbf p_i^{*}$ and velocities $\dot{\mathbf p}_i^{*}$, desired contact forces $\mathbf f^{*} = \mathbf u^{*}[0{:}12]$, desired joint velocities $\dot{\mathbf q}_j^{*} = \mathbf u^{*}[12{:}24]$.
-3. Read the planned mode into four contact flags $c_i \in \{0, 1\}$. Compare with the measured contacts only as a consistency check; the planned mode sets the active rows.
+1. Call `computeMeasuredModelTerms`. Finish desired reconstruction and desired model evaluation, then finish both desired momentum and history branches. Join their outputs to compute desired base acceleration.
+2. Proposed `buildWbcConstraints(const MeasuredModelTerms & measured, const ContactFlags & contactFlags, const std::array<Eigen::Matrix3d, 4> & contactFrames, double frictionCoefficient, const JointVector & torqueLimits) -> WbcConstraintsResult`. Call the three equality builders, the inner pyramid builder and the stance friction builder, and the independent torque bound builder. Return 30 equality rows, $5N_{st}$ friction rows and two 42-slot bound vectors in separate fields. See [WbcConstraints](WbcConstraints.md).
+3. Proposed `buildWbcCost(const MeasuredModelTerms & measured, const DesiredModelTerms & desired, const BaseAcceleration & desiredBaseAcceleration, const Eigen::VectorXd & plannedInput, const ContactFlags & contactFlags, const WbcTaskSettings & settings) -> std::vector<Task>`. `BaseAcceleration` is a six-vector in chart units. Build the base task, compute Cartesian PD acceleration for each swing foot from measured/desired foot motion, build swing rows with measured Jacobian and drift, and build force rows from the 12 planned force slots. Weight each task once. Return $6+3(4-N_{st})+12$ weighted rows and their targets. See [WbcCost](WbcCost.md).
+4. Proposed `buildWeightedQp(const std::vector<Task> & weightedTasks, const WbcConstraintsResult & constraints) -> WeightedQp`. Join the weighted tasks, equality/friction rows and distinct variable bounds. Stack weighted rows, compute Gram Hessian and linear term, and build two-sided row bounds. `WeightedQp` holds $H,g,A,l_A,u_A,l,u$ with 42 decision columns. See [WbcQpAssembly](WbcQpAssembly.md).
+5. Invoke `solveWeightedQp` with both bound sets. Validate init and primal retrieval separately, finite decision values, per-block equality residuals and each finite bound side. Recheck sample age, deadline, mode and joint order before extraction. Return a specific outcome for unavailable/invalid estimate, stale policy, derivative unavailable, unexpected contact, solver failure or infeasibility, failed primal retrieval/residual, or deadline. The supervisor owns the resulting response.
+6. On acceptance, call `getFeedforwardTorque` and return the 12 joint torques in N·m with the tick metadata. `WbcNode::controlTimerCallback()` is the proposed owner of authorization and dispatch. The execution contract must establish joint order and final effort, including downstream feedback and clamping if a hybrid path is later selected.
 
-## 3. Constraints (hard rows)
+## Runtime decisions awaiting approval
 
-In order, with $n_{st}$ stance feet:
+| Review | Settled design | Open boundary |
+|---|---|---|
+| R04 | Planned schedule supplies the proposed flags | Measured contact arbitration, consistency and early/late/lost contact |
+| R07 | Inner pyramid helper already exists | Reference parity experiment and selection for runtime |
+| R09 | Independent variable bounds | Actuator limits/order/envelope and total effort |
+| R10 | MPC producer and OCS2 wire reference | Common clock, accepted ages and skew, horizon/event and epoch/sequence acceptance |
+| R12 | Configuration-only map precedes velocity-dependent terms | Actual model/chart and conditioned solution acceptance |
+| R14 | Pure difference with separate history owner | Startup/reset continuity, valid interval and commit policy |
+| R15 | Feedforward base acceleration | Whether to add feedback, frame-consistent errors and gains |
+| R17 | Optimized-state foot motion is the proposed target | Target ownership approval and touchdown validation |
+| R19 | Cost weights use one square-root scaling | Runtime weights/gains and any naming change |
+| R21 | Gram Hessian | Conditioning diagnostics, solver strategy and numerical regularization |
+| R24 | Two solver statuses and full primal checks | Physical tolerances and acceptance/deadline policy |
+| R25 | Existing array relay | Torque-only versus hybrid, downstream feedback/clipping |
+| R26 | Rejected tick returns to supervision | Response per failure, deadline or contact transition |
 
-1. **Floating-base equations of motion** (18 equality rows), with $\mathbf J_c \in \mathbb R^{12\times18}$ all four foot Jacobians stacked and $\mathbf S = [\mathbf 0_{12\times6}\ \mathbf I_{12}]$:
-
-$$
-[\mathbf M\ \ {-\mathbf J_c^\top}\ \ {-\mathbf S^\top}]\,\mathbf z = -\mathbf b
-$$
-
-2. **Stance feet do not move** ($3 n_{st}$ equality rows):
-
-$$
-[\mathbf J_i\ \ \mathbf 0\ \ \mathbf 0]\,\mathbf z = -\dot{\mathbf J}_i\mathbf v
-$$
-
-3. **Swing feet carry no force** ($3(4 - n_{st})$ equality rows): $\mathbf f_i = \mathbf 0$.
-4. **Friction pyramid** ($5 n_{st}$ inequality rows), with $\tilde\mu = \mu/\sqrt2$ in the target (inner pyramid of the cone) and plain $\mu$ in the baseline, and $\mathbf R_{WC,i} \in SO(3)$ the contact frame (identity on flat ground):
-
-$$
-\mathbf D(\tilde\mu)\,\mathbf R_{WC,i}^\top\mathbf f_i \le \mathbf 0
-$$
-
-$$
-\mathbf D(\tilde\mu) = \begin{bmatrix} 0 & 0 & -1\\ 1 & 0 & -\tilde\mu\\ -1 & 0 & -\tilde\mu\\ 0 & 1 & -\tilde\mu\\ 0 & -1 & -\tilde\mu \end{bmatrix}
-$$
-
-5. **Torque limits**: $\boldsymbol\tau_{\min} \le \boldsymbol\tau \le \boldsymbol\tau_{\max}$. Two ways to hand this to qpOASES:
-   - Target: as variable bounds `lb`, `ub` (entries 30–41), with $\pm$`qpOASES::INFTY` on entries 0–29. Bounds are cheaper than constraint rows in an active-set method.
-   - Baseline: as 24 inequality rows of $\mathbf A$, with `lb` and `ub` passed as `nullptr`.
-
-Row count with torque limits as bounds: 30 equalities + $5 n_{st}$ inequalities, so $n_C = 40$ in trot and $50$ when standing.
-
-## 4. Cost (weighted tasks)
-
-Each task is a least-squares row block $\mathbf A_k\mathbf z \approx \mathbf b_k$ with weight $w_k$:
-
-1. **Swing feet track the optimized MPC foot motion** (3 rows per swing foot):
-
-$$
-\mathbf a_i^{\mathrm{cmd}} = k_p(\mathbf p_i^{*} - \mathbf p_i) + k_d(\dot{\mathbf p}_i^{*} - \dot{\mathbf p}_i)
-$$
-
-$$
-[\mathbf J_i\ \ \mathbf 0\ \ \mathbf 0]\,\mathbf z \approx \mathbf a_i^{\mathrm{cmd}} - \dot{\mathbf J}_i\mathbf v
-$$
-
-2. **Base acceleration** (6 rows), from the desired centroidal momentum rate:
-
-$$
-\dot{\mathbf v}_b^{*} = \mathbf A_b^{-1}\big[\dot{\mathbf h}_G^{*} - \dot{\mathbf A}_G\mathbf v^{*} - \mathbf A_j\dot{\mathbf v}_j^{*}\big]
-$$
-
-$$
-[\mathbf I_6\ \ \mathbf 0\ \ \mathbf 0]\,\mathbf z \approx \dot{\mathbf v}_b^{*}
-$$
-
-3. **Contact forces follow the MPC** (12 rows): $[\mathbf 0\ \ \mathbf I_{12}\ \ \mathbf 0]\,\mathbf z \approx \mathbf f^{*}$.
-
-Stack and square, with $\epsilon \in \mathbb R_{\ge0}$ an optional small regularization:
-
-$$
-\mathbf A_w = \mathrm{stack}_k\ \sqrt{w_k}\,\mathbf A_k
-$$
-
-$$
-\mathbf H = \mathbf A_w^\top\mathbf A_w + \epsilon\,\mathbf I
-$$
-
-$$
-\mathbf g = -\mathbf A_w^\top\mathbf b_w
-$$
-
-- The baseline multiplies the rows by $w_k$, not $\sqrt{w_k}$, so its effective weight is $w_k^2$.
-- $\boldsymbol\tau$ has no cost row, so $\mathbf H$ is only positive semidefinite; the equations of motion fix $\boldsymbol\tau$ given $\dot{\mathbf v}$ and $\mathbf f$. Tell qpOASES (`HST_SEMIDEF`) or let it detect (`HST_UNKNOWN`), and keep regularisation on.
-
-## 5. The qpOASES entry point
-
-The actual call sequence (qpOASES 3.2, `#include <qpOASES.hpp>`), as the target would write it. The baseline is the same except that it ignores the return value and passes the torque limits as rows.
-
-```cpp
-// Row-major storage is required: qpOASES reads matrices row-wise (manual, Sec. 3.2).
-using RowMajorMatrix = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
-
-const qpOASES::int_t nV = 42;                       // decision variables
-const qpOASES::int_t nC = A.rows();                 // constraint rows (30 + 5 n_st)
-
-qpOASES::QProblem qp( nV, nC, qpOASES::HST_SEMIDEF );   // QProblem.hpp:78
-qpOASES::Options options;
-options.setToMPC();                                 // Options.cpp:191: regularisation and equalities on
-options.printLevel = qpOASES::PL_NONE;
-qp.setOptions( options );
-
-qpOASES::int_t  nWSR    = 20;                       // in: max working-set changes; out: used
-qpOASES::real_t cputime = 0.002;                    // in: max seconds; out: used (optional, may pass nullptr)
-
-// QProblem.hpp:174. H and A are shallow-copied: keep them alive and unchanged until the solve returns.
-const qpOASES::returnValue status = qp.init( H.data(), g.data(), A.data(),
-                                             lb.data(), ub.data(),     // nullptr if no variable bounds
-                                             lbA.data(), ubA.data(),
-                                             nWSR, &cputime );
-
-// Utils.hpp:319: 0 solved, 1 max nWSR reached, -1 internal error, -2 infeasible, -3 unbounded.
-if( qpOASES::getSimpleStatus( status ) != 0 ){
-    // Reject: do not publish this z. Hold the last good torques (or a safe fallback) and count the failure.
-}
-
-Eigen::VectorXd z( nV );
-qp.getPrimalSolution( z.data() );                   // QProblemB.hpp:357
-const Eigen::VectorXd tauFF = z.tail( 12 );         // z*[30:42]
-```
-
-Warm-started variant (later): build one `qpOASES::SQProblem` in the constructor, call `init(...)` on the first tick and `hotstart( H, g, A, lb, ub, lbA, ubA, nWSR, &cputime )` after that (`SQProblem.hpp:145`). The number of rows $n_C$ must stay fixed for a hot start, so with a changing stance count either pad the friction rows (as the baseline's zero rows do) or fall back to `init` when the mode changes.
-
-## First checks before implementing
-
-- Standing still with four stance feet: $\mathbf f$ sums to $m\mathbf g$ (about 148 N upward for the Go2), and $\boldsymbol\tau$ matches the static gravity torques.
-- Row-major: build a tiny 2-variable QP with one asymmetric constraint row and confirm qpOASES returns the hand-solved answer (a column-major `Eigen::MatrixXd` silently gives the transposed problem).
-- Count rows each tick and check `nC` against $30 + 5 n_{st}$.
-- Log `nWSR`, `cputime` and the simple status; a failed solve must never reach `execution_interface`.
+Stance stabilization would add a stance anchor and velocity correction to zero-acceleration rows. Swing acceleration feedforward would add desired Cartesian foot acceleration to the PD command. A direct momentum-rate task would use measured $A_G a+\dot A_G v$ against the planned physical rate. A reduced formulation would keep $y=(a,f)\in\mathbb R^{30}$, retain the six base dynamics equations and substitute torque recovered from the 12 joint equations into every torque bound and cost. Hierarchical QP would preserve higher-priority optima within tolerances. These paths and additional posture/limit soft tasks remain unwired. See [10.01](../../../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md) and [10.02](../../../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md).

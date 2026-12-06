@@ -147,7 +147,7 @@ Eigen::Matrix<double, 6, 1> computeCentroidalMomentumRateFromContactForces( cons
 }
 ```
 
-The only dynamics in the model: whole-body Newton-Euler, with no joint torques; swing forces are zero through the zero-force constraint.
+Called by `buildStateDerivative` after computing the foot and CoM positions in odom. It returns mass-normalized momentum rate. The only dynamics in the model: whole-body Newton-Euler, with no joint torques; swing forces are zero through the zero-force constraint.
 
 ## 5. Invert the base block of the momentum matrix
 
@@ -333,14 +333,11 @@ Eigen::VectorXd computeRungeKutta2Step( const Eigen::VectorXd & state,
 
 
     // pseudo-code:
-    // k_1 = f( t, x, u )
-    // k_2 = f( t + dt, x + dt * k_1, u )        (input held constant over the interval)
-    //
-    // F_k( x, u ) = x + dt/2 * ( k_1 + k_2 )
+    // return state + timeStep/2 * ( firstStageDerivative + secondStageDerivative )
 }
 ```
 
-The input is held constant over the interval; the local error of Heun's method shrinks with $\Delta t_k^3$.
+The helper combines two supplied 24-vector stages in state units per second. The interval wrapper below evaluates both stages with the same held input.
 
 ## 9a. Integrate the prediction model over one interval
 

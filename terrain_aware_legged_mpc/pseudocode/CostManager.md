@@ -74,6 +74,17 @@ Eigen::MatrixXd computeInputWeightMatrix( const Eigen::MatrixXd & forceWeight,
 
 $\tfrac12\mathbf u_j^\top\mathbf J^\top\mathbf R_v\mathbf J\,\mathbf u_j = \tfrac52\sum_i\|\mathbf J_i\mathbf u_j\|^2$ penalizes foot speed relative to the base, not raw joint speed.
 
+## 3a. Pull the foot-velocity weight back to the joint rates
+
+Implemented inline in `computeInputWeightMatrix`. Proposed extraction:
+
+```cpp
+Eigen::MatrixXd computeJointVelocityWeightMatrix( const Eigen::MatrixXd & footVelocityWeight,
+                                                 const Eigen::MatrixXd & footJacobian );
+```
+
+Inputs are $R_v\in\mathbb R^{12\times12}$ in cost per squared m/s and the world-aligned joint-column foot Jacobian $J\in\mathbb R^{12\times12}$ at the nominal posture, mapping rad/s to m/s. Return $J^\top R_v J\in\mathbb R^{12\times12}$ in cost per squared rad/s. The wrapper joins it with the force weight in the existing 24 × 24 block diagonal input matrix.
+
 ## 4. Compute the tracking stage cost
 
 $$
