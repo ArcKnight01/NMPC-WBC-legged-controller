@@ -6,7 +6,7 @@ Implementation: [`WbcQpAssembly.cpp`](../src/WbcQpAssembly.cpp). See [implementa
 
 Diagram key `wbc_qp` under `wbc` (Weighted QP). The updated export is pending.
 
-The stack, linear term, row assembly, storage conversion and torque slice are implemented. The Hessian, solver and validity functions are declaration-only. Proposed [`buildWeightedQp`](wbc_pseudo.md#wbc-q1-compose-solve-and-validate) joins the independently produced rows and bounds.
+The stack, linear term, row assembly, storage conversion and torque slice are implemented. The Hessian, solver and validity functions are implemented (2026-12-06): `solveWeightedQp` returns the init and primal statuses separately, and `isQpSolutionValid(result, rows, bounds, rowTolerance)` checks both statuses, finite primal, both variable-bound sides exactly and both row sides against one tolerance per physical row. Proposed [`buildWeightedQp`](wbc_pseudo.md#wbc-q1-compose-solve-and-validate) joins the independently produced rows and bounds.
 
 ## 1. Stack the weighted tasks
 

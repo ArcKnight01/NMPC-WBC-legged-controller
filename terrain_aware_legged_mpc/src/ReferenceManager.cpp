@@ -112,6 +112,91 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    PlannedContactSchedule extendPlannedContactSchedule( const PlannedContactSchedule & plannedContactSchedule,
+                                                         double                         endTime )
+    {
+
+
+        // pseudo-code:
+        // if the open phase P_n is all-stance: unchanged
+        // p = smallest p >= 1 with flags( P_{n-p} ) = flags( P_n );  durations from the latest complete phase per flags,
+        // else the mean complete-phase duration (exact for the trot's equal halves)
+        // unknown p or duration: append all-stance at endTime;  else repeat the cycle from s_n until a switch >= endTime,
+        // then all-stance after the last phase's own duration
+
+
+        // indexing: flags[ k ] is phase P_k (k = 0 .. n); switches[ k - 1 ] is s_k, the start of P_k (k = 1 .. n)
+        PlannedContactSchedule            extended  = plannedContactSchedule;
+        const std::vector<double> &       switches  = plannedContactSchedule.switchTimes;
+        const std::vector<ContactFlags> & flags     = plannedContactSchedule.phaseContactFlags;
+        const size_t                      n         = switches.size();
+        const ContactFlags                allStance = { true, true, true, true };
+        if ( flags.size() != n + 1 || flags.back() == allStance )
+        {
+            return extended;
+        }
+
+
+        // cycle length p in phases, then the cycle P_{n-p+1} .. P_n and each phase's duration from the latest
+        // complete phase P_k ( 1 <= k <= n - 1, spanning s_k .. s_{k+1} ) with the same flags
+        size_t period = 0;
+        for ( size_t p = 1; p <= n && period == 0; ++p )
+        {
+            if ( flags[ n - p ] == flags[ n ] )
+            {
+                period = p;
+            }
+        }
+        double meanCompleteDuration = 0.0;
+        for ( size_t k = 1; k < n; ++k )
+        {
+            meanCompleteDuration += ( switches[ k ] - switches[ k - 1 ] ) / static_cast<double>( n - 1 );
+        }
+        std::vector<ContactFlags> cycle;
+        std::vector<double>       durations;
+        for ( size_t i = 0; i < period; ++i )
+        {
+            cycle.push_back( flags[ n - period + 1 + i ] );
+            double duration = 0.0;
+            for ( size_t k = n - 1; k >= 1 && duration == 0.0; --k )
+            {
+                duration = ( flags[ k ] == cycle.back() ) ? switches[ k ] - switches[ k - 1 ] : 0.0;
+            }
+            durations.push_back( duration > 0.0 ? duration : meanCompleteDuration );        // no complete instance: the mean
+        }
+        const bool isCycleKnown = period > 0 && std::all_of( durations.begin(), durations.end(), []( double duration ){ return duration > 0.0; } );
+        if ( !isCycleKnown )
+        {
+            // planned stop past the horizon; the 1 ms keeps the switch times strictly increasing
+            const double lastSwitch = ( n > 0 ) ? switches.back() : plannedContactSchedule.windowStartTime;
+            extended.switchTimes.push_back( std::max( endTime, lastSwitch + 1e-3 ) );
+            extended.phaseContactFlags.push_back( allStance );
+            return extended;
+        }
+
+
+        // repeat the cycle: P_n is cycle position p - 1 and lasts its own duration
+        double switchTime = switches.back();
+        size_t position   = period - 1;
+        while ( switchTime < endTime )
+        {
+            switchTime += durations[ position ];
+            position    = ( position + 1 ) % period;
+            extended.switchTimes.push_back( switchTime );
+            extended.phaseContactFlags.push_back( cycle[ position ] );
+        }
+
+
+        // close with stance after the last (open) phase has run its duration: OCS2 needs every swing to end before
+        // the final phase
+        extended.switchTimes.push_back( switchTime + durations[ position ] );
+        extended.phaseContactFlags.push_back( allStance );
+
+
+        return extended;
+    }
+
+
     ocs2::ModeSchedule buildOcs2ModeSchedule( const PlannedContactSchedule & plannedContactSchedule )
     {
 
@@ -126,8 +211,7 @@ namespace terrain_aware_legged_mpc
         //
         // modeSchedule = ocs2::ModeSchedule( switchTimes, modes )
         //
-        // past the last switch, ocs2::legged_robot::SwitchedModelReferenceManager tiles its default gait template
-        // (reference.info) when it reads the schedule, so the schedule need not cover the whole horizon
+        // the caller extends the planned schedule over the horizon first (extendPlannedContactSchedule)
 
 
         std::vector<std::size_t> modes = { computeContactModeFromFlags( { true, true, true, true } ) };
@@ -871,16 +955,65 @@ namespace terrain_aware_legged_mpc
 
     std::optional<Eigen::Vector2d> TerrainAwareReferenceManager::getTouchdownTarget( size_t leg, double time ) const
     {
+
+
+        // pseudo-code:
+        // none unless footholds[ leg ] is valid and its touchdownTime = t
+        // k = index of t in the event times;  none unless leg is swing in mode k and stance in mode k + 1
+        // return footholds[ leg ].position.xy
+
+
         std::lock_guard<std::mutex> lock( terrainReferencesMutex );
-        if ( leg >= footholds.size() || !footholds[leg].isValid || footholds[leg].touchdownTime != time ) return std::nullopt;
-        const auto & schedule = getModeSchedule();
-        const auto event = std::lower_bound( schedule.eventTimes.begin(), schedule.eventTimes.end(), time );
-        if ( event == schedule.eventTimes.end() || *event != time ) return std::nullopt;
+        if ( leg >= footholds.size() || !footholds[ leg ].isValid || footholds[ leg ].touchdownTime != time )
+        {
+            return std::nullopt;
+        }
+
+
+        const ocs2::ModeSchedule & schedule = getModeSchedule();
+        const auto                 event    = std::lower_bound( schedule.eventTimes.begin(), schedule.eventTimes.end(), time );
+        if ( event == schedule.eventTimes.end() || *event != time )
+        {
+            return std::nullopt;
+        }
         const size_t k = event - schedule.eventTimes.begin();
-        if ( computeContactFlagsFromMode( schedule.modeSequence[k] )[leg] ||
-             !computeContactFlagsFromMode( schedule.modeSequence[k+1] )[leg] ) return std::nullopt;
-        return footholds[leg].position.head<2>();
+        const bool   isTouchdownEvent = !computeContactFlagsFromMode( schedule.modeSequence[ k ] )[ leg ] &&
+                                        computeContactFlagsFromMode( schedule.modeSequence[ k + 1 ] )[ leg ];
+        if ( !isTouchdownEvent )
+        {
+            return std::nullopt;
+        }
+
+
+        return footholds[ leg ].position.head<2>();
     }
+
+
+    void TerrainAwareReferenceManager::setModeSchedule( const ocs2::ModeSchedule & modeSchedule )
+    {
+
+
+        // pseudo-code:
+        // hasPlannedModeSchedule = true;  buffer the schedule
+
+
+        hasPlannedModeSchedule = true;
+        ocs2::legged_robot::SwitchedModelReferenceManager::setModeSchedule( modeSchedule );
+    }
+
+
+    void TerrainAwareReferenceManager::setModeSchedule( ocs2::ModeSchedule && modeSchedule )
+    {
+
+
+        // pseudo-code:
+        // hasPlannedModeSchedule = true;  move the schedule into the buffer
+
+
+        hasPlannedModeSchedule = true;
+        ocs2::legged_robot::SwitchedModelReferenceManager::setModeSchedule( std::move( modeSchedule ) );
+    }
+
 
     void TerrainAwareReferenceManager::modifyReferences( ocs2::scalar_t initTime, ocs2::scalar_t finalTime, const ocs2::vector_t & /*initState*/,
                                                          ocs2::TargetTrajectories & /*targetTrajectories*/, ocs2::ModeSchedule & modeSchedule )
@@ -888,14 +1021,26 @@ namespace terrain_aware_legged_mpc
 
 
         // pseudo-code:
-        // modeSchedule = gaitSchedule.getModeSchedule( t_0 - T, t_f + T )
+        // if no planned schedule was ever set: modeSchedule = gaitSchedule.getModeSchedule( t_0 - T, t_f + T )
+        // else: keep modeSchedule (the planned schedule swapped in from the buffer by preSolverRun); if it ends in a
+        //       swing, append stance at max( t_f + T, last event + T )                      (guard for the swing planner)
         //
         // TerrainAware:    swingPlanner.update( modeSchedule, buildSwingHeightSequences( modeSchedule, p_sup, footholds, t_0, r_foot ) )
         // Ocs2FlatGround:  swingPlanner.update( modeSchedule, 0 )        (also before the first setTerrainReferences)
 
 
         const ocs2::scalar_t timeHorizon = finalTime - initTime;
-        modeSchedule = getGaitSchedule()->getModeSchedule( initTime - timeHorizon, finalTime + timeHorizon );
+        if ( !hasPlannedModeSchedule )
+        {
+            modeSchedule = getGaitSchedule()->getModeSchedule( initTime - timeHorizon, finalTime + timeHorizon );
+        }
+        else if ( modeSchedule.modeSequence.back() != computeContactModeFromFlags( { true, true, true, true } ) )
+        {
+            // guard: a planned schedule that ends in a swing gets stance past the read window, or OCS2's swing planner throws
+            const double lastEvent = modeSchedule.eventTimes.empty() ? initTime : modeSchedule.eventTimes.back();
+            modeSchedule.eventTimes.push_back( std::max( finalTime + timeHorizon, lastEvent + timeHorizon ) );
+            modeSchedule.modeSequence.push_back( computeContactModeFromFlags( { true, true, true, true } ) );
+        }
 
 
         std::lock_guard<std::mutex> lock( terrainReferencesMutex );

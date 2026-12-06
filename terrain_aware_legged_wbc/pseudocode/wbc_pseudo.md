@@ -55,3 +55,23 @@ Proposed `runWbc(const WbcTickInputs & inputs, WbcModelWorkspaces & workspaces, 
 | R26 | Rejected tick returns to supervision | Response per failure, deadline or contact transition |
 
 Stance stabilization would add a stance anchor and velocity correction to zero-acceleration rows. Swing acceleration feedforward would add desired Cartesian foot acceleration to the PD command. A direct momentum-rate task would use measured $A_G a+\dot A_G v$ against the planned physical rate. A reduced formulation would keep $y=(a,f)\in\mathbb R^{30}$, retain the six base dynamics equations and substitute torque recovered from the 12 joint equations into every torque bound and cost. Hierarchical QP would preserve higher-priority optima within tolerances. These paths and additional posture/limit soft tasks remain unwired. See [10.01](../../../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md) and [10.02](../../../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md).
+
+## Implementation status (2026-12-06, controller devel `ba027bf` + uncommitted completion)
+
+The tick is now wired in source and builds; it has not been run, replayed or tested. Each proposed operation above has a definition and a caller, under the names below. Where the implemented signature differs from the proposed contract, the proposed name was kept and the difference is recorded here instead of renaming either side.
+
+| Proposed contract | Implemented (file) | Difference to resolve |
+|---|---|---|
+| `decodeWbcPolicy(message) -> PolicyDecodeResult` | `ocs2::PrimalSolution decodeWbcPolicy(const MpcFlattenedController &)` (WbcSampling) | Throws a reason instead of returning a result type |
+| `sampleWbcPolicy(const DecodedPolicy &, double) -> PolicySampleResult` | `NominalSample sampleWbcPolicy(const ocs2::PrimalSolution &, double)` (WbcSampling) | Same; `NominalSample` = $x^*,u^*$, mode |
+| `convertMeasuredState(odometry, jointStates, jointNames) -> MeasuredStateResult` | `RigidBodyState convertMeasuredState(base buffer, joint buffer, time, maximumGap, modeSchedule)` (WbcSampling); messages are converted on arrival by `convertMeasuredBase` and `convertJointStateMessageToJointVectors` | Takes stamped buffers so it can interpolate between bounding samples (SLERP for orientation) without crossing a mode event |
+| `buildFlatGroundContactFrames()` | `ControlState::contactFrames(time, flags)` (WbcNode) | One provider for both `contact_geometry` selections: `world_up` returns $I_3$; `terrain` freezes the elevation normal at the measured touchdown |
+| `updateDesiredJointVelocityHistory(history, sample)` | Inline in `controlTimerCallback` (history advances on every admitted sample) and `runWbc` (pair check) | Not extracted as a function |
+| `runWbc(WbcTickInputs, WbcModelWorkspaces &, history &) -> WbcTickResult` | `ControlState::runWbc(time, body, sample, previous) -> JointVector` (WbcNode) | Rejections are thrown with a reason; the timer publishes the reason with tick, writer, epoch and sequence on `~/status` and dispatches nothing |
+| WBC `computeCentroidalMomentumMatrix(Model, Data, qStar)` | MPC `computeCentroidalMomentumMatrix(ocs2::PinocchioInterface &, q)` reused | Configuration-only; WBC-local overload not added |
+| `computeFootJacobian(const Model &, const Data &, ...)`, `computeFootJacobianRateTimesVelocity(..., const Data &, ...)` | take `pinocchio::Data &` | Pinocchio's getters require mutable data |
+| `isQpSolutionValid(result, rows, bounds, QpAcceptanceTolerances)` | `(result, rows, bounds, const Eigen::VectorXd & rowTolerance)` | One tolerance per row, filled per physical block by `runWbc` |
+
+`computeDesiredJointAcceleration` is now the pure contract (`const` previous rate) and rejects a nonpositive interval; [WbcCost](WbcCost.md) still documents the earlier mutating form.
+
+**Startup.** `launch/wbc.launch.py` loads `config/wbc.yaml` (values with a cited source: frames, joint order, 200 Hz rate, contact age 0.05 s, terrain timeout 2.0 s, nWSR 20; friction 0.3 and swing gains 350/37 default from `task.info`) and then `config/wbc_commissioning.yaml`. The commissioning file holds every value with no verified source (ages, skew, deadline, conditioning floor, reconstruction and QP residual tolerances, the three task weights) as `.nan`; the node lists every missing one and refuses to start. Nothing in the existing launch scripts starts the WBC. The only actuator path is `ctrl_msgs/torque_output` to `execution_interface`.

@@ -1,0 +1,34 @@
+# Commissioning values of wbc_node that no existing configuration, model or measurement establishes.
+# Every entry is .nan on purpose: the node rejects a missing, non-finite or non-positive value at startup and names
+# each one, so it cannot run on guessed numbers. Copy this file, fill in values chosen from replay or commissioning,
+# and pass the copy as commissioning_file to wbc.launch.py. Do not commit guessed values as if they were validated.
+wbc_node:
+  ros__parameters:
+    # ages and timing (s)
+    state_max_age: .nan                    # s; oldest admissible odometry / joint-state source stamp, and the derivative-history gap
+    state_max_skew: .nan                   # s; largest odometry-joint-state stamp difference, and the widest interpolation bracket
+    policy_max_age: .nan                   # s; oldest admissible policy init_observation.time
+    control_deadline: .nan                 # s; steady-clock budget from tick start to dispatch
+
+    # conditioning (dimensionless, in (0, 1])
+    minimum_reciprocal_condition: .nan     # rcond floor of the desired centroidal base block A_b, and |cos pitch| floor of the measured ZYX chart
+
+    # reconstruction residuals
+    linear_momentum_tolerance: .nan        # kg m/s;   | A_G v* - m h_bar* | linear rows
+    angular_momentum_tolerance: .nan       # kg m^2/s; angular rows
+    linear_momentum_rate_tolerance: .nan   # N;        | A_b a_b* + A_j qdd_j* + Adot_G v* - hdot* | linear rows
+    angular_momentum_rate_tolerance: .nan  # N m;      angular rows
+
+    # QP primal acceptance, per physical row block
+    base_force_residual: .nan              # N;     dynamics rows 0-2 (base translation)
+    generalized_torque_residual: .nan      # N m;   dynamics rows 3-17 (base rotation and joints)
+    stance_acceleration_residual: .nan     # m/s^2; planned-stance J_i a + d_i = 0 rows
+    swing_force_residual: .nan             # N;     planned-swing f_i = 0 rows
+    friction_force_residual: .nan          # N;     friction-pyramid rows (upper side)
+
+    # task weights w_r >= 0, applied once as sqrt( w_r ) on each task row (no weight has been approved).
+    # Labelled comparison only: task.info's reference row multipliers (swingLeg 100, baseAccel 1, contactForce 0.05)
+    # correspond to w = 10000, 1, 0.0025 under this convention.
+    base_acceleration_weight: .nan         # cost per (m/s^2)^2 and (rad/s^2)^2
+    swing_weight: .nan                     # cost per (m/s^2)^2
+    contact_force_weight: .nan             # cost per N^2

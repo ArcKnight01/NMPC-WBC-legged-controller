@@ -52,16 +52,18 @@ namespace terrain_aware_legged_mpc
         // pseudo-code:
         // for each model joint j:
         //     n[ j ] = index of jointNames[ j ] in messageJointNames
-        //     if jointNames[ j ] is missing: error naming the joint
+        //     if jointNames[ j ] is missing or repeated: error naming the joint
 
 
         std::vector<std::size_t> messageJointIndices;
         for ( const std::string & jointName : jointNames )
         {
-            const auto found = std::find( messageJointNames.begin(), messageJointNames.end(), jointName );
-            if ( found == messageJointNames.end() || std::find(std::next(found), messageJointNames.end(), jointName) != messageJointNames.end() )
+            const auto found        = std::find( messageJointNames.begin(), messageJointNames.end(), jointName );
+            const bool isMissing    = found == messageJointNames.end();
+            const bool isDuplicated = !isMissing && std::find( std::next( found ), messageJointNames.end(), jointName ) != messageJointNames.end();
+            if ( isMissing || isDuplicated )
             {
-                throw std::runtime_error( "joint state message has no joint " + jointName );
+                throw std::runtime_error( "joint state message has no unique joint " + jointName );
             }
             messageJointIndices.push_back( static_cast<std::size_t>( found - messageJointNames.begin() ) );
         }

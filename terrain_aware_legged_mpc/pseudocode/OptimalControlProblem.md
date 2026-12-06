@@ -279,6 +279,20 @@ The solver copies the problem once per thread, so every term must be cloneable a
 
 `buildOptimalControlProblem` installs prediction, tracking, stance friction, switched contact equalities and precomputation. The custom assembly has no self-collision registration. The vendor legged-control self-collision soft constraint remains a reference path.
 
+## 7a. Add the XY touchdown cost (optional, R17)
+
+When `touchdown_xy_tracking` is true (it requires `terrain_source: foothold_plan` and a positive finite `touchdown_xy_weight`, which has no default), `buildOptimalControlProblem` adds one `TouchdownPositionCost` per foot to `problem.preJumpCostPtr` as `<foot>_touchdown_xy`. OCS2's SQP evaluates pre-jump state costs at the pre-event state at the exact event time.
+
+$$
+\phi_i(t,x) = \tfrac12\, w_{td}\, \lVert p_{i,xy}(x) - p^{fh}_{i,xy} \rVert^2 ,\qquad
+\nabla_x\phi_i = w_{td} J_{i,xy}^\top e,\quad \nabla_x^2\phi_i \approx w_{td} J_{i,xy}^\top J_{i,xy}
+$$
+
+- Active only when `TerrainAwareReferenceManager::getTouchdownTarget(leg, t)` returns a target: the foothold is valid, its `touchdownTime` equals `t` exactly, `t` is an event of the current mode schedule, and leg $i$ goes from swing to stance at that event.
+- $p_{i,xy}$ is the foot-centre XY from the OCS2 end-effector kinematics (odom, m); $w_{td}$ is cost per m²; Gauss-Newton Hessian.
+- `MpcNode::mpcUpdate` sets `touchdownTime` only after matching the foothold's `touchdown_phase_id` and `touchdown_time` against the same gait session and revision; a mismatch rejects the tick.
+- A soft cost: it pulls the touchdown toward the plan, it does not make them equal. Vertical swing behaviour is unchanged. Off in `config/mpc.yaml`; the overlay `config/mpc_touchdown_xy.yaml` turns it on with a `.nan` weight to be filled in commissioning.
+
 ## Sources
 
 - F. Farshidian et al., OCS2: An Open Source Library for Optimal Control of Switched Systems, https://github.com/leggedrobotics/ocs2

@@ -26,32 +26,121 @@ namespace terrain_aware_legged_wbc{
         Eigen::VectorXd upperA;    // shape ( n_c, )
     };
 
-    /** The qpOASES result. */
+    /** The qpOASES result: the two returned statuses are kept separately, so each can be checked on its own. */
     struct QpSolution{
-        int                          status;      // qpOASES::getSimpleStatus: 0 solved, nonzero failed
-        Eigen::Matrix<double, 42, 1> solution;    // z* = ( qddot, f, tau )
-        int primalStatus;
+        int                          status;          // qpOASES::returnValue of QProblem::init; SUCCESSFUL_RETURN when solved
+        Eigen::Matrix<double, 42, 1> solution;        // z* = ( qddot, f, tau ); NaN until getPrimalSolution fills it
+        int                          primalStatus;    // qpOASES::returnValue of getPrimalSolution
     };
 
-    // One tolerance per physical row. Variable bounds are enforced independently and exactly.
-    bool isQpSolutionValid( const QpSolution &, const ConstraintRows &, const VariableBounds &, const Eigen::VectorXd &rowTolerance );
-
-
-    struct WbcTaskSettings { double kp, kd, baseWeight, swingWeight, forceWeight; };
-    struct WbcConstraintsResult {
-        std::vector<Task> equalities;
-        InequalityTask friction;
-        VariableBounds bounds;
+    /** Swing PD gains and the three task weights of the weighted QP. */
+    struct WbcTaskSettings{
+        double kp;             // s^-2, swing-foot position gain
+        double kd;             // s^-1, swing-foot velocity gain
+        double baseWeight;     // w_base >= 0, cost per (m/s^2)^2 and (rad/s^2)^2
+        double swingWeight;    // w_swing >= 0, cost per (m/s^2)^2
+        double forceWeight;    // w_force >= 0, cost per N^2
     };
-    struct WeightedQp {
-        Eigen::MatrixXd H;
-        Eigen::VectorXd g;
-        ConstraintRows rows;
-        VariableBounds bounds;
+
+    /** The hard constraints of one tick, all built from the same frozen contact snapshot. */
+    struct WbcConstraintsResult{
+        std::vector<Task> equalities;    // dynamics (18 rows), planned-stance zero acceleration, planned-swing zero force: 30 rows
+        InequalityTask    friction;      // planned-stance inner pyramid, 5 rows per stance foot (may be empty)
+        VariableBounds    bounds;        // independent bounds on z; torque limits on z[30:42]
     };
-    WbcConstraintsResult buildWbcConstraints(const MeasuredModelTerms &measured, const ContactFlags &flags, const std::array<Eigen::Matrix3d,4> &frames, double friction, const Eigen::Matrix<double,12,1> &limits);
-    std::vector<Task> buildWbcCost(const MeasuredModelTerms &measured, const DesiredModelTerms &desired, const Eigen::Matrix<double,6,1> &baseAcceleration, const Eigen::VectorXd &plannedInput, const ContactFlags &flags, const WbcTaskSettings &settings);
-    WeightedQp buildWeightedQp(const std::vector<Task> &weightedTasks, const WbcConstraintsResult &constraints);
+
+    /** The weighted QP in the form qpOASES reads: objective, constraint rows and variable bounds. */
+    struct WeightedQp{
+        Eigen::MatrixXd H;         // shape (42, 42), Gram matrix A_w^T A_w
+        Eigen::VectorXd g;         // shape (42,), -A_w^T b_w
+        ConstraintRows  rows;      // equality rows, then friction rows
+        VariableBounds  bounds;    // lower <= z <= upper
+    };
+
+    /**
+     * Check a qpOASES result before any torque is taken from it.
+     *
+     * pseudo-code:
+     *     reject unless status and primalStatus are both SUCCESSFUL_RETURN and z* is finite
+     *     reject unless lower <= z* <= upper on both sides, exactly (the solver keeps active bounds at their value)
+     *     r = A z*
+     *     reject unless lbA - r <= tolerance and r - ubA <= tolerance, row by row (both finite sides; empty sets pass)
+     *
+     * @param result        Statuses and z*.
+     * @param constraints   Constraint rows and their bounds.
+     * @param bounds        Variable bounds on z.
+     * @param rowTolerance  One nonnegative tolerance per constraint row, in that row's physical unit.
+     * @return              True when every check passes.
+     */
+    bool isQpSolutionValid( const QpSolution &      result,
+                            const ConstraintRows &  constraints,
+                            const VariableBounds &  bounds,
+                            const Eigen::VectorXd & rowTolerance );
+
+    /**
+     * Build the hard constraints of the tick from the measured model and the planned contact flags.
+     *
+     * pseudo-code:
+     *     equalities = [ buildRigidBodyDynamicsConstraint( measured ),
+     *                    buildPlannedStanceZeroAccelerationConstraint( measured, flags ),
+     *                    buildPlannedSwingZeroForceConstraint( flags ) ]
+     *     friction   = buildPlannedStanceFrictionPyramidConstraint( computeFrictionPyramidMatrix( mu ), R_WC, flags )
+     *     bounds     = buildTorqueLimitBounds( tau_max )
+     *
+     * @param measured  M, b, J, Jdot qdot at the measured state.
+     * @param flags     Planned contact flags at the sample, FL, FR, RL, RR.
+     * @param frames    R_WC,i per foot (identity for world_up, frozen terrain frame otherwise).
+     * @param friction  mu, dimensionless.
+     * @param limits    N m, tau_max per joint, controller joint order.
+     * @return          Equalities, friction rows and variable bounds.
+     */
+    WbcConstraintsResult buildWbcConstraints( const MeasuredModelTerms &             measured,
+                                              const ContactFlags &                   flags,
+                                              const std::array<Eigen::Matrix3d, 4> & frames,
+                                              double                                 friction,
+                                              const Eigen::Matrix<double, 12, 1> &   limits );
+
+    /**
+     * Build the three weighted tasks of the tick.
+     *
+     * pseudo-code:
+     *     for each planned swing foot i:
+     *         a_cmd,i = computeSwingFootAccelerationCommand( p_i*, pdot_i*, p_i, pdot_i, kp, kd )
+     *     return [ computeWeightedTask( buildBaseAccelerationTrackingTask( a_b* ), w_base ),
+     *              computeWeightedTask( buildSwingFootAccelerationTrackingTask( measured, a_cmd, flags ), w_swing ),
+     *              computeWeightedTask( buildContactForceTrackingTask( u* ), w_force ) ]
+     *
+     * @param measured          Measured model terms (J, Jdot qdot, foot positions and velocities).
+     * @param desired           Desired model terms (foot positions and velocities from the policy).
+     * @param baseAcceleration  a_b*, shape (6,), feedforward only.
+     * @param plannedInput      u*, shape (24,), planned forces in its first 12 entries.
+     * @param flags             Planned contact flags.
+     * @param settings          Swing gains and task weights.
+     * @return                  The three tasks, each scaled once by sqrt( w_r ).
+     */
+    std::vector<Task> buildWbcCost( const MeasuredModelTerms &          measured,
+                                    const DesiredModelTerms &           desired,
+                                    const Eigen::Matrix<double, 6, 1> & baseAcceleration,
+                                    const Eigen::VectorXd &             plannedInput,
+                                    const ContactFlags &                flags,
+                                    const WbcTaskSettings &             settings );
+
+    /**
+     * Build the weighted QP from the weighted tasks and the hard constraints.
+     *
+     * pseudo-code:
+     *     stacked = buildStackedTask( weightedTasks )
+     *     H       = computeQpHessian( stacked )
+     *     g       = computeQpGradient( stacked )
+     *     rows    = buildQpConstraintRows( constraints.equalities, [ constraints.friction ] )
+     *     return WeightedQp{ H, g, rows, constraints.bounds }
+     *
+     * @param weightedTasks  Tasks already scaled by sqrt( w_r ).
+     * @param constraints    Hard constraints of the tick.
+     * @return               H, g, constraint rows and variable bounds.
+     */
+    WeightedQp buildWeightedQp( const std::vector<Task> &    weightedTasks,
+                                const WbcConstraintsResult & constraints );
 
     // 1. Cost
 
@@ -147,10 +236,11 @@ namespace terrain_aware_legged_wbc{
      *                       bounds.lower.data(), bounds.upper.data(),
      *                       lbA.data(), ubA.data(), nWSR )
      *
-     *     z_star = zeros( 42 )
-     *     qp.getPrimalSolution( z_star.data() )
+     *     z_star = NaN( 42 )
      *
-     *     return QpSolution{ qpOASES::getSimpleStatus( status ), z_star }        (0 = solved)
+     *     primalStatus = qp.getPrimalSolution( z_star.data() )
+     *
+     *     return QpSolution{ status, z_star, primalStatus }        (no regularisation; nonfinite or inconsistent input is rejected first)
      *
      * @param H                            Hessian, shape (42, 42).
      * @param g                            Gradient, shape (42,).

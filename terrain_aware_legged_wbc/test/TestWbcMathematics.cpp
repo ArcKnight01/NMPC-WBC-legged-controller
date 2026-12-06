@@ -1,3 +1,5 @@
+#include <gtest/gtest.h>
+
 #include "terrain_aware_legged_wbc/WbcCost.hpp"
 #include "terrain_aware_legged_wbc/WbcQpAssembly.hpp"
 #include <cmath>
@@ -56,4 +58,7 @@ int runMathematicsChecks(){
 }
 
 }
-int main(){ return terrain_aware_legged_wbc::runMathematicsChecks(); }
+TEST( WbcMathematics, RowCountsSignsWeightsAndExtraction )
+{
+    EXPECT_NO_THROW( terrain_aware_legged_wbc::runMathematicsChecks() );
+}

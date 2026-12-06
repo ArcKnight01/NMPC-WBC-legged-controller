@@ -144,19 +144,19 @@ $$
 
 ```cpp
 Eigen::Matrix<double, 12, 1> computeDesiredJointAcceleration( const Eigen::Matrix<double, 12, 1> & desiredJointVelocity,
-                                                              Eigen::Matrix<double, 12, 1> &       previousDesiredJointVelocity,
+                                                              const Eigen::Matrix<double, 12, 1> & previousDesiredJointVelocity,
                                                               double                               period )
 {
 
 
     // pseudo-code:
-    // qddot_j_star = ( qdot_j_star - qdot_j_star_prev ) / dt
-    //
-    // qdot_j_star_prev = qdot_j_star        (existing helper mutates history inline)
+    // qddot_j_star = ( qdot_j_star - qdot_j_star_prev ) / dt        (dt > 0, finite; otherwise rejected)
     //
     // return qddot_j_star
 }
 ```
+
+As of 2026-12-06 the helper is pure: the node keeps the previous accepted sample (time, mode, rates), advances it on every admitted policy sample, and calls this only for a same-mode, same-phase predecessor within `state_max_age`.
 
 A discontinuous policy change can produce a large difference. The proposed history owner and its open decisions are described in [WBC-D1](wbc_pseudo.md#wbc-d1-finish-desired-motion).
 

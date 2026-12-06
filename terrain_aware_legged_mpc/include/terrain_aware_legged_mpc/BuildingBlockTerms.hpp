@@ -139,7 +139,12 @@ namespace terrain_aware_legged_mpc{
      *     n    = referenceManager.getTerrainNormal()                   (the terrain plane normal; z on flat ground)
      *     R_WC = buildContactFrame( x axis of W, n )
      *     h_i  = computeFrictionConeValue( expressContactForceInContactFrame( R_WC, f_i ), mu, epsilon^2 )
-     *     linearized: dh/du by finite differences, dh/dx = 0        (linear order: no constraint Hessian, unlike OCS2's)
+     *     dh/df_i   = R_WC computeFrictionConeGradient( f_C ),  dh/dx = 0          (analytic)
+     *     d2h/df_i2 = R_WC computeFrictionConeHessian( f_C ) R_WC^T                 (quadratic order, as OCS2's)
+     *
+     *     Change (2026-12-06): it was linear order with finite-difference dh/du and no Hessian. Without the cone's
+     *     curvature the relaxed-barrier penalty leaves the internal tangential forces undamped: in TestMpcSolve the
+     *     standing policy drifted to +-3.6 N fore-aft squeeze, while OCS2's cone keeps it at 0.006 N.
      */
     class BuildingBlockFrictionConeConstraint final : public ocs2::StateInputConstraint{
         public:
@@ -154,6 +159,8 @@ namespace terrain_aware_legged_mpc{
                                      const ocs2::PreComputation & preComputation ) const override;
             ocs2::VectorFunctionLinearApproximation getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::vector_t & input,
                                                                             const ocs2::PreComputation & preComputation ) const override;
+            ocs2::VectorFunctionQuadraticApproximation getQuadraticApproximation( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::vector_t & input,
+                                                                                  const ocs2::PreComputation & preComputation ) const override;
 
         private:
             BuildingBlockFrictionConeConstraint( const BuildingBlockFrictionConeConstraint & other ) = default;

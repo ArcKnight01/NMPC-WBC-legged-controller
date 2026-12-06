@@ -140,6 +140,45 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    Eigen::Vector3d computeFrictionConeGradient( const Eigen::Vector3d & contactFrameForce,
+                                                 double                  frictionCoefficient,
+                                                 double                  coneRegularization )
+    {
+
+
+        // pseudo-code:
+        // s = sqrt( f_C,x^2 + f_C,y^2 + epsilon^2 ),  dh/df_C = [ -f_C,x / s, -f_C,y / s, mu ]
+
+
+        const double tangentNorm = std::sqrt( contactFrameForce.head<2>().squaredNorm() + coneRegularization );
+
+
+        return Eigen::Vector3d( -contactFrameForce( 0 ) / tangentNorm, -contactFrameForce( 1 ) / tangentNorm, frictionCoefficient );
+    }
+
+
+    Eigen::Matrix3d computeFrictionConeHessian( const Eigen::Vector3d & contactFrameForce,
+                                                double                  coneRegularization )
+    {
+
+
+        // pseudo-code:
+        // s = sqrt( f_C,x^2 + f_C,y^2 + epsilon^2 )
+        // d2h/df_C2 = -( 1 / s ) ( I_2 - f_t f_t^T / s^2 ) in the tangential block, 0 elsewhere
+
+
+        const double          tangentNorm = std::sqrt( contactFrameForce.head<2>().squaredNorm() + coneRegularization );
+        const Eigen::Vector2d tangent     = contactFrameForce.head<2>();
+
+
+        Eigen::Matrix3d hessian = Eigen::Matrix3d::Zero();
+        hessian.topLeftCorner<2, 2>() = -( Eigen::Matrix2d::Identity() - tangent * tangent.transpose() / ( tangentNorm * tangentNorm ) ) / tangentNorm;
+
+
+        return hessian;
+    }
+
+
     // 4. Contact equalities
 
     Eigen::Vector3d computeZeroForceResidual( const Eigen::Vector3d & force )

@@ -28,9 +28,24 @@
   <depend>ocs2_ros_interfaces</depend>
   <depend>ament_index_cpp</depend>
   <exec_depend>go2_description</exec_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>go2_description</test_depend>
   <depend>eigen</depend>
   <depend>pinocchio</depend>
   <depend>qpoases_colcon</depend>
+  <depend>boost</depend>
+  <!-- included directly by the WBC headers, not only through terrain_aware_legged_mpc -->
+  <depend>grid_map_msgs</depend>
+  <depend>grid_map_core</depend>
+  <depend>ocs2_core</depend>
+  <depend>ocs2_oc</depend>
+  <depend>ocs2_centroidal_model</depend>
+  <depend>ocs2_pinocchio_interface</depend>
+
+  <!-- launch/wbc.launch.py -->
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

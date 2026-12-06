@@ -52,6 +52,103 @@ namespace terrain_aware_legged_wbc{
     // 1. Measured model
 
     /**
+     * Compute the joint-space mass matrix.
+     *
+     * pseudo-code:
+     *     M = pinocchio::crba( model, data, q ), upper triangle mirrored to the lower
+     *
+     * @param model  Pinocchio model.
+     * @param data   Pinocchio data, overwritten.
+     * @param q      Generalized position, shape (18,).
+     * @return       M, shape (18, 18); row units N (translation) or N m (rotation, joints) per column acceleration.
+     */
+    Eigen::Matrix<double, 18, 18> computeMassMatrix( const pinocchio::Model & model,
+                                                     pinocchio::Data &        data,
+                                                     const Eigen::VectorXd &  q );
+
+    /**
+     * Compute the nonlinear effects (gravity, Coriolis, centrifugal).
+     *
+     * pseudo-code:
+     *     b = pinocchio::nonLinearEffects( model, data, q, v )
+     *
+     * @param model  Pinocchio model.
+     * @param data   Pinocchio data, overwritten.
+     * @param q      Generalized position, shape (18,).
+     * @param v      Generalized velocity, shape (18,).
+     * @return       b, shape (18,), N then N m.
+     */
+    Eigen::VectorXd computeNonlinearEffects( const pinocchio::Model & model,
+                                             pinocchio::Data &        data,
+                                             const Eigen::VectorXd &  q,
+                                             const Eigen::VectorXd &  v );
+
+    /**
+     * Get a foot position from the prepared frame placements.
+     *
+     * pseudo-code:
+     *     p_i = data.oMf[ frame ].translation()
+     *
+     * @param data   Pinocchio data with updated frame placements.
+     * @param frame  Foot frame index.
+     * @return       m, p_i, odom.
+     */
+    Eigen::Vector3d computeFootPosition( const pinocchio::Data & data,
+                                         pinocchio::FrameIndex   frame );
+
+    /**
+     * Compute a foot's translational Jacobian, LOCAL_WORLD_ALIGNED (foot origin, odom axes).
+     *
+     * pseudo-code:
+     *     J_i = rows 0:3 of pinocchio::getFrameJacobian( model, data, frame, LOCAL_WORLD_ALIGNED )
+     *
+     * @param model  Pinocchio model.
+     * @param data   Pinocchio data with prepared joint Jacobians (mutable: Pinocchio's getter requires it).
+     * @param frame  Foot frame index.
+     * @return       J_i, shape (3, 18), m/s per generalized rate.
+     */
+    Eigen::Matrix<double, 3, 18> computeFootJacobian( const pinocchio::Model & model,
+                                                      pinocchio::Data &        data,
+                                                      pinocchio::FrameIndex    frame );
+
+    /**
+     * Compute a foot velocity.
+     *
+     * pseudo-code:
+     *     pdot_i = J_i * v
+     *
+     * @param jacobian  J_i, shape (3, 18).
+     * @param velocity  v, shape (18,).
+     * @return          m/s, pdot_i, odom.
+     */
+    Eigen::Vector3d computeFootVelocity( const Eigen::Matrix<double, 3, 18> & jacobian,
+                                         const Eigen::VectorXd &              velocity );
+
+    /**
+     * Compute a foot's Jacobian time variation times the velocity (the drift d_i of J_i a + d_i).
+     *
+     * pseudo-code:
+     *     a_bias   = pinocchio::getFrameAcceleration( model, data, frame, LOCAL_WORLD_ALIGNED ).linear()   (at a = 0)
+     *     [ pdot_i; omega_i ] = pinocchio::getFrameJacobian( model, data, frame, LOCAL_WORLD_ALIGNED ) * v
+     *     d_i      = a_bias + omega_i x pdot_i        (classical foot acceleration at a = 0, so J_i a + d_i = pddot_i)
+     *
+     *     Design change (2026-12-06): the design used rows 0:3 of getFrameJacobianTimeVariation( LOCAL_WORLD_ALIGNED ) * v.
+     *     On the translation + ZYX composite root of the OCS2 model that product disagrees with the finite difference
+     *     d/dt( J_i( q + t v ) ) v by up to 0.24 m/s^2, while the classical acceleration above matches it to 1e-9.
+     *
+     * @param model     Pinocchio model.
+     * @param data      Pinocchio data after forwardKinematics( q, v, 0 ), computeJointJacobians and updateFramePlacements.
+     * @param frame     Foot frame index.
+     * @param velocity  v, shape (18,).
+     * @return          m/s^2, d_i, odom.
+     */
+    Eigen::Vector3d computeFootJacobianRateTimesVelocity( const pinocchio::Model & model,
+                                                          pinocchio::Data &        data,
+                                                          pinocchio::FrameIndex    frame,
+                                                          const Eigen::VectorXd &  velocity );
+
+
+    /**
      * Compute the model terms at the measured state.
      *
      * pseudo-code:
@@ -62,12 +159,12 @@ namespace terrain_aware_legged_wbc{
      *     M = pinocchio::crba( model, data, q )        (upper triangle only: copy it to the lower triangle)
      *     b = pinocchio::nonLinearEffects( model, data, q, qdot )
      *
-     *     pinocchio::computeJointJacobiansTimeVariation( model, data, q, qdot )
+     *     pinocchio::computeJointJacobians( model, data, q );  pinocchio::forwardKinematics( model, data, q, qdot, 0 )
      *     for each foot i ( FL, FR, RL, RR ):
      *         J_i    = rows 0:3 of pinocchio::getFrameJacobian( model, data, footFrame_i, LOCAL_WORLD_ALIGNED )
-     *         Jdot_i = rows 0:3 of pinocchio::getFrameJacobianTimeVariation( model, data, footFrame_i, LOCAL_WORLD_ALIGNED )
      *         J.rows( 3*i, 3 )           = J_i
-     *         JdotQdot.segment( 3*i, 3 ) = Jdot_i * qdot
+     *         JdotQdot.segment( 3*i, 3 ) = computeFootJacobianRateTimesVelocity( footFrame_i, qdot )   (classical drift;
+     *                                      replaces Jdot_i * qdot from getFrameJacobianTimeVariation, see that function)
      *         p_i    = data.oMf[ footFrame_i ].translation()
      *         pdot_i = J_i * qdot
      *
@@ -77,13 +174,6 @@ namespace terrain_aware_legged_wbc{
      * @param qdot   Measured generalized velocity, Pinocchio order.
      * @return       M, b, J, Jdot qdot, foot positions and velocities.
      */
-    Eigen::Matrix<double,18,18> computeMassMatrix(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q);
-    Eigen::VectorXd computeNonlinearEffects(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q, const Eigen::VectorXd &v);
-    Eigen::Vector3d computeFootPosition(const pinocchio::Data &data, pinocchio::FrameIndex frame);
-    Eigen::Matrix<double,3,18> computeFootJacobian(const pinocchio::Model &model, pinocchio::Data &data, pinocchio::FrameIndex frame);
-    Eigen::Vector3d computeFootVelocity(const Eigen::Matrix<double,3,18> &jacobian, const Eigen::VectorXd &velocity);
-    Eigen::Vector3d computeFootJacobianRateTimesVelocity(const pinocchio::Model &model, pinocchio::Data &data, pinocchio::FrameIndex frame, const Eigen::VectorXd &velocity);
-
     MeasuredModelTerms computeMeasuredModelTerms( const pinocchio::Model & model,
                                                   pinocchio::Data &        data,
                                                   const Eigen::VectorXd &  q,

@@ -36,6 +36,7 @@ namespace locomotion_reference
         // T, beta, phi, publish period, output topic = parameters ( gait.yaml )
         // refuse T <= 0, and any gait that is not the trot ( isTrotGait( beta, phi ) )
         // create the gait schedule publisher and the schedule timer ( every publish period )
+        // session = a random UUID, fixed for the life of the node
 
 
         session = boost::uuids::to_string( boost::uuids::random_generator()() );
@@ -94,7 +95,7 @@ namespace locomotion_reference
         // pseudo-code:
         // t        = now
         // schedule = buildTrotSchedule( t, T )             the current phase, then every phase boundary in ( t, t + T )
-        // publish the schedule stamped t
+        // publish the schedule stamped t, with session, revision ( +1 when t < previous t ) and phase ids
 
 
         // Get the current time
@@ -112,14 +113,21 @@ namespace locomotion_reference
         const ContactSchedule schedule = buildTrotSchedule( tNow, period );
 
 
-        // Send it
-        auto message = convertContactScheduleToGaitScheduleMessage( schedule, stamp );
-        if ( tNow < lastPublishTime ) ++revision;
-        lastPublishTime = tNow;
-        message.gait_session = session;
+        // Send it, with its provenance: the session of this node, a revision raised when the clock goes back, and the
+        // absolute half-period index of every listed phase (consumers match a touchdown by phase id and time)
+        traversability_aware_legged_interfaces::msg::GaitSchedule message = convertContactScheduleToGaitScheduleMessage( schedule, stamp );
+        if ( tNow < lastPublishTime )
+        {
+            ++revision;
+        }
+        lastPublishTime       = tNow;
+        message.gait_session  = session;
         message.gait_revision = revision;
         const auto firstPhase = computeTrotPhaseIndex( tNow, period / 2 );
-        for ( size_t k = 0; k < message.contacts.size(); ++k ) message.phase_ids.push_back( firstPhase + k );
+        for ( size_t k = 0; k < message.contacts.size(); ++k )
+        {
+            message.phase_ids.push_back( firstPhase + k );
+        }
         gaitSchedulePublisher->publish( message );
     }
 }

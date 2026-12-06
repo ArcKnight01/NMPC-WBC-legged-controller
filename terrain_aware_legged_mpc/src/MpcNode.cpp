@@ -12,6 +12,8 @@
 
 #include "terrain_aware_legged_mpc/MpcNode.hpp"
 
+#include <limits>
+
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -43,6 +45,13 @@ namespace
     constexpr double DEFAULT_MPC_RATE                     = 100.0;     // Hz: the MPC solves at about 100 Hz, slower than the 200 Hz controller
     constexpr double DEFAULT_FRICTION_CONE_REGULARIZATION = 25.0;      // N^2: epsilon^2, OCS2's default, keeps the cone differentiable at zero force
     constexpr double GRAVITY                              = -9.81;     // m/s^2, along z of W
+    constexpr bool   DEFAULT_TOUCHDOWN_XY_TRACKING        = false;     // off: keeps the comparison without XY touchdown terms until a weight is commissioned
+    constexpr char   DEFAULT_STALE_CMD_VEL_RESPONSE[]     = "reject";  // no new policy on a stale command (no motion command is injected)
+    constexpr double DEFAULT_CMD_VEL_TIMEOUT              = 0.5;       // s: footholds.yaml cmd_vel_timeout (receipt age of the Twist command)
+    constexpr double DEFAULT_INPUT_TIMEOUT                = 0.1;       // s: footholds.yaml input_timeout (odometry, joint states, gait schedule, foothold plan)
+    constexpr double DEFAULT_TERRAIN_TIMEOUT              = 2.0;       // s: footholds.yaml terrain_timeout (elevation map behind the foothold plan)
+    constexpr char   DEFAULT_ODOM_FRAME[]                 = "odom";    // state_estimation.yaml odom_frame
+    constexpr char   DEFAULT_BASE_FRAME[]                 = "base";    // state_estimation.yaml base_frame
     constexpr double DEFAULT_FOOT_RADIUS                  = 0.02;      // m: the Go2 foot frame is the centre of its 0.02 m foot sphere (foothold height test)
     constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]  = "go2_description";                       // holds the URDF and the OCS2 task and reference files
     constexpr char   DEFAULT_MODEL_FOLDER_CPP_AD[]        = "ocs2_cpp_ad/terrain_aware_legged_mpc";  // relative to $HOME: our own CppAD libraries, separate from legubiao's
@@ -87,38 +96,94 @@ namespace terrain_aware_legged_mpc{
         footRadius                      = declare_parameter<double>( "foot_radius", DEFAULT_FOOT_RADIUS, describeParameter( "Foot sphere radius, m: foot-frame heights minus this are terrain heights." ) );
 
 
-        const auto implementation = [this](const char * name, const char * value) {
-            const auto strategy = declare_parameter<std::string>(name, value);
-            if (strategy == "ocs2") return Implementation::Ocs2;
-            if (strategy == "building_blocks") return Implementation::BuildingBlocks;
-            throw std::invalid_argument(name);
+        // --- implementation choices, read once at startup: OCS2's single calls or our building blocks, one word each.
+        // Both paths of every pair compute the same quantity (docs/ocs2_equivalence_audit.md); the building blocks spell
+        // out the intermediate steps of the equation reference and are slower inside the solver (finite differences).
+        //   observation_implementation: building_blocks (buildCentroidalState) | ocs2 (convertRigidBodyStateToCentroidalState)
+        //   prediction_model:           ocs2 (LeggedRobotDynamicsAD)              | building_blocks (BuildingBlockCentroidalDynamics)
+        //   tracking_cost:              ocs2 (LeggedRobotStateInputQuadraticCost) | building_blocks (BuildingBlockTrackingCost)
+        //   friction_cone:              ocs2 (FrictionConeConstraint, normal z)   | building_blocks (terrain normal)
+        //   contact_constraints:        ocs2 (CppAD contact constraints)          | building_blocks
+        //   terrain_source:             foothold_plan (T2) | measured_stance_feet (T1) | flat_ground
+        //   terrain_swing_heights:      true (TerrainAware) | false (Ocs2FlatGround)
+        const auto declareImplementation = [ this ]( const char * name, const char * value )
+        {
+            const std::string strategy = declare_parameter<std::string>( name, value, describeParameter( "ocs2 or building_blocks; read once at startup." ) );
+            if ( strategy == "ocs2" )
+            {
+                return Implementation::Ocs2;
+            }
+            if ( strategy == "building_blocks" )
+            {
+                return Implementation::BuildingBlocks;
+            }
+            throw std::invalid_argument( std::string( name ) + " must be ocs2 or building_blocks" );
         };
-        observationImplementation = implementation("observation_implementation", "building_blocks");
+        observationImplementation = declareImplementation( "observation_implementation", "building_blocks" );
         ProblemImplementation problemImplementation;
-        problemImplementation.predictionModel = implementation("prediction_model", "ocs2");
-        problemImplementation.trackingCost = implementation("tracking_cost", "ocs2");
-        problemImplementation.frictionCone = implementation("friction_cone", "ocs2");
-        problemImplementation.contactConstraints = implementation("contact_constraints", "ocs2");
-        const auto terrain = declare_parameter<std::string>("terrain_source", "foothold_plan");
-        if (terrain == "foothold_plan") terrainSource = TerrainSource::FootholdPlan;
-        else if (terrain == "measured_stance_feet") terrainSource = TerrainSource::MeasuredStanceFeet;
-        else if (terrain == "flat_ground") terrainSource = TerrainSource::FlatGround;
-        else throw std::invalid_argument("terrain_source");
-        const bool terrainSwing = declare_parameter("terrain_swing_heights", terrainSource != TerrainSource::FlatGround);
-        const auto swingHeightSource = terrainSwing ? SwingHeightSource::TerrainAware : SwingHeightSource::Ocs2FlatGround;
-        touchdownTracking = declare_parameter("touchdown_xy_tracking", terrainSource == TerrainSource::FootholdPlan);
-        const double touchdownWeight = declare_parameter("touchdown_xy_weight", 0.0);
-        if (touchdownTracking && (terrainSource != TerrainSource::FootholdPlan || !std::isfinite(touchdownWeight) || touchdownWeight <= 0))
-            throw std::invalid_argument("touchdown_xy_tracking requires foothold_plan and positive touchdown_xy_weight (cost/m^2)");
-        commandTimeout = declare_parameter("cmd_vel_timeout", 0.5);
-        inputTimeout = declare_parameter("input_timeout", 0.1);
-        terrainTimeout = declare_parameter("terrain_timeout", 2.0);
-        odomFrame = declare_parameter<std::string>("odom_frame", "odom");
-        baseFrame = declare_parameter<std::string>("base_frame", "base");
-        if (jointNames != DEFAULT_JOINT_NAMES || footNames != DEFAULT_FOOT_NAMES ||
-            !(inputTimeout > 0 && terrainTimeout > 0 && commandTimeout > 0 && mpcRate > 0) ||
-            !std::isfinite(inputTimeout + terrainTimeout + commandTimeout + mpcRate))
-            throw std::invalid_argument("Go2 order, input ages or mpc_rate");
+        problemImplementation.predictionModel    = declareImplementation( "prediction_model", "ocs2" );
+        problemImplementation.trackingCost       = declareImplementation( "tracking_cost", "ocs2" );
+        problemImplementation.frictionCone       = declareImplementation( "friction_cone", "ocs2" );
+        problemImplementation.contactConstraints = declareImplementation( "contact_constraints", "ocs2" );
+
+
+        const std::string terrainSourceName = declare_parameter<std::string>( "terrain_source", "foothold_plan",
+                                                                               describeParameter( "foothold_plan (T2), measured_stance_feet (T1) or flat_ground." ) );
+        if ( terrainSourceName == "foothold_plan" )
+        {
+            terrainSource = TerrainSource::FootholdPlan;
+        }
+        else if ( terrainSourceName == "measured_stance_feet" )
+        {
+            terrainSource = TerrainSource::MeasuredStanceFeet;
+        }
+        else if ( terrainSourceName == "flat_ground" )
+        {
+            terrainSource = TerrainSource::FlatGround;
+        }
+        else
+        {
+            throw std::invalid_argument( "terrain_source must be foothold_plan, measured_stance_feet or flat_ground" );
+        }
+        const bool isTerrainSwingHeight = declare_parameter( "terrain_swing_heights", terrainSource != TerrainSource::FlatGround,
+                                                             describeParameter( "Swing apex above the terrain (true) or OCS2's flat ground (false)." ) );
+        const SwingHeightSource swingHeightSource = isTerrainSwingHeight ? SwingHeightSource::TerrainAware : SwingHeightSource::Ocs2FlatGround;
+
+
+        // XY touchdown tracking (R17): a soft pre-jump cost at each in-horizon touchdown event. Its weight has no verified
+        // value, so it has no usable default: enabling tracking requires a positive finite touchdown_xy_weight.
+        touchdownTracking            = declare_parameter( "touchdown_xy_tracking", DEFAULT_TOUCHDOWN_XY_TRACKING,
+                                                          describeParameter( "Add the soft foot-centre XY touchdown cost (requires terrain_source foothold_plan)." ) );
+        const double touchdownWeight = declare_parameter( "touchdown_xy_weight", std::numeric_limits<double>::quiet_NaN(),
+                                                          describeParameter( "Weight of the XY touchdown cost, cost per m^2; commissioning value, no default." ) );
+        const bool   isTouchdownWeightUsable = std::isfinite( touchdownWeight ) && touchdownWeight > 0;
+        if ( touchdownTracking && ( terrainSource != TerrainSource::FootholdPlan || !isTouchdownWeightUsable ) )
+        {
+            throw std::invalid_argument( "touchdown_xy_tracking requires terrain_source foothold_plan and a positive finite touchdown_xy_weight (cost/m^2)" );
+        }
+
+
+        commandTimeout = declare_parameter( "cmd_vel_timeout", DEFAULT_CMD_VEL_TIMEOUT, describeParameter( "Largest receipt age of the Twist command, s." ) );
+        const std::string staleCommandResponse = declare_parameter<std::string>( "stale_cmd_vel_response", DEFAULT_STALE_CMD_VEL_RESPONSE,
+                                                                                  describeParameter( "reject (no new policy) or zero_command (stand still, as the foothold planner does)." ) );
+        if ( staleCommandResponse != "reject" && staleCommandResponse != "zero_command" )
+        {
+            throw std::invalid_argument( "stale_cmd_vel_response must be reject or zero_command" );
+        }
+        isStaleCommandZeroed = staleCommandResponse == "zero_command";
+        inputTimeout   = declare_parameter( "input_timeout", DEFAULT_INPUT_TIMEOUT, describeParameter( "Largest source age of odometry, joint states, gait schedule and foothold plan, s." ) );
+        terrainTimeout = declare_parameter( "terrain_timeout", DEFAULT_TERRAIN_TIMEOUT, describeParameter( "Largest age of the map behind the foothold plan, s." ) );
+        odomFrame      = declare_parameter<std::string>( "odom_frame", DEFAULT_ODOM_FRAME, describeParameter( "Frame of the odometry and foothold plan." ) );
+        baseFrame      = declare_parameter<std::string>( "base_frame", DEFAULT_BASE_FRAME, describeParameter( "Child frame of the odometry." ) );
+
+
+        const bool isGo2Order     = jointNames == DEFAULT_JOINT_NAMES && footNames == DEFAULT_FOOT_NAMES;
+        const bool isTimingValid = inputTimeout > 0 && terrainTimeout > 0 && commandTimeout > 0 && mpcRate > 0 &&
+                                    std::isfinite( inputTimeout + terrainTimeout + commandTimeout + mpcRate );
+        if ( !isGo2Order || !isTimingValid )
+        {
+            throw std::invalid_argument( "joint_names / foot_names must be the Go2 order, and input ages and mpc_rate positive and finite" );
+        }
 
         // an empty path in the YAML means the go2_description default
         const std::string taskPath      = taskFile.empty() ? descriptionShare + "/config/ocs2/task.info" : taskFile;
@@ -255,7 +320,7 @@ namespace terrain_aware_legged_mpc{
     // Twist command input
     void MpcNode::cmdVelCallback( geometry_msgs::msg::Twist::ConstSharedPtr message )
     {
-        commandReceipt = now().seconds();
+        commandReceipt        = now().seconds();        // a Twist has no stamp: its age is the receipt age
         latestVelocityCommand = convertTwistMessageToVelocityCommand( *message );
     }
 
@@ -267,21 +332,31 @@ namespace terrain_aware_legged_mpc{
         // pseudo-code:
         // plannedContactSchedule = convertGaitScheduleMessageToPlannedContactSchedule( message )
         // plannedContactSchedule = updatePlannedContactSchedule( stored schedule, plannedContactSchedule, horizon )        (keeps the lift-off of the swing in progress)
+        //
+        // reject: no session or revision, unequal array lengths, a mode > 15, a nonfinite time, or non-increasing
+        //         event times or phase ids                                                   (stored schedule cleared)
+        // new gait session or revision: clear the schedule, policy, yaw, support feet; restart the solver; new epoch
+        // same session: ignore a message that is not newer than the stored one
 
 
-        if ( message->event_times.empty() || message->gait_session.empty() || !message->gait_revision ||
-             message->contacts.size() != message->event_times.size() || message->phase_ids.size() != message->contacts.size() ) {
+        bool isMessageValid = !message->event_times.empty() && !message->gait_session.empty() && message->gait_revision != 0 &&
+                              message->contacts.size() == message->event_times.size() && message->phase_ids.size() == message->contacts.size();
+        for ( size_t k = 0; isMessageValid && k < message->contacts.size(); ++k )
+        {
+            const bool isIncreasing = ( k == 0 ) || ( message->phase_ids[ k ] > message->phase_ids[ k - 1 ] && message->event_times[ k ] > message->event_times[ k - 1 ] );
+            isMessageValid = message->contacts[ k ] <= 15 && std::isfinite( message->event_times[ k ] ) && isIncreasing;
+        }
+        if ( !isMessageValid )
+        {
+            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected gait schedule: missing identity or malformed arrays" );
             latestPlannedContactSchedule.reset();
             return;
         }
-        for ( size_t k = 0; k < message->contacts.size(); ++k ) {
-            if ( message->contacts[k] > 15 || !std::isfinite(message->event_times[k]) ||
-                 (k && (message->phase_ids[k] <= message->phase_ids[k-1] || message->event_times[k] <= message->event_times[k-1])) ) {
-                latestPlannedContactSchedule.reset();
-                return;
-            }
-        }
-        if ( gaitRecord && (message->gait_session != gaitRecord->gait_session || message->gait_revision != gaitRecord->gait_revision) ) {
+
+
+        const bool isNewGaitSession = gaitRecord && ( message->gait_session != gaitRecord->gait_session || message->gait_revision != gaitRecord->gait_revision );
+        if ( isNewGaitSession )
+        {
             latestPlannedContactSchedule.reset();
             latestPolicy.reset();
             previousYaw.reset();
@@ -289,9 +364,15 @@ namespace terrain_aware_legged_mpc{
             isMpcInitialized = false;
             ++resetEpoch;
             policySequence = 0;
-            lastSolveTime = 0;
-        } else if (gaitRecord && message->event_times.front() <= gaitRecord->event_times.front()) return;
+            lastSolveTime  = 0.0;
+        }
+        else if ( gaitRecord && message->event_times.front() <= gaitRecord->event_times.front() )
+        {
+            return;
+        }
         gaitRecord = message;
+
+
         const PlannedContactSchedule receivedSchedule = convertGaitScheduleMessageToPlannedContactSchedule( *message );
 
         latestPlannedContactSchedule = latestPlannedContactSchedule.has_value()
@@ -318,12 +399,11 @@ namespace terrain_aware_legged_mpc{
 
 
         // pseudo-code:
-        // drop the plan if its frame is not the odometry frame
-        // footholds = convertFootholdPlanMessageToFootholds( message )
+        // store the stamped record; frame, age, provenance and phase are checked at the tick (mpcUpdate), where the
+        // matching gait schedule and the observation time are known
 
 
         footholdRecord = message;
-
     }
 
 
@@ -349,7 +429,7 @@ namespace terrain_aware_legged_mpc{
         // observation = buildOcs2SystemObservation( t, x_est, measured contacts, last input )
         //
         // keep the line of the contact schedule option chosen in the constructor:
-        // modeSchedule = buildOcs2ModeSchedule( plannedContactSchedule )                                          (option A)
+        // modeSchedule = buildOcs2ModeSchedule( extendPlannedContactSchedule( plannedContactSchedule, t + 2 T ) )  (option A)
         // modeSchedule = buildModeScheduleFromOcs2GaitTemplate( modeSequenceTemplate, t, t + horizon )               (option B)
         //
         // p_sup        = updateFootSupportPositions( p_sup, computeFootPositions( model, q( x_est ) ), planned flags at t )
@@ -377,22 +457,48 @@ namespace terrain_aware_legged_mpc{
         // observation: what is happening now
         const double         time           = convertTimeToSeconds( latestOdometry->header.stamp );
         const double currentTime = now().seconds();
-        const auto fresh = [currentTime](double stamp, double age) {
-            return stamp > 0 && stamp <= currentTime && currentTime - stamp <= age;
-        };
-        const auto & orientation = latestOdometry->pose.pose.orientation;
-        if ( time <= lastSolveTime || !fresh(time,inputTimeout) || !fresh(convertTimeToSeconds(latestJointStates->header.stamp),inputTimeout) ||
-             !fresh(commandReceipt,commandTimeout) || !fresh(convertTimeToSeconds(gaitRecord->header.stamp),inputTimeout) ||
-             latestOdometry->header.frame_id != odomFrame || latestOdometry->child_frame_id != baseFrame ||
-              !Eigen::internal::isApprox(Eigen::Quaterniond(orientation.w,orientation.x,orientation.y,orientation.z).squaredNorm(), 1.0, Eigen::NumTraits<double>::dummy_precision()) ||
-             !latestVelocityCommand->planarVelocity.allFinite() || !std::isfinite(latestVelocityCommand->yawRate) ) {
-            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Rejected MPC state, command or schedule time/frame");
+        const auto   isFresh     = [ currentTime ]( double stamp, double maxAge ){ return stamp > 0.0 && stamp <= currentTime && currentTime - stamp <= maxAge; };
+
+
+        // input acceptance: matching frames, unit quaternion, fresh source stamps, finite command, a newer observation
+        const geometry_msgs::msg::Quaternion & orientation = latestOdometry->pose.pose.orientation;
+        const double quaternionNormSquared = Eigen::Quaterniond( orientation.w, orientation.x, orientation.y, orientation.z ).squaredNorm();
+        const bool   isStateAccepted       = gaitRecord && time > lastSolveTime && isFresh( time, inputTimeout ) &&
+                                             isFresh( convertTimeToSeconds( latestJointStates->header.stamp ), inputTimeout ) &&
+                                             isFresh( convertTimeToSeconds( gaitRecord->header.stamp ), inputTimeout ) &&
+                                             latestOdometry->header.frame_id == odomFrame && latestOdometry->child_frame_id == baseFrame &&
+                                             std::abs( quaternionNormSquared - 1.0 ) <= Eigen::NumTraits<double>::dummy_precision();
+        const bool   isCommandFinite       = latestVelocityCommand->planarVelocity.allFinite() && std::isfinite( latestVelocityCommand->yawRate );
+        if ( !isStateAccepted || !isCommandFinite )
+        {
+            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected MPC state, command or schedule time/frame" );
             return;
         }
+
+
+        // a stale command either rejects the tick or is replaced by standing still, as selected at startup
+        if ( !isFresh( commandReceipt, commandTimeout ) )
+        {
+            if ( !isStaleCommandZeroed )
+            {
+                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected MPC tick: cmd_vel older than cmd_vel_timeout" );
+                return;
+            }
+            latestVelocityCommand->planarVelocity.setZero();
+            latestVelocityCommand->yawRate = 0.0;
+        }
+
+
         const JointVectors   jointVectors   = convertJointStateMessageToJointVectors( *latestJointStates, jointNames );
         const RigidBodyState rigidBodyState = buildRigidBodyState( *latestOdometry, jointVectors );
 
-        if (!rigidBodyState.allFinite()) return;
+        if ( !rigidBodyState.allFinite() )
+        {
+            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected MPC tick: nonfinite rigid-body state" );
+            return;
+        }
+
+
         // Observation: two interchangeable implementations (observationImplementation)
         Eigen::VectorXd estimatedState;
         if ( observationImplementation == Implementation::BuildingBlocks )
@@ -409,7 +515,9 @@ namespace terrain_aware_legged_mpc{
 
 
         // keep the line of the contact schedule option chosen in the constructor
-        const ocs2::ModeSchedule modeSchedule = buildOcs2ModeSchedule( *latestPlannedContactSchedule );                                   // option A
+        // option A: the gait scheduler's window (one period) is shorter than the horizon, so its cycle is repeated past
+        // the window until twice the horizon (as far as OCS2's own gait schedule is read), and every swing has a touchdown
+        const ocs2::ModeSchedule modeSchedule = buildOcs2ModeSchedule( extendPlannedContactSchedule( *latestPlannedContactSchedule, time + 2.0 * timeHorizon ) );   // option A
         // const ocs2::ModeSchedule modeSchedule = buildModeScheduleFromOcs2GaitTemplate( *latestModeSequenceTemplate, time, time + timeHorizon );   // option B
 
 
@@ -431,27 +539,47 @@ namespace terrain_aware_legged_mpc{
         supportPositions = supportPositions.has_value() ? updateFootSupportPositions( *supportPositions, footPositions, plannedContactFlags )
                                                         : footPositions;        // first tick: all four feet assumed on the ground
 
-        if (terrainSource == TerrainSource::FootholdPlan) {
-            if (!footholdRecord || footholdRecord->header.frame_id != odomFrame ||
-                footholdRecord->terrain_header.frame_id != odomFrame ||
-                !fresh(convertTimeToSeconds(footholdRecord->header.stamp),inputTimeout) ||
-                !fresh(convertTimeToSeconds(footholdRecord->terrain_header.stamp),terrainTimeout) ||
-                footholdRecord->gait_session != gaitRecord->gait_session || footholdRecord->gait_revision != gaitRecord->gait_revision) {
-                RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Rejected foothold plan provenance or age");
+        // Foothold acceptance (foothold_plan only). The plan must be odom-frame, fresh, from a fresh odom-frame map
+        // and of the schedule's gait session and revision. A planned-stance leg without a touchdown is marked invalid;
+        // every other leg's touchdown phase id and time must match a swing-to-stance event after the observation.
+        // Any other failure skips this MPC update (the previous policy stays in force).
+        if ( terrainSource == TerrainSource::FootholdPlan )
+        {
+            const bool isPlanAccepted = footholdRecord && footholdRecord->header.frame_id == odomFrame &&
+                                        footholdRecord->terrain_header.frame_id == odomFrame &&
+                                        isFresh( convertTimeToSeconds( footholdRecord->header.stamp ), inputTimeout ) &&
+                                        isFresh( convertTimeToSeconds( footholdRecord->terrain_header.stamp ), terrainTimeout ) &&
+                                        footholdRecord->gait_session == gaitRecord->gait_session &&
+                                        footholdRecord->gait_revision == gaitRecord->gait_revision;
+            if ( !isPlanAccepted )
+            {
+                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected foothold plan provenance or age" );
                 return;
             }
-            latestFootholds = convertFootholdPlanMessageToFootholds(*footholdRecord);
-            for (size_t leg = 0; leg < 4; ++leg) {
-                const auto & foot = footholdRecord->footholds[leg];
-                auto & target = latestFootholds[leg];
-                if (!foot.has_touchdown && plannedContactFlags[leg]) { target.isValid = false; continue; }
-                const auto phase = std::find(gaitRecord->phase_ids.begin(), gaitRecord->phase_ids.end(), foot.touchdown_phase_id);
-                const size_t k = phase - gaitRecord->phase_ids.begin();
-                const unsigned mask = 1U << (3-leg);
-                if (!foot.has_touchdown || !foot.is_valid || !target.position.allFinite() || k == 0 || phase == gaitRecord->phase_ids.end() ||
-                    (gaitRecord->contacts[k-1] & mask) || !(gaitRecord->contacts[k] & mask) ||
-                    gaitRecord->event_times[k] != foot.touchdown_time || foot.touchdown_time <= time) {
-                    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Rejected touchdown for leg %zu",leg);
+
+
+            latestFootholds = convertFootholdPlanMessageToFootholds( *footholdRecord );
+            for ( size_t leg = 0; leg < 4; ++leg )
+            {
+                const traversability_aware_legged_interfaces::msg::Foothold & foot   = footholdRecord->footholds[ leg ];
+                Foothold &                                                     target = latestFootholds[ leg ];
+                if ( !foot.has_touchdown && plannedContactFlags[ leg ] )
+                {
+                    target.isValid = false;
+                    continue;
+                }
+
+
+                const auto     phase  = std::find( gaitRecord->phase_ids.begin(), gaitRecord->phase_ids.end(), foot.touchdown_phase_id );
+                const size_t   k      = phase - gaitRecord->phase_ids.begin();
+                const unsigned legBit = 1U << ( 3 - leg );
+                const bool     isTouchdownMatched = foot.has_touchdown && foot.is_valid && target.position.allFinite() &&
+                                                    phase != gaitRecord->phase_ids.end() && k > 0 &&
+                                                    !( gaitRecord->contacts[ k - 1 ] & legBit ) && ( gaitRecord->contacts[ k ] & legBit ) &&
+                                                    gaitRecord->event_times[ k ] == foot.touchdown_time && foot.touchdown_time > time;
+                if ( !isTouchdownMatched )
+                {
+                    RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected touchdown for leg %zu", leg );
                     return;
                 }
                 target.touchdownTime = foot.touchdown_time;

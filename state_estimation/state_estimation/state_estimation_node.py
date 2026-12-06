@@ -177,7 +177,7 @@ class StateEstimationNode( Node ):
         self.__joint_velocities  = {}
         self.__contact_flags     = None
         self.__force_magnitudes  = np.zeros( len( FOOT_NAMES ) )
-        self.__touchdown_times = np.zeros( len( FOOT_NAMES ) )
+        self.__touchdown_times   = np.zeros( len( FOOT_NAMES ) )   # s, last swing-to-stance edge per foot; 0 when unknown
         self.__last_force_times  = np.full( len( FOOT_NAMES ), np.nan )
         self.__imu_count         = 0
         self.__last_contact_time = None
@@ -193,7 +193,7 @@ class StateEstimationNode( Node ):
                                                                        lambda message, i = foot_index: self.foot_force_callback( message, i ),
                                                                        sensor_qos )
                                              for foot_index, topic in enumerate( force_topics ) ]
-        self.__contact_publisher = self.create_publisher( MeasuredFootContact, "state_estimation/measured_contact", 10 )
+        self.__measured_contact_publisher = self.create_publisher( MeasuredFootContact, "state_estimation/measured_contact", 10 )   # reliable; read by the WBC
         self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, odometry_qos )
         self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
 
@@ -227,7 +227,8 @@ class StateEstimationNode( Node ):
 
     def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> None:
         """
-        Store one foot's force magnitude and stamp, and refresh the contact flags.
+        Store one foot's force magnitude and stamp, refresh the contact flags, and publish the foot's measured
+        contact with the stamp of its last observed swing-to-stance edge.
 
         Parameters
         ----------
@@ -243,27 +244,40 @@ class StateEstimationNode( Node ):
 
 
         # pseudo-code:
+        # if force is not finite, or stamp <= 0, or stamp <= last_force_time[i]: ignore the sample
         # force_magnitude[i] = norm(force)
         # last_force_time[i] = stamp
         # contact_flags = force_magnitudes > threshold
+        # touchdown_time[i] = 0      if foot i is in swing, or the previous sample is missing or older than the timeout
+        #                   = stamp  if foot i just changed from swing to stance
+        #                   (kept)   otherwise
+        # publish MeasuredFootContact( header, i, touchdown_time[i], contact_flags[i] )
 
 
-        stamp = convert_stamp_to_seconds( message )
-        previous_stamp = self.__last_force_times[ foot_index ]
+        stamp            = convert_stamp_to_seconds( message )
+        previous_stamp   = self.__last_force_times[ foot_index ]
         previous_contact = self.__contact_flags is not None and self.__contact_flags[ foot_index ]
-        magnitude = compute_force_magnitude( convert_wrench_message_to_force( message ) )
+        magnitude        = compute_force_magnitude( convert_wrench_message_to_force( message ) )
         if not np.isfinite( magnitude ) or stamp <= 0 or stamp <= previous_stamp:
             return
+
+
         self.__force_magnitudes[ foot_index ] = magnitude
-        self.__last_force_times[ foot_index ] = convert_stamp_to_seconds( message )
+        self.__last_force_times[ foot_index ] = stamp
         self.__contact_flags                  = is_foot_in_stance( self.__force_magnitudes, self.__foot_force_threshold )
-        if not self.__contact_flags[ foot_index ] or not np.isfinite( previous_stamp ) or stamp - previous_stamp > self.__foot_force_timeout:
+
+
+        is_contact_continuous = np.isfinite( previous_stamp ) and stamp - previous_stamp <= self.__foot_force_timeout
+        if not self.__contact_flags[ foot_index ] or not is_contact_continuous:
             self.__touchdown_times[ foot_index ] = 0.0
         elif not previous_contact:
             self.__touchdown_times[ foot_index ] = stamp
-        if np.isfinite( magnitude ):
-            self.__contact_publisher.publish( MeasuredFootContact(
-                header = message.header, foot_index = foot_index, touchdown_time = float( self.__touchdown_times[ foot_index ] ), in_contact = bool( self.__contact_flags[ foot_index ] ) ) )
+
+
+        self.__measured_contact_publisher.publish( MeasuredFootContact( header         = message.header,
+                                                                        foot_index     = foot_index,
+                                                                        touchdown_time = float( self.__touchdown_times[ foot_index ] ),
+                                                                        in_contact     = bool( self.__contact_flags[ foot_index ] ) ) )
 
 
     def imu_callback( self, message : Imu ) -> None:

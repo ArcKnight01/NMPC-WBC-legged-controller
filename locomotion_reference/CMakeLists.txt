@@ -27,6 +27,7 @@ find_package(grid_map_ros REQUIRED)                       # GridMap message -> g
 find_package(grid_map_core REQUIRED)                      # see locomotion_reference_core below
 find_package(pinocchio REQUIRED)                          # rigid-body kinematics from the URDF (swing leg inverse kinematics)
 find_package(ament_index_cpp REQUIRED)                    # finds go2_description's URDF
+find_package(Boost REQUIRED)                              # header-only boost::uuids (gait session ids)
 
 set(NODE_DEPENDENCIES
   rclcpp rclcpp_components rcl_interfaces builtin_interfaces geometry_msgs nav_msgs sensor_msgs std_msgs
@@ -72,7 +73,7 @@ ament_target_dependencies(message_conversions PUBLIC ${NODE_DEPENDENCIES})
 
 # the nodes, as composable components; each also gets a standalone executable of the same name as before
 add_library(gait_scheduler_component SHARED src/nodes/GaitScheduler.cpp)
-target_link_libraries(gait_scheduler_component gait_scheduler_core message_conversions)
+target_link_libraries(gait_scheduler_component gait_scheduler_core message_conversions Boost::headers)
 ament_target_dependencies(gait_scheduler_component ${NODE_DEPENDENCIES})
 rclcpp_components_register_node(gait_scheduler_component
   PLUGIN "locomotion_reference::GaitScheduler"

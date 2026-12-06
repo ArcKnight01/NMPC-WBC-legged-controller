@@ -91,7 +91,7 @@ namespace terrain_aware_legged_mpc{
      * @param message     sensor_msgs/JointState, joints in any order.
      * @param jointNames  The 12 model joint names, in the model's order.
      * @return            Joint positions and velocities, model order.
-     * @throws std::runtime_error  if a model joint, its position or its velocity is missing.
+     * @throws std::runtime_error  if a model joint is missing or repeated, or its position or velocity is missing.
      */
     JointVectors convertJointStateMessageToJointVectors( const sensor_msgs::msg::JointState & message,
                                                          const std::vector<std::string> &     jointNames );

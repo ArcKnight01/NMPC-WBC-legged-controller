@@ -27,6 +27,7 @@
   <!-- MPC core: OCS2 (built from source in the workspace; rosdep skips it with ignore-src) and Eigen -->
   <depend>eigen</depend>
   <depend>boost</depend>
+  <depend>pinocchio</depend>   <!-- included directly (centroidal map, kinematics), not only through ocs2_pinocchio_interface -->
   <depend>ocs2_core</depend>
   <depend>ocs2_oc</depend>
   <depend>ocs2_mpc</depend>
@@ -40,7 +41,13 @@
   <!-- URDF and OCS2 task/reference files of the Go2, found at run time -->
   <exec_depend>go2_description</exec_depend>
 
+  <!-- launch/mpc.launch.py -->
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+
   <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>go2_description</test_depend>   <!-- the model tests load its URDF and OCS2 files -->
 
   <export>
     <build_type>ament_cmake</build_type>

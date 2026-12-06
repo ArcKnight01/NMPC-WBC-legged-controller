@@ -7,11 +7,17 @@ set -e
 # Make paths relative to this script, so it works from any directory
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
-# Set the directory of the config
-CONFIG="${SCRIPT_DIR}/../config/execution_interface.yaml"
+# The workspace must already be sourced (install/setup.bash), so ros2 and this package are found
+if ! command -v ros2 >/dev/null 2>&1; then
+    echo "ros2 not found: source the workspace's install/setup.bash first" >&2
+    exit 1
+fi
 
-# Source ros2
-source /home/mgeisel/traversability/install/setup.bash
+# Set the directory of the config: next to the script in the source tree, else the installed share directory
+CONFIG="${SCRIPT_DIR}/../config/execution_interface.yaml"
+if [ ! -f "${CONFIG}" ]; then
+    CONFIG="$(ros2 pkg prefix execution_interface)/share/execution_interface/config/execution_interface.yaml"
+fi
 
 # If Gazebo isn't running, this will keep running forever
 echo "Checking if Gazebo is Up..."

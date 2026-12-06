@@ -188,7 +188,7 @@ namespace terrain_aware_legged_mpc
 
     BuildingBlockFrictionConeConstraint::BuildingBlockFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager,
                                                                               const ConstraintParameters & parameters, std::size_t contactIndex )
-        : ocs2::StateInputConstraint( ocs2::ConstraintOrder::Linear ), referenceManager( &referenceManager ), parameters( parameters ),
+        : ocs2::StateInputConstraint( ocs2::ConstraintOrder::Quadratic ), referenceManager( &referenceManager ), parameters( parameters ),
           contactIndex( contactIndex )
     {
     }
@@ -239,13 +239,47 @@ namespace terrain_aware_legged_mpc
 
 
         // pseudo-code:
-        // dh/du by finite differences, dh/dx = 0
+        // dh/df_i = R_WC computeFrictionConeGradient( f_C ) (analytic), dh/dx = 0
 
 
-        ocs2::VectorFunctionLinearApproximation approximation;
-        approximation.f    = getValue( time, state, input, preComputation );
+        const ocs2::VectorFunctionQuadraticApproximation quadratic = getQuadraticApproximation( time, state, input, preComputation );
+        ocs2::VectorFunctionLinearApproximation          approximation;
+        approximation.f    = quadratic.f;
+        approximation.dfdx = quadratic.dfdx;
+        approximation.dfdu = quadratic.dfdu;
+
+
+        return approximation;
+    }
+
+
+    ocs2::VectorFunctionQuadraticApproximation BuildingBlockFrictionConeConstraint::getQuadraticApproximation( ocs2::scalar_t /*time*/, const ocs2::vector_t & state,
+                                                                                                               const ocs2::vector_t & input,
+                                                                                                               const ocs2::PreComputation & /*preComputation*/ ) const
+    {
+
+
+        // pseudo-code:
+        // R_WC = buildContactFrame( x axis of W, n ),  f_C = R_WC^T f_i
+        // h = computeFrictionConeValue( f_C ),  dh/df_i = R_WC dh/df_C,  d2h/df_i2 = R_WC d2h/df_C2 R_WC^T,  x terms 0
+
+
+        const Eigen::Matrix3d contactFrame      = buildContactFrame( Eigen::Vector3d::UnitX(), referenceManager->getTerrainNormal() );
+        const Eigen::Vector3d contactFrameForce = expressContactForceInContactFrame( contactFrame, input.segment<3>( 3 * contactIndex ) );
+        const double          mu                = getFrictionCoefficient( parameters );
+
+
+        ocs2::VectorFunctionQuadraticApproximation approximation;
+        approximation.f    = ( ocs2::vector_t( 1 ) << computeFrictionConeValue( contactFrameForce, mu, parameters.coneRegularization ) ).finished();
         approximation.dfdx = Eigen::MatrixXd::Zero( 1, state.size() );
-        approximation.dfdu = computeFiniteDifferenceJacobian( [ & ]( const Eigen::VectorXd & u ) { return getValue( time, state, u, preComputation ); }, input );
+        approximation.dfdu = Eigen::MatrixXd::Zero( 1, input.size() );
+        approximation.dfdu.middleCols<3>( 3 * contactIndex ) = ( contactFrame * computeFrictionConeGradient( contactFrameForce, mu, parameters.coneRegularization ) ).transpose();
+
+        Eigen::MatrixXd inputHessian = Eigen::MatrixXd::Zero( input.size(), input.size() );
+        inputHessian.block<3, 3>( 3 * contactIndex, 3 * contactIndex ) = contactFrame * computeFrictionConeHessian( contactFrameForce, parameters.coneRegularization ) * contactFrame.transpose();
+        approximation.dfdxx.emplace_back( Eigen::MatrixXd::Zero( state.size(), state.size() ) );
+        approximation.dfdux.emplace_back( Eigen::MatrixXd::Zero( input.size(), state.size() ) );
+        approximation.dfduu.emplace_back( inputHessian );
 
 
         return approximation;
