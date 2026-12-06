@@ -1048,6 +1048,20 @@ Eigen::Matrix4d computeBodyErrorTransform( const Eigen::Matrix4d & T_sb,
 
 ---
 
+### Cite the equation or algorithm before pseudocode
+
+For a mathematical building block or a substantive algorithm, place a compact reference comment immediately above the `pseudo-code:` header, in the same comment block. Give the stable ID and, when known, the section title and number in the project's equation reference. Use `§1.1` only for a verified section number; use `Eq. (…)` only when the exact number is known for the cited edition. The ID is authoritative if the reference is renumbered. Cite the specific variant, not a nearby formula. For orchestration, predicates, or launch behavior, cite an algorithm/contract section or the companion when no equation applies. Mark missing references explicitly rather than inventing anchors or numbers.
+
+```cpp
+// Equation reference: Desired joint acceleration | eq:wbc-joint-rate-difference
+// pseudo-code:
+//     qddot_des = (qdot_des - qdot_prev) / (t - t_prev)
+```
+
+Use the same placement with `#` comments in Python. This does not change the existing blank-line or function-body layout.
+
+On the next comment line, cite the companion's repository-relative Markdown file and stable block anchor (for example, `package/pseudocode/File.md#named-step`). The companion links back to this source file and qualified function. Verify that both directions refer to the same formula or algorithm variant, and mark a missing link rather than inventing one.
+
 ## 5. Keeping IntelliSense working
 
 The formats above are designed so that hover documentation, signature help, and completion work in both languages. The two languages place the documentation differently, but each placement is the one its tooling reads.

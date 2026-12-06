@@ -211,9 +211,15 @@ Give a substantive algorithm or data contract a stable identifier where the proj
 
 Keep detailed theory in its canonical location. The local `design.md` should retain enough implemented mathematics and pseudocode to explain the function and link directly to that theory. Doxygen and Python docstrings should expose the contract through editor hover and navigation, with a resolvable reference to the relevant equation or algorithm where useful. Do not copy an entire derivation into each layer or place formatting-guide section numbers in source comments.
 
+Use the same stable equation, algorithm, or contract ID in the companion and immediately above the source pseudocode. A section number (for example, `§1.1`) and an equation number (for example, `Eq. (1.1.2)`) are display locators, not identities; do not confuse them or hard-code placeholders. In LaTeX, assign semantic `\label{}` keys and use `\eqref{}` for equations and `\ref{}` for sections or algorithms. Link the canonical [diagram description index](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams/-/blob/main/Diagram%20Description.md#equation-and-function-index) for the reverse map. Distinguish exact, related-only, missing, and not-applicable references; for an alternative, point at its own equation or contract. Apply to new and touched blocks rather than duplicating derivations or blanket-renumbering old content.
+
 When a formula changes, follow the links to its pseudocode, functions, consumers and tests. When a function is renamed, update its declaration links and diagram label while preserving the algorithm's identity. When implementation differs from the reference, document the difference rather than rewriting the reference to conceal it.
 
 **Rationale:** Traceability reduces dependence on memory or repeated agent analysis. A maintainer can start with a system-level question and reach the exact calculation, or start with a source line and recover its mathematical purpose.
+
+#### Required links for new or changed pseudocode blocks
+
+Each block links upstream to the exact equation, algorithm, or contract ID and the diagram view/process ID; downstream it links to the source file and qualified function. The equation entry or canonical diagram-description record must link back to this exact Markdown anchor. Source comments cite the same stable ID and this block's file/anchor. Verify the chain in both directions for the chosen variant. For selected but inactive paths, identify the real or disabled caller and mark its status; a declaration alone is not stub wiring.
 
 ### Verification Should Check the Mathematical Claim
 

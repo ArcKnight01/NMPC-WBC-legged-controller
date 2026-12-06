@@ -150,3 +150,18 @@ Include a compact legend defining the color conventions.
 * Keep data boxes compact: use a consistent minimum height, modest internal padding, and widths sized to the longest label or type subtitle. Avoid unnecessarily wide boxes and unused interior space while preserving readable text and connector-port clearance.  
 * Preserve the existing white fill, thick black outline, and bold black primary label for data boxes. Subtitles should be smaller, regular-weight, and legible. Preserve qualifiers that communicate technical uncertainty or optionality.
 
+## 14. Equation citations and diagram descriptions
+
+Keep the full traceability record in the [Diagram Description](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams/-/blob/main/Diagram%20Description.md#equation-and-function-index), not inside the canvas. In detailed function-level views only, a short final line below the function name may show an exact `Eq. (…)`, `§…`, or `Alg. …` if it improves navigation without impairing legibility. Keep system and parent views focused on stage names and child-view links. Data boxes cite a reference only when it directly defines the quantity; keep datatype, dimensions, frame, and units first.
+
+Author the stable reference ID, not a hand-maintained equation number. When the renderer can resolve it against the matching reference edition, show the generated display citation; otherwise omit the numeric line and link through the description. No dummy numbers, duplicate derivations, or undocumented inactive branches presented as runtime flow.
+
+### Required forward and reverse links
+
+For each new or changed function-level process, confirm that a reader can traverse the same chain starting at either end:
+
+1. **Diagram ↔ equation or contract.** Identify the diagram view and stable process ID and the exact equation/algorithm/contract ID. The equation entry or its canonical diagram-description record links back to that process, not just the parent diagram. Grouped parent processes may delegate the detailed links to their child view.
+2. **Equation or contract ↔ companion pseudocode.** Link the exact companion block (Markdown file and anchor), using [the companion documentation format](companion-doc-format.md). The companion links back to the stable reference and distinguishes each variant or named operation. A reference that covers only part of a branch is marked as related, not exact.
+3. **Companion pseudocode ↔ code implementation.** The companion links to the repository-relative source file and qualified function (plus declaration and caller where useful). The code comment immediately above pseudocode points back to the companion anchor and names the same stable reference ID. When the caller contains only an explicitly disabled or commented call, record it as stub-wired, not runtime-wired.
+
+Keep the links in the canonical description/index or directly adjacent to the relevant artifact; do not require duplicated derivations or separate ledgers. Use distinct IDs for competing formulations and list all consumers of a shared equation. If an artifact has no math, trace to an algorithm/contract; if an artifact is missing, say which one and why. Before handoff, spot-check both directions for every affected mapping and ensure source, variant, and implementation status agree. Do not treat a PDF number, function name alone, or a diagram title as a durable link.
