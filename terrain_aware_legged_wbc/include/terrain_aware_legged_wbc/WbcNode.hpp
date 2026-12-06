@@ -103,6 +103,7 @@ namespace terrain_aware_legged_wbc{
             double                   policyMaxAge;
             double                   contactMaxAge;
             double                   terrainTimeout;
+            double                   clockSkewTolerance;      // s, source stamps up to this far after the node clock are accepted
             double                   controlDeadline;
             bool                     isTerrainContactGeometry;
             bool                     isCurrentTickSampleTime;
@@ -138,6 +139,7 @@ namespace terrain_aware_legged_wbc{
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::MeasuredFootContact>::SharedPtr measuredContactSubscription;
             rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr                              elevationMapSubscription;
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            torquePublisher;
+            rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            jointVelocityReferencePublisher;   // qdot_j*( t ) of each dispatched torque, rad/s
             rclcpp::Publisher<std_msgs::msg::String>::SharedPtr                                       statusPublisher;
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            evaluatedPolicyInputPublisher;
             rclcpp::TimerBase::SharedPtr                                                              controlTimer;

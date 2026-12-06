@@ -15,8 +15,11 @@ state_estimation:
     foot_force_threshold: 15.0          # N; contact flag: stance when |force| > this (measured in sim: swing 0.5-8 N, stance 33-100 N)
     foot_force_timeout: 0.05            # s; older force readings count as missing
     assume_stance_without_force: false  # if forces are missing: true = all stance, false = skip samples
-    imu_decimation: 1                   # process every Nth IMU message; raise to 2-5 if the node lags
-    sensor_qos_depth: 50                # sensor queue depth; smaller drops stale samples instead of queueing (lower latency)
+    imu_decimation: 2                   # process every Nth IMU message; at 1 the Python node cannot keep up with the 1 kHz IMU
+    sensor_qos_depth: 1                 # sensor queue depth; 1 = newest sample only. At 50 the saturated node ran 50 ms behind (odom and measured contacts 50 ms old, 2026-12-06); at 1 they are 1-2 ms old
+    measured_contact_period: 0.005      # s; a foot's measured contact is published on a change, else at most every 5 ms. Publishing
+                                        # every 1 kHz force sample (4 feet) starved the IMU callback: the processed IMU rate fell and z drifted
+                                        # 13-21 cm up while trotting (2026-12-06). 0 = every sample.
     odometry_qos_depth: 10              # odometry publisher queue depth (reliable); consumers want the latest estimate
     publish_tf: false                   # true: broadcast odom_frame -> base_frame from the estimate
     twist_frame: base                   # base (REP 105) | world (for the OCS2 controller's FromOdomTopic)
@@ -47,14 +50,17 @@ state_estimation:
     # 2-fold cross-validated; see REPORT.md Phase 4). They suit the simulator;
     # re-tune on hardware, where IMU noise and foot slip are larger.
     noise:
-      accel_noise: 0.00625                # m/s^2/sqrt(Hz); tuned (was 0.1)
+      # accel_noise and kinematics_noise re-tuned 2026-12-06 on the custom MPC+WBC trot bags (offline replay, 4 runs):
+      # the legubiao-run values (0.00625, 0.02) trusted the accelerometer through foot impacts, and the height drifted
+      # 4-10 cm RMS (up to 80 cm before a fall); these give 0.3-0.8 cm RMS with the same XY error.
+      accel_noise: 0.2                    # m/s^2/sqrt(Hz); was 0.00625 (tuned on legubiao runs), originally 0.1
       gyro_noise: 0.000625                # rad/s/sqrt(Hz); tuned (was 0.01)
       accel_bias_walk: 0.008              # tuned (was 0.001)
       gyro_bias_walk: 0.0008              # tuned (was 0.0001)
       foot_stance_walk: 0.000625          # m/sqrt(s); tuned in sim (was 0.01); raise for sand / real feet (slip)
       foot_swing_walk: 100.0
       position_walk: 0.0001
-      kinematics_noise: 0.02              # m; tuned (was 0.01)
+      kinematics_noise: 0.005             # m; was 0.02 (tuned on legubiao runs), originally 0.01
       orientation_noise: 0.01             # rad per axis, IMU orientation measurement (orientation_source imu_*); raise on hardware
       init_position: 0.01
       init_velocity: 0.1

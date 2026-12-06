@@ -43,6 +43,7 @@ namespace terrain_aware_legged_wbc{
         constexpr double DEFAULT_CONTROL_RATE                    = 200.0;   // Hz: go2_description gazebo.yaml controller update_rate
         constexpr double DEFAULT_CONTACT_MAX_AGE                 = 0.05;    // s: state_estimation.yaml foot_force_timeout
         constexpr double DEFAULT_TERRAIN_TIMEOUT                 = 2.0;     // s: footholds.yaml terrain_timeout (5 Hz map)
+        constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE            = 0.0;     // s: source stamps after the node clock are rejected
         constexpr int    DEFAULT_MAX_WORKING_SET_RECALCULATIONS  = 20;      // qpOASES nWSR of the reference WeightedWbc.cpp
         constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]     = "go2_description";   // URDF and task.info, as the MPC
         constexpr char   DEFAULT_ODOM_FRAME[]                    = "odom";  // state_estimation.yaml odom_frame
@@ -61,14 +62,16 @@ namespace terrain_aware_legged_wbc{
         /**
          * Is a source stamp inside the freshness window ending at a time?
          *
-         * @param stamp   s, source stamp.
-         * @param time    s, the time it is judged at.
-         * @param maxAge  s, largest admissible age.
-         * @return        True when 0 < stamp <= time and time - stamp <= maxAge.
+         * @param stamp          s, source stamp.
+         * @param time           s, the time it is judged at.
+         * @param maxAge         s, largest admissible age.
+         * @param skewTolerance  s, how far the stamp may lie after time (receiver clock behind the source clock); 0 for
+         *                       comparisons between stamps of the same clock.
+         * @return               True when 0 < stamp <= time + skewTolerance and time - stamp <= maxAge.
          */
-        bool isSourceStampFresh( double stamp, double time, double maxAge )
+        bool isSourceStampFresh( double stamp, double time, double maxAge, double skewTolerance = 0.0 )
         {
-            return stamp > 0.0 && stamp <= time && time - stamp <= maxAge;
+            return stamp > 0.0 && stamp <= time + skewTolerance && time - stamp <= maxAge;
         }
 
 
@@ -209,6 +212,7 @@ namespace terrain_aware_legged_wbc{
         controlDeadline = declarePositive( "control_deadline", MISSING_COMMISSIONING_VALUE, "Steady-clock budget from tick start to dispatch, s." );
         contactMaxAge   = declarePositive( "contact_max_age", DEFAULT_CONTACT_MAX_AGE, "Oldest admissible measured-contact stamp, s." );
         terrainTimeout  = declarePositive( "terrain_timeout", DEFAULT_TERRAIN_TIMEOUT, "Oldest admissible elevation map at a touchdown, s." );
+        clockSkewTolerance = declareNonnegative( "clock_skew_tolerance", DEFAULT_CLOCK_SKEW_TOLERANCE, "How far a source stamp may lie after the node clock (sim /clock behind the sensor stamps), s." );
 
 
         // acceptance tolerances
@@ -272,6 +276,7 @@ namespace terrain_aware_legged_wbc{
             evaluatedPolicyInputPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "~/evaluated_policy_input", stateQos );
         }
         torquePublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "ctrl_msgs/torque_output", torqueQos );
+        jointVelocityReferencePublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "ctrl_msgs/joint_velocity_reference", torqueQos );
 
 
         policySubscription      = create_subscription<ocs2_msgs::msg::MpcFlattenedController>( "mpc_policy", policyQos, std::bind( &WbcNode::policyCallback, this, std::placeholders::_1, std::placeholders::_2 ) );
@@ -308,7 +313,7 @@ namespace terrain_aware_legged_wbc{
         const bool isSameSession = writer == policyWriter && message->reset_epoch == policyEpoch;
         const bool isNewer       = writer != policyWriter || message->reset_epoch > policyEpoch ||
                                    ( isSameSession && message->policy_sequence > policySequence && origin >= policyOrigin );
-        if ( writer.empty() || retiredPolicyWriters.count( writer ) > 0 || !isSourceStampFresh( origin, now().seconds(), policyMaxAge ) || !isNewer ||
+        if ( writer.empty() || retiredPolicyWriters.count( writer ) > 0 || !isSourceStampFresh( origin, now().seconds(), policyMaxAge, clockSkewTolerance ) || !isNewer ||
              ( writer != policyWriter && policy.has_value() && origin < policyOrigin ) )
         {
             publishStatus( "Rejected policy: unknown or retired writer, stale origin, or out of order" );
@@ -359,7 +364,7 @@ namespace terrain_aware_legged_wbc{
                 throw std::runtime_error( "Odometry frames differ from odom_frame / base_frame" );
             }
             const StampedBase record = convertMeasuredBase( *message );
-            if ( !isSourceStampFresh( record.stamp, now().seconds(), stateMaxAge ) )
+            if ( !isSourceStampFresh( record.stamp, now().seconds(), stateMaxAge, clockSkewTolerance ) )
             {
                 throw std::runtime_error( "Stale odometry" );
             }
@@ -383,7 +388,7 @@ namespace terrain_aware_legged_wbc{
         try
         {
             const double stamp = terrain_aware_legged_mpc::convertTimeToSeconds( message->header.stamp );
-            if ( !isSourceStampFresh( stamp, now().seconds(), stateMaxAge ) )
+            if ( !isSourceStampFresh( stamp, now().seconds(), stateMaxAge, clockSkewTolerance ) )
             {
                 throw std::runtime_error( "Stale joint states" );
             }
@@ -412,7 +417,7 @@ namespace terrain_aware_legged_wbc{
         try
         {
             const double stamp = terrain_aware_legged_mpc::convertTimeToSeconds( message->header.stamp );
-            if ( message->foot_index >= 4 || !isSourceStampFresh( stamp, now().seconds(), contactMaxAge ) || message->header.frame_id.empty() ||
+            if ( message->foot_index >= 4 || !isSourceStampFresh( stamp, now().seconds(), contactMaxAge, clockSkewTolerance ) || message->header.frame_id.empty() ||
                  message->touchdown_time < 0.0 || message->touchdown_time > stamp )
             {
                 throw std::runtime_error( "Invalid leg, stamp, frame or touchdown provenance" );
@@ -437,7 +442,7 @@ namespace terrain_aware_legged_wbc{
         try
         {
             const double stamp = terrain_aware_legged_mpc::convertTimeToSeconds( message->header.stamp );
-            if ( !isSourceStampFresh( stamp, now().seconds(), terrainTimeout ) || message->header.frame_id != odomFrame )
+            if ( !isSourceStampFresh( stamp, now().seconds(), terrainTimeout, clockSkewTolerance ) || message->header.frame_id != odomFrame )
             {
                 throw std::runtime_error( "Stale map or map frame differs from odom_frame" );
             }
@@ -593,7 +598,8 @@ namespace terrain_aware_legged_wbc{
         // feedback diagnostic: u = controller( t, x_est ), published, never dispatched
         // result = runWbc( { t, s, sample, qddot_j*, R_WC }, parameters, models )
         // require: accepted, policy and state still fresh at dispatch, same contact phase, deadline met
-        // publish tau on ctrl_msgs/torque_output; otherwise publish the reason and no torque
+        // publish qdot_j*( t ) on ctrl_msgs/joint_velocity_reference, then tau on ctrl_msgs/torque_output; otherwise publish
+        // the reason and no torque
 
 
         const std::chrono::steady_clock::time_point started  = std::chrono::steady_clock::now();
@@ -611,13 +617,13 @@ namespace terrain_aware_legged_wbc{
             publishStatus( "Waiting for policy and measurements" );
             return;
         }
-        if ( !isSourceStampFresh( policyOrigin, tickTime, policyMaxAge ) || std::abs( baseRecords.back().stamp - jointRecords.back().stamp ) > stateMaxSkew )
+        if ( !isSourceStampFresh( policyOrigin, tickTime, policyMaxAge, clockSkewTolerance ) || std::abs( baseRecords.back().stamp - jointRecords.back().stamp ) > stateMaxSkew )
         {
             publishStatus( "Stale policy or odometry / joint-state skew" );
             return;
         }
         const double time = isCurrentTickSampleTime ? tickTime : std::min( baseRecords.back().stamp, jointRecords.back().stamp );
-        if ( !isSourceStampFresh( time, tickTime, stateMaxAge ) )
+        if ( !isSourceStampFresh( time, tickTime, stateMaxAge, clockSkewTolerance ) )
         {
             publishStatus( "Stale evaluation time" );
             return;
@@ -673,13 +679,20 @@ namespace terrain_aware_legged_wbc{
             const std::vector<double> & events = policy->modeSchedule_.eventTimes;
             const bool isSamePhase = std::lower_bound( events.begin(), events.end(), time ) == std::lower_bound( events.begin(), events.end(), dispatchTime );
             const double elapsed   = std::chrono::duration<double>( std::chrono::steady_clock::now() - started ).count();
-            if ( dispatchTime < tickTime || dispatchTime > policy->timeTrajectory_.back() || !isSourceStampFresh( policyOrigin, dispatchTime, policyMaxAge ) ||
-                 !isSourceStampFresh( time, dispatchTime, stateMaxAge ) || !isSamePhase || elapsed > controlDeadline )
+            if ( dispatchTime < tickTime || dispatchTime > policy->timeTrajectory_.back() || !isSourceStampFresh( policyOrigin, dispatchTime, policyMaxAge, clockSkewTolerance ) ||
+                 !isSourceStampFresh( time, dispatchTime, stateMaxAge, clockSkewTolerance ) || !isSamePhase || elapsed > controlDeadline )
             {
                 publishStatus( "Dispatch gate: policy or state expired, contact phase changed, or deadline exceeded" );
                 return;
             }
 
+
+            // the planned joint rates of the same sample, first: execution_interface pairs each torque with the newest
+            // reference for the hardware joint damping kd ( qdot_j* - qdot_j ) (legubiao's StateOCS2 vel_des)
+            const Eigen::VectorXd            jointRateReference = sample.input.tail( result.torque.size() );
+            std_msgs::msg::Float64MultiArray reference;
+            reference.data.assign( jointRateReference.data(), jointRateReference.data() + jointRateReference.size() );
+            jointVelocityReferencePublisher->publish( reference );
 
             std_msgs::msg::Float64MultiArray command;
             command.data.assign( result.torque.data(), result.torque.data() + result.torque.size() );

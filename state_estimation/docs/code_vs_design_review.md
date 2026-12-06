@@ -46,7 +46,7 @@ Purpose: check the `state_estimation` Python EKF against the State Estimation di
 
 **Code.**
 
-- Subscriptions (`state_estimation_node.py:176-183`): `sensor_msgs/Imu` on `imu_topic`, `sensor_msgs/JointState` on `joint_states_topic`, four `geometry_msgs/WrenchStamped` on `foot_force_topics`, all BEST_EFFORT, depth `sensor_qos_depth` (default 50, `:98`). Config values (`config/state_estimation.yaml:7-11`): `/imu_sensor_broadcaster/imu`, `/joint_states`, `/foot_force/{FL,FR,RL,RR}` (bridged from Gazebo by `config/foot_force_bridge.yaml`).
+- Subscriptions (`state_estimation_node.py:176-183`): `sensor_msgs/Imu` on `imu_topic`, `sensor_msgs/JointState` on `joint_states_topic`, four `geometry_msgs/WrenchStamped` on `foot_force_topics`, all BEST_EFFORT, depth `sensor_qos_depth` (default 1, `DEFAULT_SENSOR_QOS_DEPTH`; 50 before 2026-12-06). Config values (`config/state_estimation.yaml:7-11`): `/imu_sensor_broadcaster/imu`, `/joint_states`, `/foot_force/{FL,FR,RL,RR}` (bridged from Gazebo by `config/foot_force_bridge.yaml`).
 - Publications: `nav_msgs/Odometry` on `output_topic` (`:184`, default `/state_estimation/odom`, yaml `:12`), frame `odom` → child `base` (`:88-89`); TF `odom → base` only if `publish_tf` (`:185`, `:355-356`, default false).
 - The IMU quaternion is read as $(w, x, y, z)$ (`ros_conversions.py:99`); no lever arm is applied, which matches `01_sensors/01_imu_model.md` Step 1 (the simulated `imu_link` is at the base origin).
 

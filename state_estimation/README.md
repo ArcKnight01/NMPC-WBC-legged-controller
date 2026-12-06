@@ -175,15 +175,18 @@ Essential parameters:
 
 - `output_topic` (`/state_estimation/odom`): Odometry topic; `/odom` (with `twist_frame: world`) to feed `FromOdomTopic`.
 - `twist_frame` (`base`): `base` (REP 105) or `world` (what `FromOdomTopic` expects).
-- `imu_decimation` (`1`): Process every Nth IMU message; `2` keeps latency low in Python.
+- `imu_decimation` (`2`): Process every Nth IMU message; at `1` the Python node cannot keep up with the 1 kHz IMU.
 - `rolling_foot_radius` (`0.02`): Go2 foot sphere radius for the rolling-foot term, m; `0` turns it off.
 - `no_contact_hold_time` (`0.5`): With no stance foot for longer than this, s, the state is rebuilt every sample from the IMU orientation and the kinematics instead of integrating the IMU alone (the robot lying before it stands up); `0` turns it off.
 - `orientation_source` (`filter`): `filter` uses the IMU orientation only at start-up; `imu_tilt` adds the IMU's roll and pitch as a measurement update, `imu_full` its full orientation (noise `noise.orientation_noise`, 0.01 rad). In Gazebo the IMU orientation is the true orientation, so simulated results with `imu_*` are optimistic.
-- `sensor_qos_depth` (`50`): Queue depth of the sensor subscriptions. `2` drops stale samples instead of queueing them, which cut the `/odom` latency from 30–57 ms to 3–4 ms (p50) in the OCS2 loop.
+- `sensor_qos_depth` (`1`): Queue depth of the sensor subscriptions. A small depth drops stale samples instead of queueing them: `2` cut the `/odom` latency from 30–57 ms to 3–4 ms (p50) in the OCS2 loop, and with the MPC/WBC stack (2026-12-06) depth `1` with `imu_decimation: 2` cut it from 52 ms to 2 ms, and the measured-contact latency from 49 ms to 1 ms.
+- `measured_contact_period` (`0.005` in the config, `0` in code): A foot's measured contact is published when its flag or touchdown stamp changes, otherwise at most once per period, s. Publishing every 1 kHz force sample of four feet starved the IMU callback, and the height drifted 13–21 cm up while trotting (2026-12-06). `0` publishes every sample.
+- `noise.accel_noise` (`0.2`) and `noise.kinematics_noise` (`0.005`): re-tuned 2026-12-06 on bags of the custom MPC + WBC stack trotting (offline replay of four runs). The earlier values (0.00625 and 0.02, tuned on runs of the OCS2 controller) trusted the accelerometer through foot impacts: the height drifted 4–10 cm RMS, and up to 80 cm in a run that then fell. The new values give 0.3–0.8 cm RMS with the same XY error.
 - `foot_force_threshold` (`15.0`): Contact-flag threshold on the foot force magnitude, N; measured in simulation, swing feet read 0.5–8 N and stance feet 33–100 N.
 - `max_dt` (`0.1`): Largest IMU time step propagated, s; a larger gap resets the time reference and skips that sample.
 - `gravity` (`9.81`): Gravity magnitude in the IMU prediction, m/s². Gazebo's default is 9.8 (the worlds set no `<gravity>`); the accelerometer bias absorbs the difference.
 - `odometry_qos_depth` (`10`): Queue depth of the reliable odometry publisher.
+- Executor: the node spins on rclpy's `EventsExecutor` (Jazzy, `rclpy.experimental`). On the default executor, the per-message overhead of about 6 kHz of sensor messages kept the node CPU-bound in the MPC + WBC simulation: 272 Hz of odometry for 500 Hz of processed IMU, and a height error of up to 9 cm against an offline replay of the same bag. With the events executor the node uses about 70 % of one core.
 - `publish_tf` (`false`): Broadcast `odom` → `base`.
 
 ## Launch Files

@@ -27,6 +27,9 @@ wbc_node:
     # input ages with an existing source
     contact_max_age: 0.05              # s; state_estimation.yaml foot_force_timeout (older force readings count as missing)
     terrain_timeout: 2.0               # s; footholds.yaml terrain_timeout (5 Hz elevation map)
+    clock_skew_tolerance: 0.005        # s; source stamps up to this far after the node clock are accepted. In Gazebo the bridged /clock
+                                       # trails the sensor stamps by about 1 ms, so a fresh measured contact looked like a future stamp
+                                       # and was rejected (1240 rejections in a 10 s run, 2026-12-06). 0 = strict.
 
     # task and friction values: when left out, the node reads them from task.info (frictionConeTask.frictionCoefficient 0.3,
     # swingLegTask.kp 350 s^-2, swingLegTask.kd 37 s^-1). They are the reference controller's values for the same
