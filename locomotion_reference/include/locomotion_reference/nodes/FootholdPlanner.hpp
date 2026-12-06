@@ -78,8 +78,8 @@ namespace locomotion_reference
             rclcpp::Time odometryTime{ 0, 0, RCL_ROS_TIME };
             rclcpp::Time cmdVelTime{ 0, 0, RCL_ROS_TIME };
             rclcpp::Time terrainTime{ 0, 0, RCL_ROS_TIME };
-            std_msgs::msg::Header terrainHeader;
-            traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;
+            std_msgs::msg::Header                                                    terrainHeader;   // header of the map in use; copied into the plan
+            traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;      // last valid schedule; its session, revision and phases go into the plan
 
             // planning state
             Eigen::Vector3d                                    filteredBaseVelocity = Eigen::Vector3d::Zero();   // odom frame, horizontal

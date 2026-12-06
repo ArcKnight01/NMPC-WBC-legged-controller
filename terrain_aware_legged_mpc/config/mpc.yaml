@@ -14,3 +14,23 @@ mpc_node:
                    "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
                    "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
     foot_names: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
+
+    # startup selections (read once; see the comment block in MpcNode.cpp for the alternatives)
+    observation_implementation: building_blocks   # building_blocks | ocs2
+    prediction_model: ocs2                         # ocs2 | building_blocks
+    tracking_cost: ocs2                            # ocs2 | building_blocks
+    friction_cone: ocs2                            # ocs2 (normal z) | building_blocks (terrain normal)
+    contact_constraints: ocs2                      # ocs2 | building_blocks
+    terrain_source: foothold_plan                  # foothold_plan (T2) | measured_stance_feet (T1) | flat_ground
+    terrain_swing_heights: true                    # true: terrain-aware swing heights | false: OCS2 flat ground
+
+    # XY touchdown tracking (soft pre-jump cost at each in-horizon touchdown): off in this profile, because its
+    # weight has no verified value. Enable it with the overlay config/mpc_touchdown_xy.yaml after filling its weight.
+    touchdown_xy_tracking: false
+
+    # input acceptance (sources: locomotion_reference footholds.yaml and state_estimation.yaml)
+    input_timeout: 0.1                 # s; odometry, joint states, gait schedule and foothold plan source age (footholds.yaml input_timeout)
+    cmd_vel_timeout: 0.5               # s; receipt age of the Twist command (footholds.yaml cmd_vel_timeout)
+    terrain_timeout: 2.0               # s; age of the map behind the foothold plan (footholds.yaml terrain_timeout)
+    odom_frame: odom                   # state_estimation.yaml odom_frame
+    base_frame: base                   # state_estimation.yaml base_frame

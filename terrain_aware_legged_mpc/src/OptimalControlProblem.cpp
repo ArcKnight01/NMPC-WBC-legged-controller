@@ -28,37 +28,92 @@ OCS2's class or the building-block class of BuildingBlockTerms.hpp, chosen by Pr
 namespace terrain_aware_legged_mpc
 {
 
-    // SQP calls StateCost at the pre-jump state and the exact annotated event time.
-    class TouchdownPositionCost final : public ocs2::StateCost {
+    /**
+     * Pre-jump XY touchdown cost of one foot. SQP calls a StateCost at the pre-jump state and the exact annotated
+     * event time, so the cost is active only at that leg's touchdown event with an accepted foothold.
+     */
+    class TouchdownPositionCost final : public ocs2::StateCost
+    {
         using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
-        const TerrainAwareReferenceManager & references;
-        std::unique_ptr<Kinematics> kinematics;
-        size_t leg;
-        double weight;
-    public:
-        TouchdownPositionCost( const TerrainAwareReferenceManager & manager, const Kinematics & foot, size_t index, double w )
-            : references(manager), kinematics(foot.clone()), leg(index), weight(w) {}
-        TouchdownPositionCost * clone() const override { return new TouchdownPositionCost(references, *kinematics, leg, weight); }
-        bool isActive(double t) const override { return references.getTouchdownTarget(leg, t).has_value(); }
-        double getValue(double t, const ocs2::vector_t & x, const ocs2::TargetTrajectories &, const ocs2::PreComputation &) const override {
-            const auto target = references.getTouchdownTarget(leg, t);
-            if (!target) return 0;
-            return 0.5 * weight * (kinematics->getPosition(x).front().head<2>() - *target).squaredNorm();
-        }
-        ocs2::ScalarFunctionQuadraticApproximation getQuadraticApproximation(double t, const ocs2::vector_t & x,
-                const ocs2::TargetTrajectories &, const ocs2::PreComputation &) const override {
-            auto cost = ocs2::ScalarFunctionQuadraticApproximation::Zero(x.size());
-            const auto target = references.getTouchdownTarget(leg, t);
-            if (!target) return cost;
-            const auto position = kinematics->getPositionLinearApproximation(x).front();
-            const Eigen::Vector2d error = position.f.head<2>() - *target;
-            const auto jacobian = position.dfdx.topRows<2>();
-            cost.f = 0.5 * weight * error.squaredNorm();
-            cost.dfdx = weight * jacobian.transpose() * error;
-            cost.dfdxx = weight * jacobian.transpose() * jacobian;
-            return cost;
-        }
+
+        public:
+            /**
+             * @param manager  Reference manager holding the accepted footholds (outlives the cost).
+             * @param foot     Foot-centre kinematics; cloned.
+             * @param index    Leg index, FL, FR, RL, RR.
+             * @param w        Weight, cost/m^2.
+             */
+            TouchdownPositionCost( const TerrainAwareReferenceManager & manager, const Kinematics & foot, size_t index, double w )
+                : references( manager ), kinematics( foot.clone() ), leg( index ), weight( w )
+            {
+            }
+
+            TouchdownPositionCost * clone() const override
+            {
+                return new TouchdownPositionCost( references, *kinematics, leg, weight );
+            }
+
+            bool isActive( double time ) const override
+            {
+                return references.getTouchdownTarget( leg, time ).has_value();
+            }
+
+            double getValue( double time, const ocs2::vector_t & state, const ocs2::TargetTrajectories &, const ocs2::PreComputation & ) const override
+            {
+
+
+                // pseudo-code:
+                // target = references.getTouchdownTarget( leg, t )        (none: zero cost)
+                // phi    = 0.5 w | p_xy( x ) - target |^2                (foot centre, odom, m)
+
+
+                const std::optional<Eigen::Vector2d> target = references.getTouchdownTarget( leg, time );
+                if ( !target )
+                {
+                    return 0.0;
+                }
+
+
+                return 0.5 * weight * ( kinematics->getPosition( state ).front().head<2>() - *target ).squaredNorm();
+            }
+
+            ocs2::ScalarFunctionQuadraticApproximation getQuadraticApproximation( double time, const ocs2::vector_t & state,
+                                                                                  const ocs2::TargetTrajectories &,
+                                                                                  const ocs2::PreComputation & ) const override
+            {
+
+
+                // pseudo-code:
+                // e = p_xy( x ) - target
+                // phi = 0.5 w e^T e,  dphi/dx = w J_xy^T e,  d2phi/dx2 = w J_xy^T J_xy        (Gauss-Newton)
+
+
+                ocs2::ScalarFunctionQuadraticApproximation cost   = ocs2::ScalarFunctionQuadraticApproximation::Zero( state.size() );
+                const std::optional<Eigen::Vector2d>       target = references.getTouchdownTarget( leg, time );
+                if ( !target )
+                {
+                    return cost;
+                }
+
+
+                const ocs2::VectorFunctionLinearApproximation position = kinematics->getPositionLinearApproximation( state ).front();
+                const Eigen::Vector2d                         error    = position.f.head<2>() - *target;
+                const ocs2::matrix_t                          jacobian = position.dfdx.topRows<2>();
+                cost.f     = 0.5 * weight * error.squaredNorm();
+                cost.dfdx  = weight * jacobian.transpose() * error;
+                cost.dfdxx = weight * jacobian.transpose() * jacobian;
+
+
+                return cost;
+            }
+
+        private:
+            const TerrainAwareReferenceManager & references;
+            std::unique_ptr<Kinematics>          kinematics;
+            size_t                               leg;
+            double                               weight;    // cost/m^2
     };
+
 
     // 1. Prediction model
 

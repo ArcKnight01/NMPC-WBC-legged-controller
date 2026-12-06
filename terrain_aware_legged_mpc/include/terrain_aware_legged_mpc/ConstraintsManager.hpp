@@ -152,6 +152,38 @@ namespace terrain_aware_legged_mpc{
                                      double                  frictionCoefficient,
                                      double                  coneRegularization );
 
+    /**
+     * Compute the gradient of the smoothed friction cone value with respect to the contact-frame force.
+     *
+     * pseudo-code:
+     *     s       = sqrt( f_C,x^2 + f_C,y^2 + epsilon^2 )
+     *     dh/df_C = [ -f_C,x / s,  -f_C,y / s,  mu ]
+     *
+     * @param contactFrameForce    N, f_C in the contact frame.
+     * @param frictionCoefficient  mu.
+     * @param coneRegularization   N^2, epsilon^2.
+     * @return                     dh/df_C, dimensionless, shape (3,).
+     */
+    Eigen::Vector3d computeFrictionConeGradient( const Eigen::Vector3d & contactFrameForce,
+                                                 double                  frictionCoefficient,
+                                                 double                  coneRegularization );
+
+    /**
+     * Compute the Hessian of the smoothed friction cone value with respect to the contact-frame force (the curvature
+     * OCS2's FrictionConeConstraint gives its relaxed-barrier penalty; it damps tangential "internal" forces).
+     *
+     * pseudo-code:
+     *     s          = sqrt( f_C,x^2 + f_C,y^2 + epsilon^2 )
+     *     d2h/df_C2  = -( 1 / s ) [ I_2 - f_t f_t^T / s^2   0 ]        f_t = ( f_C,x, f_C,y )
+     *                             [ 0                       0 ]
+     *
+     * @param contactFrameForce   N, f_C in the contact frame.
+     * @param coneRegularization  N^2, epsilon^2.
+     * @return                    d2h/df_C2, 1/N, shape (3, 3).
+     */
+    Eigen::Matrix3d computeFrictionConeHessian( const Eigen::Vector3d & contactFrameForce,
+                                                double                  coneRegularization );
+
 
     // 4. Contact equalities
 

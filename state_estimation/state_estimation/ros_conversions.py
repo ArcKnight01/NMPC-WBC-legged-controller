@@ -409,6 +409,10 @@ def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode :
     (8 c_FL + 4 c_FR + 2 c_RL + c_RR), published per processed IMU sample on
     a proposed topic state_estimation/contact_flags.
 
+    Note (2026-12-06): measured contact is now published per foot as
+    traversability_aware_legged_interfaces/msg/MeasuredFootContact on state_estimation/measured_contact
+    (StateEstimationNode.foot_force_callback); this whole-robot ContactFlags proposal remains unimplemented.
+
     Parameters
     ----------
     contact_flags : array_like of bool, shape (4,)

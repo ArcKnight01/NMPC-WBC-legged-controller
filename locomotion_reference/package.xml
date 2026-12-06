@@ -24,6 +24,7 @@
   <depend>grid_map_core</depend>
   <depend>pinocchio</depend>
   <depend>ament_index_cpp</depend>
+  <build_depend>boost</build_depend>        <!-- header-only boost::uuids, gait session ids in GaitScheduler -->
   <exec_depend>go2_description</exec_depend>
 
   <exec_depend>launch</exec_depend>

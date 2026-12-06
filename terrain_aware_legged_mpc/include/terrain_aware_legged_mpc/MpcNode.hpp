@@ -84,11 +84,17 @@ namespace terrain_aware_legged_mpc{
             std::optional<VelocityCommand>                           latestVelocityCommand;
             std::optional<PlannedContactSchedule>                    latestPlannedContactSchedule;    // option A
             std::optional<ocs2::legged_robot::ModeSequenceTemplate>  latestModeSequenceTemplate;      // option B
-            traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr footholdRecord;
-            traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;
-            double commandReceipt = 0, commandTimeout, inputTimeout, terrainTimeout, lastSolveTime = 0;
-            std::string odomFrame, baseFrame;
-            bool touchdownTracking;
+            traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr footholdRecord;   // stamped foothold plan, checked at the tick
+            traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;       // newest accepted gait schedule (session, revision, phase ids)
+            double                                                    commandReceipt = 0.0;   // s, node time the newest Twist arrived
+            double                                                    commandTimeout;         // s, largest receipt age of the Twist
+            double                                                    inputTimeout;           // s, largest source age of odometry, joints, schedule, plan
+            double                                                    terrainTimeout;         // s, largest age of the map behind the plan
+            double                                                    lastSolveTime  = 0.0;   // s, observation time of the last published policy
+            std::string                                               odomFrame;              // frame of the odometry and foothold plan
+            std::string                                               baseFrame;              // child frame of the odometry
+            bool                                                      touchdownTracking;      // XY touchdown cost installed
+            bool                                                      isStaleCommandZeroed;   // stale Twist: stand still instead of rejecting
             std::vector<Foothold>                                    latestFootholds;                 // terrain source T2; empty until a plan arrives
 
             // solve state

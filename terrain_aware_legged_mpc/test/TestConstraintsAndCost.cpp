@@ -82,3 +82,21 @@ TEST( ContactEqualities, TouchdownAndClearance )
     EXPECT_NEAR( terrain_aware_legged_mpc::computeSwingClearanceValue( Eigen::Vector3d( 0.0, 0.0, 0.15 ), 0.05, 0.08 ), 0.02, 1e-12 );
     EXPECT_NEAR( terrain_aware_legged_mpc::computeNormalVelocityResidual( Eigen::Vector3d( 0.3, 0.0, 0.2 ), Eigen::Vector3d( 0.0, 0.0, 0.1 ), Eigen::Vector3d::UnitZ() ), 0.1, 1e-12 );
 }
+
+
+TEST( FrictionCone, GradientAndHessianMatchFiniteDifferences )
+{
+    const Eigen::Vector3d force( 3.0, -2.0, 40.0 );
+    const double          mu = 0.3, epsilon2 = 25.0, step = 1e-5;
+    const Eigen::Vector3d gradient = terrain_aware_legged_mpc::computeFrictionConeGradient( force, mu, epsilon2 );
+    const Eigen::Matrix3d hessian  = terrain_aware_legged_mpc::computeFrictionConeHessian( force, epsilon2 );
+    for ( int k = 0; k < 3; ++k )
+    {
+        const Eigen::Vector3d delta = step * Eigen::Vector3d::Unit( k );
+        EXPECT_NEAR( gradient[ k ], ( terrain_aware_legged_mpc::computeFrictionConeValue( force + delta, mu, epsilon2 )
+                                      - terrain_aware_legged_mpc::computeFrictionConeValue( force - delta, mu, epsilon2 ) ) / ( 2 * step ), 1e-8 );
+        const Eigen::Vector3d column = ( terrain_aware_legged_mpc::computeFrictionConeGradient( force + delta, mu, epsilon2 )
+                                         - terrain_aware_legged_mpc::computeFrictionConeGradient( force - delta, mu, epsilon2 ) ) / ( 2 * step );
+        EXPECT_LT( ( hessian.col( k ) - column ).cwiseAbs().maxCoeff(), 1e-8 );
+    }
+}

@@ -44,6 +44,63 @@ namespace terrain_aware_legged_wbc{
     Eigen::VectorXd getDesiredConfigurationFromPlannedState( const Eigen::VectorXd & plannedState );
 
     /**
+     * Compute the desired base velocity from the planned normalized momentum and joint rates.
+     *
+     * pseudo-code:
+     *     v_b* = inverse( A_b ) * ( m * h_bar* - A_j * qdot_j* )
+     *
+     *     robust alternative: A_b.partialPivLu().solve( ... ); runWbc checks rank and rcond of A_b first
+     *
+     * @param normalizedMomentum  h_bar* = h_G / m, shape (6,), m/s then m^2/s, odom.
+     * @param jointVelocity       qdot_j*, rad/s.
+     * @param map                 A_G( q* ), shape (6, 18).
+     * @param mass                kg, m.
+     * @return                    v_b*, odom m/s then ZYX rad/s.
+     */
+    Eigen::Matrix<double, 6, 1> computeDesiredBaseVelocity( const Eigen::Matrix<double, 6, 1> &  normalizedMomentum,
+                                                            const Eigen::Matrix<double, 12, 1> & jointVelocity,
+                                                            const Eigen::Matrix<double, 6, 18> & map,
+                                                            double                               mass );
+
+    /**
+     * Compute the centroidal momentum matrix rate.
+     *
+     * pseudo-code:
+     *     Adot_G = ( A_G( q + h v ) - A_G( q - h v ) ) / ( 2 h ),  h = 1e-6 s      (pinocchio::computeCentroidalMap)
+     *     data.Ag = A_G( q )
+     *
+     *     Design change (2026-12-06): the design used pinocchio::dccrba's data.dAg. On the translation + ZYX composite
+     *     root of the OCS2 model, dAg (and computeCentroidalMapTimeVariation) disagree with the derivative of A_G
+     *     (max entry error 7, |( dAg - Adot ) v| = 1.2), while on a free-flyer model they agree to 1e-9.
+     *
+     * @param model  Pinocchio model.
+     * @param data   Pinocchio data, overwritten (data.Ag is also set).
+     * @param q      Generalized position, shape (18,).
+     * @param v      Generalized velocity, shape (18,).
+     * @return       Adot_G, shape (6, 18).
+     */
+    Eigen::Matrix<double, 6, 18> computeCentroidalMomentumMatrixRate( const pinocchio::Model & model,
+                                                                      pinocchio::Data &        data,
+                                                                      const Eigen::VectorXd &  q,
+                                                                      const Eigen::VectorXd &  v );
+
+    /**
+     * Compute the centre of mass.
+     *
+     * pseudo-code:
+     *     p_G = pinocchio::centerOfMass( model, data, q )
+     *
+     * @param model  Pinocchio model.
+     * @param data   Pinocchio data, overwritten.
+     * @param q      Generalized position, shape (18,).
+     * @return       m, p_G, odom.
+     */
+    Eigen::Vector3d computeCenterOfMass( const pinocchio::Model & model,
+                                         pinocchio::Data &        data,
+                                         const Eigen::VectorXd &  q );
+
+
+    /**
      * Compute the desired generalized velocity from the planned state and input.
      *
      * pseudo-code:
@@ -60,10 +117,6 @@ namespace terrain_aware_legged_wbc{
      * @param totalMass                 kg, m.
      * @return                          qdot*, shape (18,).
      */
-    Eigen::Matrix<double,6,1> computeDesiredBaseVelocity(const Eigen::Matrix<double,6,1> &normalizedMomentum, const Eigen::Matrix<double,12,1> &jointVelocity, const Eigen::Matrix<double,6,18> &map, double mass);
-    Eigen::Matrix<double,6,18> computeCentroidalMomentumMatrixRate(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q, const Eigen::VectorXd &v);
-    Eigen::Vector3d computeCenterOfMass(const pinocchio::Model &model, pinocchio::Data &data, const Eigen::VectorXd &q);
-
     Eigen::VectorXd computeDesiredGeneralizedVelocity( const Eigen::VectorXd &              plannedState,
                                             const Eigen::VectorXd &              plannedInput,
                                             const Eigen::Matrix<double, 6, 18> & centroidalMomentumMatrix,
@@ -86,6 +139,10 @@ namespace terrain_aware_legged_wbc{
      *         p_i_star    = data.oMf[ footFrame_i ].translation()
      *         pdot_i_star = rows 0:3 of pinocchio::getFrameJacobian( model, data, footFrame_i, LOCAL_WORLD_ALIGNED ) * qdot_star
      *
+     *     Implementation: Adot_G from computeCentroidalMomentumMatrixRate (central difference, not dccrba) and
+     *     centerOfMass run first and the kinematics pass last, so the frame Jacobians are read from fresh joint
+     *     Jacobians (checked in TestWbcModel).
+     *
      * @param model     Pinocchio model of the robot.
      * @param data      Pinocchio data for the desired state, kept apart from the measured one.
      * @param qStar     q*, Pinocchio order.
@@ -96,6 +153,37 @@ namespace terrain_aware_legged_wbc{
                                                 pinocchio::Data &        data,
                                                 const Eigen::VectorXd &  qStar,
                                                 const Eigen::VectorXd &  qdotStar );
+
+    /**
+     * Compute the desired linear momentum rate from the planned contact forces.
+     *
+     * pseudo-code:
+     *     hdot_lin* = m g_W + sum_i f_i*
+     *
+     * @param plannedInput  u*, shape (24,); forces in its first 12 entries, N, odom.
+     * @param totalMass     kg, m.
+     * @param gravity       g_W, m/s^2, odom.
+     * @return              N, hdot_lin*.
+     */
+    Eigen::Vector3d computeDesiredLinearMomentumRate( const Eigen::VectorXd & plannedInput,
+                                                      double                  totalMass,
+                                                      const Eigen::Vector3d & gravity );
+
+    /**
+     * Compute the desired angular momentum rate about the CoM from the planned contact forces.
+     *
+     * pseudo-code:
+     *     hdot_ang* = sum_i ( p_i* - p_G* ) x f_i*
+     *
+     * @param plannedInput          u*, shape (24,).
+     * @param desiredFootPositions  p_i*, m, odom.
+     * @param desiredComPosition    p_G*, m, odom.
+     * @return                      N m, hdot_ang*.
+     */
+    Eigen::Vector3d computeDesiredAngularMomentumRate( const Eigen::VectorXd &                plannedInput,
+                                                       const std::array<Eigen::Vector3d, 4> & desiredFootPositions,
+                                                       const Eigen::Vector3d &                desiredComPosition );
+
 
     /**
      * Compute the desired centroidal momentum rate from the planned contact forces.
@@ -117,9 +205,6 @@ namespace terrain_aware_legged_wbc{
      * @param totalMass             kg, m.
      * @return                      hdot_G*, linear then angular, unnormalized.
      */
-    Eigen::Vector3d computeDesiredLinearMomentumRate(const Eigen::VectorXd &plannedInput, double totalMass, const Eigen::Vector3d &gravity);
-    Eigen::Vector3d computeDesiredAngularMomentumRate(const Eigen::VectorXd &plannedInput, const std::array<Eigen::Vector3d,4> &desiredFootPositions, const Eigen::Vector3d &desiredComPosition);
-
     Eigen::Matrix<double, 6, 1> computeDesiredCentroidalMomentumRateFromPlannedContactForces( const Eigen::VectorXd &                plannedInput,
                                                             const std::array<Eigen::Vector3d, 4> & desiredFootPositions,
                                                             const Eigen::Vector3d &                desiredComPosition,

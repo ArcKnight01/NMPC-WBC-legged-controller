@@ -23,6 +23,7 @@ find_package(traversability_aware_legged_interfaces REQUIRED)
 find_package(ament_index_cpp REQUIRED)
 find_package(rcl_interfaces REQUIRED)
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
+find_package(pinocchio REQUIRED)   # included directly by the building blocks and the observation
 # ocs2_core links Boost::system/filesystem/log_setup/log but exports only "Boost", which defines none of them
 find_package(Boost REQUIRED COMPONENTS system filesystem log_setup log)
 set(OCS2_DEPENDS
@@ -46,7 +47,7 @@ target_include_directories(mpc_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 ament_target_dependencies(mpc_core ${OCS2_DEPENDS})
-target_link_libraries(mpc_core Eigen3::Eigen)
+target_link_libraries(mpc_core Eigen3::Eigen pinocchio::pinocchio)
 
 # --- C++ ROS 2 component: the node and the message conversions it uses
 add_library(mpc_node_component SHARED src/MpcNode.cpp src/MessageConversions.cpp)
@@ -93,6 +94,10 @@ if(BUILD_TESTING)
   ament_target_dependencies(test_building_block_terms ament_index_cpp)
   ament_add_gtest(test_message_conversions test/TestMessageConversions.cpp)
   target_link_libraries(test_message_conversions mpc_node_component)
+  # the whole MPC; the first run generates the CppAD libraries in $HOME/ocs2_cpp_ad/terrain_aware_legged_mpc
+  ament_add_gtest(test_mpc_solve test/TestMpcSolve.cpp TIMEOUT 3600)
+  target_link_libraries(test_mpc_solve mpc_core)
+  ament_target_dependencies(test_mpc_solve ament_index_cpp)
 endif()
 # When the first Python test exists, add ament_cmake_pytest and python3-pytest to package.xml and:
 #   if(BUILD_TESTING)

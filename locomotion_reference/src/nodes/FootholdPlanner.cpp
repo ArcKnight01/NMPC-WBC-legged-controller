@@ -201,15 +201,23 @@ namespace locomotion_reference
 
 
         // pseudo-code:
-        // latestGaitSchedule = convert( message ),  arrival = now
+        // if the session is empty, or contacts is empty, or phase_ids / event_times differ in length from contacts:
+        //     latestGaitSchedule = none;  return                (no plan until a valid schedule arrives)
+        // gaitRecord = message                                  (provenance copied into the foothold plan)
+        // latestGaitSchedule = convert( message ),  gaitScheduleTime = message stamp
 
 
-        if ( message->gait_session.empty() || message->phase_ids.size() != message->contacts.size() ||
-             message->event_times.size() != message->contacts.size() || message->contacts.empty() ) {
+        const bool isMessageValid = !message->gait_session.empty() && !message->contacts.empty() &&
+                                    message->phase_ids.size() == message->contacts.size() &&
+                                    message->event_times.size() == message->contacts.size();
+        if ( !isMessageValid )
+        {
             latestGaitSchedule.reset();
             return;
         }
-        gaitRecord = message;
+
+
+        gaitRecord         = message;
         latestGaitSchedule = convertGaitScheduleMessageToContactSchedule( *message );
         gaitScheduleTime   = message->header.stamp;
     }
@@ -247,9 +255,10 @@ namespace locomotion_reference
 
 
         // pseudo-code:
+        // terrain = empty                                     (a failed message never leaves an older map in use)
         // grid map = message's elevation, variance and traversability layers; ignore the message without an elevation layer
-        // warn once when the map frame differs from the odometry frame
-        // terrain = convertGridMapToTerrainMap( grid map ),  arrival = now
+        // terrainHeader = message header,  terrainTime = message stamp
+        // terrain = convertGridMapToTerrainMap( grid map )     (frame checked against the odometry at planning)
 
 
         // only the layers the selector uses; fromMessage also undoes the message's circular buffer offset
@@ -318,7 +327,9 @@ namespace locomotion_reference
         // downstream nodes stop too once the footholds go stale
         const double gaitScheduleAge = computeAge( gaitScheduleTime );
         const double odometryAge     = computeAge( odometryTime );
-        if ( odometryFrameId.empty() || gaitScheduleAge < 0 || odometryAge < 0 || gaitScheduleAge > inputTimeout || odometryAge > inputTimeout )
+        const bool isInputFresh = !odometryFrameId.empty() && gaitScheduleAge >= 0 && odometryAge >= 0 &&    // ages from source stamps; negative = future
+                                  gaitScheduleAge <= inputTimeout && odometryAge <= inputTimeout;
+        if ( !isInputFresh )
         {
             RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Input lost, not publishing footholds: gait schedule %.3f s old, "
                                   "odometry %.3f s old (input_timeout %.3f s)", gaitScheduleAge, odometryAge, inputTimeout );
@@ -326,8 +337,9 @@ namespace locomotion_reference
         }
 
 
-        // A stale map is treated as no map (flat ground at the fallback height)
-        const bool         isTerrainFresh = terrainHeader.frame_id == odometryFrameId && computeAge( terrainTime ) >= 0 && computeAge( terrainTime ) <= terrainTimeout;
+        // A stale, future-stamped or other-frame map is treated as no map (flat ground at the fallback height)
+        const double       terrainAge     = computeAge( terrainTime );
+        const bool         isTerrainFresh = terrainHeader.frame_id == odometryFrameId && terrainAge >= 0 && terrainAge <= terrainTimeout;
         const TerrainMap & currentTerrain = isTerrainFresh ? *terrain : *emptyTerrain;
 
 
@@ -391,23 +403,36 @@ namespace locomotion_reference
         footholdsPublisher->publish( convertFootholdsToFootholdsMessage( latestFootholds ) );
 
 
-        // 4. Publish the foothold plan: position, terrain normal and validity per leg, stamped now, in the odometry's frame
-        const std::string footholdFrameId = odometryFrameId.empty() ? std::string( FALLBACK_FRAME_ID ) : odometryFrameId;
-        auto plan = convertFootholdsToFootholdPlanMessage( latestFootholds, now(), footholdFrameId );
-        plan.gait_session = gaitRecord->gait_session;
-        plan.gait_revision = gaitRecord->gait_revision;
+        // 4. Publish the foothold plan: position, terrain normal and validity per leg, stamped now, in the odometry's
+        //    frame, with the gait session and revision it was planned from, the header of the map it used, and each
+        //    leg's next touchdown event after the plan stamp (phase id and time, copied from the schedule)
+        //
+        // pseudo-code:
+        //     plan.gait_session, plan.gait_revision = gaitRecord;  plan.terrain_header = terrainHeader
+        //     normal_valid[ i ] = is_valid[ i ] and the map has a normal at p_i,xy
+        //     touchdown[ i ]    = first k >= 1 with event_times[ k ] > stamp, leg i swing in k - 1 and stance in k
+        const std::string                                        footholdFrameId = odometryFrameId.empty() ? std::string( FALLBACK_FRAME_ID ) : odometryFrameId;
+        traversability_aware_legged_interfaces::msg::FootholdPlan plan          = convertFootholdsToFootholdPlanMessage( latestFootholds, now(), footholdFrameId );
+        plan.gait_session   = gaitRecord->gait_session;
+        plan.gait_revision  = gaitRecord->gait_revision;
         plan.terrain_header = terrainHeader;
-        for ( int leg = 0; leg < NUM_LEGS; ++leg ) {
-            auto & foot = plan.footholds[leg];
-            foot.normal_valid = foot.is_valid && currentTerrain.computeSurfaceNormal( latestFootholds[leg].position.head<2>() ).has_value();
+        const double planTime = rclcpp::Time( plan.header.stamp ).seconds();
+        for ( int leg = 0; leg < NUM_LEGS; ++leg )
+        {
+            traversability_aware_legged_interfaces::msg::Foothold & foot = plan.footholds[ leg ];
+            foot.normal_valid  = foot.is_valid && currentTerrain.computeSurfaceNormal( latestFootholds[ leg ].position.head<2>() ).has_value();
             foot.normal_source = foot.normal_valid ? foot.NORMAL_ELEVATION_GRADIENT : foot.NORMAL_UNKNOWN;
-            for ( size_t k = 1; k < gaitRecord->contacts.size(); ++k ) {
-                if ( gaitRecord->event_times[k] <= rclcpp::Time( plan.header.stamp ).seconds() ||
-                     isLegInStance( gaitRecord->contacts[k-1], leg ) || !isLegInStance( gaitRecord->contacts[k], leg ) ) continue;
-                foot.has_touchdown = true;
-                foot.touchdown_time = gaitRecord->event_times[k];
-                foot.touchdown_phase_id = gaitRecord->phase_ids[k];
-                break;
+            for ( size_t k = 1; k < gaitRecord->contacts.size(); ++k )
+            {
+                const bool isTouchdownEvent = gaitRecord->event_times[ k ] > planTime && !isLegInStance( gaitRecord->contacts[ k - 1 ], leg ) &&
+                                              isLegInStance( gaitRecord->contacts[ k ], leg );
+                if ( isTouchdownEvent )
+                {
+                    foot.has_touchdown      = true;
+                    foot.touchdown_time     = gaitRecord->event_times[ k ];
+                    foot.touchdown_phase_id = gaitRecord->phase_ids[ k ];
+                    break;
+                }
             }
         }
         footholdPlanPublisher->publish( plan );

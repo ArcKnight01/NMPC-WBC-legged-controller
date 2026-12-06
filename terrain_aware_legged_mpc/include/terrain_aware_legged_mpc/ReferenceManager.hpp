@@ -10,6 +10,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <vector>
 
@@ -138,8 +139,8 @@ namespace terrain_aware_legged_mpc{
     struct Foothold{
         Eigen::Vector3d position;    // m, W
         Eigen::Vector3d normal;      // unit surface normal, W
-        bool            isValid;
-        std::optional<double> touchdownTime = std::nullopt;     // false when the planner fell back to flat ground (no terrain map under the foot)
+        bool            isValid;     // false when the planner fell back to flat ground (no terrain map under the foot)
+        std::optional<double> touchdownTime = std::nullopt;    // s, the accepted touchdown event of this foothold; none: no XY touchdown cost
     };
 
 
@@ -284,6 +285,28 @@ namespace terrain_aware_legged_mpc{
                                                          double                         historyDuration );
 
     /**
+     * Extend a planned contact schedule past its window by repeating its gait cycle, so every planned swing in the
+     * horizon ends in a touchdown (OCS2's swing planner refuses a swing without one). The gait scheduler publishes
+     * one period; the MPC horizon is longer.
+     *
+     * pseudo-code:
+     *     phases P_0 (partial, from windowStartTime), P_1 .. P_{n-1} (complete), P_n (open);  switch times s_1 .. s_n
+     *     if P_n is all-stance: return unchanged                         (stance may last forever)
+     *     p = smallest p in [ 1, n ] with flags( P_{n-p} ) = flags( P_n )   (the cycle length in phases)
+     *     duration( flags ) = length of the latest complete phase with these flags, else the mean complete-phase length
+     *                         (the gait scheduler's one-period trot window has one complete phase; its halves are equal)
+     *     if p or any cycle duration is unknown: append all-stance at endTime        (planned stop past the horizon)
+     *     else: repeat flags( P_{n-p+1} ), ..., flags( P_n ) with their durations from s_n until a switch passes endTime,
+     *           then all-stance once the last phase has run its duration (every swing ends before the final phase)
+     *
+     * @param plannedContactSchedule  The planned schedule, as the gait scheduler sent it.
+     * @param endTime                 s, the schedule is extended until a switch lies at or after this time.
+     * @return                        The extended schedule (the window part unchanged).
+     */
+    PlannedContactSchedule extendPlannedContactSchedule( const PlannedContactSchedule & plannedContactSchedule,
+                                                         double                         endTime );
+
+    /**
      * Build the OCS2 mode schedule from the planned contact schedule (contact schedule option A: GaitSchedule).
      *
      * pseudo-code:
@@ -294,10 +317,11 @@ namespace terrain_aware_legged_mpc{
      *     modes       = [ 15, modes ]
      *     switchTimes = [ windowStartTime, switchTimes ]
      *
-     *     past the last switch, ocs2::legged_robot::SwitchedModelReferenceManager tiles its default gait template
-     *     (reference.info) when it reads the schedule, so the schedule need not cover the whole horizon
-     *
      *     modeSchedule = ocs2::ModeSchedule( switchTimes, modes )
+     *
+     *     Correction (2026-12-06): the design said SwitchedModelReferenceManager tiles its reference.info template past
+     *     the last switch. It does not: it replaces the whole schedule. The caller extends the planned schedule with
+     *     extendPlannedContactSchedule first, so the schedule covers the horizon.
      *
      * The stance phase lies before the window, so it does not change the mode at or after the start of the
      * horizon; only the first swing after start-up gets windowStartTime as its lift-off time.
@@ -887,14 +911,50 @@ namespace terrain_aware_legged_mpc{
              * @return  Unit normal n, W.
              */
             Eigen::Vector3d getTerrainNormal() const;
+
+            /**
+             * Get the XY touchdown target of one leg at an exact event time (thread-safe; read during the solve by
+             * the pre-jump touchdown cost).
+             *
+             * pseudo-code:
+             *     none unless footholds[ leg ] is valid and its touchdownTime = t
+             *     k = index of t in the mode schedule's event times;  none if t is not an event time
+             *     none unless leg is swing in mode k and stance in mode k + 1        (a touchdown event)
+             *     return footholds[ leg ].position.xy
+             *
+             * @param leg   Leg index, FL, FR, RL, RR.
+             * @param time  s, the event time (compared exactly).
+             * @return      p_xy target, odom, m; or none (the cost is inactive).
+             */
             std::optional<Eigen::Vector2d> getTouchdownTarget( size_t leg, double time ) const;
+
+            /**
+             * Buffer the planned mode schedule for the next solve, and mark that a planned schedule exists.
+             *
+             * pseudo-code:
+             *     hasPlannedModeSchedule = true
+             *     ReferenceManager::setModeSchedule( modeSchedule )        (swapped in by preSolverRun)
+             *
+             * @param modeSchedule  Planned contact modes and switch times (from setOcs2References).
+             */
+            void setModeSchedule( const ocs2::ModeSchedule & modeSchedule ) override;
+
+            /** As setModeSchedule( const ModeSchedule & ), moving the schedule into the buffer. */
+            void setModeSchedule( ocs2::ModeSchedule && modeSchedule ) override;
 
         private:
             /**
              * Read the mode schedule and update the swing planner, before each solve (called by OCS2).
              *
              * pseudo-code:
-             *     modeSchedule = gaitSchedule.getModeSchedule( t_0 - T, t_f + T )        (as OCS2's SwitchedModelReferenceManager)
+             *     if no planned schedule was ever set:
+             *         modeSchedule = gaitSchedule.getModeSchedule( t_0 - T, t_f + T )    (as OCS2's SwitchedModelReferenceManager)
+             *     else: keep modeSchedule, the planned schedule preSolverRun just swapped in from the buffer; if it ends
+             *           in a swing, append stance at max( t_f + T, last event + T ) (OCS2's swing planner needs a touchdown)
+             *
+             *     Design change (2026-12-06): the design always replaced the schedule with the gait schedule. That
+             *     discarded the planned schedule of setOcs2References on every solve, so the solver (and the policy
+             *     the WBC follows) only ever saw reference.info's STANCE template (TestMpcSolve.PlannedTrotReachesThePolicy).
              *
              *     TerrainAware:    swingPlanner.update( modeSchedule, buildSwingHeightSequences( modeSchedule, p_sup, footholds, t_0, r_foot ) )
              *     Ocs2FlatGround:  swingPlanner.update( modeSchedule, 0 )        (also before the first setTerrainReferences)
@@ -909,6 +969,7 @@ namespace terrain_aware_legged_mpc{
             double                         footRadius            = 0.0;
             bool                           hasTerrainReferences  = false;
             SwingHeightSource              swingHeightSource     = SwingHeightSource::TerrainAware;
+            std::atomic<bool>              hasPlannedModeSchedule{ false };    // set by the node thread, read by the solver
     };
 
 

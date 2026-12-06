@@ -20,7 +20,8 @@ find_package(std_msgs REQUIRED)
 find_package(ocs2_msgs REQUIRED)
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
 find_package(Boost REQUIRED COMPONENTS system filesystem log_setup log)
-set(WBC_DEPENDENCIES terrain_aware_legged_mpc locomotion_reference grid_map_ros traversability_aware_legged_interfaces ocs2_ros_interfaces ament_index_cpp)
+set(WBC_DEPENDENCIES terrain_aware_legged_mpc locomotion_reference grid_map_ros grid_map_msgs grid_map_core traversability_aware_legged_interfaces
+  ocs2_core ocs2_oc ocs2_centroidal_model ocs2_pinocchio_interface ocs2_ros_interfaces ament_index_cpp)
 foreach(dependency IN LISTS WBC_DEPENDENCIES)
   find_package(${dependency} REQUIRED)
 endforeach()
@@ -29,7 +30,7 @@ find_package(qpoases_colcon REQUIRED)   # WBC weighted QP (qpOASES)
 
 # --- C++ ROS 2 component
 add_library(wbc_node_component SHARED src/WbcNode.cpp
-  src/WbcConstraints.cpp src/WbcCost.cpp src/WbcQpAssembly.cpp)
+  src/WbcConstraints.cpp src/WbcCost.cpp src/WbcQpAssembly.cpp src/WbcSampling.cpp src/WbcTick.cpp)
 target_include_directories(wbc_node_component PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -61,11 +62,15 @@ ament_python_install_package(${PROJECT_NAME})
 ament_export_targets(export_wbc_node_component HAS_LIBRARY_TARGET)
 ament_export_dependencies(rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs Eigen3 pinocchio qpoases_colcon ${WBC_DEPENDENCIES})
 
+# --- C++ tests (gtest, no ROS running); TestWbcModel and TestWbcTick load the Go2 URDF from go2_description
 if(BUILD_TESTING)
-  enable_testing()
-  add_executable(test_wbc_mathematics test/TestWbcMathematics.cpp)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_wbc_mathematics test/TestWbcMathematics.cpp)
   target_link_libraries(test_wbc_mathematics wbc_node_component)
-  add_test(NAME wbc_mathematics COMMAND test_wbc_mathematics)
+  ament_add_gtest(test_wbc_model test/TestWbcModel.cpp)
+  target_link_libraries(test_wbc_model wbc_node_component)
+  ament_add_gtest(test_wbc_tick test/TestWbcTick.cpp TIMEOUT 120)
+  target_link_libraries(test_wbc_tick wbc_node_component)
 endif()
 
 ament_package()
