@@ -2,6 +2,12 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 6th, 2026 (commit: COMMIT_PENDING, "analysis/: rosbag reader and trajectory analysis"):
+    - `analysis/` (new, `COLCON_IGNORE`): `data/` holds the rosbags that the traversability launch files record when `record_bag` is on. Bags are gitignored; only README and .gitignore are tracked. `scripts/` holds offline analysis. `README.md` covers recording, ground truth in use, why a script and not a node, and the suggested bags and plots.
+    - `scripts/read_bags.py`: a generic `rosbag2_py` reader (eece5554 LAB4 approach). The topic types come from the bag. Odometry, Twist, JointState, Imu and control_input Inputs are flattened into DataFrame columns. The last message of each `nav_msgs/Path` goes into `.paths`. Times: `bag_time_ns`, `header_time_ns`, and `t` from the first message.
+    - `scripts/trajectory_analysis.py`: overlays N runs (e.g. hybrid vs Legubiao) and writes `trajectory_xy`, `tracking_error` (cross-track to the waypoint polyline, odometry drift), `velocity_tracking`, `attitude_height` and `summary.csv`. Metrics use ground truth (evaluation only).
+    - `scripts/plotting.py`: eece5554 LAB4's plotting module, copied unchanged.
+
 - Dec 6th, 2026 (commit: 03aa1c0, "MPC/WBC: Go2 wiring, OCS2 gait-schedule option, bringup profiles"):
     - `terrain_aware_legged_mpc`: new parameter `contact_schedule_source` (`gait_scheduler` default, or `ocs2_gait_schedule`), plus `gait_file` and `ocs2_gait`. Option C builds the mode schedule from `ocs2::legged_robot::GaitSchedule` (the trot in `gait.info` matches `gait.yaml`: LF_RH/RF_LH, 0.6 s) and skips the gait_scheduler subscription. Option A is unchanged. Companion block `#ocs2-gait-schedule-pseudocode` in `mpc_pseudo.md`.
     - Purpose: rule our gait code in or out on the stair failures. Built; a stair run on the OCS2 path fell at the 6 cm rise.

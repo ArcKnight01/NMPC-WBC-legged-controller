@@ -1,0 +1,4 @@
+# rosbags are large: keep them out of git (share them separately)
+*
+!.gitignore
+!README.md
