@@ -1,13 +1,14 @@
 # Proposed Stubs (Needs Review)
 
-Purpose: index the function stubs added for the parts of the State Estimation design that the code does not implement. Every stub has its proposed final signature, a NumPy docstring with the equation, a `# pseudo-code:` block, and a body that raises `NotImplementedError( "proposed stub: needs review" )`. **None is called by the node, the replay or the tools, so the filter's behaviour is unchanged.** Each stub is marked in the source by a `# PROPOSED STUB (review): <equation source>` line above its `def`, and its docstring summary starts with "Proposed stub.".
+Purpose: index the function stubs added for the parts of the State Estimation design that the code does not implement. Every entry has its proposed final signature, a NumPy docstring with the equation, a `# pseudo-code:` block, and (since 2026-12-06) a body that implements that pseudocode directly with NumPy. **None is wired: no node, launch file, replay or tool calls them, so the filter's live behaviour is unchanged.** Each is marked in the source by a `# PROPOSED (implemented 2026-12-06, not wired; review): <equation source>` line above its `def`, and its docstring summary starts with "Proposed, not wired.".
 
-Status of every entry: **proposed stub, needs review.**
+Status of every entry: **proposed, implemented 2026-12-06, not wired; needs review.**
 
 - Equations and designs: Go2 equation reference `03_state_estimation/` (01, 02, 03), `01_sensors/02_joint_encoders_and_foot_force.md`, `00_foundations/04` and `07`, and the State Estimation diagrams (blocks drawn as proposed, fill `#fff3bf`).
 - Gaps they answer: [code_vs_design_review.md](code_vs_design_review.md) (summary table, items A2, A5, A8, A9, A10, C4) and [state_output_review.md](state_output_review.md) §5.
 - Per-function equations and the stub code: the companions [contact.md](../pseudocode/contact.md) (blocks 4-12), [ekf_core.md](../pseudocode/ekf_core.md) (blocks 33-45), [odometry_fusion.md](../pseudocode/odometry_fusion.md) (blocks 1-12), [odometry_output.md](../pseudocode/odometry_output.md) (blocks 5-6), [ros_conversions.md](../pseudocode/ros_conversions.md) (blocks 13-14); symbol entries in [design.md](../state_estimation/design.md).
-- Test: [`test/test_proposed_stubs.py`](../test/test_proposed_stubs.py) checks that each stub raises `NotImplementedError`.
+- Test: [`test/test_proposed_stubs.py`](../test/test_proposed_stubs.py) checks each function against a hand-calculated value (or scipy, or a finite difference) with stated inputs, units and tolerance.
+- Choices made while implementing, which need the owner's review, are listed under [Implementation choices](#implementation-choices-2026-12-06) and in each companion block's last paragraph.
 
 ## Index
 
@@ -86,3 +87,21 @@ No `.msg` file and no node wiring were added. Proposed, for review:
 - Orientation measurement (`update_state_with_imu_orientation`).
 - ZYX Euler angles (`evaluation.compute_euler_zyx`) and the world angular velocity $\hat{\mathbf R}(\tilde{\boldsymbol\omega} - \hat{\mathbf b}_g)$ (`odometry_output.compute_twist` with `WORLD`); `build_rigid_body_state` reuses them.
 - A no-contact handler exists (`get_reinitialized_state`), but it differs from the design's hold, so the hold is stubbed separately.
+
+## Implementation choices (2026-12-06)
+
+Each function implements the most direct reading of its equation. Where the equation left a choice, the one below was taken; all need review before any wiring.
+
+- `compute_discrete_process_noise`: first order, $\mathbf G_c\mathbf Q_c\mathbf G_c^\top\Delta t$ (not Van Loan); no `position_walk`.
+- `update_state_with_stance_kinematics`: composes `compute_kalman_gain`, `compute_joseph_covariance` and `update_state_with_error`, then `apply_error_reset`; `update_state_with_measurement` is not called because it does not return $\delta\mathbf x$, which the reset needs.
+- `compute_touchdown_covariance`: the derived $\mathbf A_i$ form, rows from the old $\mathbf P$, diagonal block written last. `update_state_at_touchdown` re-anchors feet in the order FL, FR, RL, RR, each from the covariance already rebuilt for the earlier ones.
+- `apply_flight_hold`: $\hat{\mathbf p}$ and $\hat{\mathbf d}_i$ held; $\hat{\mathbf v}$, $\hat{\mathbf R}$, biases and the whole $\mathbf P$ from the prediction.
+- Threshold comparisons: hysteresis strict ($> F_{\mathrm{on}}$, $< F_{\mathrm{off}}$, otherwise keep); slip gate strict ($D^2 > \chi^2$); valid contact inclusive ($\gamma \ge \gamma_{\min}$); time alignment inclusive ($\le \Delta t_{\max}$); odometry gate inclusive ($D^2 \le \chi^2_6$).
+- `compute_contact_confidence`: the proposed $\chi^2_3$ tail form, with `math.erf` per foot (NumPy has no erf; scipy is not a declared dependency).
+- `compute_interpolated_odometry_pose`: $\alpha$ not clipped (extrapolates outside the bracket).
+- `compute_covariance_intersection_weight`: golden-section search on $[0, 1]$, 40 iterations, `slogdet` for $\log\det$, both criteria over the full 27-dimensional $\boldsymbol\Lambda$. Over the full state the determinant optimum is interior only when $\operatorname{tr}(\mathbf H\mathbf P\mathbf H^\top\mathbf R_{\mathrm{odo}}^{-1}) > 27$; otherwise $\omega^* \to 1$ and the odometry is effectively ignored (see the test `test_covariance_intersection_weight_full_state`). This supports the open question of restricting the criterion to the 6 observed coordinates.
+- `update_state_with_odometry`: $\mathbf P^+ = \boldsymbol\Lambda^{-1}$, then the error reset.
+- `build_rigid_body_state`: $\boldsymbol\theta_b$ = (yaw, pitch, roll) from `evaluation.compute_euler_zyx`; `odometry_output` now imports `evaluation`.
+- `compute_base_state_covariance`: $\mathbf E$ written analytically (singular at pitch $\pm 90^\circ$); $\sigma_g^2/\Delta t$ per-sample variance; cross terms omitted.
+- `convert_contact_flags_to_message`: returns a `types.SimpleNamespace` with the proposed `ContactFlags` fields, because the message type does not exist.
+- `convert_odometry_message_to_pose`: covariance returned in the message's own coordinates (rotation is `compute_odometry_covariance_in_world`'s job).

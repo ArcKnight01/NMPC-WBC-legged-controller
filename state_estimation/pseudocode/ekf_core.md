@@ -82,6 +82,11 @@ $[\boldsymbol\omega]_\times^\top = -[\boldsymbol\omega]_\times$; every Jacobian 
 
 ## 3. Map a rotation vector to a rotation matrix
 
+<a id="compute-so3-exp-pseudocode"></a>
+
+[contract:se-rotation-exp](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-rotation-exp) · [`se_pred` / `rot`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-so3-exp) · [`state_estimation.ekf_core.compute_so3_exp()`](../state_estimation/ekf_core.py#L203) · Exact · estimator function.
+
+
 $$
 \theta = \lVert\boldsymbol\phi\rVert
 $$
@@ -137,6 +142,11 @@ def compute_so3_exp( rotation_vector : np.ndarray ) -> np.ndarray:
 It rotates by $\theta$ about the axis $\boldsymbol\phi/\theta$; [block 4](#4-map-a-rotation-matrix-to-its-rotation-vector) is its inverse.
 
 ## 4. Map a rotation matrix to its rotation vector
+
+<a id="compute-so3-log-pseudocode"></a>
+
+[contract:se-rotation-log](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-rotation-log) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-so3-log) · [`state_estimation.ekf_core.compute_so3_log()`](../state_estimation/ekf_core.py#L237) · Exact · estimator function.
+
 
 $$
 \theta = \arccos\!\Big(\mathrm{clip}\big(\tfrac12(\operatorname{tr}\mathbf R - 1),\ -1,\ 1\big)\Big)
@@ -243,6 +253,11 @@ Applied after every rotation injection ([block 22](#22-inject-the-error-state-co
 
 ## 6. Convert a quaternion to a rotation matrix
 
+<a id="compute-rotation-from-quaternion-pseudocode"></a>
+
+[contract:se-quaternion-to-rotation](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-quaternion-to-rotation) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-rotation-from-quaternion) · [`state_estimation.ekf_core.compute_rotation_from_quaternion()`](../state_estimation/ekf_core.py#L298) · Exact · estimator function.
+
+
 $$
 (w, x, y, z) = \mathbf q / \lVert\mathbf q\rVert
 $$
@@ -289,6 +304,11 @@ def compute_rotation_from_quaternion( quaternion_wxyz : np.ndarray ) -> np.ndarr
 The core stores quaternions scalar first (Solà 2017); ROS messages are $(x, y, z, w)$ and are reordered in the conversions.
 
 ## 7. Convert a rotation matrix to a quaternion
+
+<a id="compute-quaternion-from-rotation-pseudocode"></a>
+
+[contract:se-rotation-to-quaternion](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-rotation-to-quaternion) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-quaternion-from-rotation) · [`state_estimation.ekf_core.compute_quaternion_from_rotation()`](../state_estimation/ekf_core.py#L329) · Exact · estimator function.
+
 
 When $\operatorname{tr}\mathbf R > 0$:
 
@@ -414,6 +434,11 @@ The layout is fixed by the `IDX_*` constants; the target design orders the error
 
 ## 9. Build the initial state
 
+<a id="get-initial-state-pseudocode"></a>
+
+[alg:se-get-initial-state](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-get-initial-state) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-initial-state) · [`state_estimation.ekf_core.get_initial_state()`](../state_estimation/ekf_core.py#L406) · Exact · custom estimator runtime.
+
+
 $$
 \mathbf o_i = \mathbf R_0\,\mathbf s_i
 $$
@@ -498,6 +523,11 @@ The world origin is directly under the base with the mean foot height at zero, a
 
 ## 10. Reinitialize the state while no foot is in contact
 
+<a id="get-reinitialized-state-pseudocode"></a>
+
+[alg:se-get-reinitialized-state](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-get-reinitialized-state) · [`se_corr` / `rein`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-reinitialized-state) · [`state_estimation.ekf_core.get_reinitialized_state()`](../state_estimation/ekf_core.py#L458) · Exact · custom estimator runtime.
+
+
 With $\hat{\mathbf p}_0$, $\hat{\mathbf d}_{i,0}$, $\hat{\mathbf R}_0$, $\hat{\mathbf v}_0 = \mathbf 0$ and $\mathbf P_0$ from [block 9](#9-build-the-initial-state) evaluated at $(\mathbf R_m, \mathbf s_i)$:
 
 $$
@@ -580,6 +610,11 @@ def get_reinitialized_state( state : EkfState, rotation : np.ndarray, foot_posit
 The node applies it on every sample once no foot has been in stance for longer than `no_contact_hold_time` (0.5 s), which stops pure IMU integration from drifting with the square of time.
 
 ## 11. Linearize the IMU propagation
+
+<a id="compute-process-jacobian-pseudocode"></a>
+
+[alg:se-compute-process-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-process-jacobian) · [`se_pred` / `lin`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-process-jacobian) · [`state_estimation.ekf_core.compute_process_jacobian()`](../state_estimation/ekf_core.py#L516) · Exact · custom estimator runtime.
+
 
 **Analytical (continuous).** With $\hat{\mathbf a} = \tilde{\mathbf a} - \hat{\mathbf b}_a$ and $\hat{\boldsymbol\omega} = \tilde{\boldsymbol\omega} - \hat{\mathbf b}_g$, and noise left to [block 12](#12-build-the-process-noise-covariance):
 
@@ -685,6 +720,11 @@ The rotation error is on the right, $\mathbf R = \hat{\mathbf R}\,\mathrm{Exp}(\
 
 ## 12. Build the process-noise covariance
 
+<a id="compute-process-noise-pseudocode"></a>
+
+[alg:se-compute-process-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-process-noise) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-process-noise) · [`state_estimation.ekf_core.compute_process_noise()`](../state_estimation/ekf_core.py#L564) · Exact · custom estimator runtime.
+
+
 **Analytical (continuous).** White-noise spectral density per error block, with the foot block chosen by contact:
 
 $$
@@ -750,6 +790,11 @@ Dropping the noise-input matrix $\mathbf G$ is exact for the isotropic $\sigma_a
 
 ## 13. Predict the error-state covariance
 
+<a id="compute-predicted-covariance-pseudocode"></a>
+
+[alg:se-compute-predicted-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-predicted-covariance) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-covariance) · [`state_estimation.ekf_core.compute_predicted_covariance()`](../state_estimation/ekf_core.py#L605) · Exact · custom estimator runtime.
+
+
 **Analytical (continuous).**
 
 $$
@@ -805,6 +850,11 @@ def compute_predicted_covariance( covariance : np.ndarray, jacobian : np.ndarray
 The symmetrization removes the floating-point asymmetry that would otherwise build up over thousands of IMU steps.
 
 ## 14. Propagate the state with one IMU sample
+
+<a id="apply-imu-prediction-pseudocode"></a>
+
+[alg:se-apply-imu-prediction](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-apply-imu-prediction) · [`se_pred` / `nasm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-imu-prediction) · [`state_estimation.ekf_core.apply_imu_prediction()`](../state_estimation/ekf_core.py#L764) · Exact · custom estimator runtime.
+
 
 **Analytical (continuous).**
 
@@ -925,6 +975,11 @@ $\mathbf F$ and $\mathbf Q$ come from [block 11](#11-linearize-the-imu-propagati
 
 ## 15. Roll the stance-foot positions for one step
 
+<a id="compute-rolled-foot-positions-pseudocode"></a>
+
+[alg:se-compute-rolled-foot-positions](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-rolled-foot-positions) · [`se_pred` / `anc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-rolled-foot-positions) · [`state_estimation.ekf_core.compute_rolled_foot_positions()`](../state_estimation/ekf_core.py#L828) · Exact · optional rolling-foot path.
+
+
 $$
 \hat{\mathbf d}_i^+ = \hat{\mathbf d}_i + c_i\,\hat{\mathbf R}\,\mathbf v_{c,i}\,\Delta t
 $$
@@ -974,6 +1029,11 @@ def compute_rolled_foot_positions( foot_positions              : np.ndarray,
 $\mathbf v_{c,i} = \boldsymbol\omega_{f,i} \times (r\,\hat{\mathbf R}^\top\mathbf e_z)$ comes from [rolling_contact.md](rolling_contact.md).
 
 ## 16. Apply the rolling-foot motion to the state
+
+<a id="apply-rolling-foot-motion-pseudocode"></a>
+
+[alg:se-apply-rolling-foot-motion](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-apply-rolling-foot-motion) · [`se_pred` · proposed rolling-foot branch beside `anc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-rolling-foot-motion) · [`state_estimation.ekf_core.apply_rolling_foot_motion()`](../state_estimation/ekf_core.py#L866) · Exact · optional rolling-foot path.
+
 
 $$
 \hat{\mathbf d}_i \leftarrow \hat{\mathbf d}_i + c_i\,\hat{\mathbf R}\,\mathbf v_{c,i}\,\Delta t
@@ -1034,6 +1094,11 @@ The covariance prediction does not model this motion; [overview.md](../docs/over
 
 ## 17. Predict the foot positions in the base frame
 
+<a id="compute-predicted-foot-positions-body-pseudocode"></a>
+
+[eq:se-foot-measurement](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-foot-measurement) · [`se_corr` / `mp`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-foot-positions-body) · [`state_estimation.ekf_core.compute_predicted_foot_positions_body()`](../state_estimation/ekf_core.py#L914) · Exact · custom estimator runtime.
+
+
 $$
 \hat{\mathbf s}_i = \hat{\mathbf R}^\top(\hat{\mathbf d}_i - \hat{\mathbf p})
 $$
@@ -1070,6 +1135,11 @@ def compute_predicted_foot_positions_body( state : EkfState ) -> np.ndarray:
 This is the measurement model of Bloesch et al.: each foot seen from the base.
 
 ## 18. Linearize the foot-position measurement
+
+<a id="compute-measurement-jacobian-pseudocode"></a>
+
+[alg:se-compute-measurement-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-measurement-jacobian) · [`se_corr` / `mj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-measurement-jacobian) · [`state_estimation.ekf_core.compute_measurement_jacobian()`](../state_estimation/ekf_core.py#L939) · Exact · custom estimator runtime.
+
 
 Inserting $\mathbf R = \hat{\mathbf R}\,\mathrm{Exp}(\delta\boldsymbol\theta)$, $\mathbf p = \hat{\mathbf p} + \delta\mathbf p$, $\mathbf d_i = \hat{\mathbf d}_i + \delta\mathbf d_i$ and keeping first-order terms:
 
@@ -1131,6 +1201,11 @@ The $[\hat{\mathbf s}_i]_\times$ term follows from $\mathrm{Exp}(-\delta\boldsym
 
 ## 19. Compute the foot-position residual
 
+<a id="compute-kinematics-residual-pseudocode"></a>
+
+[alg:se-compute-kinematics-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-kinematics-residual) · [`se_corr` / `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kinematics-residual) · [`state_estimation.ekf_core.compute_kinematics_residual()`](../state_estimation/ekf_core.py#L977) · Exact · custom estimator runtime.
+
+
 $$
 \mathbf r = \begin{bmatrix} \mathbf s_1 - \hat{\mathbf s}_1 \\ \mathbf s_2 - \hat{\mathbf s}_2 \\ \mathbf s_3 - \hat{\mathbf s}_3 \\ \mathbf s_4 - \hat{\mathbf s}_4 \end{bmatrix}
 $$
@@ -1169,6 +1244,11 @@ def compute_kinematics_residual( state : EkfState, foot_positions_body_measured 
 All four feet are used every step; a swing foot's large process noise makes its residual move $\hat{\mathbf d}_i$ rather than the base.
 
 ## 20. Compute the Kalman gain
+
+<a id="compute-kalman-gain-pseudocode"></a>
+
+[eq:se-kalman-gain](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-kalman-gain) · [`se_corr` / `gain`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kalman-gain) · [`state_estimation.ekf_core.compute_kalman_gain()`](../state_estimation/ekf_core.py#L1004) · Exact · custom estimator runtime.
+
 
 $$
 \mathbf S = \mathbf H\mathbf P\mathbf H^\top + \mathbf N
@@ -1221,6 +1301,11 @@ The code forms $\mathbf S^{-1}$ explicitly; the pseudo-code names $\mathbf K = \
 
 ## 21. Update the covariance in Joseph form
 
+<a id="compute-joseph-covariance-pseudocode"></a>
+
+[eq:se-joseph-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-joseph-covariance) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-joseph-covariance) · [`state_estimation.ekf_core.compute_joseph_covariance()`](../state_estimation/ekf_core.py#L1039) · Exact · custom estimator runtime.
+
+
 $$
 \mathbf P^+ = (\mathbf I - \mathbf K\mathbf H)\,\mathbf P\,(\mathbf I - \mathbf K\mathbf H)^\top + \mathbf K\mathbf N\mathbf K^\top
 $$
@@ -1266,6 +1351,11 @@ def compute_joseph_covariance( covariance : np.ndarray, gain : np.ndarray, jacob
 Unlike $(\mathbf I - \mathbf K\mathbf H)\mathbf P$, the Joseph form stays symmetric positive semidefinite for any gain.
 
 ## 22. Inject the error-state correction
+
+<a id="update-state-with-error-pseudocode"></a>
+
+[alg:se-update-state-with-error](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-error) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-error) · [`state_estimation.ekf_core.update_state_with_error()`](../state_estimation/ekf_core.py#L1073) · Exact · custom estimator runtime.
+
 
 $$
 \hat{\mathbf p}^+ = \hat{\mathbf p} + \delta\mathbf p
@@ -1339,6 +1429,11 @@ No reset Jacobian is applied ($\mathbf G = \mathbf I$ instead of $\mathbf P^+ = 
 
 ## 23. Correct the state with the leg kinematics
 
+<a id="update-state-with-kinematics-pseudocode"></a>
+
+[alg:se-update-state-with-kinematics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-kinematics) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-kinematics) · [`state_estimation.ekf_core.update_state_with_kinematics()`](../state_estimation/ekf_core.py#L1109) · Exact · custom estimator runtime.
+
+
 With $\mathbf r$ from [block 19](#19-compute-the-foot-position-residual), $\mathbf H$ from [block 18](#18-linearize-the-foot-position-measurement), and $\boxplus$ the injection of [block 22](#22-inject-the-error-state-correction):
 
 $$
@@ -1409,6 +1504,11 @@ The algebra is that of [block 28](#28-correct-the-state-with-one-measurement), w
 
 ## 24. Compute the tilt residual
 
+<a id="compute-tilt-residual-pseudocode"></a>
+
+[alg:se-compute-tilt-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-tilt-residual) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-tilt-residual) · [`state_estimation.ekf_core.compute_tilt_residual()`](../state_estimation/ekf_core.py#L1403) · Exact · custom estimator runtime.
+
+
 $$
 \mathbf r_{\mathrm{tilt}} = \mathbf R_m^\top\mathbf e_z - \hat{\mathbf R}^\top\mathbf e_z
 $$
@@ -1447,6 +1547,11 @@ def compute_tilt_residual( state : EkfState, rotation_measured : np.ndarray ) ->
 A rotation of either matrix about the world $z$ axis leaves $\mathbf R^\top\mathbf e_z$ unchanged, so the residual carries roll and pitch only.
 
 ## 25. Linearize the tilt measurement
+
+<a id="compute-tilt-jacobian-pseudocode"></a>
+
+[alg:se-compute-tilt-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-tilt-jacobian) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-tilt-jacobian) · [`state_estimation.ekf_core.compute_tilt_jacobian()`](../state_estimation/ekf_core.py#L1430) · Exact · custom estimator runtime.
+
 
 $$
 \hat{\mathbf u} = \hat{\mathbf R}^\top\mathbf e_z
@@ -1498,6 +1603,11 @@ The null space of $[\hat{\mathbf u}]_\times$ is $\hat{\mathbf u}$ itself, a rota
 
 ## 26. Compute the full orientation residual
 
+<a id="compute-orientation-residual-pseudocode"></a>
+
+[eq:se-attitude-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-attitude-residual) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-orientation-residual) · [`state_estimation.ekf_core.compute_orientation_residual()`](../state_estimation/ekf_core.py#L1460) · Exact · custom estimator runtime.
+
+
 $$
 \mathbf r_{\mathrm{ori}} = \mathrm{Log}\big(\hat{\mathbf R}^\top\mathbf R_m\big)
 $$
@@ -1537,6 +1647,11 @@ With $\mathbf R_m = \hat{\mathbf R}\,\mathrm{Exp}(\delta\boldsymbol\theta)$ the 
 
 ## 27. Build the full orientation Jacobian
 
+<a id="compute-orientation-jacobian-pseudocode"></a>
+
+[alg:se-compute-orientation-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-orientation-jacobian) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-orientation-jacobian) · [`state_estimation.ekf_core.compute_orientation_jacobian()`](../state_estimation/ekf_core.py#L1487) · Exact · custom estimator runtime.
+
+
 $$
 \mathbf H = \begin{bmatrix} \mathbf 0_{3\times6} & \mathbf I_3 & \mathbf 0_{3\times18} \end{bmatrix}
 $$
@@ -1572,6 +1687,11 @@ def compute_orientation_jacobian() -> np.ndarray:
 It uses $\mathbf H_\theta = \mathbf I_3$ without the right-Jacobian correction $\mathbf J_r^{-1}(\mathbf r_{\mathrm{ori}})$, which is accurate while the residual of [block 26](#26-compute-the-full-orientation-residual) is small.
 
 ## 28. Correct the state with one measurement
+
+<a id="update-state-with-measurement-pseudocode"></a>
+
+[alg:se-update-state-with-measurement](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-measurement) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-measurement) · [`state_estimation.ekf_core.update_state_with_measurement()`](../state_estimation/ekf_core.py#L1511) · Exact · custom estimator runtime.
+
 
 $$
 \mathbf K = \mathbf P\mathbf H^\top\big(\mathbf H\mathbf P\mathbf H^\top + \mathbf N\big)^{-1}
@@ -1632,6 +1752,11 @@ def update_state_with_measurement( state : EkfState, residual : np.ndarray, jaco
 It composes [block 20](#20-compute-the-kalman-gain), [block 21](#21-update-the-covariance-in-joseph-form) and [block 22](#22-inject-the-error-state-correction), and serves the orientation updates of [block 29](#29-correct-the-state-with-the-imu-orientation).
 
 ## 29. Correct the state with the IMU orientation
+
+<a id="update-state-with-imu-orientation-pseudocode"></a>
+
+[alg:se-update-state-with-imu-orientation](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-imu-orientation) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-imu-orientation) · [`state_estimation.ekf_core.update_state_with_imu_orientation()`](../state_estimation/ekf_core.py#L1646) · Exact · custom estimator runtime.
+
 
 $$
 \mathbf N = \sigma_{ori}^2\mathbf I_3
@@ -1705,6 +1830,11 @@ def update_state_with_imu_orientation( state             : EkfState,
 `IMU_FULL` assumes the IMU's heading reference is the filter's world, which holds because [block 9](#9-build-the-initial-state) initializes from the IMU.
 
 ## 30. Run one predict-correct cycle
+
+<a id="update-state-estimate-pseudocode"></a>
+
+[alg:se-update-state-estimate](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-estimate) · [`se_corr` · proposed predict-correct driver spanning `se_pred` and `se_corr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-estimate) · [`state_estimation.ekf_core.update_state_estimate()`](../state_estimation/ekf_core.py#L1893) · Exact · custom estimator runtime.
+
 
 $$
 \hat{\mathbf x}^- = \mathrm{predict}(\hat{\mathbf x}_k,\ \tilde{\mathbf a},\ \tilde{\boldsymbol\omega},\ \mathbf c,\ \Delta t,\ g)
@@ -1786,6 +1916,11 @@ The steps are [block 14](#14-propagate-the-state-with-one-imu-sample), [block 23
 
 ## 31. Get the base-frame linear velocity
 
+<a id="get-body-linear-velocity-pseudocode"></a>
+
+[contract:se-base-linear-velocity](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-base-linear-velocity) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-body-linear-velocity) · [`state_estimation.ekf_core.get_body_linear_velocity()`](../state_estimation/ekf_core.py#L1958) · Exact · estimator function.
+
+
 $$
 {}^{B}\mathbf v = \hat{\mathbf R}^\top\hat{\mathbf v}
 $$
@@ -1822,6 +1957,11 @@ def get_body_linear_velocity( state : EkfState ) -> np.ndarray:
 It is the REP 105 linear twist of [odometry_output.md](odometry_output.md).
 
 ## 32. Get the bias-corrected angular velocity
+
+<a id="get-body-angular-velocity-pseudocode"></a>
+
+[contract:se-base-angular-velocity](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-base-angular-velocity) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-body-angular-velocity) · [`state_estimation.ekf_core.get_body_angular_velocity()`](../state_estimation/ekf_core.py#L1983) · Exact · estimator function.
+
 
 $$
 {}^{B}\boldsymbol\omega = \tilde{\boldsymbol\omega} - \hat{\mathbf b}_g
@@ -1862,7 +2002,12 @@ It uses the raw latest sample, so the published angular velocity carries the gyr
 
 ## 33. Build the noise input matrix
 
-**Status:** proposed stub, needs review.
+<a id="compute-noise-input-matrix-pseudocode"></a>
+
+[alg:se-compute-noise-input-matrix](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-noise-input-matrix) · [`se_pred` / `lin`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-noise-input-matrix) · [`state_estimation.ekf_core.compute_noise_input_matrix()`](../state_estimation/ekf_core.py#L638) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \delta\dot{\mathbf x} = \mathbf F_c\,\delta\mathbf x + \mathbf G_c\,\mathbf w,\qquad \mathbf w = (\mathbf w_a, \mathbf w_g, \mathbf w_{ba}, \mathbf w_{bg}, \mathbf w_{d_1}, \dots, \mathbf w_{d_4}) \in \mathbb R^{24}
@@ -1880,7 +2025,7 @@ $$
 ```python
 def compute_noise_input_matrix( state : EkfState ) -> np.ndarray:
     """
-    Proposed stub. Compute the noise input matrix G_c of the continuous error dynamics.
+    Proposed, not wired. Compute the noise input matrix G_c of the continuous error dynamics.
 
     The noise vector is w = [w_a, w_g, w_ba, w_bg, w_d_FL, w_d_FR, w_d_RL, w_d_RR]
     (24); G_c maps it into the error state in this module's order
@@ -1895,11 +2040,6 @@ def compute_noise_input_matrix( state : EkfState ) -> np.ndarray:
     -------
     ndarray, shape (27, 24)
         G_c.
-
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
 
     Notes
     -----
@@ -1919,14 +2059,28 @@ def compute_noise_input_matrix( state : EkfState ) -> np.ndarray:
     # G[ dd_i, w_d_i ] = I   for each foot i
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    noise_input_matrix                   = np.zeros( ( ERROR_DIM, 12 + 3 * NUM_FEET ) )
+    noise_input_matrix[ IDX_V, 0 : 3 ]   = -state.rotation
+    noise_input_matrix[ IDX_TH, 3 : 6 ]  = -np.eye( 3 )
+    noise_input_matrix[ IDX_BA, 6 : 9 ]  = np.eye( 3 )
+    noise_input_matrix[ IDX_BG, 9 : 12 ] = np.eye( 3 )
+    for foot_index in range( NUM_FEET ):
+        noise_input_matrix[ get_foot_slice( foot_index ), 12 + 3 * foot_index : 15 + 3 * foot_index ] = np.eye( 3 )
+
+
+    return noise_input_matrix
 ```
 
-With isotropic noise $\mathbf G_c\mathbf Q_c\mathbf G_c^\top$ equals the current diagonal $\mathbf Q$, so this matters only with an exact or second-order discretization. Source: inertial-prediction diagram \"Linearize Error Dynamics\"; `00_foundations/07_time_discretization.md`, Step 3.
+With isotropic noise $\mathbf G_c\mathbf Q_c\mathbf G_c^\top$ equals the current diagonal $\mathbf Q$, so this matters only with an exact or second-order discretization. Source: inertial-prediction diagram \"Linearize Error Dynamics\"; `00_foundations/07_time_discretization.md`, Step 3. Implemented as written; the noise-vector order ( w_a, w_g, w_ba, w_bg, w_d_FL..w_d_RR ) is the docstring's.
 
 ## 34. Assemble the continuous noise covariance
 
-**Status:** proposed stub, needs review.
+<a id="compute-continuous-noise-covariance-pseudocode"></a>
+
+[alg:se-compute-continuous-noise-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-continuous-noise-covariance) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-continuous-noise-covariance) · [`state_estimation.ekf_core.compute_continuous_noise_covariance()`](../state_estimation/ekf_core.py#L689) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf Q_c = \operatorname{blockdiag}\big(\sigma_a^2\mathbf I_3,\ \sigma_g^2\mathbf I_3,\ \sigma_{ba}^2\mathbf I_3,\ \sigma_{bg}^2\mathbf I_3,\ \sigma_{d_1}^2\mathbf I_3, \dots, \sigma_{d_4}^2\mathbf I_3\big),\qquad \sigma_{d_i} = \begin{cases}\sigma_{st}, & c_i = 1\\ \sigma_{sw}, & c_i = 0\end{cases}
@@ -1940,7 +2094,7 @@ $$
 ```python
 def compute_continuous_noise_covariance( contact_flags : np.ndarray, noise : EkfNoise ) -> np.ndarray:
     """
-    Proposed stub. Compute the continuous noise covariance Q_c of the noise vector w.
+    Proposed, not wired. Compute the continuous noise covariance Q_c of the noise vector w.
 
     Parameters
     ----------
@@ -1954,11 +2108,6 @@ def compute_continuous_noise_covariance( contact_flags : np.ndarray, noise : Ekf
     ndarray, shape (24, 24)
         Q_c, block diagonal in the order of compute_noise_input_matrix.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     Q_c = blockdiag( sigma_a^2 I, sigma_g^2 I, sigma_ba^2 I, sigma_bg^2 I, sigma_d1^2 I, ..., sigma_d4^2 I ),
@@ -1971,14 +2120,23 @@ def compute_continuous_noise_covariance( contact_flags : np.ndarray, noise : Ekf
     # Q_c = blockdiag( sigma_a^2 I3, sigma_g^2 I3, sigma_ba^2 I3, sigma_bg^2 I3, sigma_d_1^2 I3, ..., sigma_d_4^2 I3 )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    foot_sigmas = [ noise.foot_stance_walk if contact_flags[ foot_index ] else noise.foot_swing_walk for foot_index in range( NUM_FEET ) ]
+    sigmas      = [ noise.accel_noise, noise.gyro_noise, noise.accel_bias_walk, noise.gyro_bias_walk ] + foot_sigmas
+
+
+    return np.diag( np.repeat( np.square( sigmas ), 3 ) )
 ```
 
-Source: `01_inertial_prediction.md`, \"Covariance propagation\" ($\mathbf Q_{d_i}$ depends on contact).
+Source: `01_inertial_prediction.md`, \"Covariance propagation\" ($\mathbf Q_{d_i}$ depends on contact). Implemented as written; `position_walk` has no column in $\mathbf G_c$, so it is not in $\mathbf Q_c$.
 
 ## 35. Discretize the process noise
 
-**Status:** proposed stub, needs review.
+<a id="compute-discrete-process-noise-pseudocode"></a>
+
+[alg:se-compute-discrete-process-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-discrete-process-noise) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-discrete-process-noise) · [`state_estimation.ekf_core.compute_discrete_process_noise()`](../state_estimation/ekf_core.py#L727) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf Q_d \approx \mathbf G_c\,\mathbf Q_c\,\mathbf G_c^\top\,\Delta t
@@ -1996,7 +2154,7 @@ $$
 ```python
 def compute_discrete_process_noise( noise_input_matrix : np.ndarray, continuous_noise_covariance : np.ndarray, dt : float ) -> np.ndarray:
     """
-    Proposed stub. Compute the discrete process noise Q_d from G_c and Q_c.
+    Proposed, not wired. Compute the discrete process noise Q_d from G_c and Q_c.
 
     Parameters
     ----------
@@ -2012,11 +2170,6 @@ def compute_discrete_process_noise( noise_input_matrix : np.ndarray, continuous_
     ndarray, shape (27, 27)
         Q_d.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     Q_d ~= G_c Q_c G_c^T dt (first order); the exact form is
@@ -2031,14 +2184,19 @@ def compute_discrete_process_noise( noise_input_matrix : np.ndarray, continuous_
     # exact alternative: Van Loan, from one matrix exponential of [ -F_c, G Q_c G^T ; 0, F_c^T ] dt
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return noise_input_matrix @ continuous_noise_covariance @ noise_input_matrix.T * dt
 ```
 
-First order shown; Van Loan's method gives the exact form. Source: `00_foundations/07_time_discretization.md`, Step 3.
+First order shown; Van Loan's method gives the exact form. Source: `00_foundations/07_time_discretization.md`, Step 3. Implemented choice (review): the first-order form $\mathbf G_c\mathbf Q_c\mathbf G_c^\top\Delta t$, not Van Loan; with isotropic noise it equals the live diagonal $\mathbf Q$ except that it has no `position_walk` term.
 
 ## 36. Compute the kinematic measurement noise
 
-**Status:** proposed stub, needs review.
+<a id="compute-kinematics-measurement-noise-pseudocode"></a>
+
+[alg:se-compute-kinematics-measurement-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-kinematics-measurement-noise) · [`se_corr` · proposed encoder covariance before the stance correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kinematics-measurement-noise) · [`state_estimation.ekf_core.compute_kinematics_measurement_noise()`](../state_estimation/ekf_core.py#L1150) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf R_{\mathrm{KF},i} = \mathbf R_s + \mathbf J_{j,i}\,\boldsymbol\Sigma_q\,\mathbf J_{j,i}^\top,\qquad \mathbf R_s = \sigma_s^2\mathbf I_3,\ \boldsymbol\Sigma_q = \sigma_q^2\mathbf I_3
@@ -2052,7 +2210,7 @@ $$
 ```python
 def compute_kinematics_measurement_noise( leg_jacobians : np.ndarray, kinematics_noise : float, joint_position_noise : float ) -> np.ndarray:
     """
-    Proposed stub. Compute the foot-position measurement noise from the kinematic model error and the encoder noise.
+    Proposed, not wired. Compute the foot-position measurement noise from the kinematic model error and the encoder noise.
 
     Parameters
     ----------
@@ -2068,11 +2226,6 @@ def compute_kinematics_measurement_noise( leg_jacobians : np.ndarray, kinematics
     ndarray, shape (12, 12)
         R_KF = blockdiag( R_KF,FL, ..., R_KF,RR ).
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     R_KF,i = R_s + J_j,i Sigma_q J_j,i^T.
@@ -2087,14 +2240,25 @@ def compute_kinematics_measurement_noise( leg_jacobians : np.ndarray, kinematics
     # R_KF   = blockdiag( R_KF_1, ..., R_KF_4 )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    measurement_noise = np.zeros( ( 3 * NUM_FEET, 3 * NUM_FEET ) )
+    for foot_index in range( NUM_FEET ):
+        rows                            = slice( 3 * foot_index, 3 * foot_index + 3 )
+        measurement_noise[ rows, rows ] = kinematics_noise**2 * np.eye( 3 ) + joint_position_noise**2 * leg_jacobians[ foot_index ] @ leg_jacobians[ foot_index ].T
+
+
+    return measurement_noise
 ```
 
-Replaces the constant $\sigma_{kin}^2\mathbf I_{12}$ of [block 23](#23-correct-the-state-with-the-leg-kinematics); in simulation the encoders are noise-free, so the two agree there. Source: `02_contact_and_kinematic_correction.md`, \"Kinematic measurement\".
+Replaces the constant $\sigma_{kin}^2\mathbf I_{12}$ of [block 23](#23-correct-the-state-with-the-leg-kinematics); in simulation the encoders are noise-free, so the two agree there. Source: `02_contact_and_kinematic_correction.md`, \"Kinematic measurement\". Implemented as written; the leg Jacobians $\mathbf J_{j,i}$ still have no producer in `robot_model`, and $\sigma_q$ needs a hardware value.
 
 ## 37. Get the stance-foot measurement rows
 
-**Status:** proposed stub, needs review.
+<a id="get-stance-measurement-indices-pseudocode"></a>
+
+[alg:se-get-stance-measurement-indices](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-get-stance-measurement-indices) · [`se_corr` · proposed stance-row selection before `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-stance-measurement-indices) · [`state_estimation.ekf_core.get_stance_measurement_indices()`](../state_estimation/ekf_core.py#L1194) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathcal I = \{3i,\ 3i+1,\ 3i+2 \;:\; c_i = 1\}
@@ -2108,7 +2272,7 @@ $$
 ```python
 def get_stance_measurement_indices( contact_flags : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Get the rows of the stacked foot measurement that belong to stance feet.
+    Proposed, not wired. Get the rows of the stacked foot measurement that belong to stance feet.
 
     Parameters
     ----------
@@ -2120,11 +2284,6 @@ def get_stance_measurement_indices( contact_flags : np.ndarray ) -> np.ndarray:
     ndarray of int, shape (3 n,)
         Row indices 3 i, 3 i + 1, 3 i + 2 for every stance foot i; n = number of stance feet.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     rows = { 3 i, 3 i + 1, 3 i + 2 : c_i = 1 }.
@@ -2135,14 +2294,19 @@ def get_stance_measurement_indices( contact_flags : np.ndarray ) -> np.ndarray:
     # rows = [ 3 i, 3 i + 1, 3 i + 2 for each foot i with c_i ]
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return np.array( [ 3 * foot_index + axis for foot_index in range( NUM_FEET ) if contact_flags[ foot_index ] for axis in range( 3 ) ], dtype = int )
 ```
 
-Source: `02_contact_and_kinematic_correction.md`, \"Kinematic measurement\" (residual stacked over stance feet only).
+Source: `02_contact_and_kinematic_correction.md`, \"Kinematic measurement\" (residual stacked over stance feet only). Implemented as written; returns an empty integer array when no foot is in stance.
 
 ## 38. Correct with the stance feet only
 
-**Status:** proposed stub, needs review.
+<a id="update-state-with-stance-kinematics-pseudocode"></a>
+
+[alg:se-update-state-with-stance-kinematics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-stance-kinematics) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-stance-kinematics) · [`state_estimation.ekf_core.update_state_with_stance_kinematics()`](../state_estimation/ekf_core.py#L1224) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf r = \big[\mathbf z_i - \hat{\mathbf R}^\top(\hat{\mathbf d}_i - \hat{\mathbf p})\big]_{i:\,c_i = 1},\qquad \mathbf H = [\mathbf H_i]_{i:\,c_i = 1},\qquad \mathbf R_{\mathrm{KF}} \leftarrow \mathbf R_{\mathrm{KF}}[\mathcal I, \mathcal I]
@@ -2159,7 +2323,7 @@ def update_state_with_stance_kinematics( state                        : EkfState
                                          contact_flags                : np.ndarray,
                                          measurement_noise            : np.ndarray ) -> EkfState:
     """
-    Proposed stub. Correct the state with the forward-kinematics positions of the stance feet only.
+    Proposed, not wired. Correct the state with the forward-kinematics positions of the stance feet only.
 
     The current update_state_with_kinematics measures all four feet and
     relies on the large swing-foot process noise to decouple swing feet.
@@ -2180,11 +2344,6 @@ def update_state_with_stance_kinematics( state                        : EkfState
     EkfState
         Corrected state; the predicted state unchanged when no foot is in stance.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     r = [ z_i - R^T ( d_i - p ) ]_{i in stance}, H = [ H_i ]_{i in stance},
@@ -2199,17 +2358,41 @@ def update_state_with_stance_kinematics( state                        : EkfState
     # if rows is empty: return x
     # r = compute_kinematics_residual( x, z )[ rows ] ; H = compute_measurement_jacobian( x )[ rows ]
     # N = R_KF[ rows, rows ]
-    # x = update_state_with_measurement( x, r, H, N ) ; then apply_error_reset( x, dx )
+    # K = compute_kalman_gain( P, H, N ) ; dx = K r ; P = compute_joseph_covariance( P, K, H, N )
+    # x = update_state_with_error( x, dx, P ) ; x = apply_error_reset( x, dx )
+    #
+    # (update_state_with_measurement does the same three steps but does not return dx, which the reset needs)
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    rows = get_stance_measurement_indices( contact_flags )
+    if rows.size == 0:
+        return state
+
+
+    residual   = compute_kinematics_residual( state, foot_positions_body_measured )[ rows ]
+    jac        = compute_measurement_jacobian( state )[ rows ]
+    meas_noise = measurement_noise[ np.ix_( rows, rows ) ]
+
+
+    gain       = compute_kalman_gain( state.covariance, jac, meas_noise )
+    error      = gain @ residual
+    covariance = compute_joseph_covariance( state.covariance, gain, jac, meas_noise )
+    corrected  = update_state_with_error( state, error, covariance )
+
+
+    return apply_error_reset( corrected, error )
 ```
 
-The current update measures all four feet and relies on $\sigma_{sw}$ to decouple swing feet. Source: `02_contact_and_kinematic_correction.md`, \"Kinematic measurement\" and \"Kalman correction\".
+The current update measures all four feet and relies on $\sigma_{sw}$ to decouple swing feet. Source: `02_contact_and_kinematic_correction.md`, \"Kinematic measurement\" and \"Kalman correction\". Implemented choice (review): composes `compute_kalman_gain`, `compute_joseph_covariance` and `update_state_with_error` directly instead of calling `update_state_with_measurement`, because the reset needs $\delta\hat{\mathbf x}$, which that function does not return; the reset is then applied (the live update applies none).
 
 ## 39. Compute the reset Jacobian
 
-**Status:** proposed stub, needs review.
+<a id="compute-reset-jacobian-pseudocode"></a>
+
+[alg:se-compute-reset-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-reset-jacobian) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-reset-jacobian) · [`state_estimation.ekf_core.compute_reset_jacobian()`](../state_estimation/ekf_core.py#L1292) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf G = \operatorname{blockdiag}\big(\mathbf I, \mathbf I, \mathbf I - [\tfrac12\delta\hat{\boldsymbol\theta}]_\times, \mathbf I, \dots\big)
@@ -2223,7 +2406,7 @@ $$
 ```python
 def compute_reset_jacobian( error : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the error-reset Jacobian G after an injection.
+    Proposed, not wired. Compute the error-reset Jacobian G after an injection.
 
     Parameters
     ----------
@@ -2235,11 +2418,6 @@ def compute_reset_jacobian( error : np.ndarray ) -> np.ndarray:
     ndarray, shape (27, 27)
         G.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     G = I_27 with the rotation block G_theta = I_3 - [ dtheta / 2 ]x (first order).
@@ -2250,14 +2428,23 @@ def compute_reset_jacobian( error : np.ndarray ) -> np.ndarray:
     # G = I ; G[ dtheta, dtheta ] = I3 - skew( dtheta / 2 )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    reset_jacobian                   = np.eye( ERROR_DIM )
+    reset_jacobian[ IDX_TH, IDX_TH ] = np.eye( 3 ) - compute_skew( 0.5 * np.asarray( error, dtype = float )[ IDX_TH ] )
+
+
+    return reset_jacobian
 ```
 
-Source: `00_foundations/04_estimation_basics.md`, \"Reset Jacobian\".
+Source: `00_foundations/04_estimation_basics.md`, \"Reset Jacobian\". Implemented as written (first order); only $\delta\hat{\boldsymbol\theta}$ enters.
 
 ## 40. Reset the covariance after injection
 
-**Status:** proposed stub, needs review.
+<a id="compute-reset-covariance-pseudocode"></a>
+
+[alg:se-compute-reset-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-reset-covariance) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-reset-covariance) · [`state_estimation.ekf_core.compute_reset_covariance()`](../state_estimation/ekf_core.py#L1326) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf P^+ = \mathbf G\,\mathbf P\,\mathbf G^\top
@@ -2271,7 +2458,7 @@ $$
 ```python
 def compute_reset_covariance( covariance : np.ndarray, reset_jacobian : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the covariance after the error reset.
+    Proposed, not wired. Compute the covariance after the error reset.
 
     Parameters
     ----------
@@ -2285,11 +2472,6 @@ def compute_reset_covariance( covariance : np.ndarray, reset_jacobian : np.ndarr
     ndarray, shape (27, 27)
         P+ = G P G^T.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     P+ = G P G^T.
@@ -2300,14 +2482,19 @@ def compute_reset_covariance( covariance : np.ndarray, reset_jacobian : np.ndarr
     # P+ = G P G^T
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return reset_jacobian @ covariance @ reset_jacobian.T
 ```
 
-Source: `02_contact_and_kinematic_correction.md`, \"Kalman correction\" (error reset).
+Source: `02_contact_and_kinematic_correction.md`, \"Kalman correction\" (error reset). Implemented as written; not re-symmetrized (the input is symmetric and $\mathbf G\mathbf P\mathbf G^\top$ keeps it so).
 
 ## 41. Apply the error reset
 
-**Status:** proposed stub, needs review.
+<a id="apply-error-reset-pseudocode"></a>
+
+[alg:se-apply-error-reset](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-apply-error-reset) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-error-reset) · [`state_estimation.ekf_core.apply_error_reset()`](../state_estimation/ekf_core.py#L1358) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf G = \mathbf G(\delta\hat{\boldsymbol\theta}),\qquad \mathbf P^+ = \mathbf G\,\mathbf P\,\mathbf G^\top
@@ -2321,7 +2508,7 @@ $$
 ```python
 def apply_error_reset( state : EkfState, error : np.ndarray ) -> EkfState:
     """
-    Proposed stub. Apply the error reset to the covariance of an injected state.
+    Proposed, not wired. Apply the error reset to the covariance of an injected state.
 
     update_state_with_error injects dx but keeps P as is (G = I); this step
     would follow it in every measurement update.
@@ -2338,11 +2525,6 @@ def apply_error_reset( state : EkfState, error : np.ndarray ) -> EkfState:
     EkfState
         Same nominal state, covariance G P G^T.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     G = compute_reset_jacobian( dx ) ; P+ = G P G^T.
@@ -2355,14 +2537,23 @@ def apply_error_reset( state : EkfState, error : np.ndarray ) -> EkfState:
     # P+ = compute_reset_covariance( P, G )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    reset_jacobian = compute_reset_jacobian( error )
+    covariance     = compute_reset_covariance( state.covariance, reset_jacobian )
+
+
+    return replace( state, covariance = covariance )
 ```
 
-Today `update_state_with_error` keeps $\mathbf P$ ($\mathbf G = \mathbf I$). Source: `02_contact_and_kinematic_correction.md`, \"Algorithmic Pseudocode\".
+Today `update_state_with_error` keeps $\mathbf P$ ($\mathbf G = \mathbf I$). Source: `02_contact_and_kinematic_correction.md`, \"Algorithmic Pseudocode\". Implemented as written; the nominal state is unchanged.
 
 ## 42. Re-anchor a foot at touchdown
 
-**Status:** proposed stub, needs review.
+<a id="compute-touchdown-foot-position-pseudocode"></a>
+
+[alg:se-compute-touchdown-foot-position](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-touchdown-foot-position) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-touchdown-foot-position) · [`state_estimation.ekf_core.compute_touchdown_foot_position()`](../state_estimation/ekf_core.py#L1702) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \hat{\mathbf d}_i = \hat{\mathbf p} + \hat{\mathbf R}_{WB}\,\mathbf z_i
@@ -2376,7 +2567,7 @@ $$
 ```python
 def compute_touchdown_foot_position( state : EkfState, foot_position_body_measured : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the world anchor of a foot that has just touched down.
+    Proposed, not wired. Compute the world anchor of a foot that has just touched down.
 
     Parameters
     ----------
@@ -2390,11 +2581,6 @@ def compute_touchdown_foot_position( state : EkfState, foot_position_body_measur
     ndarray, shape (3,)
         d_i, world frame, m.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     d_i = p + R z_i.
@@ -2405,14 +2591,19 @@ def compute_touchdown_foot_position( state : EkfState, foot_position_body_measur
     # d_i = p + R z_i
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return state.position + state.rotation @ foot_position_body_measured
 ```
 
-Source: `02_contact_and_kinematic_correction.md`, \"Touchdown and flight handling\".
+Source: `02_contact_and_kinematic_correction.md`, \"Touchdown and flight handling\". Implemented as written, with the current (predicted) $\hat{\mathbf p}$ and $\hat{\mathbf R}$.
 
 ## 43. Rebuild the anchor covariance at touchdown
 
-**Status:** proposed stub, needs review.
+<a id="compute-touchdown-covariance-pseudocode"></a>
+
+[alg:se-compute-touchdown-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-touchdown-covariance) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-touchdown-covariance) · [`state_estimation.ekf_core.compute_touchdown_covariance()`](../state_estimation/ekf_core.py#L1734) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \delta\mathbf d_i = \delta\mathbf p - \hat{\mathbf R}[\mathbf z_i]_\times\delta\boldsymbol\theta + \hat{\mathbf R}\,\delta\mathbf z_i = \mathbf A_i\,\delta\mathbf x + \hat{\mathbf R}\,\delta\mathbf z_i
@@ -2434,7 +2625,7 @@ def compute_touchdown_covariance( covariance                  : np.ndarray,
                                   foot_index                  : int,
                                   foot_position_covariance    : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the covariance with one foot's rows and columns rebuilt at touchdown.
+    Proposed, not wired. Compute the covariance with one foot's rows and columns rebuilt at touchdown.
 
     Parameters
     ----------
@@ -2454,11 +2645,6 @@ def compute_touchdown_covariance( covariance                  : np.ndarray,
     ndarray, shape (27, 27)
         P with the dd_i rows and columns replaced.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     Linearizing d_i = p + R z_i with R = R_hat Exp(dtheta):
@@ -2476,14 +2662,33 @@ def compute_touchdown_covariance( covariance                  : np.ndarray,
     # P[ dd_i, dd_i ] = A P A^T + R R_KF_i R^T
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    rot                          = state.rotation
+    anchor_jacobian              = np.zeros( ( 3, ERROR_DIM ) )
+    anchor_jacobian[ :, IDX_P ]  = np.eye( 3 )
+    anchor_jacobian[ :, IDX_TH ] = -rot @ compute_skew( foot_position_body_measured )
+
+
+    foot                  = get_foot_slice( foot_index )
+    cross                 = anchor_jacobian @ covariance
+    rebuilt               = np.array( covariance, dtype = float, copy = True )
+    rebuilt[ foot, : ]    = cross
+    rebuilt[ :, foot ]    = cross.T
+    rebuilt[ foot, foot ] = anchor_jacobian @ covariance @ anchor_jacobian.T + rot @ foot_position_covariance @ rot.T
+
+
+    return rebuilt
 ```
 
-Derived here from the reference's sentence (\"rebuilt from the state covariance\"), which gives no formula; $\mathbf A_i$ has $\mathbf I$ on $\delta\mathbf p$, $-\hat{\mathbf R}[\mathbf z_i]_\times$ on $\delta\boldsymbol\theta$ and zero elsewhere.
+Derived here from the reference's sentence (\"rebuilt from the state covariance\"), which gives no formula; $\mathbf A_i$ has $\mathbf I$ on $\delta\mathbf p$, $-\hat{\mathbf R}[\mathbf z_i]_\times$ on $\delta\boldsymbol\theta$ and zero elsewhere. Implemented choice (review): the derived form above, with the rows set to $\mathbf A_i\mathbf P$ from the old $\mathbf P$ and the diagonal block overwritten last; $\mathbf R_{\mathrm{KF},i}$ is the caller's.
 
 ## 44. Re-anchor every touchdown foot
 
-**Status:** proposed stub, needs review.
+<a id="update-state-at-touchdown-pseudocode"></a>
+
+[alg:se-update-state-at-touchdown](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-at-touchdown) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-at-touchdown) · [`state_estimation.ekf_core.update_state_at_touchdown()`](../state_estimation/ekf_core.py#L1797) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \forall i:\ \mathrm{td}_i = 1 \;\Rightarrow\; \hat{\mathbf d}_i = \hat{\mathbf p} + \hat{\mathbf R}\mathbf z_i,\ \ \mathbf P_{d_i,\cdot},\ \mathbf P_{d_i d_i}\ \text{rebuilt}
@@ -2500,7 +2705,7 @@ def update_state_at_touchdown( state                        : EkfState,
                                touchdown_flags              : np.ndarray,
                                foot_position_covariances    : np.ndarray ) -> EkfState:
     """
-    Proposed stub. Re-anchor every foot that has just touched down.
+    Proposed, not wired. Re-anchor every foot that has just touched down.
 
     Today the re-anchoring is implicit: the swing-foot process noise lets the
     four-foot kinematic update pull the anchor onto p + R z_i.
@@ -2521,11 +2726,6 @@ def update_state_at_touchdown( state                        : EkfState,
     EkfState
         State with d_i and its covariance rows rebuilt for each touchdown foot.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     For each i with touchdown_i: d_i = p + R z_i ; P rebuilt by compute_touchdown_covariance.
@@ -2539,14 +2739,28 @@ def update_state_at_touchdown( state                        : EkfState,
     #     P   = compute_touchdown_covariance( P, x, z_i, i, R_KF_i )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    foot_positions = np.array( state.foot_positions, dtype = float, copy = True )
+    covariance     = state.covariance
+    for foot_index in range( NUM_FEET ):
+        if touchdown_flags[ foot_index ]:
+            foot_positions[ foot_index ] = compute_touchdown_foot_position( state, foot_positions_body_measured[ foot_index ] )
+            covariance                   = compute_touchdown_covariance( covariance, state, foot_positions_body_measured[ foot_index ], foot_index,
+                                                                         foot_position_covariances[ foot_index ] )
+
+
+    return replace( state, foot_positions = foot_positions, covariance = covariance )
 ```
 
-Today re-anchoring is implicit (the swing noise lets the four-foot update pull the anchor onto $\hat{\mathbf p} + \hat{\mathbf R}\mathbf z_i$). Source: `02_contact_and_kinematic_correction.md`, \"Algorithmic Pseudocode\".
+Today re-anchoring is implicit (the swing noise lets the four-foot update pull the anchor onto $\hat{\mathbf p} + \hat{\mathbf R}\mathbf z_i$). Source: `02_contact_and_kinematic_correction.md`, \"Algorithmic Pseudocode\". Implemented choice (review): feet are re-anchored in the order FL, FR, RL, RR, each from the covariance already rebuilt for the earlier ones, so two simultaneous touchdowns get the cross-covariance they share through $\delta\mathbf p$ and $\delta\boldsymbol\theta$.
 
 ## 45. Hold position and anchors in flight
 
-**Status:** proposed stub, needs review.
+<a id="apply-flight-hold-pseudocode"></a>
+
+[alg:se-apply-flight-hold](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-apply-flight-hold) · [`se_corr` · proposed flight branch beside `rein`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-flight-hold) · [`state_estimation.ekf_core.apply_flight_hold()`](../state_estimation/ekf_core.py#L1851) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \hat{\mathbf p}^+ = \hat{\mathbf p}_{k-1},\qquad \hat{\mathbf d}_i^+ = \hat{\mathbf d}_{i,k-1},\qquad (\hat{\mathbf R}, \hat{\mathbf v}, \hat{\mathbf b}_a, \hat{\mathbf b}_g, \mathbf P)^+ = (\cdot)^-
@@ -2560,7 +2774,7 @@ $$
 ```python
 def apply_flight_hold( previous_state : EkfState, predicted_state : EkfState ) -> EkfState:
     """
-    Proposed stub. Apply the design's flight hold: keep position and anchors while no foot is in contact.
+    Proposed, not wired. Apply the design's flight hold: keep position and anchors while no foot is in contact.
 
     The node instead rebuilds the state every sample with
     get_reinitialized_state (zero velocity, attitude from the IMU, height
@@ -2578,11 +2792,6 @@ def apply_flight_hold( previous_state : EkfState, predicted_state : EkfState ) -
     EkfState
         predicted_state with p and d_1..d_4 of previous_state.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     p+ = p_prev ; d_i+ = d_i,prev ; R, v, b_a, b_g and P from the prediction.
@@ -2595,10 +2804,146 @@ def apply_flight_hold( previous_state : EkfState, predicted_state : EkfState ) -
     # x+ = x_pred with p = p_prev and d_i = d_i_prev
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return replace( predicted_state, position = previous_state.position, foot_positions = previous_state.foot_positions )
 ```
 
-Distinct from the implemented rebuild (`get_reinitialized_state`: zero velocity, feet at $z = 0$, $\mathbf P = \mathbf P_0$); the reference leaves the velocity open. Source: `02_contact_and_kinematic_correction.md`, \"Touchdown and flight handling\".
+Distinct from the implemented rebuild (`get_reinitialized_state`: zero velocity, feet at $z = 0$, $\mathbf P = \mathbf P_0$); the reference leaves the velocity open. Source: `02_contact_and_kinematic_correction.md`, \"Touchdown and flight handling\". Implemented choice (review): the most direct reading; $\hat{\mathbf v}$, $\hat{\mathbf R}$, the biases and the whole $\mathbf P$ (including the growing $\mathbf P_{pp}$ and anchor blocks) are taken from the prediction.
+
+## 46. Compute the stance-foot height residual
+
+<a id="compute-foot-height-residual-pseudocode"></a>
+
+[eq:se-stance-height-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-stance-height-residual) · [`se_corr` · proposed stance-height residual beside `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-height-residual) · [`state_estimation.ekf_core.compute_foot_height_residual()`](../state_estimation/ekf_core.py#L1547) · Exact · conditional live estimator path.
+
+
+**Status:** implemented (fall audit 2026-12-06, F2), needs review; off by default (`foot_height_measurement`).
+
+$$
+r_i = h_0 - d_{i,z}, \qquad i \in \{ i : c_i = 1 \}
+$$
+
+- Inputs: $d_{i,z}$ (m), foot $i$'s height in the filter's world frame; $c_i$, (4,), bool stance flags; $h_0$ (m), the start plane's height (0: the feet's mean height at initialization).
+- Outputs: $\mathbf r$, (n,), m; $n$ stance feet.
+
+<!-- CODE state_estimation/ekf_core.py compute_foot_height_residual -->
+
+```python
+def compute_foot_height_residual( state : EkfState, contact_flags : np.ndarray, ground_height : float ) -> np.ndarray:
+    """
+    Compute the stance feet's height residual against the flat start plane.
+
+    Parameters
+    ----------
+    state : EkfState
+        Predicted state.
+    contact_flags : array_like of bool, shape (4,)
+        Stance flags, order FL, FR, RL, RR.
+    ground_height : float
+        h_0, the plane's height in the world frame, m.
+
+    Returns
+    -------
+    ndarray, shape (n,)
+        r_i = h_0 - d_i,z for every stance foot i.
+    """
+
+
+    # pseudo-code:
+    # r = [ h_0 - d_i,z for each foot i with c_i ]
+```
+
+legubiao's linear Kalman filter measures the same quantity (`feet_heights_` = 0, `footHeightSensorNoise`). It pins the base height to the ground and assumes flat ground: on a slope or a step the estimate is off by the height climbed.
+
+## 47. Linearize the stance-foot height measurement
+
+<a id="compute-foot-height-jacobian-pseudocode"></a>
+
+[eq:se-stance-height-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-stance-height-jacobian) · [`se_corr` · proposed stance-height Jacobian beside `mj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-height-jacobian) · [`state_estimation.ekf_core.compute_foot_height_jacobian()`](../state_estimation/ekf_core.py#L1576) · Exact · conditional live estimator path.
+
+
+**Status:** implemented (fall audit 2026-12-06, F2), needs review; off by default (`foot_height_measurement`).
+
+$$
+\mathbf H_{k,\, \delta d_{i,z}} = 1 \quad \text{(row } k \text{ for the } k\text{-th stance foot } i\text{)}, \qquad 0 \text{ elsewhere}
+$$
+
+- Inputs: $c_i$, (4,), bool.
+- Outputs: $\mathbf H$, (n, 27).
+
+<!-- CODE state_estimation/ekf_core.py compute_foot_height_jacobian -->
+
+```python
+def compute_foot_height_jacobian( contact_flags : np.ndarray ) -> np.ndarray:
+    """
+    Linearize the stance-foot height measurement with respect to the error state.
+
+    Parameters
+    ----------
+    contact_flags : array_like of bool, shape (4,)
+        Stance flags, order FL, FR, RL, RR.
+
+    Returns
+    -------
+    ndarray, shape (n, 27)
+        H, one row per stance foot with a 1 in that foot's z error column.
+    """
+
+
+    # pseudo-code:
+    # z = d_i,z, d = d_hat + delta_d  =>  dz / d delta_d_i,z = 1
+    # H[ k, 9 + 3 i + 2 ] = 1 for the k-th stance foot i
+```
+
+The foot-position error is additive in the world frame (`update_state_with_error`), so the row is constant.
+
+## 48. Correct with the stance-foot heights
+
+<a id="update-state-with-foot-heights-pseudocode"></a>
+
+[contract:se-stance-height-update](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-stance-height-update) · [`se_corr` · proposed optional stance-height correction after stance kinematics](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-foot-heights) · [`state_estimation.ekf_core.update_state_with_foot_heights()`](../state_estimation/ekf_core.py#L1607) · Exact · conditional live estimator path.
+
+
+**Status:** implemented (fall audit 2026-12-06, F2), needs review; off by default (`foot_height_measurement`).
+
+$$
+\mathbf x \leftarrow \mathrm{update}\left( \mathbf x,\ \mathbf r,\ \mathbf H,\ \sigma_h^2 \mathbf I_n \right)
+$$
+
+- Inputs: the predicted state; $c_i$, (4,), bool; $h_0$ (m); $\sigma_h$ (m), `noise.foot_height_noise`.
+- Outputs: the corrected state.
+
+<!-- CODE state_estimation/ekf_core.py update_state_with_foot_heights -->
+
+```python
+def update_state_with_foot_heights( state : EkfState, contact_flags : np.ndarray, ground_height : float, noise : EkfNoise ) -> EkfState:
+    """
+    Correct the state with the stance feet's heights against the flat start plane.
+
+    Parameters
+    ----------
+    state : EkfState
+        Predicted state.
+    contact_flags : array_like of bool, shape (4,)
+        Stance flags, order FL, FR, RL, RR.
+    ground_height : float
+        h_0, the plane's height in the world frame, m.
+    noise : EkfNoise
+        Supplies foot_height_noise.
+
+    Returns
+    -------
+    EkfState
+        Corrected state (unchanged without a stance foot).
+    """
+
+
+    # pseudo-code:
+    # if no stance foot: return x
+    # x = update_state_with_measurement( x, compute_foot_height_residual( x, c, h_0 ),
+    #                                    compute_foot_height_jacobian( c ), sigma_h^2 I )
+```
+
+`update_state_estimate` calls it after the kinematic correction when `foot_height_measurement` is on. The node uses the same contact flags as the kinematic correction.
 
 ## Sources
 
@@ -2617,4 +2962,5 @@ Distinct from the implemented rebuild (`get_reinitialized_state`: zero velocity,
 
 - [block 4](#4-map-a-rotation-matrix-to-its-rotation-vector) divides by $\sin\theta$ and loses the axis as $\theta \to \pi$; residuals stay small in normal use, but an `IMU_FULL` update after a heading disagreement near 180° would be inaccurate (the pseudo-code names the eigenvector alternative).
 - Differences from the target design in the equation reference: error-state order $[\delta\mathbf p, \delta\mathbf v, \delta\boldsymbol\theta, \delta\mathbf d, \delta\mathbf b_a, \delta\mathbf b_g]$; hand-derived $\mathbf F$ and diagonal $\mathbf Q$ without $\mathbf G$ plus a position walk; no reset Jacobian; all four feet measured every step; no slip gating; the rolling-foot shift is nominal only.
-- Blocks 33-45 are proposed stubs (they raise `NotImplementedError` and are not called). They are listed here after the implemented blocks, not in declaration order, so that the existing block numbers and links stay valid; see [proposed_stubs.md](../docs/proposed_stubs.md).
+- Blocks 46-48 (stance-foot height measurement, fall audit 2026-12-06) follow the same rule: they are listed after the stubs so the existing block numbers stay valid.
+- Blocks 33-45 are proposed functions, implemented 2026-12-06 as direct transcriptions but not wired (nothing in the node, the replay or the tools calls them; the live filter is unchanged). They are listed here after the implemented blocks, not in declaration order, so that the existing block numbers and links stay valid; see [proposed_stubs.md](../docs/proposed_stubs.md).

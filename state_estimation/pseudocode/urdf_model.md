@@ -6,6 +6,11 @@
 
 ## 1. Load the URDF into a fixed-base Pinocchio model
 
+<a id="load-leg-kinematics-model-pseudocode"></a>
+
+[contract:se-fixed-base-model](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/01_forward_kinematics.md#contract:se-fixed-base-model) · [`model` / `build`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-load-leg-kinematics-model) · [`state_estimation.robot_model.urdf_model.load_leg_kinematics_model()`](../state_estimation/robot_model/urdf_model.py#L50) · Exact · live fixed-base estimator model.
+
+
 $$
 \text{URDF} \mapsto \big(\mathcal M,\ \mathcal D,\ \{\,j \mapsto \mathrm{idx}_q(j)\,\},\ (f_{FL}, f_{FR}, f_{RL}, f_{RR})\big)
 $$

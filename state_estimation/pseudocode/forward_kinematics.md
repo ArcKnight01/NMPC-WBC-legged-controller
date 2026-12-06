@@ -6,6 +6,11 @@
 
 ## 1. Compute the base-frame foot positions
 
+<a id="compute-foot-positions-body-pseudocode"></a>
+
+[alg:se-compute-foot-positions-body](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/01_forward_kinematics.md#alg:se-compute-foot-positions-body) · [`fk` / `fkb`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-positions-body) · [`state_estimation.robot_model.forward_kinematics.compute_foot_positions_body()`](../state_estimation/robot_model/forward_kinematics.py#L21) · Exact · first-party Pinocchio adapter.
+
+
 $$
 \mathbf s_i = {}^{B}\mathbf r_i(\mathbf q_j) = FK_i^{B}(\mathbf q_j)
 $$
@@ -60,6 +65,11 @@ def compute_foot_positions_body( kinematics : LegKinematicsModel, joint_position
 The model has no root joint, so Pinocchio's world frame is the base and the `oMf` translations are already ${}^{B}\mathbf r_i$ (see [urdf_model](urdf_model.md)).
 
 ## 2. Compute the foot angular velocities relative to the base
+
+<a id="compute-foot-angular-velocities-body-pseudocode"></a>
+
+[alg:se-compute-foot-angular-velocities-body](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/01_forward_kinematics.md#alg:se-compute-foot-angular-velocities-body) · [`fk` · proposed relative angular velocity branch beside `fkb`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-angular-velocities-body) · [`state_estimation.robot_model.forward_kinematics.compute_foot_angular_velocities_body()`](../state_estimation/robot_model/forward_kinematics.py#L64) · Exact · first-party Pinocchio adapter.
+
 
 $$
 {}^{B}\boldsymbol\omega^{\mathrm{rel}}_i = \mathbf J_{\omega,i}(\mathbf q_j)\,\dot{\mathbf q}_j

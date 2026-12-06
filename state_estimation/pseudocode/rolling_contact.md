@@ -6,6 +6,11 @@
 
 ## 1. Compute the rolling foot-sphere centre velocities
 
+<a id="compute-rolling-foot-center-velocities-body-pseudocode"></a>
+
+[contract:se-rolling-contact-centre](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-rolling-contact-centre) · [`se_pred` / `anc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-rolling-foot-center-velocities-body) · [`state_estimation.robot_model.rolling_contact.compute_rolling_foot_center_velocities_body()`](../state_estimation/robot_model/rolling_contact.py#L21) · Exact · optional live rolling-foot path.
+
+
 $$
 \boldsymbol\omega_{f,i} = \boldsymbol\omega_b + {}^{B}\boldsymbol\omega^{\mathrm{rel}}_i
 $$

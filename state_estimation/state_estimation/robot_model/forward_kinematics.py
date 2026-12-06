@@ -41,6 +41,8 @@ def compute_foot_positions_body( kinematics : LegKinematicsModel, joint_position
     """
 
 
+    # Reference: alg:se-compute-foot-positions-body
+    # Companion: ../../pseudocode/forward_kinematics.md#compute-foot-positions-body-pseudocode
     # pseudo-code:
     # q[idx(name)] = angle(name) ; FK ; s_i = translation of foot frame i
 
@@ -85,6 +87,8 @@ def compute_foot_angular_velocities_body( kinematics : LegKinematicsModel, joint
     """
 
 
+    # Reference: alg:se-compute-foot-angular-velocities-body
+    # Companion: ../../pseudocode/forward_kinematics.md#compute-foot-angular-velocities-body-pseudocode
     # pseudo-code:
     # q[idx(name)] = angle(name) ; v[idx_v(name)] = rate(name) ; FK with velocities
     # w_rel_i = angular part of the foot frame velocity, LOCAL_WORLD_ALIGNED (the fixed-base "world" is the base)

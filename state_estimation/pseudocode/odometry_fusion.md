@@ -2,13 +2,18 @@
 
 [`odometry_fusion.py`](../state_estimation/odometry_fusion.py)
 
-Proposed stub module: every function raises `NotImplementedError` and none is called by the node or the replay.
+Proposed module: every function is implemented (2026-12-06) as a direct transcription of its equation, but none is called by the node or the replay (not wired).
 
 ![State Estimation: Odometry Fusion and Output](../../docs/diagrams/components/State_Estimation/subcomponents/Odometry_Fusion_and_Output/state_estimation_odometry_fusion_and_output.svg)
 
 ## 1. Check the odometry time offset
 
-**Status:** proposed stub, needs review.
+<a id="is-odometry-time-aligned-pseudocode"></a>
+
+[alg:se-is-odometry-time-aligned](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-is-odometry-time-aligned) · [`se_fuse` / `ts`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-odometry-time-aligned) · [`state_estimation.odometry_fusion.is_odometry_time_aligned()`](../state_estimation/odometry_fusion.py#L41) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \big|t_{\mathrm{odo}} - t\big| \le \Delta t_{\max}
@@ -22,7 +27,7 @@ $$
 ```python
 def is_odometry_time_aligned( odometry_time : float, estimate_time : float, max_time_offset : float ) -> bool:
     """
-    Proposed stub. Determine whether an odometry sample is close enough in time to the estimate to be fused.
+    Proposed, not wired. Determine whether an odometry sample is close enough in time to the estimate to be fused.
 
     Parameters
     ----------
@@ -38,11 +43,6 @@ def is_odometry_time_aligned( odometry_time : float, estimate_time : float, max_
     bool
         | t_odo - t | <= Delta t_max.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     aligned = | t_odo - t | <= Delta t_max.
@@ -55,14 +55,19 @@ def is_odometry_time_aligned( odometry_time : float, estimate_time : float, max_
     # aligned = | t_odo - t | <= dt_max
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return bool( abs( odometry_time - estimate_time ) <= max_time_offset )
 ```
 
-Proposed form; the diagram block \"Align Timestamps\" has no equation.
+Proposed form; the diagram block \"Align Timestamps\" has no equation. Implemented choice (review): inclusive bound $|t_{\mathrm{odo}} - t| \le \Delta t_{\max}$.
 
 ## 2. Interpolate the odometry pose to the estimate time
 
-**Status:** proposed stub, needs review.
+<a id="compute-interpolated-odometry-pose-pseudocode"></a>
+
+[alg:se-compute-interpolated-odometry-pose](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-interpolated-odometry-pose) · [`se_fuse` / `ts`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-interpolated-odometry-pose) · [`state_estimation.odometry_fusion.compute_interpolated_odometry_pose()`](../state_estimation/odometry_fusion.py#L77) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \alpha = \frac{t - t_a}{t_b - t_a},\qquad \mathbf p(t) = \mathbf p_a + \alpha(\mathbf p_b - \mathbf p_a),\qquad \mathbf R(t) = \mathbf R_a\,\mathrm{Exp}\big(\alpha\,\mathrm{Log}(\mathbf R_a^\top\mathbf R_b)\big)
@@ -76,7 +81,7 @@ $$
 ```python
 def compute_interpolated_odometry_pose( times : np.ndarray, positions : np.ndarray, rotations : np.ndarray, query_time : float ) -> tuple[ np.ndarray, np.ndarray ]:
     """
-    Proposed stub. Compute the odometry pose at the estimate's time from the two bracketing samples.
+    Proposed, not wired. Compute the odometry pose at the estimate's time from the two bracketing samples.
 
     Parameters
     ----------
@@ -94,11 +99,6 @@ def compute_interpolated_odometry_pose( times : np.ndarray, positions : np.ndarr
     tuple[ np.ndarray, np.ndarray ]
         p( t ), shape (3,), and R( t ), shape (3, 3), in the odometry frame.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     alpha = ( t - t_a ) / ( t_b - t_a ) ;
@@ -113,14 +113,24 @@ def compute_interpolated_odometry_pose( times : np.ndarray, positions : np.ndarr
     # R = R_a Exp( alpha Log( R_a^T R_b ) )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    alpha    = ( query_time - times[ 0 ] ) / ( times[ 1 ] - times[ 0 ] )
+    position = positions[ 0 ] + alpha * ( positions[ 1 ] - positions[ 0 ] )
+    rotation = rotations[ 0 ] @ compute_so3_exp( alpha * compute_so3_log( rotations[ 0 ].T @ rotations[ 1 ] ) )
+
+
+    return position, rotation
 ```
 
-Proposed form for \"Align Timestamps\".
+Proposed form for \"Align Timestamps\". Implemented as written; $\alpha$ is not clipped, so a query outside $[t_a, t_b]$ extrapolates.
 
 ## 3. Transform the odometry into the filter world frame
 
-**Status:** proposed stub, needs review.
+<a id="compute-odometry-pose-in-world-pseudocode"></a>
+
+[alg:se-compute-odometry-pose-in-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-pose-in-world) · [`se_fuse` / `ft`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-pose-in-world) · [`state_estimation.odometry_fusion.compute_odometry_pose_in_world()`](../state_estimation/odometry_fusion.py#L122) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf p_{\mathrm{odo}}^W = \mathbf R_{Wo}\,\mathbf p_{\mathrm{odo}} + \mathbf t_{Wo},\qquad \mathbf R_{\mathrm{odo}}^W = \mathbf R_{Wo}\,\mathbf R_{\mathrm{odo}}
@@ -134,7 +144,7 @@ $$
 ```python
 def compute_odometry_pose_in_world( transform_world_odom : np.ndarray, odometry_position : np.ndarray, odometry_rotation : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
     """
-    Proposed stub. Compute the odometry pose in the filter's world frame W.
+    Proposed, not wired. Compute the odometry pose in the filter's world frame W.
 
     Parameters
     ----------
@@ -150,11 +160,6 @@ def compute_odometry_pose_in_world( transform_world_odom : np.ndarray, odometry_
     tuple[ np.ndarray, np.ndarray ]
         p_odo^W, shape (3,), and R_odo^W, shape (3, 3).
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     p_odo^W = R_Wo p_odo + t_Wo ; R_odo^W = R_Wo R_odo.
@@ -168,14 +173,23 @@ def compute_odometry_pose_in_world( transform_world_odom : np.ndarray, odometry_
     # R_W = R_Wo R_odo
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    rotation_world_odom    = transform_world_odom[ :3, :3 ]
+    translation_world_odom = transform_world_odom[ :3, 3 ]
+
+
+    return rotation_world_odom @ odometry_position + translation_world_odom, rotation_world_odom @ odometry_rotation
 ```
 
-How $\mathbf T_{W\leftarrow\mathrm{odom}}$ is obtained is open. Source: diagram block \"Transform Odometry Frame\".
+How $\mathbf T_{W\leftarrow\mathrm{odom}}$ is obtained is open. Source: diagram block \"Transform Odometry Frame\". Implemented as written.
 
 ## 4. Rotate the odometry covariance into the residual coordinates
 
-**Status:** proposed stub, needs review.
+<a id="compute-odometry-covariance-in-world-pseudocode"></a>
+
+[alg:se-compute-odometry-covariance-in-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-covariance-in-world) · [`se_fuse` / `ft`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-covariance-in-world) · [`state_estimation.odometry_fusion.compute_odometry_covariance_in_world()`](../state_estimation/odometry_fusion.py#L163) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf R_{\mathrm{odo}} = \mathbf A\,\boldsymbol\Sigma_{\mathrm{odo}}\,\mathbf A^\top,\qquad \mathbf A = \operatorname{blockdiag}\big(\mathbf R_{Wo},\ \mathbf R_{\mathrm{odo}}^\top\big)
@@ -189,7 +203,7 @@ $$
 ```python
 def compute_odometry_covariance_in_world( rotation_world_odom : np.ndarray, odometry_rotation : np.ndarray, odometry_pose_covariance : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the odometry pose covariance R_odo in the residual's coordinates.
+    Proposed, not wired. Compute the odometry pose covariance R_odo in the residual's coordinates.
 
     nav_msgs/Odometry gives the position covariance in the odometry frame and
     the orientation covariance about that frame's fixed axes; the residual
@@ -209,11 +223,6 @@ def compute_odometry_covariance_in_world( rotation_world_odom : np.ndarray, odom
     ndarray, shape (6, 6)
         R_odo = A Sigma_odo A^T.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     A = blockdiag( R_Wo, R_odo^T ): a fixed-axis error phi in the odometry
@@ -227,14 +236,24 @@ def compute_odometry_covariance_in_world( rotation_world_odom : np.ndarray, odom
     # R_odo = A Sigma_odo A^T
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    rotation_block           = np.zeros( ( 6, 6 ) )
+    rotation_block[ :3, :3 ] = rotation_world_odom
+    rotation_block[ 3:, 3: ] = odometry_rotation.T
+
+
+    return rotation_block @ odometry_pose_covariance @ rotation_block.T
 ```
 
-Derived here (a fixed-axis error $\boldsymbol\phi$ equals the right error $\mathbf R_{\mathrm{odo}}^\top\boldsymbol\phi$); the diagram only says \"covariance rotation\".
+Derived here (a fixed-axis error $\boldsymbol\phi$ equals the right error $\mathbf R_{\mathrm{odo}}^\top\boldsymbol\phi$); the diagram only says \"covariance rotation\". Implemented as the derived form; position-orientation cross terms rotate with $\mathbf A$ as well.
 
 ## 5. Compute the odometry pose residual
 
-**Status:** proposed stub, needs review.
+<a id="compute-odometry-residual-pseudocode"></a>
+
+[alg:se-compute-odometry-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-residual) · [`se_fuse` / `res`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-residual) · [`state_estimation.odometry_fusion.compute_odometry_residual()`](../state_estimation/odometry_fusion.py#L209) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf r_{\mathrm{odo}} = \begin{bmatrix} \mathbf p_{\mathrm{odo}} - \hat{\mathbf p} \\ \mathrm{Log}\big(\hat{\mathbf R}^\top\mathbf R_{\mathrm{odo}}\big) \end{bmatrix} \in \mathbb R^6
@@ -248,7 +267,7 @@ $$
 ```python
 def compute_odometry_residual( state : EkfState, odometry_position : np.ndarray, odometry_rotation : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the pose residual between the odometry and the filter.
+    Proposed, not wired. Compute the pose residual between the odometry and the filter.
 
     Parameters
     ----------
@@ -264,11 +283,6 @@ def compute_odometry_residual( state : EkfState, odometry_position : np.ndarray,
     ndarray, shape (6,)
         r_odo = [ r_p ; r_R ], m and rad.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     r_odo = [ p_odo - p ; Log( R^T R_odo ) ].
@@ -281,14 +295,23 @@ def compute_odometry_residual( state : EkfState, odometry_position : np.ndarray,
     # r   = [ r_p ; r_R ]
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    position_residual = odometry_position - state.position
+    rotation_residual = compute_so3_log( state.rotation.T @ odometry_rotation )
+
+
+    return np.concatenate( [ position_residual, rotation_residual ] )
 ```
 
-Source: `03_odometry_fusion_and_output.md`, \"Odometry fusion (proposed)\".
+Source: `03_odometry_fusion_and_output.md`, \"Odometry fusion (proposed)\". Implemented as written.
 
 ## 6. Get the odometry Jacobian
 
-**Status:** proposed stub, needs review.
+<a id="compute-odometry-jacobian-pseudocode"></a>
+
+[alg:se-compute-odometry-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-jacobian) · [`se_fuse` / `res`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-jacobian) · [`state_estimation.odometry_fusion.compute_odometry_jacobian()`](../state_estimation/odometry_fusion.py#L249) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf H = \begin{bmatrix} \mathbf I_3 & \mathbf 0 & \mathbf 0 & \mathbf 0 \\ \mathbf 0 & \mathbf 0 & \mathbf I_3 & \mathbf 0 \end{bmatrix} \quad\text{(columns } \delta\mathbf p, \delta\mathbf v, \delta\boldsymbol\theta, \text{rest)}
@@ -302,17 +325,12 @@ $$
 ```python
 def compute_odometry_jacobian() -> np.ndarray:
     """
-    Proposed stub. Get the Jacobian of the pose residual with respect to the error state.
+    Proposed, not wired. Get the Jacobian of the pose residual with respect to the error state.
 
     Returns
     -------
     ndarray, shape (6, 27)
         H: identity on dp (rows 0:3) and on dtheta (rows 3:6), zero elsewhere.
-
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
 
     Notes
     -----
@@ -326,14 +344,24 @@ def compute_odometry_jacobian() -> np.ndarray:
     # H = zeros( 6, 27 ) ; H[ 0:3, dp ] = I3 ; H[ 3:6, dtheta ] = I3
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    jac                  = np.zeros( ( 6, ERROR_DIM ) )
+    jac[ 0 : 3, IDX_P ]  = np.eye( 3 )
+    jac[ 3 : 6, IDX_TH ] = np.eye( 3 )
+
+
+    return jac
 ```
 
-To first order, as for the full orientation measurement; the reference writes $\mathbf H$ without its blocks.
+To first order, as for the full orientation measurement; the reference writes $\mathbf H$ without its blocks. Implemented as written ($+\mathbf I$ on $\delta\boldsymbol\theta$, the sign that makes $\mathbf r \approx \mathbf H\delta\mathbf x$).
 
 ## 7. Compute the fused information matrix
 
-**Status:** proposed stub, needs review.
+<a id="compute-covariance-intersection-information-pseudocode"></a>
+
+[alg:se-compute-covariance-intersection-information](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-information) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-information) · [`state_estimation.odometry_fusion.compute_covariance_intersection_information()`](../state_estimation/odometry_fusion.py#L281) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \boldsymbol\Lambda = \omega\,\mathbf P^{-1} + (1 - \omega)\,\mathbf H^\top\mathbf R_{\mathrm{odo}}^{-1}\mathbf H
@@ -347,7 +375,7 @@ $$
 ```python
 def compute_covariance_intersection_information( covariance : np.ndarray, jacobian : np.ndarray, odometry_covariance : np.ndarray, weight : float ) -> np.ndarray:
     """
-    Proposed stub. Compute the fused information matrix of covariance intersection.
+    Proposed, not wired. Compute the fused information matrix of covariance intersection.
 
     Parameters
     ----------
@@ -365,11 +393,6 @@ def compute_covariance_intersection_information( covariance : np.ndarray, jacobi
     ndarray, shape (27, 27)
         Lambda.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     Lambda = omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H.
@@ -380,14 +403,19 @@ def compute_covariance_intersection_information( covariance : np.ndarray, jacobi
     # Lambda = omega inverse( P ) + ( 1 - omega ) H^T inverse( R_odo ) H
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return weight * np.linalg.inv( covariance ) + ( 1.0 - weight ) * jacobian.T @ np.linalg.inv( odometry_covariance ) @ jacobian
 ```
 
-Source: `03_odometry_fusion_and_output.md`, \"Odometry fusion (proposed)\".
+Source: `03_odometry_fusion_and_output.md`, \"Odometry fusion (proposed)\". Implemented as written with explicit inverses.
 
 ## 8. Compute the fused error estimate
 
-**Status:** proposed stub, needs review.
+<a id="compute-covariance-intersection-error-pseudocode"></a>
+
+[alg:se-compute-covariance-intersection-error](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-error) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-error) · [`state_estimation.odometry_fusion.compute_covariance_intersection_error()`](../state_estimation/odometry_fusion.py#L317) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \delta\mathbf x = \boldsymbol\Lambda^{-1}(1 - \omega)\,\mathbf H^\top\mathbf R_{\mathrm{odo}}^{-1}\,\mathbf r_{\mathrm{odo}},\qquad \mathbf P^+ = \boldsymbol\Lambda^{-1}
@@ -401,7 +429,7 @@ $$
 ```python
 def compute_covariance_intersection_error( information : np.ndarray, jacobian : np.ndarray, odometry_covariance : np.ndarray, residual : np.ndarray, weight : float ) -> np.ndarray:
     """
-    Proposed stub. Compute the fused error estimate of covariance intersection.
+    Proposed, not wired. Compute the fused error estimate of covariance intersection.
 
     Parameters
     ----------
@@ -421,11 +449,6 @@ def compute_covariance_intersection_error( information : np.ndarray, jacobian : 
     ndarray, shape (27,)
         dx, to be injected; the fused covariance is P+ = Lambda^-1.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     dx = Lambda^-1 ( 1 - omega ) H^T R_odo^-1 r_odo.
@@ -440,17 +463,28 @@ def compute_covariance_intersection_error( information : np.ndarray, jacobian : 
     # alternative: Kalman form with P / omega and R_odo / ( 1 - omega ), reusing compute_kalman_gain
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return np.linalg.inv( information ) @ ( ( 1.0 - weight ) * jacobian.T @ np.linalg.inv( odometry_covariance ) @ residual )
 ```
 
-Equivalent Kalman form with $\mathbf P/\omega$ and $\mathbf R_{\mathrm{odo}}/(1-\omega)$, which would reuse `compute_kalman_gain`. Source: `03_odometry_fusion_and_output.md`.
+Equivalent Kalman form with $\mathbf P/\omega$ and $\mathbf R_{\mathrm{odo}}/(1-\omega)$, which would reuse `compute_kalman_gain`. Source: `03_odometry_fusion_and_output.md`. Implemented as written (information form, not the Kalman form).
 
 ## 9. Choose the weight omega
 
-**Status:** proposed stub, needs review.
+<a id="compute-covariance-intersection-weight-pseudocode"></a>
+
+[alg:se-compute-covariance-intersection-weight](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-weight) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-weight) · [`state_estimation.odometry_fusion.compute_covariance_intersection_weight()`](../state_estimation/odometry_fusion.py#L359) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \omega^* = \arg\min_{\omega \in [0, 1]}\ -\log\det\boldsymbol\Lambda(\omega) \quad\text{or}\quad \omega^* = \arg\min_{\omega \in [0, 1]}\ \operatorname{tr}\big(\boldsymbol\Lambda(\omega)^{-1}\big)
+$$
+
+**Discrete (as computed, golden-section search, 40 iterations).**
+
+$$
+\omega_l = b - g(b - a),\quad \omega_r = a + g(b - a),\quad g = \tfrac{\sqrt5 - 1}{2};\qquad J(\omega_l) < J(\omega_r) \Rightarrow b \leftarrow \omega_r,\ \text{else } a \leftarrow \omega_l;\qquad \omega^* = \tfrac{a + b}{2}
 $$
 
 - Inputs: $\mathbf P$, $\mathbf H$, $\mathbf R_{\mathrm{odo}}$; the criterion (`IntersectionCriterion`).
@@ -464,7 +498,7 @@ def compute_covariance_intersection_weight( covariance          : np.ndarray,
                                             odometry_covariance : np.ndarray,
                                             criterion           : IntersectionCriterion ) -> float:
     """
-    Proposed stub. Compute the covariance-intersection weight omega that minimizes the chosen criterion.
+    Proposed, not wired. Compute the covariance-intersection weight omega that minimizes the chosen criterion.
 
     Parameters
     ----------
@@ -482,11 +516,6 @@ def compute_covariance_intersection_weight( covariance          : np.ndarray,
     float
         omega* in [0, 1].
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     DETERMINANT: omega* = argmin_{omega in [0, 1]} -log det Lambda( omega ),
@@ -500,17 +529,47 @@ def compute_covariance_intersection_weight( covariance          : np.ndarray,
     # pseudo-code:
     # DETERMINANT: omega = argmin over [0, 1] of -log det( omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H )
     # TRACE:       omega = argmin over [0, 1] of tr( inverse( omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H ) )
-    # 1-D search: golden section on [0, 1]
+    # 1-D search: golden section on [0, 1]:
+    #     omega_l = b - g ( b - a ) ; omega_r = a + g ( b - a ),  g = ( sqrt(5) - 1 ) / 2
+    #     J( omega ) = -log det Lambda( omega )  or  tr( inverse( Lambda( omega ) ) ),  Lambda = compute_covariance_intersection_information( P, H, R_odo, omega )
+    #     if J( omega_l ) < J( omega_r ): b = omega_r  else: a = omega_l
+    # omega = ( a + b ) / 2 after 40 iterations ( b - a = 0.618^40 ~ 4e-9 )
+    #
+    # log det is evaluated as slogdet: det of a 27 x 27 information matrix overflows a float
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    golden_ratio_inverse = ( np.sqrt( 5.0 ) - 1.0 ) / 2.0
+    lower, upper         = 0.0, 1.0
+    for _ in range( 40 ):
+        omega_left  = upper - golden_ratio_inverse * ( upper - lower )
+        omega_right = lower + golden_ratio_inverse * ( upper - lower )
+        costs       = []
+        for omega in ( omega_left, omega_right ):
+            information = compute_covariance_intersection_information( covariance, jacobian, odometry_covariance, omega )
+            match criterion:
+                case IntersectionCriterion.DETERMINANT:
+                    costs.append( -np.linalg.slogdet( information )[ 1 ] )
+                case IntersectionCriterion.TRACE:
+                    costs.append( np.trace( np.linalg.inv( information ) ) )
+        if costs[ 0 ] < costs[ 1 ]:
+            upper = omega_right
+        else:
+            lower = omega_left
+
+
+    return 0.5 * ( lower + upper )
 ```
 
-Both criteria are convex in $\omega$ (golden-section search or a few Newton steps). Source: `03_odometry_fusion_and_output.md`, \"Choosing $\omega$\".
+Both criteria are convex in $\omega$ (golden-section search or a few Newton steps). Source: `03_odometry_fusion_and_output.md`, \"Choosing $\omega$\". Implemented choice (review): golden-section search on $[0, 1]$ for 40 iterations (bracket $\approx 4\times10^{-9}$), $\log\det$ through `slogdet`, and both criteria over the full 27-dimensional $\boldsymbol\Lambda$; the result is never exactly 0 or 1. Over the full state the determinant optimum is interior only when $\operatorname{tr}(\mathbf H\mathbf P\mathbf H^\top\mathbf R_{\mathrm{odo}}^{-1}) > 27$; otherwise $\omega^* \to 1$ and the odometry is effectively ignored.
 
 ## 10. Compute the odometry gate statistic
 
-**Status:** proposed stub, needs review.
+<a id="compute-odometry-mahalanobis-distance-pseudocode"></a>
+
+[alg:se-compute-odometry-mahalanobis-distance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-mahalanobis-distance) · [`se_fuse` / `gate`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-mahalanobis-distance) · [`state_estimation.odometry_fusion.compute_odometry_mahalanobis_distance()`](../state_estimation/odometry_fusion.py#L429) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathbf S = \mathbf H\mathbf P\mathbf H^\top + \mathbf R_{\mathrm{odo}},\qquad D^2 = \mathbf r_{\mathrm{odo}}^\top\,\mathbf S^{-1}\,\mathbf r_{\mathrm{odo}}
@@ -524,7 +583,7 @@ $$
 ```python
 def compute_odometry_mahalanobis_distance( residual : np.ndarray, jacobian : np.ndarray, covariance : np.ndarray, odometry_covariance : np.ndarray ) -> float:
     """
-    Proposed stub. Compute the squared Mahalanobis distance of the odometry residual.
+    Proposed, not wired. Compute the squared Mahalanobis distance of the odometry residual.
 
     Parameters
     ----------
@@ -542,11 +601,6 @@ def compute_odometry_mahalanobis_distance( residual : np.ndarray, jacobian : np.
     float
         D^2, dimensionless.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     S = H P H^T + R_odo ; D^2 = r_odo^T S^-1 r_odo.
@@ -560,14 +614,22 @@ def compute_odometry_mahalanobis_distance( residual : np.ndarray, jacobian : np.
     # D^2 = r^T inverse( S ) r
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    innovation_cov = jacobian @ covariance @ jacobian.T + odometry_covariance
+
+
+    return float( residual @ np.linalg.inv( innovation_cov ) @ residual )
 ```
 
-$\mathbf S$ assumes independent errors, which covariance intersection does not (open). Source: `03_odometry_fusion_and_output.md` (\"fails a Mahalanobis gate\").
+$\mathbf S$ assumes independent errors, which covariance intersection does not (open). Source: `03_odometry_fusion_and_output.md` (\"fails a Mahalanobis gate\"). Implemented as written (independent-error $\mathbf S$).
 
 ## 11. Gate the odometry
 
-**Status:** proposed stub, needs review.
+<a id="is-odometry-accepted-pseudocode"></a>
+
+[alg:se-is-odometry-accepted](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-is-odometry-accepted) · [`se_fuse` / `gate`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-odometry-accepted) · [`state_estimation.odometry_fusion.is_odometry_accepted()`](../state_estimation/odometry_fusion.py#L471) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathrm{accepted} = D^2 \le \chi^2_{6,\,1-\alpha}
@@ -581,7 +643,7 @@ $$
 ```python
 def is_odometry_accepted( mahalanobis_distance : float, gate_threshold : float ) -> bool:
     """
-    Proposed stub. Determine whether the odometry passes the chi-square gate.
+    Proposed, not wired. Determine whether the odometry passes the chi-square gate.
 
     Parameters
     ----------
@@ -595,11 +657,6 @@ def is_odometry_accepted( mahalanobis_distance : float, gate_threshold : float )
     bool
         D^2 <= chi^2_6.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     accepted = D^2 <= chi^2_{6, 1 - alpha}; otherwise the filter keeps its kinematic state.
@@ -611,14 +668,19 @@ def is_odometry_accepted( mahalanobis_distance : float, gate_threshold : float )
     # accepted = D^2 <= chi2_threshold
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return bool( mahalanobis_distance <= gate_threshold )
 ```
 
-Source: diagram block \"Gate & Fall Back\".
+Source: diagram block \"Gate & Fall Back\". Implemented choice (review): inclusive $D^2 \le \chi^2_6$.
 
 ## 12. Fuse one odometry pose by covariance intersection
 
-**Status:** proposed stub, needs review.
+<a id="update-state-with-odometry-pseudocode"></a>
+
+[alg:se-update-state-with-odometry](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-update-state-with-odometry) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-odometry) · [`state_estimation.odometry_fusion.update_state_with_odometry()`](../state_estimation/odometry_fusion.py#L504) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 X^+ = \begin{cases} X' \boxplus \delta\mathbf x,\ \ \mathbf P^+ = \boldsymbol\Lambda^{-1}, & D^2 \le \chi^2_6 \\ X', & \text{otherwise} \end{cases}
@@ -637,7 +699,7 @@ def update_state_with_odometry( state               : EkfState,
                                 gate_threshold      : float,
                                 criterion           : IntersectionCriterion ) -> EkfState:
     """
-    Proposed stub. Fuse one time-aligned, world-frame odometry pose into the state by covariance intersection.
+    Proposed, not wired. Fuse one time-aligned, world-frame odometry pose into the state by covariance intersection.
 
     Parameters
     ----------
@@ -659,11 +721,6 @@ def update_state_with_odometry( state               : EkfState,
     EkfState
         X+: the fused state, or X' unchanged when the odometry fails the gate.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     r = r_odo ; H ; gate on D^2 ; omega* ; Lambda ; dx = Lambda^-1 ( 1 - omega ) H^T R_odo^-1 r ;
@@ -682,10 +739,23 @@ def update_state_with_odometry( state               : EkfState,
     # x      = update_state_with_error( x, dx, inverse( Lambda ) ) ; apply_error_reset( x, dx )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    residual = compute_odometry_residual( state, odometry_position, odometry_rotation )
+    jac      = compute_odometry_jacobian()
+    distance = compute_odometry_mahalanobis_distance( residual, jac, state.covariance, odometry_covariance )
+    if not is_odometry_accepted( distance, gate_threshold ):
+        return state
+
+
+    weight      = compute_covariance_intersection_weight( state.covariance, jac, odometry_covariance, criterion )
+    information = compute_covariance_intersection_information( state.covariance, jac, odometry_covariance, weight )
+    error       = compute_covariance_intersection_error( information, jac, odometry_covariance, residual, weight )
+    fused       = update_state_with_error( state, error, np.linalg.inv( information ) )
+
+
+    return apply_error_reset( fused, error )
 ```
 
-The reference marks this form as a local linearized adaptation that must be validated before it is implemented.
+The reference marks this form as a local linearized adaptation that must be validated before it is implemented. Implemented as written: gate, $\omega^*$, $\boldsymbol\Lambda$, $\delta\mathbf x$, inject with $\mathbf P^+ = \boldsymbol\Lambda^{-1}$, then the error reset $\mathbf G\mathbf P^+\mathbf G^\top$.
 
 ## Sources
 
@@ -697,6 +767,6 @@ The reference marks this form as a local linearized adaptation that must be vali
 
 ## Notes
 
-- All blocks are proposed stubs, needs review; the open questions (time offset, $\mathbf T_{W\leftarrow\mathrm{odom}}$, gate level, $\omega$ criterion, the gate covariance under covariance intersection) are listed in [proposed_stubs.md](../docs/proposed_stubs.md).
+- All blocks are proposed (implemented, not wired), needs review; the open questions (time offset, $\mathbf T_{W\leftarrow\mathrm{odom}}$, gate level, $\omega$ criterion, the gate covariance under covariance intersection) are listed in [proposed_stubs.md](../docs/proposed_stubs.md).
 - `IntersectionCriterion` (`DETERMINANT`, `TRACE`) selects the criterion of [block 9](#9-choose-the-weight-omega).
 - Blocks 2, 3, 4 and 6 (interpolation, frame transform, covariance rotation, and the blocks of $\mathbf H$) are proposed forms derived here; the reference gives only the residual, the fusion and the criteria.

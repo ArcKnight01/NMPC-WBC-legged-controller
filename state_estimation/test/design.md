@@ -26,7 +26,7 @@ Unit tests for the ROS-independent core and the robot model, run with `python3 -
 - [`test_ground_truth.py`](test_ground_truth.py): Tests for the ground-truth differentiator (no ROS or Gazebo needed).
 - [`test_odometry_output.py`](test_odometry_output.py): Tests for the odometry output conventions (no ROS needed).
 - [`test_orientation_source.py`](test_orientation_source.py): Tests for the IMU orientation measurement (OrientationSource imu_tilt and imu_full).
-- [`test_proposed_stubs.py`](test_proposed_stubs.py): Tests that every proposed stub raises NotImplementedError (see [proposed_stubs.md](../docs/proposed_stubs.md)).
+- [`test_proposed_stubs.py`](test_proposed_stubs.py): Hand-checked tests of the proposed functions (implemented 2026-12-06, not wired; see [proposed_stubs.md](../docs/proposed_stubs.md)).
 - [`test_replay.py`](test_replay.py): Tests for the offline replay on synthetic data (no ROS or Pinocchio needed).
 - [`test_robot_model.py`](test_robot_model.py): Tests for the Go2 robot model (names, URDF loading, forward and inverse kinematics, rolling contact).
 
@@ -90,9 +90,40 @@ Unit tests for the ROS-independent core and the robot model, run with `python3 -
 
 **[test_proposed_stubs.py](test_proposed_stubs.py)**
 
-- [`get_stub_calls()`](#test_proposed_stubsget_stub_calls) → `list[ tuple[ str, object, tuple ] ]`: Get one call per ROS-independent stub with arguments of the right shapes.
-- [`test_proposed_stub_raises(name: str, function: object, arguments: tuple)`](#test_proposed_stubstest_proposed_stub_raises) → `None`: Every ROS-independent proposed stub raises NotImplementedError with the review message.
-- [`test_ros_conversion_stubs_raise()`](#test_proposed_stubstest_ros_conversion_stubs_raise) → `None`: The two proposed ROS conversion stubs raise NotImplementedError (skipped without ROS).
+- [`get_rotation_z(angle: float)`](#test_proposed_stubsget_rotation_z) → `np.ndarray`: Get the rotation about z by an angle.
+- [`get_rotation_y(angle: float)`](#test_proposed_stubsget_rotation_y) → `np.ndarray`: Get the rotation about y by an angle.
+- [`get_unit_state(position: np.ndarray = None, rotation: np.ndarray = None)`](#test_proposed_stubsget_unit_state) → `EkfState`: Get a state with P = I_27, zero velocity and biases, and every foot at the base origin.
+- [`test_noise_input_matrix_blocks()`](#test_proposed_stubstest_noise_input_matrix_blocks) → `None`: G_c for R = Rz(90 deg): -R on (dv, w_a), -I on (dtheta, w_g), I on the bias and anchor blocks, zero rows for dp.
+- [`test_continuous_noise_covariance_diagonal()`](#test_proposed_stubstest_continuous_noise_covariance_diagonal) → `None`: Q_c with the defaults and contacts ( stance, swing, stance, swing ): the squared densities, three per block.
+- [`test_discrete_process_noise_symmetric_psd_and_values()`](#test_proposed_stubstest_discrete_process_noise_symmetric_psd_and_values) → `None`: Q_d = G_c Q_c G_c^T dt, dt = 0.002 s, R = Rz(0.7), all feet in stance: symmetric PSD (27, 27) with the isotropic diagonal.
+- [`test_kinematics_measurement_noise_blocks()`](#test_proposed_stubstest_kinematics_measurement_noise_blocks) → `None`: R_KF,i = sigma_s^2 I + sigma_q^2 J_i J_i^T, sigma_s = 0.01 m, sigma_q = 0.002 rad, J_i = diag( 0.1, 0.2, 0.3 ) m/rad.
+- [`test_stance_measurement_indices()`](#test_proposed_stubstest_stance_measurement_indices) → `None`: Flags ( FL, FR, RL, RR ) = ( 1, 0, 0, 1 ) select rows 0, 1, 2, 9, 10, 11; no stance foot selects none.
+- [`test_stance_kinematics_update_by_hand()`](#test_proposed_stubstest_stance_kinematics_update_by_hand) → `None`: One stance foot (FL), P = I_27, R = I, p = d_FL = 0, z_FL = ( 0.03, 0, 0 ) m, R_KF = I m^2.
+- [`test_stance_kinematics_update_without_stance_is_identity()`](#test_proposed_stubstest_stance_kinematics_update_without_stance_is_identity) → `None`: No foot in stance: the predicted state is returned unchanged.
+- [`test_stance_kinematics_update_matches_standard_form()`](#test_proposed_stubstest_stance_kinematics_update_matches_standard_form) → `None`: Random SPD P (seed 3), two stance feet, consistent measurement plus 1 cm: the covariance equals the standard form P - P H^T S^-1 H P.
+- [`test_reset_jacobian_and_covariance()`](#test_proposed_stubstest_reset_jacobian_and_covariance) → `None`: The reset Jacobian and reset covariance for a pure yaw correction match the hand values.
+- [`test_touchdown_foot_position()`](#test_proposed_stubstest_touchdown_foot_position) → `None`: The touchdown anchor is p + R z.
+- [`test_touchdown_covariance_by_hand()`](#test_proposed_stubstest_touchdown_covariance_by_hand) → `None`: P = I_27, R = I, z = ( 0.2, 0.1, -0.3 ) m, foot FR (rows 12:15), R_KF = 0.01 I m^2.
+- [`test_update_state_at_touchdown_only_touches_flagged_feet()`](#test_proposed_stubstest_update_state_at_touchdown_only_touches_flagged_feet) → `None`: Only the flagged foot is re-anchored.
+- [`test_flight_hold()`](#test_proposed_stubstest_flight_hold) → `None`: The held state has p and d_i of the previous state, and v, R and P of the prediction.
+- [`test_hysteresis()`](#test_proposed_stubstest_hysteresis) → `None`: F = ( 25, 12, 12, 5 ) N, previous ( 0, 1, 0, 1 ), F_on = 20 N, F_off = 10 N: ( 1, 1, 0, 0 ).
+- [`test_predicted_foot_velocity()`](#test_proposed_stubstest_predicted_foot_velocity) → `None`: The predicted foot velocity is v + R ( w x r + r_dot ).
+- [`test_slip_statistics_and_gate()`](#test_proposed_stubstest_slip_statistics_and_gate) → `None`: The slip statistic is r^T S^-1 r and the slip gate is strict.
+- [`test_chi_square_gate_values()`](#test_proposed_stubstest_chi_square_gate_values) → `None`: The documented gates are the 95 % chi-square quantiles: 7.81 for 3 and 12.59 for 6 degrees of freedom (scipy, 0.01 tolerance).
+- [`test_contact_confidence_is_chi_square_tail()`](#test_proposed_stubstest_contact_confidence_is_chi_square_tail) → `None`: gamma_i = c_i ( 1 - F_chi2_3( D_i^2 ) ), compared with scipy's chi-square survival function (1e-12); zero in swing, one at D^2 = 0.
+- [`test_terrain_valid_touchdown_and_mode()`](#test_proposed_stubstest_terrain_valid_touchdown_and_mode) → `None`: Terrain confidence, valid contacts, touchdown edges and the contact mode match the hand values.
+- [`test_time_alignment_and_interpolation()`](#test_proposed_stubstest_time_alignment_and_interpolation) → `None`: The time gate and the pose interpolation match the hand values.
+- [`test_odometry_pose_and_covariance_in_world()`](#test_proposed_stubstest_odometry_pose_and_covariance_in_world) → `None`: The odometry pose and covariance are rotated into the world frame.
+- [`test_odometry_residual_and_jacobian()`](#test_proposed_stubstest_odometry_residual_and_jacobian) → `None`: The odometry residual and Jacobian match the hand values.
+- [`test_covariance_intersection_information_and_error()`](#test_proposed_stubstest_covariance_intersection_information_and_error) → `None`: The fused information matrix and error match the hand values.
+- [`test_covariance_intersection_weight_symmetric_case()`](#test_proposed_stubstest_covariance_intersection_weight_symmetric_case) → `None`: Both criteria choose omega = 0.5 in a symmetric two-dimensional case.
+- [`test_covariance_intersection_weight_full_state()`](#test_proposed_stubstest_covariance_intersection_weight_full_state) → `None`: P = I_27, R_odo = 0.01 I_6: Lambda( w ) has 6 eigenvalues 100 - 99 w and 21 eigenvalues w.
+- [`test_odometry_gate()`](#test_proposed_stubstest_odometry_gate) → `None`: P = I, R_odo = I: S = 2 I; r = ( 1, 1, 0, 0, 0, 0 ) gives D^2 = 1. The gate accepts D^2 <= 12.59 and rejects above it.
+- [`test_update_state_with_odometry_by_hand()`](#test_proposed_stubstest_update_state_with_odometry_by_hand) → `None`: P = I_27, p = 0, R = I, p_odo = ( 0.1, 0, 0 ) m, R_odo = I, R_odo covariance 0.01 I, DETERMINANT: w* = 2100 / 2673.
+- [`test_rigid_body_state_layout()`](#test_proposed_stubstest_rigid_body_state_layout) → `None`: R = Rz(0.3) Ry(0.1), p = ( 1, 2, 0.3 ) m, v = ( 0.5, 0, 0 ) m/s, w_m = ( 0, 0, 0.2 ) rad/s, b_g = 0, q_j = 0..11, q_dot_j = -( 0..11 ) / 10.
+- [`test_base_state_covariance_at_identity()`](#test_proposed_stubstest_base_state_covariance_at_identity) → `None`: R = I (zero angles), P_thth = diag( 0.01, 0.02, 0.03 ), P_pp = 0.1 I, P_vv = 0.2 I, P_bgbg = 1e-4 I, sigma_g = 0.01, dt = 0.002 s.
+- [`test_base_state_covariance_euler_jacobian_by_finite_difference()`](#test_proposed_stubstest_base_state_covariance_euler_jacobian_by_finite_difference) → `None`: The Euler-angle Jacobian of the base covariance matches a finite difference.
+- [`test_ros_conversions()`](#test_proposed_stubstest_ros_conversions) → `None`: The contact-message and external-odometry conversions match the hand values (skipped without ROS).
 
 **[test_replay.py](test_replay.py)**
 
@@ -865,69 +896,663 @@ expect tilt error < 0.01 rad for IMU_TILT and IMU_FULL, FILTER > 2 x IMU_TILT
 expect yaw error < 0.01 rad for IMU_FULL, > 0.05 rad for IMU_TILT
 ```
 
-### test_proposed_stubs.get_stub_calls
+### test_proposed_stubs.get_rotation_z
 
-Get one call per ROS-independent stub with arguments of the right shapes.
-
-**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
-
-**Declaration:**
-
-```python
-def get_stub_calls() -> list[ tuple[ str, object, tuple ] ]:
-```
-
-#### Returns
-
-- `list[ tuple[ str, object, tuple ] ]`: ( name, function, arguments ).
-
-#### Algorithmic Pseudocode
-
-```text
-calls = [ ( name, f, args ) for each stub ]
-```
-
-### test_proposed_stubs.test_proposed_stub_raises
-
-Every ROS-independent proposed stub raises NotImplementedError with the review message.
+Get the rotation about z by an angle.
 
 **File:** [test_proposed_stubs.py](test_proposed_stubs.py)
 
 **Declaration:**
 
 ```python
-@pytest.mark.parametrize( "name, function, arguments", get_stub_calls() )
-def test_proposed_stub_raises( name : str, function : object, arguments : tuple ) -> None:
+def get_rotation_z( angle : float ) -> np.ndarray:
 ```
 
 #### Parameters
 
-- `name` (`str`): Stub name (test id).
-- `function` (`object`): The stub.
-- `arguments` (`tuple`): Arguments of the right shapes.
+- `angle` (`float`): Rotation angle, rad.
+
+#### Returns
+
+- `ndarray, shape (3, 3)`: Rz( angle ).
 
 #### Algorithmic Pseudocode
 
 ```text
-calling the stub raises NotImplementedError( "proposed stub: needs review" )
+Rz = [ [ c, -s, 0 ], [ s, c, 0 ], [ 0, 0, 1 ] ]
 ```
 
-### test_proposed_stubs.test_ros_conversion_stubs_raise
+### test_proposed_stubs.get_rotation_y
 
-The two proposed ROS conversion stubs raise NotImplementedError (skipped without ROS).
+Get the rotation about y by an angle.
 
 **File:** [test_proposed_stubs.py](test_proposed_stubs.py)
 
 **Declaration:**
 
 ```python
-def test_ros_conversion_stubs_raise() -> None:
+def get_rotation_y( angle : float ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `angle` (`float`): Rotation angle, rad.
+
+#### Returns
+
+- `ndarray, shape (3, 3)`: Ry( angle ).
+
+#### Algorithmic Pseudocode
+
+```text
+Ry = [ [ c, 0, s ], [ 0, 1, 0 ], [ -s, 0, c ] ]
+```
+
+### test_proposed_stubs.get_unit_state
+
+Get a state with P = I_27, zero velocity and biases, and every foot at the base origin.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def get_unit_state( position : np.ndarray = None, rotation : np.ndarray = None ) -> EkfState:
+```
+
+#### Parameters
+
+- `position` (`array_like, shape (3,), optional`): p, m; zero by default.
+- `rotation` (`array_like, shape (3, 3), optional`): R; identity by default.
+
+#### Returns
+
+- `EkfState`: The test state.
+
+#### Algorithmic Pseudocode
+
+```text
+x = ( p, 0, R, d_i = p, 0, 0, I_27 )
+```
+
+### test_proposed_stubs.test_noise_input_matrix_blocks
+
+G_c for R = Rz(90 deg): -R on (dv, w_a), -I on (dtheta, w_g), I on the bias and anchor blocks, zero rows for dp.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_noise_input_matrix_blocks() -> None:
 ```
 
 #### Algorithmic Pseudocode
 
 ```text
-each ros_conversions stub raises NotImplementedError( "proposed stub: needs review" )
+G[ 3:6, 0:3 ] = -Rz(90) = [ [ 0, 1, 0 ], [ -1, 0, 0 ], [ 0, 0, -1 ] ] ; G[ 6:9, 3:6 ] = -I ; ...
+```
+
+### test_proposed_stubs.test_continuous_noise_covariance_diagonal
+
+Q_c with the defaults and contacts ( stance, swing, stance, swing ): the squared densities, three per block.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_continuous_noise_covariance_diagonal() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+diag = 3 x ( 0.1^2, 0.01^2, 0.001^2, 0.0001^2, 0.01^2, 100^2, 0.01^2, 100^2 )
+```
+
+### test_proposed_stubs.test_discrete_process_noise_symmetric_psd_and_values
+
+Q_d = G_c Q_c G_c^T dt, dt = 0.002 s, R = Rz(0.7), all feet in stance: symmetric PSD (27, 27) with the isotropic diagonal.
+Because R sigma^2 I R^T = sigma^2 I, the expected matrix is diagonal: zero for dp, sigma_a^2 dt for dv, sigma_g^2 dt for dtheta, sigma_stance^2 dt for each anchor, and the bias walks squared times dt.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_discrete_process_noise_symmetric_psd_and_values() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+expected = diag( 0 x3, 0.1^2 dt x3, 0.01^2 dt x3, 0.01^2 dt x12, 0.001^2 dt x3, 0.0001^2 dt x3 )
+```
+
+### test_proposed_stubs.test_kinematics_measurement_noise_blocks
+
+R_KF,i = sigma_s^2 I + sigma_q^2 J_i J_i^T, sigma_s = 0.01 m, sigma_q = 0.002 rad, J_i = diag( 0.1, 0.2, 0.3 ) m/rad.
+Hand value: 1e-4 + 4e-6 ( 0.01, 0.04, 0.09 ) = ( 1.0004e-4, 1.0016e-4, 1.0036e-4 ) m^2; off-diagonal blocks zero.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_kinematics_measurement_noise_blocks() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+R_KF = blockdiag( diag( 1.0004e-4, 1.0016e-4, 1.0036e-4 ) x 4 )
+```
+
+### test_proposed_stubs.test_stance_measurement_indices
+
+Flags ( FL, FR, RL, RR ) = ( 1, 0, 0, 1 ) select rows 0, 1, 2, 9, 10, 11; no stance foot selects none.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_stance_measurement_indices() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+rows = [ 0, 1, 2, 9, 10, 11 ]
+```
+
+### test_proposed_stubs.test_stance_kinematics_update_by_hand
+
+One stance foot (FL), P = I_27, R = I, p = d_FL = 0, z_FL = ( 0.03, 0, 0 ) m, R_KF = I m^2.
+With s_hat = 0 the rows of H are -e_k on dp and +e_k on dd_FL, so S = H H^T + I = 3 I, K = H^T / 3, dx = K r: dp = ( -0.01, 0, 0 ) m, dd_FL = ( 0.01, 0, 0 ) m. Joseph (= standard form for the optimal gain): P = I - H^T H / 3, so P[p_x, p_x] = 2/3, P[p_x, dFL_x] = 1/3. dtheta = 0, so the reset leaves P unchanged. Tolerance 1e-12.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_stance_kinematics_update_by_hand() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+p = ( -0.01, 0, 0 ) ; d_FL = ( 0.01, 0, 0 ) ; P[ 0, 0 ] = 2/3 ; P[ 0, 9 ] = 1/3 ; other feet unchanged
+```
+
+### test_proposed_stubs.test_stance_kinematics_update_without_stance_is_identity
+
+No foot in stance: the predicted state is returned unchanged.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_stance_kinematics_update_without_stance_is_identity() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+x+ is x
+```
+
+### test_proposed_stubs.test_stance_kinematics_update_matches_standard_form
+
+Random SPD P (seed 3), two stance feet, consistent measurement plus 1 cm: the covariance equals the standard form P - P H^T S^-1 H P.
+The Joseph form equals the standard form for the optimal gain; dtheta is small but nonzero, so the reset G P G^T is applied to the hand-built standard form as well. Tolerance 1e-10.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_stance_kinematics_update_matches_standard_form() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+P_std = P - P H^T inverse( H P H^T + N ) H P ; G = I - [ dtheta / 2 ]x ; expected = G P_std G^T
+```
+
+### test_proposed_stubs.test_reset_jacobian_and_covariance
+
+The reset Jacobian and reset covariance for a pure yaw correction match the hand values.
+dtheta = ( 0, 0, 0.2 ) rad: G_theta = I - [ ( 0, 0, 0.1 ) ]x = [ [ 1, 0.1, 0 ], [ -0.1, 1, 0 ], [ 0, 0, 1 ] ]; with P = I, G P G^T has rotation block diag( 1.01, 1.01, 1 ) and identity elsewhere.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_reset_jacobian_and_covariance() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+G_theta = [ [ 1, 0.1, 0 ], [ -0.1, 1, 0 ], [ 0, 0, 1 ] ] ; ( G G^T )_theta = diag( 1.01, 1.01, 1 )
+```
+
+### test_proposed_stubs.test_touchdown_foot_position
+
+The touchdown anchor is p + R z.
+p = ( 1, 2, 0.3 ) m, R = Rz(90 deg), z = ( 0.2, 0.1, -0.3 ) m: R z = ( -0.1, 0.2, -0.3 ), d = ( 0.9, 2.2, 0 ) m.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_touchdown_foot_position() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+d = ( 0.9, 2.2, 0.0 )
+```
+
+### test_proposed_stubs.test_touchdown_covariance_by_hand
+
+P = I_27, R = I, z = ( 0.2, 0.1, -0.3 ) m, foot FR (rows 12:15), R_KF = 0.01 I m^2.
+A = [ I on dp, -[z]x on dtheta ], so P[dd, dp] = I, P[dd, dtheta] = -[z]x, P[dd, dd_FL] = 0, P[dd, dd] = I + [z]x [z]x^T + 0.01 I = ( 1.01 + |z|^2 ) I - z z^T with |z|^2 = 0.14 m^2.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_touchdown_covariance_by_hand() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+P[ 12:15, 12:15 ] = 1.15 I - z z^T ; P[ 12:15, 0:3 ] = I ; P[ 12:15, 6:9 ] = -[z]x
+```
+
+### test_proposed_stubs.test_update_state_at_touchdown_only_touches_flagged_feet
+
+Only the flagged foot is re-anchored.
+p = ( 1, 0, 0.3 ) m, R = I, touchdown of RL only with z_RL = ( -0.2, 0.1, -0.3 ) m: d_RL = ( 0.8, 0.1, 0 ) m, others unchanged.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_update_state_at_touchdown_only_touches_flagged_feet() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+d_RL = p + z_RL = ( 0.8, 0.1, 0.0 ) ; P[ RL, dp ] = I
+```
+
+### test_proposed_stubs.test_flight_hold
+
+The held state has p and d_i of the previous state, and v, R and P of the prediction.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_flight_hold() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+p+ = p_prev ; d+ = d_prev ; v+ = v_pred ; P+ = P_pred
+```
+
+### test_proposed_stubs.test_hysteresis
+
+F = ( 25, 12, 12, 5 ) N, previous ( 0, 1, 0, 1 ), F_on = 20 N, F_off = 10 N: ( 1, 1, 0, 0 ).
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_hysteresis() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+25 > 20 -> 1 ; 12 in band -> keep 1 ; 12 in band -> keep 0 ; 5 < 10 -> 0
+```
+
+### test_proposed_stubs.test_predicted_foot_velocity
+
+The predicted foot velocity is v + R ( w x r + r_dot ).
+v = ( 0.1, 0, 0 ) m/s, R = I, w_B = ( 0, 0, 1 ) rad/s, r = ( 0.2, 0.1, -0.3 ) m, r_dot = ( 0, 0, 0.05 ) m/s.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_predicted_foot_velocity() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+p_dot = v + R ( w x r + r_dot )
+```
+
+### test_proposed_stubs.test_slip_statistics_and_gate
+
+The slip statistic is r^T S^-1 r and the slip gate is strict.
+r = ( 0.1, 0, 0 ) m/s with S = 0.01 I gives D^2 = 1; r = ( 0.3, 0.4, 0 ) with S = 0.01 I gives 25. Gate chi^2_3(95 %) = 7.81: strict.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_slip_statistics_and_gate() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+D^2 = ( 1, 25, 1, 25 ) ; slip = c and D^2 > 7.81
+```
+
+### test_proposed_stubs.test_chi_square_gate_values
+
+The documented gates are the 95 % chi-square quantiles: 7.81 for 3 and 12.59 for 6 degrees of freedom (scipy, 0.01 tolerance).
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_chi_square_gate_values() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+chi2.ppf( 0.95, 3 ) ~ 7.8147 ; chi2.ppf( 0.95, 6 ) ~ 12.5916
+```
+
+### test_proposed_stubs.test_contact_confidence_is_chi_square_tail
+
+gamma_i = c_i ( 1 - F_chi2_3( D_i^2 ) ), compared with scipy's chi-square survival function (1e-12); zero in swing, one at D^2 = 0.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_contact_confidence_is_chi_square_tail() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+gamma = c * chi2.sf( D^2, 3 )
+```
+
+### test_proposed_stubs.test_terrain_valid_touchdown_and_mode
+
+Terrain confidence, valid contacts, touchdown edges and the contact mode match the hand values.
+Terrain: ( 0.9, 0.5, 0.2, 1 ) x ( 1, 0, 1, 1 ) = ( 0.9, 0, 0.2, 1 ). Valid: c ( 1, 1, 0, 1 ), gamma ( 0.6, 0.4, 0.9, 0.5 ), gamma_min 0.5 -> ( 1, 0, 0, 1 ). Touchdown: c ( 1, 1, 0, 0 ), c_prev ( 0, 1, 1, 0 ) -> ( 1, 0, 0, 0 ). Mode ( 1, 0, 1, 1 ) = 8 + 2 + 1 = 11.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_terrain_valid_touchdown_and_mode() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+as in the docstring
+```
+
+### test_proposed_stubs.test_time_alignment_and_interpolation
+
+The time gate and the pose interpolation match the hand values.
+| 0.105 - 0.1 | = 5 ms <= 10 ms: aligned; 20 ms is not. Interpolation at t = 0.5 s between t = 0 and 2 s: alpha = 0.25, p = ( 0.5, 1, 0 ) m from ( 0, 0, 0 ) to ( 2, 4, 0 ), R = Rz(22.5 deg) from I to Rz(90 deg).
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_time_alignment_and_interpolation() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+alpha = 0.25 ; p = ( 0.5, 1, 0 ) ; R = Rz( pi / 8 )
+```
+
+### test_proposed_stubs.test_odometry_pose_and_covariance_in_world
+
+The odometry pose and covariance are rotated into the world frame.
+T_W<-odom = ( Rz(90 deg), ( 1, 0, 0 ) m ), p_odo = ( 1, 0, 0 ) m, R_odo = Rz(30 deg): p_W = ( 1, 1, 0 ) m, R_W = Rz(120 deg). Sigma_odo = diag( 1, 4, 9, 0.01, 0.04, 0.09 ) with R_Wo = R_odo = Rz(90 deg): both x and y variances swap, giving diag( 4, 1, 9, 0.04, 0.01, 0.09 ).
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_odometry_pose_and_covariance_in_world() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+p_W = R_Wo p + t ; R_W = R_Wo R_odo ; A Sigma A^T with A = blockdiag( R_Wo, R_odo^T )
+```
+
+### test_proposed_stubs.test_odometry_residual_and_jacobian
+
+The odometry residual and Jacobian match the hand values.
+p = 0, R = I, p_odo = ( 0.1, -0.2, 0.3 ) m, R_odo = Rz(0.1): r = ( 0.1, -0.2, 0.3, 0, 0, 0.1 ). H: I on dp and on dtheta.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_odometry_residual_and_jacobian() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+r = ( p_odo - p, Log( R^T R_odo ) ) ; H[ 0:3, 0:3 ] = I ; H[ 3:6, 6:9 ] = I
+```
+
+### test_proposed_stubs.test_covariance_intersection_information_and_error
+
+The fused information matrix and error match the hand values.
+P = I_27, R_odo = 0.5 I_6, omega = 0.5: Lambda = 0.5 I + 0.5 x 2 on the 6 observed coordinates, i.e. 1.5 there and 0.5 elsewhere; dx = Lambda^-1 0.5 H^T 2 r = r / 1.5 on the observed coordinates, zero elsewhere.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_covariance_intersection_information_and_error() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+Lambda = diag( 1.5 observed, 0.5 otherwise ) ; dx_observed = r / 1.5
+```
+
+### test_proposed_stubs.test_covariance_intersection_weight_symmetric_case
+
+Both criteria choose omega = 0.5 in a symmetric two-dimensional case.
+Two-dimensional full observation, P = diag( 1, 4 ), H = I, R = diag( 4, 1 ): Lambda = diag( 0.25 + 0.75 w, 1 - 0.75 w ) is symmetric about w = 0.5, so both criteria give omega* = 0.5 (tolerance 1e-6); omega* stays in [0, 1].
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_covariance_intersection_weight_symmetric_case() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+omega* = 0.5 for DETERMINANT and TRACE
+```
+
+### test_proposed_stubs.test_covariance_intersection_weight_full_state
+
+P = I_27, R_odo = 0.01 I_6: Lambda( w ) has 6 eigenvalues 100 - 99 w and 21 eigenvalues w.
+DETERMINANT: d/dw [ -6 log( 100 - 99 w ) - 21 log w ] = 0 gives 594 w = 21 ( 100 - 99 w ), w* = 2100 / 2673. TRACE: d/dw [ 6 / ( 100 - 99 w ) + 21 / w ] = 0 gives w* = 100 sqrt(21) / ( sqrt(594) + 99 sqrt(21) ). Tolerance 1e-6. With R_odo = I_6 the determinant slope at w = 1 is 6 - 27 < 0, so w* is the bound 1 (the odometry is ignored).
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_covariance_intersection_weight_full_state() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+w*_det = 2100 / 2673 ; w*_trace = 100 sqrt(21) / ( sqrt(594) + 99 sqrt(21) ) ; w*_det( R = I ) = 1
+```
+
+### test_proposed_stubs.test_odometry_gate
+
+P = I, R_odo = I: S = 2 I; r = ( 1, 1, 0, 0, 0, 0 ) gives D^2 = 1. The gate accepts D^2 <= 12.59 and rejects above it.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_odometry_gate() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+D^2 = r^T ( 2 I )^-1 r = 1 ; accepted = D^2 <= chi2
+```
+
+### test_proposed_stubs.test_update_state_with_odometry_by_hand
+
+P = I_27, p = 0, R = I, p_odo = ( 0.1, 0, 0 ) m, R_odo = I, R_odo covariance 0.01 I, DETERMINANT: w* = 2100 / 2673.
+Observed coordinates: Lambda = 100 - 99 w = 59400 / 2673, dx = ( 1 - w ) 100 r / Lambda = ( 57300 / 59400 ) r, P+ = 2673 / 59400 = 0.045; unobserved: P+ = 1 / w = 2673 / 2100. dtheta = 0, so no reset. D^2 = 0.01 / 1.01 passes the 12.59 gate; a gate of 1e-6 rejects and returns the state unchanged. Tolerance 1e-6.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_update_state_with_odometry_by_hand() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+p+ = ( 0.1 x 57300 / 59400, 0, 0 ) ; P+[ p, p ] = 0.045 ; P+[ v, v ] = 2673 / 2100
+```
+
+### test_proposed_stubs.test_rigid_body_state_layout
+
+R = Rz(0.3) Ry(0.1), p = ( 1, 2, 0.3 ) m, v = ( 0.5, 0, 0 ) m/s, w_m = ( 0, 0, 0.2 ) rad/s, b_g = 0, q_j = 0..11, q_dot_j = -( 0..11 ) / 10.
+x_rbd[ 0:3 ] = ( yaw, pitch, roll ) = ( 0.3, 0.1, 0 ); [ 3:6 ] = p; [ 6:18 ] = q_j; [ 18:21 ] = R w_m = 0.2 ( cos 0.3 sin 0.1, sin 0.3 sin 0.1, cos 0.1 ); [ 21:24 ] = v; [ 24:36 ] = q_dot_j.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_rigid_body_state_layout() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+x_rbd = ( 0.3, 0.1, 0, 1, 2, 0.3, q_j, 0.2 ( c0.3 s0.1, s0.3 s0.1, c0.1 ), 0.5, 0, 0, q_dot_j )
+```
+
+### test_proposed_stubs.test_base_state_covariance_at_identity
+
+R = I (zero angles), P_thth = diag( 0.01, 0.02, 0.03 ), P_pp = 0.1 I, P_vv = 0.2 I, P_bgbg = 1e-4 I, sigma_g = 0.01, dt = 0.002 s.
+At zero angles E maps ( dx, dy, dz ) to ( yaw, pitch, roll ) = ( dz, dy, dx ): Sigma_theta = diag( 0.03, 0.02, 0.01 ). Sigma_omega = ( 1e-4 / 0.002 + 1e-4 ) I = 0.0501 I. Cross blocks zero.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_base_state_covariance_at_identity() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+Sigma_b = blockdiag( diag( 0.03, 0.02, 0.01 ), 0.1 I, 0.0501 I, 0.2 I )
+```
+
+### test_proposed_stubs.test_base_state_covariance_euler_jacobian_by_finite_difference
+
+The Euler-angle Jacobian of the base covariance matches a finite difference.
+R = Rz(0.4) Ry(0.3) Rx(0.2): with P_thth = e_k e_k^T, Sigma_theta = E e_k ( E e_k )^T, where E e_k is checked against the central difference of zyx( R Exp( h e_k ) ), h = 1e-6 rad, tolerance 1e-8.
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_base_state_covariance_euler_jacobian_by_finite_difference() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+column_k = ( zyx( R Exp( h e_k ) ) - zyx( R Exp( -h e_k ) ) ) / 2h, reordered ( yaw, pitch, roll )
+```
+
+### test_proposed_stubs.test_ros_conversions
+
+The contact-message and external-odometry conversions match the hand values (skipped without ROS).
+Contact message: stamp kept, contact ( 1, 0, 1, 1 ), mode 11. External odometry: stamp 12 s + 5e8 ns = 12.5 s, position ( 1, 2, 3 ) m, q = ( cos 45 deg, 0, 0, sin 45 deg ) -> Rz(90 deg), covariance 0..35 row-major -> reshape( 6, 6 ).
+
+**File:** [test_proposed_stubs.py](test_proposed_stubs.py)
+
+**Declaration:**
+
+```python
+def test_ros_conversions() -> None:
+```
+
+#### Algorithmic Pseudocode
+
+```text
+as in the docstring
 ```
 
 ### test_replay.get_synthetic_inputs
