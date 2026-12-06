@@ -1,5 +1,7 @@
 # WbcCost
 
+Implementation: [`WbcCost.cpp`](../src/WbcCost.cpp). See [implementation review](ImplementationReview.md) for unresolved decisions and caller preconditions.
+
 [`WbcCost.hpp`](../include/terrain_aware_legged_wbc/WbcCost.hpp)
 
 ![WBC: Tasks & Weighted QP](../../docs/diagrams/components/WBC/subcomponents/Tasks_and_Weighted_QP/wbc_tasks_and_weighted_qp.svg)
@@ -14,7 +16,7 @@ $$
 - Outputs: $\mathbf q^* \in \mathbb R^{18}$.
 
 ```cpp
-Eigen::VectorXd computeDesiredConfiguration( const Eigen::VectorXd & plannedState )
+Eigen::VectorXd getDesiredConfigurationFromPlannedState( const Eigen::VectorXd & plannedState )
 {
 
 
@@ -35,7 +37,7 @@ $$
 - Outputs: $\dot{\mathbf q}^* \in \mathbb R^{18}$.
 
 ```cpp
-Eigen::VectorXd computeDesiredVelocity( const Eigen::VectorXd &              plannedState,
+Eigen::VectorXd computeDesiredGeneralizedVelocity( const Eigen::VectorXd &              plannedState,
                                         const Eigen::VectorXd &              plannedInput,
                                         const Eigen::Matrix<double, 6, 18> & centroidalMomentumMatrix,
                                         double                               totalMass )
@@ -99,7 +101,7 @@ $$
 - Outputs: $\dot{\mathbf h}_G^* \in \mathbb R^6$, linear then angular, unnormalized.
 
 ```cpp
-Eigen::Matrix<double, 6, 1> computeDesiredMomentumRate( const Eigen::VectorXd &                plannedInput,
+Eigen::Matrix<double, 6, 1> computeDesiredCentroidalMomentumRateFromPlannedContactForces( const Eigen::VectorXd &                plannedInput,
                                                         const std::array<Eigen::Vector3d, 4> & desiredFootPositions,
                                                         const Eigen::Vector3d &                desiredComPosition,
                                                         double                                 totalMass )
@@ -193,7 +195,7 @@ $$
 - Outputs: 6 task rows.
 
 ```cpp
-Task buildBaseAccelerationTask( const Eigen::Matrix<double, 6, 1> & desiredBaseAcceleration )
+Task buildBaseAccelerationTrackingTask( const Eigen::Matrix<double, 6, 1> & desiredBaseAcceleration )
 {
 
 
@@ -245,7 +247,7 @@ $$
 - Outputs: $3(4 - N_{\mathrm{st}})$ task rows.
 
 ```cpp
-Task buildSwingFootTask( const MeasuredModelTerms &              measured,
+Task buildSwingFootAccelerationTrackingTask( const MeasuredModelTerms &              measured,
                          const std::array<Eigen::Vector3d, 4> &  accelerationCommands,
                          const ContactFlags &                    contactFlags )
 {
@@ -276,7 +278,7 @@ $$
 - Outputs: 12 task rows.
 
 ```cpp
-Task buildContactForceTask( const Eigen::VectorXd & plannedInput )
+Task buildContactForceTrackingTask( const Eigen::VectorXd & plannedInput )
 {
 
 
@@ -302,7 +304,7 @@ $$
 - Outputs: the task with both sides scaled by $\sqrt{w_r}$.
 
 ```cpp
-Task buildWeightedTask( const Task & task, double weight )
+Task computeWeightedTask( const Task & task, double weight )
 {
 
 

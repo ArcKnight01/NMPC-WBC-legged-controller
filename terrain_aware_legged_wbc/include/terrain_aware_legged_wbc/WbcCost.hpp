@@ -41,7 +41,7 @@ namespace terrain_aware_legged_wbc{
      * @param plannedState  x*( t ), the planned centroidal state at the WBC tick, shape (24,).
      * @return              q*, shape (18,).
      */
-    Eigen::VectorXd computeDesiredConfiguration( const Eigen::VectorXd & plannedState );
+    Eigen::VectorXd getDesiredConfigurationFromPlannedState( const Eigen::VectorXd & plannedState );
 
     /**
      * Compute the desired generalized velocity from the planned state and input.
@@ -60,7 +60,7 @@ namespace terrain_aware_legged_wbc{
      * @param totalMass                 kg, m.
      * @return                          qdot*, shape (18,).
      */
-    Eigen::VectorXd computeDesiredVelocity( const Eigen::VectorXd &              plannedState,
+    Eigen::VectorXd computeDesiredGeneralizedVelocity( const Eigen::VectorXd &              plannedState,
                                             const Eigen::VectorXd &              plannedInput,
                                             const Eigen::Matrix<double, 6, 18> & centroidalMomentumMatrix,
                                             double                               totalMass );
@@ -113,7 +113,7 @@ namespace terrain_aware_legged_wbc{
      * @param totalMass             kg, m.
      * @return                      hdot_G*, linear then angular, unnormalized.
      */
-    Eigen::Matrix<double, 6, 1> computeDesiredMomentumRate( const Eigen::VectorXd &                plannedInput,
+    Eigen::Matrix<double, 6, 1> computeDesiredCentroidalMomentumRateFromPlannedContactForces( const Eigen::VectorXd &                plannedInput,
                                                             const std::array<Eigen::Vector3d, 4> & desiredFootPositions,
                                                             const Eigen::Vector3d &                desiredComPosition,
                                                             double                                 totalMass );
@@ -175,7 +175,7 @@ namespace terrain_aware_legged_wbc{
      * @param desiredBaseAcceleration  qddot_b*, shape (6,).
      * @return                         6 task rows.
      */
-    Task buildBaseAccelerationTask( const Eigen::Matrix<double, 6, 1> & desiredBaseAcceleration );
+    Task buildBaseAccelerationTrackingTask( const Eigen::Matrix<double, 6, 1> & desiredBaseAcceleration );
 
     /**
      * Compute the commanded acceleration of a swing foot (Cartesian PD).
@@ -217,7 +217,7 @@ namespace terrain_aware_legged_wbc{
      * @param contactFlags          Contact flags of the planned mode at the current time.
      * @return                      3 ( 4 - N_st ) task rows.
      */
-    Task buildSwingFootTask( const MeasuredModelTerms &              measured,
+    Task buildSwingFootAccelerationTrackingTask( const MeasuredModelTerms &              measured,
                              const std::array<Eigen::Vector3d, 4> &  accelerationCommands,
                              const ContactFlags &                    contactFlags );
 
@@ -235,7 +235,7 @@ namespace terrain_aware_legged_wbc{
      * @param plannedInput  u*( t ), shape (24,).
      * @return              12 task rows.
      */
-    Task buildContactForceTask( const Eigen::VectorXd & plannedInput );
+    Task buildContactForceTrackingTask( const Eigen::VectorXd & plannedInput );
 
 
     // 3. Weighting
@@ -252,7 +252,7 @@ namespace terrain_aware_legged_wbc{
      * @param weight  w_r, the cost weight; Go2 swing foot 1e4, base acceleration 1, contact force 0.0025.
      * @return        The weighted task.
      */
-    Task buildWeightedTask( const Task & task, double weight );
+    Task computeWeightedTask( const Task & task, double weight );
 
 
 }  // namespace terrain_aware_legged_wbc

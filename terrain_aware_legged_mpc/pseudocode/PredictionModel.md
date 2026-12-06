@@ -32,7 +32,7 @@ $$
 $$
 
 - Inputs: the robot model; $\mathbf q$.
-- Outputs: $\mathbf p_i \in \mathbb R^3$ (m), the foot positions in odom.
+- Outputs: $\mathbf p_i \in \mathbb R^3$ (m), the foot positions in W.
 
 ```cpp
 std::array<Eigen::Vector3d, 4> computeFootPositions( ocs2::PinocchioInterface & pinocchioInterface,
@@ -48,6 +48,59 @@ std::array<Eigen::Vector3d, 4> computeFootPositions( ocs2::PinocchioInterface & 
 
 These are the moment arms of the contact forces in block 4.
 
+The same $FK_i$ is read by the touchdown residual (`ConstraintsManager.md` block 12) and the swing-foot cost (`CostManager.md` block 5); its CppAD counterpart is `buildFootKinematics` (`OptimalControlProblem.md` block 3).
+
+## 2a. Compute the stacked foot Jacobian
+
+$$
+\mathbf J = \begin{bmatrix}\mathbf J_{FL}\\ \mathbf J_{FR}\\ \mathbf J_{RL}\\ \mathbf J_{RR}\end{bmatrix} \in \mathbb R^{12 \times 12}, \qquad \mathbf J_i = \frac{\partial \mathbf p_i}{\partial \mathbf q_j}\ \text{(translational rows, joint columns, in W)}
+$$
+
+- Inputs: the robot model; $\mathbf q \in \mathbb R^{18}$.
+- Outputs: $\mathbf J$, rows in foot order, columns in joint order.
+
+```cpp
+Eigen::Matrix<double, 12, 12> computeFootJointJacobian( ocs2::PinocchioInterface & pinocchioInterface,
+                                                        const Eigen::VectorXd &    generalizedConfiguration )
+{
+
+
+    // pseudo-code:
+    // pinocchio::computeJointJacobians( model, data, q ),  pinocchio::updateFramePlacements( model, data )
+    // J_i = rows 0..2, joint columns 6..17 of pinocchio::getFrameJacobian( model, data, foot frame i, LOCAL_WORLD_ALIGNED )
+    //
+    // J = [ J_FL; J_FR; J_RL; J_RR ]        (12 x 12)
+}
+```
+
+The $\mathbf J$ of the input weight (`CostManager.md` block 3), evaluated at the nominal posture; added so the node can build $\mathbf R$ from `task.info`.
+
+## 2b. Compute the Jacobian of one foot
+
+$$
+\mathbf v_i = \mathbf J_i(\mathbf q)\,\dot{\mathbf q}, \qquad \mathbf J_i = \frac{\partial \mathbf p_i}{\partial \mathbf q} \in \mathbb R^{3 \times 18}\ \text{(translational rows, in W)}
+$$
+
+- Inputs: the robot model; $\mathbf q \in \mathbb R^{18}$; $i$, the foot (FL, FR, RL, RR).
+- Outputs: $\mathbf J_i \in \mathbb R^{3 \times 18}$, columns ($\dot{\mathbf p}_b$, $\dot{\boldsymbol\theta}_b$, $\dot{\mathbf q}_j$).
+
+```cpp
+Eigen::Matrix<double, 3, 18> computeFootJacobian( ocs2::PinocchioInterface & pinocchioInterface,
+                                                  const Eigen::VectorXd &    generalizedConfiguration,
+                                                  std::size_t                footIndex )
+{
+
+
+    // pseudo-code:
+    // pinocchio::computeJointJacobians( model, data, q ),  pinocchio::updateFramePlacements( model, data )
+    // J_i = rows 0..2 of pinocchio::getFrameJacobian( model, data, foot frame i, LOCAL_WORLD_ALIGNED )        (3 x 18)
+    //
+    // v_i = J_i( q ) * qdot, with qdot = ( pdot_b, thetadot_b, qdot_j ) (the SphericalZYX root takes Euler-angle rates)
+}
+```
+
+The $\mathbf J_i$ of the building-block contact constraints (`BuildingBlockTerms.md` blocks 6 and 7); the OCS2 path gets the same foot velocity from `buildFootKinematics` (`OptimalControlProblem.md` block 3), which differentiates the CppAD forward kinematics.
+
 ## 3. Compute the centre of mass
 
 $$
@@ -55,7 +108,7 @@ $$
 $$
 
 - Inputs: the robot model; $\mathbf q$.
-- Outputs: $\mathbf p_G \in \mathbb R^3$ (m), odom.
+- Outputs: $\mathbf p_G \in \mathbb R^3$ (m), W.
 
 ```cpp
 Eigen::Vector3d computeCenterOfMassPosition( ocs2::PinocchioInterface & pinocchioInterface,
@@ -80,7 +133,7 @@ $$
 - Outputs: $\tfrac{d}{dt}(\mathbf h_G/m) \in \mathbb R^6$, linear (m/s²) then angular (m²/s²).
 
 ```cpp
-Eigen::Matrix<double, 6, 1> computeMomentumRate( const std::array<Eigen::Vector3d, 4> & contactForces,
+Eigen::Matrix<double, 6, 1> computeCentroidalMomentumRateFromContactForces( const std::array<Eigen::Vector3d, 4> & contactForces,
                                                  const std::array<Eigen::Vector3d, 4> & footPositions,
                                                  const Eigen::Vector3d &                centerOfMass,
                                                  double                                 robotMass,
@@ -136,7 +189,7 @@ $$
 - Outputs: $\dot{\mathbf p}_b$ (m/s), $\dot{\boldsymbol\theta}_b$ (rad/s).
 
 ```cpp
-Eigen::Matrix<double, 6, 1> computeBasePoseRate( const Eigen::Matrix<double, 6, 6> &  baseMomentumMatrixInverse,
+Eigen::Matrix<double, 6, 1> computeBasePoseRateFromCentroidalKinematics( const Eigen::Matrix<double, 6, 6> &  baseMomentumMatrixInverse,
                                                  const Eigen::Matrix<double, 6, 12> & jointMomentumMatrix,
                                                  const Eigen::Matrix<double, 6, 1> &  normalizedMomentum,
                                                  const Eigen::Matrix<double, 12, 1> & jointVelocity,
@@ -172,6 +225,45 @@ Eigen::Matrix<double, 12, 1> getJointRate( const Eigen::VectorXd & input )
 
 The legs are planned kinematically: there is no joint acceleration or torque here; the WBC computes the torques.
 
+## 7a. Build the generalized velocity from the centroidal state
+
+$$
+\dot{\mathbf q} = \big(\dot{\mathbf q}_b,\ \dot{\mathbf q}_j\big), \qquad \dot{\mathbf q}_b\ \text{from block 6}, \qquad \dot{\mathbf q}_j\ \text{from block 7}
+$$
+
+- Inputs: $\mathbf x$, $\mathbf u$; the robot model; $m$ (kg).
+- Outputs: $\dot{\mathbf q} \in \mathbb R^{18}$, ($\dot{\mathbf p}_b$, $\dot{\boldsymbol\theta}_b$, $\dot{\mathbf q}_j$).
+
+**Building blocks** (used by `BuildingBlockTerms.md` blocks 6 and 7):
+
+```cpp
+Eigen::VectorXd buildGeneralizedVelocityFromCentroidalState( const Eigen::VectorXd &    state,
+                                                             const Eigen::VectorXd &    input,
+                                                             ocs2::PinocchioInterface & pinocchioInterface,
+                                                             double                     robotMass )
+{
+
+
+    // pseudo-code:
+    // q      = getConfigurationFromCentroidalState( x )
+    // A_G    = computeCentroidalMomentumMatrix( model, q )        (A_b, A_j its base and joint columns)
+    // A_b^-1 = computeBaseMomentumMatrixInverse( A_b, m )
+    // qdot_j = getJointRate( u )
+    // qdot_b = computeBasePoseRateFromCentroidalKinematics( A_b^-1, A_j, h_G/m, qdot_j, m )
+    //
+    // qdot = [ qdot_b, qdot_j ]
+}
+```
+
+**OCS2** (used inside the CppAD contact constraints):
+
+```cpp
+// pseudo-code:
+// qdot = ocs2::CentroidalModelPinocchioMapping::getPinocchioJointVelocity( x, u )
+```
+
+The same chain as the base and joint rows of block 8; the two agree to round-off (`TestBuildingBlockTerms`).
+
 ## 8. Build the state derivative
 
 $$
@@ -196,16 +288,24 @@ Eigen::VectorXd buildStateDerivative( const Eigen::VectorXd &    state,
     // p_i       = computeFootPositions( model, q )
     // p_G       = computeCenterOfMassPosition( model, q )
     //
-    // hdot / m  = computeMomentumRate( f_i, p_i, p_G, m, g )
+    // hdot / m  = computeCentroidalMomentumRateFromContactForces( f_i, p_i, p_G, m, g )
     // A_b^-1    = computeBaseMomentumMatrixInverse( A_b, m )
-    // qdot_b    = computeBasePoseRate( A_b^-1, A_j, h_G/m, u_j, m )
+    // qdot_b    = computeBasePoseRateFromCentroidalKinematics( A_b^-1, A_j, h_G/m, u_j, m )
     // qdot_j    = getJointRate( u )
     //
     // xdot = f( x, u ) = [ hdot/m, qdot_b, qdot_j ]
 }
 ```
 
-Centroidal dynamics for the momentum, kinematics for the pose and joints; OCS2's `PinocchioCentroidalDynamicsAD` computes the same map and its derivatives.
+**OCS2** (interchangeable in the solve, `ProblemImplementation::predictionModel`):
+
+```cpp
+// pseudo-code:
+// xdot = ocs2::PinocchioCentroidalDynamicsAD( pinocchioInterface, centroidalModelInfo, ... ).getValue( t, x, u )
+//     (inside ocs2::legged_robot::LeggedRobotDynamicsAD; CppAD derivatives)
+```
+
+Centroidal dynamics for the momentum, kinematics for the pose and joints; in the solve the building-block path wraps this function in `BuildingBlockCentroidalDynamics` (`BuildingBlockTerms.md` block 2).
 
 ## 9. Integrate one interval
 
@@ -242,10 +342,49 @@ Eigen::VectorXd computeRungeKutta2Step( const Eigen::VectorXd & state,
 
 The input is held constant over the interval; the local error of Heun's method shrinks with $\Delta t_k^3$.
 
+## 9a. Integrate the prediction model over one interval
+
+$$
+\mathbf k_1 = \mathbf f(\mathbf x_k, \mathbf u_k), \qquad \mathbf k_2 = \mathbf f(\mathbf x_k + \Delta t_k\,\mathbf k_1, \mathbf u_k), \qquad \mathbf F_k = \mathbf x_k + \tfrac{\Delta t_k}{2}(\mathbf k_1 + \mathbf k_2)
+$$
+
+- Inputs: $\mathbf x_k$, $\mathbf u_k$; the robot model; $m$, $\mathbf g$; $\Delta t_k$ (s).
+- Outputs: $\mathbf F_k(\mathbf x_k, \mathbf u_k) \in \mathbb R^{24}$.
+
+**Building blocks**:
+
+```cpp
+Eigen::VectorXd integrateStateDerivative( const Eigen::VectorXd &    state,
+                                          const Eigen::VectorXd &    input,
+                                          ocs2::PinocchioInterface & pinocchioInterface,
+                                          double                     robotMass,
+                                          const Eigen::Vector3d &    gravity,
+                                          double                     timeStep )
+{
+
+
+    // pseudo-code:
+    // k_1 = buildStateDerivative( x, u, model, m, g )
+    // k_2 = buildStateDerivative( x + dt * k_1, u, model, m, g )        (input held constant)
+    //
+    // F_k( x, u ) = computeRungeKutta2Step( x, k_1, k_2, dt )
+}
+```
+
+**OCS2** (runs inside the SQP, not swappable from this package):
+
+```cpp
+// pseudo-code:
+// sqpSettings.integratorType = ocs2::SensitivityIntegratorType::RK2
+//     F_k and its sensitivities formed in multiple_shooting::setupIntermediateNode
+```
+
+A reference for tests and inspection; the solver always uses its own integrator, applied to whichever dynamics class is selected.
+
 ## 10. Compute the shooting defect
 
 $$
-\mathbf r_k = \mathbf x_{k+1} - \mathbf F_k(\mathbf x_k, \mathbf u_k) = \mathbf 0
+\mathbf r_k = \mathbf F_k(\mathbf x_k, \mathbf u_k) - \mathbf x_{k+1} = \mathbf 0
 $$
 
 - Inputs: $\mathbf x_{k+1}$, the next node; $\mathbf F_k(\mathbf x_k, \mathbf u_k)$ from block 9.
@@ -258,11 +397,11 @@ Eigen::VectorXd computeShootingDefect( const Eigen::VectorXd & nextState,
 
 
     // pseudo-code:
-    // r_k = x_(k+1) - F_k( x_k, u_k )
+    // r_k = F_k( x_k, u_k ) - x_(k+1)        (OCS2's sign: multiple_shooting::Transcription forms dynamics.f -= x_next)
 }
 ```
 
-Multiple shooting optimizes the node states too, and the defects tie them to the model; they are zero at a solution.
+OCS2's sign, so $\partial \mathbf r_k / \partial \mathbf x_k = \mathbf A_k$ and $\partial \mathbf r_k / \partial \mathbf x_{k+1} = -\mathbf I$ compare directly with the SQP's linearization; zero at a solution.
 
 ## Sources
 

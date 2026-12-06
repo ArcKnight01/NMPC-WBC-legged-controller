@@ -1,0 +1,59 @@
+#include "terrain_aware_legged_wbc/WbcCost.hpp"
+#include "terrain_aware_legged_wbc/WbcQpAssembly.hpp"
+#include <cmath>
+#include <stdexcept>
+
+namespace terrain_aware_legged_wbc{
+int runMathematicsChecks(){
+
+    MeasuredModelTerms measured{};
+    measured.massMatrix.setIdentity();
+    measured.nonlinearEffects.setOnes();
+    measured.footJacobian.setRandom();
+    measured.footJacobianRateTimesVelocity.setRandom();
+    Eigen::VectorXd z = Eigen::VectorXd::Random( 42 );
+    Task dynamics = buildRigidBodyDynamicsConstraint( measured );
+    Eigen::VectorXd residual = z.head( 18 ) + measured.nonlinearEffects - measured.footJacobian.transpose() * z.segment( 18, 12 );
+    residual.tail( 12 ) -= z.tail( 12 );
+    if( !( dynamics.A * z - dynamics.b ).isApprox( residual ) ) throw std::runtime_error( "Dynamics signs" );
+    std::array<Eigen::Matrix3d, 4> contactFrames;
+    std::array<Eigen::Vector3d, 4> accelerationCommands;
+    for( int i = 0; i < 4; ++i ){
+        contactFrames[ i ].setIdentity();
+        accelerationCommands[ i ].setZero();
+    }
+    const Eigen::Matrix<double, 5, 3> D = computeFrictionPyramidMatrix( 0.3 );
+    for( int mode = 0; mode < 16; ++mode ){
+        ContactFlags contactFlags;
+        int count = 0;
+        for( int i = 0; i < 4; ++i ){ contactFlags[ i ] = ( mode & ( 1 << i ) ) != 0; count += contactFlags[ i ]; }
+        Task stance = buildPlannedStanceZeroAccelerationConstraint( measured, contactFlags );
+        Task swing = buildPlannedSwingZeroForceConstraint( contactFlags );
+        InequalityTask friction = buildPlannedStanceFrictionPyramidConstraint( D, contactFrames, contactFlags );
+        ConstraintRows constraints = buildQpConstraintRows( { dynamics, stance, swing }, { friction } );
+        if( constraints.A.rows() != 30 + 5 * count || stance.A.rows() != 3 * count || swing.A.rows() != 12 - 3 * count ) throw std::runtime_error( "Contact row counts" );
+        Task task = buildSwingFootAccelerationTrackingTask( measured, accelerationCommands, contactFlags );
+        if( task.A.rows() != 12 - 3 * count ) throw std::runtime_error( "Swing task rows" );
+    }
+    Task task{ Eigen::MatrixXd::Random( 7, 42 ), Eigen::VectorXd::Random( 7 ) };
+    Task weighted = computeWeightedTask( task, 2.5 );
+    Task stacked = buildStackedTask( { weighted, task } );
+    if( std::abs( ( stacked.A * z - stacked.b ).squaredNorm() - 3.5 * ( task.A * z - task.b ).squaredNorm() ) > 1e-9 ) throw std::runtime_error( "Weight applied once" );
+    if( !computeQpGradient( stacked ).isApprox( -stacked.A.transpose() * stacked.b ) ) throw std::runtime_error( "Gradient" );
+    Eigen::VectorXd plannedState = Eigen::VectorXd::Random( 24 );
+    Eigen::VectorXd plannedInput = Eigen::VectorXd::Random( 24 );
+    Eigen::Matrix<double, 6, 18> centroidalMomentumMatrix = Eigen::Matrix<double, 6, 18>::Random();
+    centroidalMomentumMatrix.leftCols( 6 ).setIdentity();
+    Eigen::VectorXd desiredVelocity = computeDesiredGeneralizedVelocity( plannedState, plannedInput, centroidalMomentumMatrix, 15.0 );
+    if( !( centroidalMomentumMatrix * desiredVelocity ).isApprox( 15.0 * plannedState.head( 6 ) ) ) throw std::runtime_error( "Momentum reconstruction" );
+    if( !getDesiredConfigurationFromPlannedState( plannedState ).isApprox( plannedState.tail( 18 ) ) ) throw std::runtime_error( "State extraction" );
+    Eigen::Matrix<double, 12, 1> previousDesiredJointVelocity = Eigen::Matrix<double, 12, 1>::Zero();
+    Eigen::Matrix<double, 12, 1> desiredJointVelocity = Eigen::Matrix<double, 12, 1>::Ones();
+    if( !computeDesiredJointAcceleration( desiredJointVelocity, previousDesiredJointVelocity, 0.5 ).isApprox( 2.0 * desiredJointVelocity ) || !previousDesiredJointVelocity.isApprox( desiredJointVelocity ) ) throw std::runtime_error( "Difference and history" );
+    VariableBounds bounds = buildTorqueLimitBounds( 23.7 * desiredJointVelocity );
+    if( !bounds.lower.tail( 12 ).isApprox( -23.7 * desiredJointVelocity ) || !getFeedforwardTorque( z ).isApprox( z.tail( 12 ) ) ) throw std::runtime_error( "Torque bounds/extraction" );
+    return 0;
+}
+
+}
+int main(){ return terrain_aware_legged_wbc::runMathematicsChecks(); }

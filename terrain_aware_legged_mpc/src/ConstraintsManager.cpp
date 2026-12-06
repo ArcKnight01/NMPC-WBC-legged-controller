@@ -1,0 +1,212 @@
+/**
+MPC contact constraints: terrain contact frame, friction cone value, stance and swing equalities, and the
+terrain-aware foothold and clearance terms
+*/
+
+#include "terrain_aware_legged_mpc/ConstraintsManager.hpp"
+
+#include <cmath>
+
+
+namespace terrain_aware_legged_mpc
+{
+
+    // 1. Contact selection
+
+    bool isFootInStance( const ocs2::ModeSchedule & modeSchedule, std::size_t footIndex, double time )
+    {
+
+
+        // pseudo-code:
+        // c = computeContactFlagsFromMode( modeSchedule.modeAtTime( t ) )
+        //
+        // return c[ footIndex ] == 1
+
+
+        const ContactFlags contactFlags = computeContactFlagsFromMode( modeSchedule.modeAtTime( time ) );
+
+
+        return contactFlags[ footIndex ];
+    }
+
+
+    // 2. Terrain contact geometry
+
+    Eigen::Vector3d getSurfaceNormal( const Foothold & foothold )
+    {
+
+
+        // pseudo-code:
+        // n_i = foothold_i.normal        (unit, W; from terrain processing via the foothold planner)
+
+
+        return foothold.normal;
+    }
+
+
+    double getFrictionCoefficient( const ConstraintParameters & parameters )
+    {
+
+
+        // pseudo-code:
+        // mu = configured friction coefficient
+
+
+        return parameters.frictionCoefficient;
+    }
+
+
+    Eigen::Vector3d computeFirstContactFrameTangent( const Eigen::Vector3d & referenceAxis,
+                                                     const Eigen::Vector3d & normal )
+    {
+
+
+        // pseudo-code:
+        // a_t = a - ( a^T n ) n
+        // t_1 = a_t / || a_t ||
+
+
+        const Eigen::Vector3d projectedAxis = referenceAxis - referenceAxis.dot( normal ) * normal;
+
+
+        return projectedAxis / projectedAxis.norm();
+    }
+
+
+    Eigen::Vector3d computeSecondContactFrameTangent( const Eigen::Vector3d & normal,
+                                                      const Eigen::Vector3d & firstTangent )
+    {
+
+
+        // pseudo-code:
+        // t_2 = n x t_1
+
+
+        return normal.cross( firstTangent );
+    }
+
+
+    Eigen::Matrix3d buildContactFrame( const Eigen::Vector3d & referenceAxis,
+                                       const Eigen::Vector3d & normal )
+    {
+
+
+        // pseudo-code:
+        // t_1 = computeFirstContactFrameTangent( a, n )
+        // t_2 = computeSecondContactFrameTangent( n, t_1 )
+        //
+        // R_WC = [ t_1  t_2  n ]
+
+
+        const Eigen::Vector3d firstTangent  = computeFirstContactFrameTangent( referenceAxis, normal );
+        const Eigen::Vector3d secondTangent = computeSecondContactFrameTangent( normal, firstTangent );
+
+
+        Eigen::Matrix3d R_WC;
+        R_WC << firstTangent, secondTangent, normal;
+
+
+        return R_WC;
+    }
+
+
+    // 3. Friction cone (stance)
+
+    Eigen::Vector3d expressContactForceInContactFrame( const Eigen::Matrix3d & contactFrame,
+                                                       const Eigen::Vector3d & force )
+    {
+
+
+        // pseudo-code:
+        // f_C = R_WC^T * f_W
+
+
+        return contactFrame.transpose() * force;
+    }
+
+
+    double computeFrictionConeValue( const Eigen::Vector3d & contactFrameForce,
+                                     double                  frictionCoefficient,
+                                     double                  coneRegularization )
+    {
+
+
+        // pseudo-code:
+        // h_i = mu * f_C,z - sqrt( f_C,x^2 + f_C,y^2 + epsilon^2 )
+
+
+        return frictionCoefficient * contactFrameForce( 2 )
+             - std::sqrt( contactFrameForce( 0 ) * contactFrameForce( 0 ) + contactFrameForce( 1 ) * contactFrameForce( 1 ) + coneRegularization );
+    }
+
+
+    // 4. Contact equalities
+
+    Eigen::Vector3d computeZeroForceResidual( const Eigen::Vector3d & force )
+    {
+
+
+        // pseudo-code:
+        // r_i = f_i        (required: r_i = 0 when c_i = 0)
+
+
+        return force;
+    }
+
+
+    Eigen::Vector3d computeZeroVelocityResidual( const Eigen::MatrixXd & footJacobian,
+                                                 const Eigen::VectorXd & generalizedVelocity )
+    {
+
+
+        // pseudo-code:
+        // r_i = J_i( q ) * qdot        (required: r_i = 0 when c_i = 1)
+
+
+        return footJacobian * generalizedVelocity;
+    }
+
+
+    double computeNormalVelocityResidual( const Eigen::Vector3d & footVelocity,
+                                          const Eigen::Vector3d & referenceFootVelocity,
+                                          const Eigen::Vector3d & normal )
+    {
+
+
+        // pseudo-code:
+        // r_i = n^T v_i - n^T v_i_ref( t )        (required: r_i = 0 when c_i = 0; running code: n = z)
+
+
+        return normal.dot( footVelocity ) - normal.dot( referenceFootVelocity );
+    }
+
+
+    // 5. Terrain-aware additions (tentative)
+
+    Eigen::Vector3d computeTouchdownResidual( const Eigen::Vector3d & footPosition,
+                                              const Eigen::Vector3d & footholdPosition )
+    {
+
+
+        // pseudo-code:
+        // r_i = FK_i( q( t_td,i ) ) - p_td,i        (required: r_i = 0 at touchdown)
+
+
+        return footPosition - footholdPosition;
+    }
+
+
+    double computeSwingClearanceValue( const Eigen::Vector3d & footPosition,
+                                       double                  terrainHeight,
+                                       double                  clearance )
+    {
+
+
+        // pseudo-code:
+        // h_i = p_i,z - h_terrain( p_i,xy ) - d_i( t )
+
+
+        return footPosition( 2 ) - terrainHeight - clearance;
+    }
+
+}  // namespace terrain_aware_legged_mpc

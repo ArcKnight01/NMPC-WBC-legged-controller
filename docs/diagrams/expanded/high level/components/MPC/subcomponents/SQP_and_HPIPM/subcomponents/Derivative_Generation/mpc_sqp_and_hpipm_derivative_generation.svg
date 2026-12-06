@@ -1,0 +1,2182 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3680" height="2070" viewBox="0 0 3680 2070" font-family="Arial, Liberation Sans, Helvetica, sans-serif">
+<rect x="0" y="0" width="3680" height="2070" fill="#ffffff"/>
+<text data-cell="title" x="60" y="511" font-size="22" font-weight="bold" fill="#000000">SQP &amp; HPIPM: Derivative Generation</text>
+<g data-cell="g_all"><rect x="380" y="550" width="2640" height="920" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="387" y="567" font-size="16" font-weight="bold" fill="#000000">Derivative Generation</text></g>
+<g data-cell="g_cad"><rect x="800" y="630" width="1520" height="310" fill="none" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="807" y="647" font-size="16" font-weight="bold" fill="#000000">CppAD Code Generation (OCS2, default; once at startup)</text></g>
+<g data-cell="g_fd"><rect x="800" y="1100" width="420" height="310" fill="none" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="807" y="1117" font-size="16" font-weight="bold" fill="#000000">Finite Differences (building blocks; every node)</text></g>
+<g data-cell="e2"><path d="M660,820 L821,820" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="830,820 821,824 821,816" fill="#262626" stroke="none"/></g>
+<g data-cell="e10"><path d="M660,820 L750,820 L750,1150 L821,1150" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="830,1150 821,1154 821,1146" fill="#262626" stroke="none"/></g>
+<g data-cell="e0"><path d="M280,820 L391,820" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="400,820 391,824 391,816" fill="#262626" stroke="none"/></g>
+<g data-cell="e1"><path d="M230,1260 L441,1260" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="450,1260 441,1264 441,1256" fill="#262626" stroke="none"/></g>
+<g data-cell="e3"><path d="M1150,780 L1201,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1210,780 1201,784 1201,776" fill="#262626" stroke="none"/></g>
+<g data-cell="e4"><path d="M1370,780 L1421,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1430,780 1421,784 1421,776" fill="#262626" stroke="none"/></g>
+<g data-cell="e5"><path d="M1690,780 L1741,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1750,780 1741,784 1741,776" fill="#262626" stroke="none"/></g>
+<g data-cell="e6"><path d="M1930,780 L1981,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="1990,780 1981,784 1981,776" fill="#262626" stroke="none"/></g>
+<g data-cell="e7"><path d="M2250,780 L2371,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2380,780 2371,784 2371,776" fill="#262626" stroke="none"/></g>
+<g data-cell="e8"><path d="M2640,780 L2691,780" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2700,780 2691,784 2691,776" fill="#262626" stroke="none"/></g>
+<g data-cell="e12"><path d="M2960,880 L3071,880" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3080,880 3071,884 3071,876" fill="#262626" stroke="none"/></g>
+<g data-cell="e13"><path d="M1150,1260 L3050,1260 L3050,900 L3071,900" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3080,900 3071,904 3071,896" fill="#262626" stroke="none"/></g>
+<g data-cell="e14"><path d="M3380,880 L3431,880" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="3440,880 3431,884 3431,876" fill="#262626" stroke="none"/></g>
+<g data-cell="e9"><path d="M610,1260 L780,1260 L780,1155 A5,5 0 0 0 780,1145 L780,960 L2670,960 L2670,940 L2691,940" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="2700,940 2691,944 2691,936" fill="#262626" stroke="none"/></g>
+<g data-cell="e11"><path d="M610,1260 L821,1260" fill="none" stroke="#262626" stroke-width="1.5"/><polygon points="830,1260 821,1264 821,1256" fill="#262626" stroke="none"/></g>
+<circle data-cell="j0" cx="750" cy="820" r="3.5" fill="#262626"/>
+<circle data-cell="j1" cx="780" cy="1260" r="3.5" fill="#262626"/>
+<g data-cell="x_ocp"><rect x="60" y="730" width="220" height="170" fill="#ffffff" stroke="#a35420" stroke-width="1.5" stroke-dasharray="8 4"/><text x="170.0" y="820.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Optimal Control Problem</text></g>
+<g data-cell="x_sqp"><rect x="110" y="1230" width="120" height="50" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="170.0" y="1260.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">SQP Iterate</text></g>
+<g data-cell="fn"><rect x="400" y="790" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="530.0" y="812.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Model Functions</text><text x="530.0" y="829.5" font-size="14" text-anchor="middle" fill="#000000">flow map, foot kinematics, constraints</text></g>
+<g data-cell="z"><rect x="450" y="1220" width="160" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="530.0" y="1242.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Evaluation Point</text><text x="530.0" y="1259.5" font-size="14" text-anchor="middle" fill="#000000">Vector (48,)</text><g transform="translate(502.50,1264.50)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-z-m2-0-figure_1">
+
+  <g id="x-cad-z-m2-0-text_1">
+   <!-- $\mathbf{z} \in \mathbb{R}^{48}$ -->
+   <g transform="translate(0 16) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-z-m2-0-Cmb10-7a" d="M 294 0
+Q 247 0 212 31
+Q 178 63 178 116
+L 178 184
+Q 178 222 197 250
+L 1684 2584
+L 1409 2584
+Q 947 2584 770 2376
+Q 594 2169 594 1697
+L 269 1697
+L 347 2841
+L 2438 2841
+Q 2491 2841 2522 2809
+Q 2553 2778 2553 2725
+L 2553 2669
+Q 2553 2634 2534 2606
+L 1056 281
+L 1363 281
+Q 1806 281 2009 488
+Q 2122 603 2169 814
+Q 2216 1025 2241 1319
+L 2566 1319
+L 2450 0
+L 294 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-z-m2-0-Cmsy10-32" d="M 1356 403
+Q 1838 0 2497 0
+L 3616 0
+Q 3666 0 3698 -37
+Q 3731 -75 3731 -128
+Q 3731 -175 3698 -215
+Q 3666 -256 3616 -256
+L 2478 -256
+Q 1969 -256 1519 -12
+Q 1069 231 800 657
+Q 531 1084 531 1600
+Q 531 2116 800 2542
+Q 1069 2969 1519 3212
+Q 1969 3456 2478 3456
+L 3616 3456
+Q 3666 3456 3698 3415
+Q 3731 3375 3731 3328
+Q 3731 3275 3698 3237
+Q 3666 3200 3616 3200
+L 2497 3200
+Q 2184 3200 1889 3097
+Q 1594 2994 1356 2797
+Q 1122 2600 958 2304
+Q 794 2009 794 1728
+L 3616 1728
+Q 3666 1728 3698 1687
+Q 3731 1647 3731 1600
+Q 3731 1553 3698 1512
+Q 3666 1472 3616 1472
+L 794 1472
+Q 794 1194 958 897
+Q 1122 600 1356 403
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-z-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179
+L 3360 4179
+Q 3827 4179 4108 3894
+Q 4390 3610 4390 3142
+Q 4390 2554 4060 2186
+Q 3731 1818 3149 1715
+L 4026 0
+L 2925 0
+L 2125 1690
+L 1549 1690
+L 1094 0
+L 109 0
+L 1229 4179
+z
+M 3866 3821
+L 3392 2022
+Q 3770 2144 3962 2438
+Q 4154 2733 4154 3136
+Q 4154 3584 3866 3821
+z
+M 3142 1978
+L 3648 3872
+Q 3450 3942 3296 3942
+L 2150 3942
+L 1613 1926
+L 2630 1926
+Q 2957 1926 3142 1978
+z
+M 3629 237
+L 2899 1696
+Q 2829 1683 2682 1683
+Q 2630 1683 2531 1686
+Q 2432 1690 2387 1690
+L 3072 237
+L 3629 237
+z
+M 1907 3942
+L 1408 3942
+L 416 237
+L 915 237
+L 1907 3942
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-z-m2-0-Cmr10-34" d="M 178 1056
+L 178 1281
+L 2156 4231
+Q 2178 4263 2222 4263
+L 2316 4263
+Q 2388 4263 2388 4191
+L 2388 1281
+L 3016 1281
+L 3016 1056
+L 2388 1056
+L 2388 428
+Q 2388 297 2575 261
+Q 2763 225 3009 225
+L 3009 0
+L 1247 0
+L 1247 225
+Q 1494 225 1681 261
+Q 1869 297 1869 428
+L 1869 1056
+L 178 1056
+z
+M 391 1281
+L 1906 1281
+L 1906 3547
+L 391 1281
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-z-m2-0-Cmr10-38" d="M 269 972
+Q 269 1356 522 1651
+Q 775 1947 1172 2144
+L 934 2297
+Q 716 2441 578 2680
+Q 441 2919 441 3181
+Q 441 3488 602 3734
+Q 763 3981 1030 4122
+Q 1297 4263 1600 4263
+Q 1884 4263 2148 4147
+Q 2413 4031 2583 3815
+Q 2753 3600 2753 3303
+Q 2753 3088 2651 2903
+Q 2550 2719 2373 2572
+Q 2197 2425 1997 2322
+L 2363 2088
+Q 2616 1922 2770 1653
+Q 2925 1384 2925 1088
+Q 2925 741 2739 456
+Q 2553 172 2247 15
+Q 1941 -141 1600 -141
+Q 1269 -141 961 -6
+Q 653 128 461 383
+Q 269 638 269 972
+z
+M 616 972
+Q 616 719 755 509
+Q 894 300 1122 181
+Q 1350 63 1600 63
+Q 1972 63 2275 280
+Q 2578 497 2578 856
+Q 2578 978 2529 1098
+Q 2481 1219 2395 1317
+Q 2309 1416 2203 1478
+L 1344 2034
+Q 1144 1928 976 1765
+Q 809 1603 712 1400
+Q 616 1197 616 972
+z
+M 1056 2925
+L 1831 2425
+Q 2100 2581 2272 2803
+Q 2444 3025 2444 3303
+Q 2444 3519 2323 3698
+Q 2203 3878 2009 3978
+Q 1816 4078 1594 4078
+Q 1400 4078 1203 4003
+Q 1006 3928 878 3779
+Q 750 3631 750 3431
+Q 750 3131 1056 2925
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-z-m2-0-Cmb10-7a" transform="translate(0 0.109375)"/>
+    <use xlink:href="#x-cad-z-m2-0-Cmsy10-32" transform="translate(61.943359 0.109375)"/>
+    <use xlink:href="#x-cad-z-m2-0-STIXGeneral-Italic-211d" transform="translate(146.103516 0.109375)"/>
+    <use xlink:href="#x-cad-z-m2-0-Cmr10-34" transform="translate(225.539747 38.373438) scale(0.7)"/>
+    <use xlink:href="#x-cad-z-m2-0-Cmr10-38" transform="translate(260.539747 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="tape"><rect x="830" y="670" width="320" height="240" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="990.0" y="775.3" font-size="16" text-anchor="middle" fill="#000000">Record Operation Tape</text><text x="990.0" y="792.5" font-size="14" text-anchor="middle" fill="#000000">CppAD::Independent(), ad_scalar_t</text><g transform="translate(890.83,799.50)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-tape-m2-0-figure_1">
+
+  <g id="x-cad-tape-m2-0-text_1">
+   <!-- $\mathbf{y} = \mathbf{f}(\mathbf{z})$ -->
+   <g transform="translate(0 14) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-tape-m2-0-Cmb10-79" d="M 709 -1281
+Q 469 -1281 295 -1100
+Q 122 -919 122 -672
+Q 122 -513 231 -403
+Q 341 -294 506 -294
+Q 666 -294 775 -403
+Q 884 -513 884 -672
+Q 884 -925 672 -1019
+Q 684 -1025 709 -1025
+Q 925 -1025 1083 -869
+Q 1241 -713 1325 -494
+L 1509 0
+L 550 2516
+L 141 2516
+L 141 2841
+L 1672 2841
+L 1672 2516
+L 1319 2516
+L 1894 1006
+L 2456 2463
+Q 2456 2494 2342 2505
+Q 2228 2516 2119 2516
+L 2119 2841
+L 3231 2841
+L 3231 2516
+Q 2828 2516 2803 2456
+L 1672 -494
+Q 1544 -822 1291 -1051
+Q 1038 -1281 709 -1281
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-0-Cmr10-3d" d="M 481 850
+Q 428 850 393 890
+Q 359 931 359 978
+Q 359 1031 393 1068
+Q 428 1106 481 1106
+L 4500 1106
+Q 4547 1106 4581 1068
+Q 4616 1031 4616 978
+Q 4616 931 4581 890
+Q 4547 850 4500 850
+L 481 850
+z
+M 481 2094
+Q 428 2094 393 2131
+Q 359 2169 359 2222
+Q 359 2269 393 2309
+Q 428 2350 481 2350
+L 4500 2350
+Q 4547 2350 4581 2309
+Q 4616 2269 4616 2222
+Q 4616 2169 4581 2131
+Q 4547 2094 4500 2094
+L 481 2094
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-0-Cmb10-66" d="M 159 0
+L 159 325
+L 603 325
+L 603 2516
+L 244 2516
+L 244 2841
+L 603 2841
+L 603 3525
+Q 603 3853 801 4070
+Q 1000 4288 1304 4384
+Q 1609 4481 1931 4481
+Q 2188 4481 2380 4318
+Q 2572 4156 2572 3909
+Q 2572 3738 2453 3619
+Q 2334 3500 2169 3500
+Q 2003 3500 1881 3622
+Q 1759 3744 1759 3909
+Q 1759 4106 1900 4225
+L 1869 4225
+Q 1581 4225 1431 4014
+Q 1281 3803 1281 3506
+L 1281 2841
+L 1900 2841
+L 1900 2516
+L 1319 2516
+L 1319 325
+L 1875 325
+L 1875 0
+L 159 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-0-Cmr10-28" d="M 1984 -1588
+Q 1628 -1306 1370 -942
+Q 1113 -578 948 -165
+Q 784 247 703 697
+Q 622 1147 622 1600
+Q 622 2059 703 2509
+Q 784 2959 951 3375
+Q 1119 3791 1378 4153
+Q 1638 4516 1984 4788
+Q 1984 4800 2016 4800
+L 2075 4800
+Q 2094 4800 2109 4783
+Q 2125 4766 2125 4744
+Q 2125 4716 2113 4703
+Q 1800 4397 1592 4047
+Q 1384 3697 1257 3301
+Q 1131 2906 1075 2482
+Q 1019 2059 1019 1600
+Q 1019 -434 2106 -1491
+Q 2125 -1509 2125 -1544
+Q 2125 -1559 2108 -1579
+Q 2091 -1600 2075 -1600
+L 2016 -1600
+Q 1984 -1600 1984 -1588
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-0-Cmb10-7a" d="M 294 0
+Q 247 0 212 31
+Q 178 63 178 116
+L 178 184
+Q 178 222 197 250
+L 1684 2584
+L 1409 2584
+Q 947 2584 770 2376
+Q 594 2169 594 1697
+L 269 1697
+L 347 2841
+L 2438 2841
+Q 2491 2841 2522 2809
+Q 2553 2778 2553 2725
+L 2553 2669
+Q 2553 2634 2534 2606
+L 1056 281
+L 1363 281
+Q 1806 281 2009 488
+Q 2122 603 2169 814
+Q 2216 1025 2241 1319
+L 2566 1319
+L 2450 0
+L 294 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-0-Cmr10-29" d="M 416 -1600
+Q 359 -1600 359 -1544
+Q 359 -1516 372 -1503
+Q 1466 -434 1466 1600
+Q 1466 3634 384 4691
+Q 359 4706 359 4744
+Q 359 4766 376 4783
+Q 394 4800 416 4800
+L 475 4800
+Q 494 4800 506 4788
+Q 966 4425 1272 3906
+Q 1578 3388 1720 2800
+Q 1863 2213 1863 1600
+Q 1863 1147 1786 708
+Q 1709 269 1542 -157
+Q 1375 -584 1119 -945
+Q 863 -1306 506 -1588
+Q 494 -1600 475 -1600
+L 416 -1600
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-tape-m2-0-Cmb10-79"/>
+    <use xlink:href="#x-cad-tape-m2-0-Cmr10-3d" transform="translate(70.244141 0)"/>
+    <use xlink:href="#x-cad-tape-m2-0-Cmb10-66" transform="translate(165.488281 0)"/>
+    <use xlink:href="#x-cad-tape-m2-0-Cmr10-28" transform="translate(196.005859 0)"/>
+    <use xlink:href="#x-cad-tape-m2-0-Cmb10-7a" transform="translate(234.824219 0)"/>
+    <use xlink:href="#x-cad-tape-m2-0-Cmr10-29" transform="translate(279.208984 0)"/>
+   </g>
+  </g>
+ </g>
+</g><text x="948.83" y="813.5" font-size="14" fill="#000000" xml:space="preserve"> on </text><g transform="translate(972.17,797.50)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-tape-m2-2-figure_1">
+
+  <g id="x-cad-tape-m2-2-text_1">
+   <!-- $\mathbf{z} = (\mathbf{x}, \mathbf{u}) \in \mathbb{R}^{48}$ -->
+   <g transform="translate(0 16) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-tape-m2-2-Cmb10-7a" d="M 294 0
+Q 247 0 212 31
+Q 178 63 178 116
+L 178 184
+Q 178 222 197 250
+L 1684 2584
+L 1409 2584
+Q 947 2584 770 2376
+Q 594 2169 594 1697
+L 269 1697
+L 347 2841
+L 2438 2841
+Q 2491 2841 2522 2809
+Q 2553 2778 2553 2725
+L 2553 2669
+Q 2553 2634 2534 2606
+L 1056 281
+L 1363 281
+Q 1806 281 2009 488
+Q 2122 603 2169 814
+Q 2216 1025 2241 1319
+L 2566 1319
+L 2450 0
+L 294 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmr10-3d" d="M 481 850
+Q 428 850 393 890
+Q 359 931 359 978
+Q 359 1031 393 1068
+Q 428 1106 481 1106
+L 4500 1106
+Q 4547 1106 4581 1068
+Q 4616 1031 4616 978
+Q 4616 931 4581 890
+Q 4547 850 4500 850
+L 481 850
+z
+M 481 2094
+Q 428 2094 393 2131
+Q 359 2169 359 2222
+Q 359 2269 393 2309
+Q 428 2350 481 2350
+L 4500 2350
+Q 4547 2350 4581 2309
+Q 4616 2269 4616 2222
+Q 4616 2169 4581 2131
+Q 4547 2094 4500 2094
+L 481 2094
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmr10-28" d="M 1984 -1588
+Q 1628 -1306 1370 -942
+Q 1113 -578 948 -165
+Q 784 247 703 697
+Q 622 1147 622 1600
+Q 622 2059 703 2509
+Q 784 2959 951 3375
+Q 1119 3791 1378 4153
+Q 1638 4516 1984 4788
+Q 1984 4800 2016 4800
+L 2075 4800
+Q 2094 4800 2109 4783
+Q 2125 4766 2125 4744
+Q 2125 4716 2113 4703
+Q 1800 4397 1592 4047
+Q 1384 3697 1257 3301
+Q 1131 2906 1075 2482
+Q 1019 2059 1019 1600
+Q 1019 -434 2106 -1491
+Q 2125 -1509 2125 -1544
+Q 2125 -1559 2108 -1579
+Q 2091 -1600 2075 -1600
+L 2016 -1600
+Q 1984 -1600 1984 -1588
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmb10-78" d="M 109 0
+L 109 325
+Q 628 325 678 384
+L 1381 1350
+L 588 2516
+L 141 2516
+L 141 2841
+L 1606 2841
+L 1606 2516
+L 1331 2516
+L 1766 1881
+L 2181 2463
+Q 2181 2491 2072 2503
+Q 1963 2516 1888 2516
+L 1888 2841
+L 3156 2841
+L 3156 2516
+Q 2638 2516 2584 2456
+L 1959 1594
+L 2816 325
+L 3272 325
+L 3272 0
+L 1797 0
+L 1797 325
+L 2075 325
+L 1575 1063
+L 1081 378
+Q 1081 356 1193 340
+Q 1306 325 1381 325
+L 1381 0
+L 109 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmmi10-3b" d="M 634 -1153
+Q 634 -1125 659 -1100
+Q 891 -878 1019 -587
+Q 1147 -297 1147 25
+L 1147 103
+Q 1044 0 891 0
+Q 744 0 641 103
+Q 538 206 538 353
+Q 538 503 641 603
+Q 744 703 891 703
+Q 1119 703 1216 492
+Q 1313 281 1313 25
+Q 1313 -331 1170 -651
+Q 1028 -972 769 -1228
+Q 744 -1241 728 -1241
+Q 697 -1241 665 -1212
+Q 634 -1184 634 -1153
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmb10-75" d="M 581 744
+L 581 2322
+Q 581 2503 141 2503
+L 141 2828
+L 1338 2881
+L 1338 769
+L 1338 744
+Q 1338 516 1358 416
+Q 1378 316 1464 267
+Q 1550 219 1753 219
+Q 2038 219 2197 467
+Q 2356 716 2356 1019
+L 2356 2322
+Q 2356 2503 1913 2503
+L 1913 2828
+L 3109 2881
+L 3109 506
+Q 3109 391 3236 358
+Q 3363 325 3553 325
+L 3553 0
+L 2394 -38
+L 2394 384
+Q 2134 -38 1697 -38
+Q 1369 -38 1130 20
+Q 891 78 736 250
+Q 581 422 581 744
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmr10-29" d="M 416 -1600
+Q 359 -1600 359 -1544
+Q 359 -1516 372 -1503
+Q 1466 -434 1466 1600
+Q 1466 3634 384 4691
+Q 359 4706 359 4744
+Q 359 4766 376 4783
+Q 394 4800 416 4800
+L 475 4800
+Q 494 4800 506 4788
+Q 966 4425 1272 3906
+Q 1578 3388 1720 2800
+Q 1863 2213 1863 1600
+Q 1863 1147 1786 708
+Q 1709 269 1542 -157
+Q 1375 -584 1119 -945
+Q 863 -1306 506 -1588
+Q 494 -1600 475 -1600
+L 416 -1600
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmsy10-32" d="M 1356 403
+Q 1838 0 2497 0
+L 3616 0
+Q 3666 0 3698 -37
+Q 3731 -75 3731 -128
+Q 3731 -175 3698 -215
+Q 3666 -256 3616 -256
+L 2478 -256
+Q 1969 -256 1519 -12
+Q 1069 231 800 657
+Q 531 1084 531 1600
+Q 531 2116 800 2542
+Q 1069 2969 1519 3212
+Q 1969 3456 2478 3456
+L 3616 3456
+Q 3666 3456 3698 3415
+Q 3731 3375 3731 3328
+Q 3731 3275 3698 3237
+Q 3666 3200 3616 3200
+L 2497 3200
+Q 2184 3200 1889 3097
+Q 1594 2994 1356 2797
+Q 1122 2600 958 2304
+Q 794 2009 794 1728
+L 3616 1728
+Q 3666 1728 3698 1687
+Q 3731 1647 3731 1600
+Q 3731 1553 3698 1512
+Q 3666 1472 3616 1472
+L 794 1472
+Q 794 1194 958 897
+Q 1122 600 1356 403
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-STIXGeneral-Italic-211d" d="M 1229 4179
+L 3360 4179
+Q 3827 4179 4108 3894
+Q 4390 3610 4390 3142
+Q 4390 2554 4060 2186
+Q 3731 1818 3149 1715
+L 4026 0
+L 2925 0
+L 2125 1690
+L 1549 1690
+L 1094 0
+L 109 0
+L 1229 4179
+z
+M 3866 3821
+L 3392 2022
+Q 3770 2144 3962 2438
+Q 4154 2733 4154 3136
+Q 4154 3584 3866 3821
+z
+M 3142 1978
+L 3648 3872
+Q 3450 3942 3296 3942
+L 2150 3942
+L 1613 1926
+L 2630 1926
+Q 2957 1926 3142 1978
+z
+M 3629 237
+L 2899 1696
+Q 2829 1683 2682 1683
+Q 2630 1683 2531 1686
+Q 2432 1690 2387 1690
+L 3072 237
+L 3629 237
+z
+M 1907 3942
+L 1408 3942
+L 416 237
+L 915 237
+L 1907 3942
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmr10-34" d="M 178 1056
+L 178 1281
+L 2156 4231
+Q 2178 4263 2222 4263
+L 2316 4263
+Q 2388 4263 2388 4191
+L 2388 1281
+L 3016 1281
+L 3016 1056
+L 2388 1056
+L 2388 428
+Q 2388 297 2575 261
+Q 2763 225 3009 225
+L 3009 0
+L 1247 0
+L 1247 225
+Q 1494 225 1681 261
+Q 1869 297 1869 428
+L 1869 1056
+L 178 1056
+z
+M 391 1281
+L 1906 1281
+L 1906 3547
+L 391 1281
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-tape-m2-2-Cmr10-38" d="M 269 972
+Q 269 1356 522 1651
+Q 775 1947 1172 2144
+L 934 2297
+Q 716 2441 578 2680
+Q 441 2919 441 3181
+Q 441 3488 602 3734
+Q 763 3981 1030 4122
+Q 1297 4263 1600 4263
+Q 1884 4263 2148 4147
+Q 2413 4031 2583 3815
+Q 2753 3600 2753 3303
+Q 2753 3088 2651 2903
+Q 2550 2719 2373 2572
+Q 2197 2425 1997 2322
+L 2363 2088
+Q 2616 1922 2770 1653
+Q 2925 1384 2925 1088
+Q 2925 741 2739 456
+Q 2553 172 2247 15
+Q 1941 -141 1600 -141
+Q 1269 -141 961 -6
+Q 653 128 461 383
+Q 269 638 269 972
+z
+M 616 972
+Q 616 719 755 509
+Q 894 300 1122 181
+Q 1350 63 1600 63
+Q 1972 63 2275 280
+Q 2578 497 2578 856
+Q 2578 978 2529 1098
+Q 2481 1219 2395 1317
+Q 2309 1416 2203 1478
+L 1344 2034
+Q 1144 1928 976 1765
+Q 809 1603 712 1400
+Q 616 1197 616 972
+z
+M 1056 2925
+L 1831 2425
+Q 2100 2581 2272 2803
+Q 2444 3025 2444 3303
+Q 2444 3519 2323 3698
+Q 2203 3878 2009 3978
+Q 1816 4078 1594 4078
+Q 1400 4078 1203 4003
+Q 1006 3928 878 3779
+Q 750 3631 750 3431
+Q 750 3131 1056 2925
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-tape-m2-2-Cmb10-7a" transform="translate(0 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmr10-3d" transform="translate(61.943359 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmr10-28" transform="translate(157.1875 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmb10-78" transform="translate(196.005859 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmmi10-3b" transform="translate(248.691406 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmb10-75" transform="translate(293.935547 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmr10-29" transform="translate(349.453125 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmsy10-32" transform="translate(405.830078 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-STIXGeneral-Italic-211d" transform="translate(489.990234 0.109375)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmr10-34" transform="translate(569.426466 38.373438) scale(0.7)"/>
+    <use xlink:href="#x-cad-tape-m2-2-Cmr10-38" transform="translate(604.426466 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="tp"><rect x="1210" y="760" width="160" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1290.0" y="782.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Operation Tape</text><text x="1290.0" y="799.5" font-size="14" text-anchor="middle" fill="#000000">CppAD::ADFun</text></g>
+<g data-cell="gen"><rect x="1430" y="690" width="260" height="200" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="1560.0" y="775.3" font-size="16" text-anchor="middle" fill="#000000">Generate Derivative Source</text><text x="1560.0" y="794.3" font-size="16" text-anchor="middle" fill="#000000">(CppADCodeGen)</text><g transform="translate(1500.72,799.50)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-gen-m2-0-figure_1">
+
+  <g id="x-cad-gen-m2-0-text_1">
+   <!-- $\partial\mathbf{f}/\partial\mathbf{z}$ -->
+   <g transform="translate(0 14) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-gen-m2-0-STIXGeneral-Regular-2202" d="M 1248 4000
+L 1184 4128
+Q 1427 4275 1811 4275
+Q 3014 4275 3014 2611
+Q 3014 2298 2963 1965
+Q 2912 1632 2777 1261
+Q 2643 890 2438 598
+Q 2234 307 1894 118
+Q 1555 -70 1126 -70
+Q 685 -70 470 224
+Q 256 518 256 966
+Q 256 1664 739 2224
+Q 1222 2784 1901 2784
+Q 2342 2784 2515 2477
+Q 2560 2726 2560 2925
+Q 2560 3418 2365 3750
+Q 2170 4083 1722 4083
+Q 1510 4083 1248 4000
+z
+M 2349 2042
+Q 2349 2323 2230 2457
+Q 2112 2592 1958 2592
+Q 1491 2592 1132 2013
+Q 774 1434 774 749
+Q 774 122 1203 122
+Q 1549 122 1827 499
+Q 2106 877 2253 1414
+Q 2349 1766 2349 2042
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-gen-m2-0-Cmb10-66" d="M 159 0
+L 159 325
+L 603 325
+L 603 2516
+L 244 2516
+L 244 2841
+L 603 2841
+L 603 3525
+Q 603 3853 801 4070
+Q 1000 4288 1304 4384
+Q 1609 4481 1931 4481
+Q 2188 4481 2380 4318
+Q 2572 4156 2572 3909
+Q 2572 3738 2453 3619
+Q 2334 3500 2169 3500
+Q 2003 3500 1881 3622
+Q 1759 3744 1759 3909
+Q 1759 4106 1900 4225
+L 1869 4225
+Q 1581 4225 1431 4014
+Q 1281 3803 1281 3506
+L 1281 2841
+L 1900 2841
+L 1900 2516
+L 1319 2516
+L 1319 325
+L 1875 325
+L 1875 0
+L 159 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-gen-m2-0-Cmmi10-3d" d="M 359 -1472
+Q 359 -1453 366 -1447
+L 2591 4722
+Q 2603 4759 2634 4779
+Q 2666 4800 2706 4800
+Q 2763 4800 2798 4765
+Q 2834 4731 2834 4672
+L 2834 4647
+L 609 -1522
+Q 572 -1600 488 -1600
+Q 434 -1600 396 -1562
+Q 359 -1525 359 -1472
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-gen-m2-0-Cmb10-7a" d="M 294 0
+Q 247 0 212 31
+Q 178 63 178 116
+L 178 184
+Q 178 222 197 250
+L 1684 2584
+L 1409 2584
+Q 947 2584 770 2376
+Q 594 2169 594 1697
+L 269 1697
+L 347 2841
+L 2438 2841
+Q 2491 2841 2522 2809
+Q 2553 2778 2553 2725
+L 2553 2669
+Q 2553 2634 2534 2606
+L 1056 281
+L 1363 281
+Q 1806 281 2009 488
+Q 2122 603 2169 814
+Q 2216 1025 2241 1319
+L 2566 1319
+L 2450 0
+L 294 0
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-gen-m2-0-STIXGeneral-Regular-2202"/>
+    <use xlink:href="#x-cad-gen-m2-0-Cmb10-66" transform="translate(47.099991 0)"/>
+    <use xlink:href="#x-cad-gen-m2-0-Cmmi10-3d" transform="translate(77.617569 0)"/>
+    <use xlink:href="#x-cad-gen-m2-0-STIXGeneral-Regular-2202" transform="translate(127.617569 0)"/>
+    <use xlink:href="#x-cad-gen-m2-0-Cmb10-7a" transform="translate(174.71756 0)"/>
+   </g>
+  </g>
+ </g>
+</g><text x="1540.72" y="813.5" font-size="14" fill="#000000" xml:space="preserve"> as C source</text></g>
+<g data-cell="src"><rect x="1750" y="760" width="180" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="1840.0" y="782.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Generated Source</text><text x="1840.0" y="799.5" font-size="14" text-anchor="middle" fill="#000000">C source</text></g>
+<g data-cell="cmp"><rect x="1990" y="690" width="260" height="200" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="2120.0" y="787.3" font-size="16" text-anchor="middle" fill="#000000">Compile or Load Model Library</text><text x="2120.0" y="804.5" font-size="14" text-anchor="middle" fill="#000000">ocs2::CppAdInterface</text></g>
+<g data-cell="so"><rect x="2380" y="760" width="260" height="50" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="2510.0" y="782.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Model Library</text><text x="2510.0" y="799.5" font-size="14" text-anchor="middle" fill="#000000">&lt;name&gt;_lib.so in modelFolderCppAd</text></g>
+<g data-cell="eval"><rect x="2700" y="750" width="260" height="200" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/><text x="2830.0" y="836.3" font-size="16" text-anchor="middle" fill="#000000">Evaluate Value &amp; Jacobian</text><text x="2830.0" y="853.5" font-size="14" text-anchor="middle" fill="#000000">getLinearApproximation()</text><text x="2735.05" y="872.5" font-size="14" fill="#000000" xml:space="preserve">split </text><g transform="translate(2763.83,858.50)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-eval-m2-1-figure_1">
+
+  <g id="x-cad-eval-m2-1-text_1">
+   <!-- $\partial\mathbf{f}/\partial\mathbf{z}$ -->
+   <g transform="translate(0 14) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-eval-m2-1-STIXGeneral-Regular-2202" d="M 1248 4000
+L 1184 4128
+Q 1427 4275 1811 4275
+Q 3014 4275 3014 2611
+Q 3014 2298 2963 1965
+Q 2912 1632 2777 1261
+Q 2643 890 2438 598
+Q 2234 307 1894 118
+Q 1555 -70 1126 -70
+Q 685 -70 470 224
+Q 256 518 256 966
+Q 256 1664 739 2224
+Q 1222 2784 1901 2784
+Q 2342 2784 2515 2477
+Q 2560 2726 2560 2925
+Q 2560 3418 2365 3750
+Q 2170 4083 1722 4083
+Q 1510 4083 1248 4000
+z
+M 2349 2042
+Q 2349 2323 2230 2457
+Q 2112 2592 1958 2592
+Q 1491 2592 1132 2013
+Q 774 1434 774 749
+Q 774 122 1203 122
+Q 1549 122 1827 499
+Q 2106 877 2253 1414
+Q 2349 1766 2349 2042
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-1-Cmb10-66" d="M 159 0
+L 159 325
+L 603 325
+L 603 2516
+L 244 2516
+L 244 2841
+L 603 2841
+L 603 3525
+Q 603 3853 801 4070
+Q 1000 4288 1304 4384
+Q 1609 4481 1931 4481
+Q 2188 4481 2380 4318
+Q 2572 4156 2572 3909
+Q 2572 3738 2453 3619
+Q 2334 3500 2169 3500
+Q 2003 3500 1881 3622
+Q 1759 3744 1759 3909
+Q 1759 4106 1900 4225
+L 1869 4225
+Q 1581 4225 1431 4014
+Q 1281 3803 1281 3506
+L 1281 2841
+L 1900 2841
+L 1900 2516
+L 1319 2516
+L 1319 325
+L 1875 325
+L 1875 0
+L 159 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-1-Cmmi10-3d" d="M 359 -1472
+Q 359 -1453 366 -1447
+L 2591 4722
+Q 2603 4759 2634 4779
+Q 2666 4800 2706 4800
+Q 2763 4800 2798 4765
+Q 2834 4731 2834 4672
+L 2834 4647
+L 609 -1522
+Q 572 -1600 488 -1600
+Q 434 -1600 396 -1562
+Q 359 -1525 359 -1472
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-1-Cmb10-7a" d="M 294 0
+Q 247 0 212 31
+Q 178 63 178 116
+L 178 184
+Q 178 222 197 250
+L 1684 2584
+L 1409 2584
+Q 947 2584 770 2376
+Q 594 2169 594 1697
+L 269 1697
+L 347 2841
+L 2438 2841
+Q 2491 2841 2522 2809
+Q 2553 2778 2553 2725
+L 2553 2669
+Q 2553 2634 2534 2606
+L 1056 281
+L 1363 281
+Q 1806 281 2009 488
+Q 2122 603 2169 814
+Q 2216 1025 2241 1319
+L 2566 1319
+L 2450 0
+L 294 0
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-eval-m2-1-STIXGeneral-Regular-2202"/>
+    <use xlink:href="#x-cad-eval-m2-1-Cmb10-66" transform="translate(47.099991 0)"/>
+    <use xlink:href="#x-cad-eval-m2-1-Cmmi10-3d" transform="translate(77.617569 0)"/>
+    <use xlink:href="#x-cad-eval-m2-1-STIXGeneral-Regular-2202" transform="translate(127.617569 0)"/>
+    <use xlink:href="#x-cad-eval-m2-1-Cmb10-7a" transform="translate(174.71756 0)"/>
+   </g>
+  </g>
+ </g>
+</g><text x="2803.83" y="872.5" font-size="14" fill="#000000" xml:space="preserve"> into </text><g transform="translate(2834.17,858.50)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-eval-m2-3-figure_1">
+
+  <g id="x-cad-eval-m2-3-text_1">
+   <!-- $\partial\mathbf{f}/\partial\mathbf{x}$ -->
+   <g transform="translate(0 14) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-eval-m2-3-STIXGeneral-Regular-2202" d="M 1248 4000
+L 1184 4128
+Q 1427 4275 1811 4275
+Q 3014 4275 3014 2611
+Q 3014 2298 2963 1965
+Q 2912 1632 2777 1261
+Q 2643 890 2438 598
+Q 2234 307 1894 118
+Q 1555 -70 1126 -70
+Q 685 -70 470 224
+Q 256 518 256 966
+Q 256 1664 739 2224
+Q 1222 2784 1901 2784
+Q 2342 2784 2515 2477
+Q 2560 2726 2560 2925
+Q 2560 3418 2365 3750
+Q 2170 4083 1722 4083
+Q 1510 4083 1248 4000
+z
+M 2349 2042
+Q 2349 2323 2230 2457
+Q 2112 2592 1958 2592
+Q 1491 2592 1132 2013
+Q 774 1434 774 749
+Q 774 122 1203 122
+Q 1549 122 1827 499
+Q 2106 877 2253 1414
+Q 2349 1766 2349 2042
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-3-Cmb10-66" d="M 159 0
+L 159 325
+L 603 325
+L 603 2516
+L 244 2516
+L 244 2841
+L 603 2841
+L 603 3525
+Q 603 3853 801 4070
+Q 1000 4288 1304 4384
+Q 1609 4481 1931 4481
+Q 2188 4481 2380 4318
+Q 2572 4156 2572 3909
+Q 2572 3738 2453 3619
+Q 2334 3500 2169 3500
+Q 2003 3500 1881 3622
+Q 1759 3744 1759 3909
+Q 1759 4106 1900 4225
+L 1869 4225
+Q 1581 4225 1431 4014
+Q 1281 3803 1281 3506
+L 1281 2841
+L 1900 2841
+L 1900 2516
+L 1319 2516
+L 1319 325
+L 1875 325
+L 1875 0
+L 159 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-3-Cmmi10-3d" d="M 359 -1472
+Q 359 -1453 366 -1447
+L 2591 4722
+Q 2603 4759 2634 4779
+Q 2666 4800 2706 4800
+Q 2763 4800 2798 4765
+Q 2834 4731 2834 4672
+L 2834 4647
+L 609 -1522
+Q 572 -1600 488 -1600
+Q 434 -1600 396 -1562
+Q 359 -1525 359 -1472
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-3-Cmb10-78" d="M 109 0
+L 109 325
+Q 628 325 678 384
+L 1381 1350
+L 588 2516
+L 141 2516
+L 141 2841
+L 1606 2841
+L 1606 2516
+L 1331 2516
+L 1766 1881
+L 2181 2463
+Q 2181 2491 2072 2503
+Q 1963 2516 1888 2516
+L 1888 2841
+L 3156 2841
+L 3156 2516
+Q 2638 2516 2584 2456
+L 1959 1594
+L 2816 325
+L 3272 325
+L 3272 0
+L 1797 0
+L 1797 325
+L 2075 325
+L 1575 1063
+L 1081 378
+Q 1081 356 1193 340
+Q 1306 325 1381 325
+L 1381 0
+L 109 0
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-eval-m2-3-STIXGeneral-Regular-2202"/>
+    <use xlink:href="#x-cad-eval-m2-3-Cmb10-66" transform="translate(47.099991 0)"/>
+    <use xlink:href="#x-cad-eval-m2-3-Cmmi10-3d" transform="translate(77.617569 0)"/>
+    <use xlink:href="#x-cad-eval-m2-3-STIXGeneral-Regular-2202" transform="translate(127.617569 0)"/>
+    <use xlink:href="#x-cad-eval-m2-3-Cmb10-78" transform="translate(174.71756 0)"/>
+   </g>
+  </g>
+ </g>
+</g><text x="2875.17" y="872.5" font-size="14" fill="#000000" xml:space="preserve">, </text><g transform="translate(2882.95,858.50)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-eval-m2-5-figure_1">
+
+  <g id="x-cad-eval-m2-5-text_1">
+   <!-- $\partial\mathbf{f}/\partial\mathbf{u}$ -->
+   <g transform="translate(0 14) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-eval-m2-5-STIXGeneral-Regular-2202" d="M 1248 4000
+L 1184 4128
+Q 1427 4275 1811 4275
+Q 3014 4275 3014 2611
+Q 3014 2298 2963 1965
+Q 2912 1632 2777 1261
+Q 2643 890 2438 598
+Q 2234 307 1894 118
+Q 1555 -70 1126 -70
+Q 685 -70 470 224
+Q 256 518 256 966
+Q 256 1664 739 2224
+Q 1222 2784 1901 2784
+Q 2342 2784 2515 2477
+Q 2560 2726 2560 2925
+Q 2560 3418 2365 3750
+Q 2170 4083 1722 4083
+Q 1510 4083 1248 4000
+z
+M 2349 2042
+Q 2349 2323 2230 2457
+Q 2112 2592 1958 2592
+Q 1491 2592 1132 2013
+Q 774 1434 774 749
+Q 774 122 1203 122
+Q 1549 122 1827 499
+Q 2106 877 2253 1414
+Q 2349 1766 2349 2042
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-5-Cmb10-66" d="M 159 0
+L 159 325
+L 603 325
+L 603 2516
+L 244 2516
+L 244 2841
+L 603 2841
+L 603 3525
+Q 603 3853 801 4070
+Q 1000 4288 1304 4384
+Q 1609 4481 1931 4481
+Q 2188 4481 2380 4318
+Q 2572 4156 2572 3909
+Q 2572 3738 2453 3619
+Q 2334 3500 2169 3500
+Q 2003 3500 1881 3622
+Q 1759 3744 1759 3909
+Q 1759 4106 1900 4225
+L 1869 4225
+Q 1581 4225 1431 4014
+Q 1281 3803 1281 3506
+L 1281 2841
+L 1900 2841
+L 1900 2516
+L 1319 2516
+L 1319 325
+L 1875 325
+L 1875 0
+L 159 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-5-Cmmi10-3d" d="M 359 -1472
+Q 359 -1453 366 -1447
+L 2591 4722
+Q 2603 4759 2634 4779
+Q 2666 4800 2706 4800
+Q 2763 4800 2798 4765
+Q 2834 4731 2834 4672
+L 2834 4647
+L 609 -1522
+Q 572 -1600 488 -1600
+Q 434 -1600 396 -1562
+Q 359 -1525 359 -1472
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-eval-m2-5-Cmb10-75" d="M 581 744
+L 581 2322
+Q 581 2503 141 2503
+L 141 2828
+L 1338 2881
+L 1338 769
+L 1338 744
+Q 1338 516 1358 416
+Q 1378 316 1464 267
+Q 1550 219 1753 219
+Q 2038 219 2197 467
+Q 2356 716 2356 1019
+L 2356 2322
+Q 2356 2503 1913 2503
+L 1913 2828
+L 3109 2881
+L 3109 506
+Q 3109 391 3236 358
+Q 3363 325 3553 325
+L 3553 0
+L 2394 -38
+L 2394 384
+Q 2134 -38 1697 -38
+Q 1369 -38 1130 20
+Q 891 78 736 250
+Q 581 422 581 744
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-eval-m2-5-STIXGeneral-Regular-2202"/>
+    <use xlink:href="#x-cad-eval-m2-5-Cmb10-66" transform="translate(47.099991 0)"/>
+    <use xlink:href="#x-cad-eval-m2-5-Cmmi10-3d" transform="translate(77.617569 0)"/>
+    <use xlink:href="#x-cad-eval-m2-5-STIXGeneral-Regular-2202" transform="translate(127.617569 0)"/>
+    <use xlink:href="#x-cad-eval-m2-5-Cmb10-75" transform="translate(174.71756 0)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="fd"><rect x="830" y="1140" width="320" height="240" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/><text x="990.0" y="1245.8" font-size="16" text-anchor="middle" fill="#000000">Differentiate by Central Differences</text><text x="990.0" y="1263.0" font-size="14" text-anchor="middle" fill="#000000">computeFiniteDifferenceJacobian()</text><g transform="translate(847.50,1268.00)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-fd-m2-0-figure_1">
+
+  <g id="x-cad-fd-m2-0-text_1">
+   <!-- $\mathbf{J}[:, j] = (\mathbf{f}(\mathbf{z} + \varepsilon\mathbf{e}_j) - \mathbf{f}(\mathbf{z} - \varepsilon\mathbf{e}_j))/(2\varepsilon)$ -->
+   <g transform="translate(0 14) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-fd-m2-0-Cmb10-4a" d="M 684 269
+Q 875 184 1094 184
+Q 1356 184 1472 412
+Q 1588 641 1588 934
+L 1588 4063
+L 800 4063
+L 800 4391
+L 2938 4391
+L 2938 4063
+L 2484 4063
+L 2484 909
+Q 2484 572 2273 348
+Q 2063 125 1744 26
+Q 1425 -72 1094 -72
+Q 672 -72 323 129
+Q -25 331 -25 728
+Q -25 947 119 1090
+Q 263 1234 481 1234
+Q 613 1234 730 1168
+Q 847 1103 912 984
+Q 978 866 978 728
+Q 978 578 901 456
+Q 825 334 684 269
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmr10-5b" d="M 756 -1600
+L 756 4800
+L 1631 4800
+L 1631 4544
+L 1013 4544
+L 1013 -1344
+L 1631 -1344
+L 1631 -1600
+L 756 -1600
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmr10-3a" d="M 538 353
+Q 538 497 644 600
+Q 750 703 891 703
+Q 978 703 1062 656
+Q 1147 609 1194 525
+Q 1241 441 1241 353
+Q 1241 213 1137 106
+Q 1034 0 891 0
+Q 750 0 644 106
+Q 538 213 538 353
+z
+M 538 2406
+Q 538 2497 584 2578
+Q 631 2659 714 2709
+Q 797 2759 891 2759
+Q 981 2759 1064 2709
+Q 1147 2659 1194 2578
+Q 1241 2497 1241 2406
+Q 1241 2263 1139 2158
+Q 1038 2053 891 2053
+Q 747 2053 642 2158
+Q 538 2263 538 2406
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmmi10-3b" d="M 634 -1153
+Q 634 -1125 659 -1100
+Q 891 -878 1019 -587
+Q 1147 -297 1147 25
+L 1147 103
+Q 1044 0 891 0
+Q 744 0 641 103
+Q 538 206 538 353
+Q 538 503 641 603
+Q 744 703 891 703
+Q 1119 703 1216 492
+Q 1313 281 1313 25
+Q 1313 -331 1170 -651
+Q 1028 -972 769 -1228
+Q 744 -1241 728 -1241
+Q 697 -1241 665 -1212
+Q 634 -1184 634 -1153
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmmi10-6a" d="M -84 -909
+Q -84 -753 23 -639
+Q 131 -525 288 -525
+Q 391 -525 461 -589
+Q 531 -653 531 -756
+Q 531 -878 454 -976
+Q 378 -1075 263 -1106
+Q 375 -1147 488 -1147
+Q 759 -1147 959 -895
+Q 1159 -644 1241 -331
+L 1844 2075
+Q 1888 2259 1888 2388
+Q 1888 2663 1697 2663
+Q 1416 2663 1205 2408
+Q 994 2153 863 1819
+Q 850 1778 813 1778
+L 738 1778
+Q 684 1778 684 1838
+L 684 1856
+Q 828 2241 1093 2534
+Q 1359 2828 1709 2828
+Q 1975 2828 2145 2662
+Q 2316 2497 2316 2241
+Q 2316 2150 2297 2059
+L 1691 -372
+Q 1625 -631 1440 -847
+Q 1256 -1063 1000 -1188
+Q 744 -1313 475 -1313
+Q 259 -1313 87 -1209
+Q -84 -1106 -84 -909
+z
+M 1941 3878
+Q 1941 4019 2050 4125
+Q 2159 4231 2297 4231
+Q 2406 4231 2476 4164
+Q 2547 4097 2547 3994
+Q 2547 3850 2433 3742
+Q 2319 3634 2181 3634
+Q 2078 3634 2009 3706
+Q 1941 3778 1941 3878
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmr10-5d" d="M 141 -1600
+L 141 -1344
+L 763 -1344
+L 763 4544
+L 141 4544
+L 141 4800
+L 1019 4800
+L 1019 -1600
+L 141 -1600
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmr10-3d" d="M 481 850
+Q 428 850 393 890
+Q 359 931 359 978
+Q 359 1031 393 1068
+Q 428 1106 481 1106
+L 4500 1106
+Q 4547 1106 4581 1068
+Q 4616 1031 4616 978
+Q 4616 931 4581 890
+Q 4547 850 4500 850
+L 481 850
+z
+M 481 2094
+Q 428 2094 393 2131
+Q 359 2169 359 2222
+Q 359 2269 393 2309
+Q 428 2350 481 2350
+L 4500 2350
+Q 4547 2350 4581 2309
+Q 4616 2269 4616 2222
+Q 4616 2169 4581 2131
+Q 4547 2094 4500 2094
+L 481 2094
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmr10-28" d="M 1984 -1588
+Q 1628 -1306 1370 -942
+Q 1113 -578 948 -165
+Q 784 247 703 697
+Q 622 1147 622 1600
+Q 622 2059 703 2509
+Q 784 2959 951 3375
+Q 1119 3791 1378 4153
+Q 1638 4516 1984 4788
+Q 1984 4800 2016 4800
+L 2075 4800
+Q 2094 4800 2109 4783
+Q 2125 4766 2125 4744
+Q 2125 4716 2113 4703
+Q 1800 4397 1592 4047
+Q 1384 3697 1257 3301
+Q 1131 2906 1075 2482
+Q 1019 2059 1019 1600
+Q 1019 -434 2106 -1491
+Q 2125 -1509 2125 -1544
+Q 2125 -1559 2108 -1579
+Q 2091 -1600 2075 -1600
+L 2016 -1600
+Q 1984 -1600 1984 -1588
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmb10-66" d="M 159 0
+L 159 325
+L 603 325
+L 603 2516
+L 244 2516
+L 244 2841
+L 603 2841
+L 603 3525
+Q 603 3853 801 4070
+Q 1000 4288 1304 4384
+Q 1609 4481 1931 4481
+Q 2188 4481 2380 4318
+Q 2572 4156 2572 3909
+Q 2572 3738 2453 3619
+Q 2334 3500 2169 3500
+Q 2003 3500 1881 3622
+Q 1759 3744 1759 3909
+Q 1759 4106 1900 4225
+L 1869 4225
+Q 1581 4225 1431 4014
+Q 1281 3803 1281 3506
+L 1281 2841
+L 1900 2841
+L 1900 2516
+L 1319 2516
+L 1319 325
+L 1875 325
+L 1875 0
+L 159 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmb10-7a" d="M 294 0
+Q 247 0 212 31
+Q 178 63 178 116
+L 178 184
+Q 178 222 197 250
+L 1684 2584
+L 1409 2584
+Q 947 2584 770 2376
+Q 594 2169 594 1697
+L 269 1697
+L 347 2841
+L 2438 2841
+Q 2491 2841 2522 2809
+Q 2553 2778 2553 2725
+L 2553 2669
+Q 2553 2634 2534 2606
+L 1056 281
+L 1363 281
+Q 1806 281 2009 488
+Q 2122 603 2169 814
+Q 2216 1025 2241 1319
+L 2566 1319
+L 2450 0
+L 294 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmr10-2b" d="M 481 1472
+Q 428 1472 393 1512
+Q 359 1553 359 1600
+Q 359 1647 393 1687
+Q 428 1728 481 1728
+L 2363 1728
+L 2363 3616
+Q 2363 3666 2400 3698
+Q 2438 3731 2491 3731
+Q 2538 3731 2578 3698
+Q 2619 3666 2619 3616
+L 2619 1728
+L 4500 1728
+Q 4547 1728 4581 1687
+Q 4616 1647 4616 1600
+Q 4616 1553 4581 1512
+Q 4547 1472 4500 1472
+L 2619 1472
+L 2619 -416
+Q 2619 -466 2578 -498
+Q 2538 -531 2491 -531
+Q 2438 -531 2400 -498
+Q 2363 -466 2363 -416
+L 2363 1472
+L 481 1472
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmmi10-22" d="M 172 666
+Q 172 841 248 1006
+Q 325 1172 448 1303
+Q 572 1434 738 1538
+Q 494 1706 494 1972
+Q 494 2256 731 2470
+Q 969 2684 1312 2792
+Q 1656 2900 1931 2900
+Q 2047 2900 2242 2848
+Q 2438 2797 2584 2712
+Q 2731 2628 2731 2528
+Q 2731 2453 2673 2395
+Q 2616 2338 2547 2338
+Q 2519 2338 2405 2405
+Q 2291 2472 2162 2525
+Q 2034 2578 1881 2578
+Q 1650 2578 1373 2523
+Q 1097 2469 887 2333
+Q 678 2197 678 1978
+Q 678 1769 916 1625
+Q 1184 1747 1466 1747
+Q 1966 1747 1966 1569
+Q 1966 1428 1795 1389
+Q 1625 1350 1403 1350
+Q 1103 1350 909 1441
+Q 697 1328 531 1125
+Q 366 922 366 703
+Q 366 497 505 381
+Q 644 266 847 222
+Q 1050 178 1253 178
+Q 1606 178 1878 254
+Q 2150 331 2272 575
+Q 2291 616 2344 616
+Q 2413 594 2413 531
+Q 2413 525 2394 469
+Q 2291 266 2102 128
+Q 1913 -9 1680 -75
+Q 1447 -141 1203 -141
+Q 806 -141 489 71
+Q 172 284 172 666
+z
+M 1159 1538
+Q 1272 1516 1416 1516
+Q 1697 1516 1766 1556
+Q 1678 1581 1459 1581
+Q 1300 1581 1159 1538
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmb10-65" d="M 178 1441
+Q 178 1856 350 2189
+Q 522 2522 842 2711
+Q 1163 2900 1581 2900
+Q 2003 2900 2275 2726
+Q 2547 2553 2675 2242
+Q 2803 1931 2803 1522
+Q 2803 1428 2700 1394
+L 1025 1394
+Q 1025 1078 1070 829
+Q 1116 581 1275 412
+Q 1434 244 1741 244
+Q 2000 244 2208 394
+Q 2416 544 2484 788
+Q 2519 847 2578 863
+L 2700 863
+Q 2803 841 2803 750
+Q 2803 744 2797 709
+Q 2722 475 2553 308
+Q 2384 141 2150 51
+Q 1916 -38 1672 -38
+Q 1347 -38 1072 67
+Q 797 172 597 367
+Q 397 563 287 836
+Q 178 1109 178 1441
+z
+M 1025 1631
+L 2169 1631
+Q 2169 1869 2120 2095
+Q 2072 2322 1940 2483
+Q 1809 2644 1581 2644
+Q 1250 2644 1137 2341
+Q 1025 2038 1025 1631
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmr10-29" d="M 416 -1600
+Q 359 -1600 359 -1544
+Q 359 -1516 372 -1503
+Q 1466 -434 1466 1600
+Q 1466 3634 384 4691
+Q 359 4706 359 4744
+Q 359 4766 376 4783
+Q 394 4800 416 4800
+L 475 4800
+Q 494 4800 506 4788
+Q 966 4425 1272 3906
+Q 1578 3388 1720 2800
+Q 1863 2213 1863 1600
+Q 1863 1147 1786 708
+Q 1709 269 1542 -157
+Q 1375 -584 1119 -945
+Q 863 -1306 506 -1588
+Q 494 -1600 475 -1600
+L 416 -1600
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmsy10-a1" d="M 653 1472
+Q 600 1472 565 1512
+Q 531 1553 531 1600
+Q 531 1647 565 1687
+Q 600 1728 653 1728
+L 4325 1728
+Q 4375 1728 4408 1687
+Q 4441 1647 4441 1600
+Q 4441 1553 4408 1512
+Q 4375 1472 4325 1472
+L 653 1472
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmmi10-3d" d="M 359 -1472
+Q 359 -1453 366 -1447
+L 2591 4722
+Q 2603 4759 2634 4779
+Q 2666 4800 2706 4800
+Q 2763 4800 2798 4765
+Q 2834 4731 2834 4672
+L 2834 4647
+L 609 -1522
+Q 572 -1600 488 -1600
+Q 434 -1600 396 -1562
+Q 359 -1525 359 -1472
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-fd-m2-0-Cmr10-32" d="M 319 0
+L 319 172
+Q 319 188 331 206
+L 1325 1306
+Q 1550 1550 1690 1715
+Q 1831 1881 1968 2097
+Q 2106 2313 2186 2536
+Q 2266 2759 2266 3009
+Q 2266 3272 2169 3511
+Q 2072 3750 1880 3894
+Q 1688 4038 1416 4038
+Q 1138 4038 916 3870
+Q 694 3703 603 3438
+Q 628 3444 672 3444
+Q 816 3444 917 3347
+Q 1019 3250 1019 3097
+Q 1019 2950 917 2848
+Q 816 2747 672 2747
+Q 522 2747 420 2851
+Q 319 2956 319 3097
+Q 319 3338 409 3548
+Q 500 3759 670 3923
+Q 841 4088 1055 4175
+Q 1269 4263 1509 4263
+Q 1875 4263 2190 4108
+Q 2506 3953 2690 3670
+Q 2875 3388 2875 3009
+Q 2875 2731 2753 2481
+Q 2631 2231 2440 2026
+Q 2250 1822 1953 1562
+Q 1656 1303 1563 1216
+L 838 519
+L 1453 519
+Q 1906 519 2211 526
+Q 2516 534 2534 550
+Q 2609 631 2688 1141
+L 2875 1141
+L 2694 0
+L 319 0
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-fd-m2-0-Cmb10-4a"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-5b" transform="translate(51.611328 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-3a" transform="translate(96.855469 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmmi10-3b" transform="translate(142.099609 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmmi10-6a" transform="translate(187.34375 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-5d" transform="translate(228.457031 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-3d" transform="translate(273.701172 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-28" transform="translate(368.945312 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmb10-66" transform="translate(407.763672 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-28" transform="translate(438.28125 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmb10-7a" transform="translate(477.099609 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-2b" transform="translate(539.042969 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmmi10-22" transform="translate(634.287109 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmb10-65" transform="translate(680.869141 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmmi10-6a" transform="translate(731.915313 -17.00625) scale(0.7)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-29" transform="translate(767.071953 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmsy10-a1" transform="translate(823.448906 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmb10-66" transform="translate(918.693047 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-28" transform="translate(949.210625 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmb10-7a" transform="translate(988.028984 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmsy10-a1" transform="translate(1049.972344 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmmi10-22" transform="translate(1145.216484 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmb10-65" transform="translate(1191.798516 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmmi10-6a" transform="translate(1242.844687 -17.00625) scale(0.7)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-29" transform="translate(1278.001328 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-29" transform="translate(1316.819687 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmmi10-3d" transform="translate(1355.638047 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-28" transform="translate(1405.638047 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-32" transform="translate(1444.456406 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmmi10-22" transform="translate(1494.456406 0)"/>
+    <use xlink:href="#x-cad-fd-m2-0-Cmr10-29" transform="translate(1541.038437 0)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="lin"><rect x="3080" y="840" width="300" height="70" fill="#ffffff" stroke="#000000" stroke-width="2.5"/><text x="3230.0" y="860.3" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">Linear Approximation</text><text x="3230.0" y="877.5" font-size="14" text-anchor="middle" fill="#000000">ocs2::VectorFunctionLinearApproximation</text><g transform="translate(3148.00,882.50)">
+
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="x-cad-lin-m2-0-figure_1">
+
+  <g id="x-cad-lin-m2-0-text_1">
+   <!-- $\partial\mathbf{f}/\partial\mathbf{x},\ \partial\mathbf{f}/\partial\mathbf{u} \in \mathbb{R}^{n \times 24}$ -->
+   <g transform="translate(0 16) scale(0.18 -0.18)">
+    <defs>
+     <path id="x-cad-lin-m2-0-STIXGeneral-Regular-2202" d="M 1248 4000
+L 1184 4128
+Q 1427 4275 1811 4275
+Q 3014 4275 3014 2611
+Q 3014 2298 2963 1965
+Q 2912 1632 2777 1261
+Q 2643 890 2438 598
+Q 2234 307 1894 118
+Q 1555 -70 1126 -70
+Q 685 -70 470 224
+Q 256 518 256 966
+Q 256 1664 739 2224
+Q 1222 2784 1901 2784
+Q 2342 2784 2515 2477
+Q 2560 2726 2560 2925
+Q 2560 3418 2365 3750
+Q 2170 4083 1722 4083
+Q 1510 4083 1248 4000
+z
+M 2349 2042
+Q 2349 2323 2230 2457
+Q 2112 2592 1958 2592
+Q 1491 2592 1132 2013
+Q 774 1434 774 749
+Q 774 122 1203 122
+Q 1549 122 1827 499
+Q 2106 877 2253 1414
+Q 2349 1766 2349 2042
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmb10-66" d="M 159 0
+L 159 325
+L 603 325
+L 603 2516
+L 244 2516
+L 244 2841
+L 603 2841
+L 603 3525
+Q 603 3853 801 4070
+Q 1000 4288 1304 4384
+Q 1609 4481 1931 4481
+Q 2188 4481 2380 4318
+Q 2572 4156 2572 3909
+Q 2572 3738 2453 3619
+Q 2334 3500 2169 3500
+Q 2003 3500 1881 3622
+Q 1759 3744 1759 3909
+Q 1759 4106 1900 4225
+L 1869 4225
+Q 1581 4225 1431 4014
+Q 1281 3803 1281 3506
+L 1281 2841
+L 1900 2841
+L 1900 2516
+L 1319 2516
+L 1319 325
+L 1875 325
+L 1875 0
+L 159 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmmi10-3d" d="M 359 -1472
+Q 359 -1453 366 -1447
+L 2591 4722
+Q 2603 4759 2634 4779
+Q 2666 4800 2706 4800
+Q 2763 4800 2798 4765
+Q 2834 4731 2834 4672
+L 2834 4647
+L 609 -1522
+Q 572 -1600 488 -1600
+Q 434 -1600 396 -1562
+Q 359 -1525 359 -1472
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmb10-78" d="M 109 0
+L 109 325
+Q 628 325 678 384
+L 1381 1350
+L 588 2516
+L 141 2516
+L 141 2841
+L 1606 2841
+L 1606 2516
+L 1331 2516
+L 1766 1881
+L 2181 2463
+Q 2181 2491 2072 2503
+Q 1963 2516 1888 2516
+L 1888 2841
+L 3156 2841
+L 3156 2516
+Q 2638 2516 2584 2456
+L 1959 1594
+L 2816 325
+L 3272 325
+L 3272 0
+L 1797 0
+L 1797 325
+L 2075 325
+L 1575 1063
+L 1081 378
+Q 1081 356 1193 340
+Q 1306 325 1381 325
+L 1381 0
+L 109 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmmi10-3b" d="M 634 -1153
+Q 634 -1125 659 -1100
+Q 891 -878 1019 -587
+Q 1147 -297 1147 25
+L 1147 103
+Q 1044 0 891 0
+Q 744 0 641 103
+Q 538 206 538 353
+Q 538 503 641 603
+Q 744 703 891 703
+Q 1119 703 1216 492
+Q 1313 281 1313 25
+Q 1313 -331 1170 -651
+Q 1028 -972 769 -1228
+Q 744 -1241 728 -1241
+Q 697 -1241 665 -1212
+Q 634 -1184 634 -1153
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmb10-75" d="M 581 744
+L 581 2322
+Q 581 2503 141 2503
+L 141 2828
+L 1338 2881
+L 1338 769
+L 1338 744
+Q 1338 516 1358 416
+Q 1378 316 1464 267
+Q 1550 219 1753 219
+Q 2038 219 2197 467
+Q 2356 716 2356 1019
+L 2356 2322
+Q 2356 2503 1913 2503
+L 1913 2828
+L 3109 2881
+L 3109 506
+Q 3109 391 3236 358
+Q 3363 325 3553 325
+L 3553 0
+L 2394 -38
+L 2394 384
+Q 2134 -38 1697 -38
+Q 1369 -38 1130 20
+Q 891 78 736 250
+Q 581 422 581 744
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmsy10-32" d="M 1356 403
+Q 1838 0 2497 0
+L 3616 0
+Q 3666 0 3698 -37
+Q 3731 -75 3731 -128
+Q 3731 -175 3698 -215
+Q 3666 -256 3616 -256
+L 2478 -256
+Q 1969 -256 1519 -12
+Q 1069 231 800 657
+Q 531 1084 531 1600
+Q 531 2116 800 2542
+Q 1069 2969 1519 3212
+Q 1969 3456 2478 3456
+L 3616 3456
+Q 3666 3456 3698 3415
+Q 3731 3375 3731 3328
+Q 3731 3275 3698 3237
+Q 3666 3200 3616 3200
+L 2497 3200
+Q 2184 3200 1889 3097
+Q 1594 2994 1356 2797
+Q 1122 2600 958 2304
+Q 794 2009 794 1728
+L 3616 1728
+Q 3666 1728 3698 1687
+Q 3731 1647 3731 1600
+Q 3731 1553 3698 1512
+Q 3666 1472 3616 1472
+L 794 1472
+Q 794 1194 958 897
+Q 1122 600 1356 403
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-STIXGeneral-Italic-211d" d="M 1229 4179
+L 3360 4179
+Q 3827 4179 4108 3894
+Q 4390 3610 4390 3142
+Q 4390 2554 4060 2186
+Q 3731 1818 3149 1715
+L 4026 0
+L 2925 0
+L 2125 1690
+L 1549 1690
+L 1094 0
+L 109 0
+L 1229 4179
+z
+M 3866 3821
+L 3392 2022
+Q 3770 2144 3962 2438
+Q 4154 2733 4154 3136
+Q 4154 3584 3866 3821
+z
+M 3142 1978
+L 3648 3872
+Q 3450 3942 3296 3942
+L 2150 3942
+L 1613 1926
+L 2630 1926
+Q 2957 1926 3142 1978
+z
+M 3629 237
+L 2899 1696
+Q 2829 1683 2682 1683
+Q 2630 1683 2531 1686
+Q 2432 1690 2387 1690
+L 3072 237
+L 3629 237
+z
+M 1907 3942
+L 1408 3942
+L 416 237
+L 915 237
+L 1907 3942
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmmi10-6e" d="M 494 109
+Q 494 147 500 166
+L 978 2075
+Q 1025 2253 1025 2388
+Q 1025 2663 838 2663
+Q 638 2663 541 2423
+Q 444 2184 353 1819
+Q 353 1800 334 1789
+Q 316 1778 300 1778
+L 225 1778
+Q 203 1778 187 1801
+Q 172 1825 172 1844
+Q 241 2122 305 2315
+Q 369 2509 505 2668
+Q 641 2828 844 2828
+Q 1084 2828 1268 2676
+Q 1453 2525 1453 2291
+Q 1644 2541 1900 2684
+Q 2156 2828 2444 2828
+Q 2672 2828 2837 2750
+Q 3003 2672 3095 2514
+Q 3188 2356 3188 2138
+Q 3188 1875 3070 1503
+Q 2953 1131 2778 672
+Q 2688 463 2688 288
+Q 2688 97 2834 97
+Q 3084 97 3251 365
+Q 3419 634 3488 941
+Q 3500 978 3541 978
+L 3616 978
+Q 3641 978 3658 962
+Q 3675 947 3675 922
+Q 3675 916 3669 903
+Q 3581 541 3364 234
+Q 3147 -72 2822 -72
+Q 2597 -72 2437 83
+Q 2278 238 2278 459
+Q 2278 578 2328 709
+Q 2409 919 2514 1209
+Q 2619 1500 2686 1765
+Q 2753 2031 2753 2234
+Q 2753 2413 2679 2538
+Q 2606 2663 2431 2663
+Q 2197 2663 2000 2559
+Q 1803 2456 1656 2286
+Q 1509 2116 1388 1881
+L 953 141
+Q 931 53 854 -9
+Q 778 -72 684 -72
+Q 606 -72 550 -22
+Q 494 28 494 109
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmsy10-a3" d="M 941 184
+Q 941 234 972 275
+L 2303 1600
+L 972 2931
+Q 941 2963 941 3016
+Q 941 3063 978 3103
+Q 1016 3144 1069 3144
+Q 1113 3144 1166 3103
+L 2491 1778
+L 3809 3103
+Q 3863 3144 3903 3144
+Q 3956 3144 3993 3106
+Q 4031 3069 4031 3016
+Q 4031 2963 4000 2931
+L 2669 1600
+L 4000 275
+Q 4031 234 4031 184
+Q 4031 131 3993 93
+Q 3956 56 3903 56
+Q 3856 56 3809 103
+L 2491 1422
+L 1166 103
+Q 1119 56 1069 56
+Q 1016 56 978 97
+Q 941 138 941 184
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmr10-32" d="M 319 0
+L 319 172
+Q 319 188 331 206
+L 1325 1306
+Q 1550 1550 1690 1715
+Q 1831 1881 1968 2097
+Q 2106 2313 2186 2536
+Q 2266 2759 2266 3009
+Q 2266 3272 2169 3511
+Q 2072 3750 1880 3894
+Q 1688 4038 1416 4038
+Q 1138 4038 916 3870
+Q 694 3703 603 3438
+Q 628 3444 672 3444
+Q 816 3444 917 3347
+Q 1019 3250 1019 3097
+Q 1019 2950 917 2848
+Q 816 2747 672 2747
+Q 522 2747 420 2851
+Q 319 2956 319 3097
+Q 319 3338 409 3548
+Q 500 3759 670 3923
+Q 841 4088 1055 4175
+Q 1269 4263 1509 4263
+Q 1875 4263 2190 4108
+Q 2506 3953 2690 3670
+Q 2875 3388 2875 3009
+Q 2875 2731 2753 2481
+Q 2631 2231 2440 2026
+Q 2250 1822 1953 1562
+Q 1656 1303 1563 1216
+L 838 519
+L 1453 519
+Q 1906 519 2211 526
+Q 2516 534 2534 550
+Q 2609 631 2688 1141
+L 2875 1141
+L 2694 0
+L 319 0
+z
+" transform="scale(0.015625)"/>
+     <path id="x-cad-lin-m2-0-Cmr10-34" d="M 178 1056
+L 178 1281
+L 2156 4231
+Q 2178 4263 2222 4263
+L 2316 4263
+Q 2388 4263 2388 4191
+L 2388 1281
+L 3016 1281
+L 3016 1056
+L 2388 1056
+L 2388 428
+Q 2388 297 2575 261
+Q 2763 225 3009 225
+L 3009 0
+L 1247 0
+L 1247 225
+Q 1494 225 1681 261
+Q 1869 297 1869 428
+L 1869 1056
+L 178 1056
+z
+M 391 1281
+L 1906 1281
+L 1906 3547
+L 391 1281
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#x-cad-lin-m2-0-STIXGeneral-Regular-2202" transform="translate(0 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmb10-66" transform="translate(47.099991 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmmi10-3d" transform="translate(77.617569 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-STIXGeneral-Regular-2202" transform="translate(127.617569 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmb10-78" transform="translate(174.71756 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmmi10-3b" transform="translate(227.403107 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-STIXGeneral-Regular-2202" transform="translate(301.911278 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmb10-66" transform="translate(349.011268 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmmi10-3d" transform="translate(379.528847 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-STIXGeneral-Regular-2202" transform="translate(429.528847 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmb10-75" transform="translate(476.628837 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmsy10-32" transform="translate(549.705009 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-STIXGeneral-Italic-211d" transform="translate(633.865166 0.109375)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmmi10-6e" transform="translate(713.301397 38.373438) scale(0.7)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmsy10-a3" transform="translate(767.599249 38.373438) scale(0.7)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmr10-32" transform="translate(834.270147 38.373438) scale(0.7)"/>
+    <use xlink:href="#x-cad-lin-m2-0-Cmr10-34" transform="translate(869.270147 38.373438) scale(0.7)"/>
+   </g>
+  </g>
+ </g>
+</g></g>
+<g data-cell="x_lq"><rect x="3440" y="850" width="180" height="50" fill="#ffffff" stroke="#a23c3c" stroke-width="1.5" stroke-dasharray="8 4"/><text x="3530.0" y="880.8" font-size="16" font-weight="bold" text-anchor="middle" fill="#000000">LQ Approximation</text></g>
+<g data-cell="legend"><rect x="60" y="1520" width="1520" height="40" fill="#ffffff" stroke="#808080" stroke-width="1"/><text x="70" y="1544.5" font-size="16" font-weight="bold">Legend</text>
+<rect data-cell="legend_sw0" x="152.9375" y="1532" width="30" height="16" fill="#ffe4cc" stroke="#a35420" stroke-width="1.5"/>
+<text data-cell="legend_tx0" x="190.9375" y="1544.5" font-size="16">EECE5550 core implementation</text>
+<rect data-cell="legend_sw1" x="444.78125" y="1532" width="30" height="16" fill="#ffe0df" stroke="#a23c3c" stroke-width="1.5"/>
+<text data-cell="legend_tx1" x="482.78125" y="1544.5" font-size="16">Third-party library / driver / framework</text>
+<rect data-cell="legend_sw2" x="775.703125" y="1532" width="30" height="16" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+<text data-cell="legend_tx2" x="813.703125" y="1544.5" font-size="16">Data object</text>
+<rect data-cell="legend_sw3" x="920.71875" y="1532" width="30" height="16" fill="none" stroke="#404040" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text data-cell="legend_tx3" x="958.71875" y="1544.5" font-size="16">Subsystem boundary (dashed)</text>
+<rect data-cell="legend_sw4" x="1202.75" y="1532" width="30" height="16" fill="#ffffff" stroke="#404040" stroke-width="1.5" stroke-dasharray="4 2"/>
+<text data-cell="legend_tx4" x="1240.75" y="1544.5" font-size="16">Adjacent subsystem interface (dashed, titled)</text>
+</g></svg>

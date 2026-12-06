@@ -17,7 +17,7 @@ Sources (Dec 5th, 2026):
 |---|---|
 | Our odometry format for the MPC | **Matches.** Pose in `odom`, twist in `base` (REP 105). The MPC rotates the twist into odom and builds the 36-value rigid-body state. |
 | Rigid-body state layout | **Same everywhere:** ( θ ZYX, p, q_j, ω_W, v_W, q̇_j ), 36 values. Ours does not publish it; the MPC builds it from Odometry + JointState. |
-| Measured contacts for the MPC | **Missing.** The design and `buildSystemObservation` need them; our node computes them but does not publish them, and the MPC subscribes to no contact topic. |
+| Measured contacts for the MPC | **Missing.** The design and `buildOcs2SystemObservation` need them; our node computes them but does not publish them, and the MPC subscribes to no contact topic. |
 | MPC odometry topic | **Mismatch.** The MPC subscribes to relative `odom`; our node publishes `/state_estimation/odom`, and `locomotion_reference` reads `state_estimation/odom`. |
 | `twist_frame: world` | **Trap.** It is needed for QRC's `FromOdomTopic`, but the MPC assumes a base-frame twist and would rotate it twice. |
 | Foot height | **Ours is better.** No z = 0 foot observation, so it should not have QRC's height error on climbs ([known issue](../../locomotion_reference/docs/known_issue_odom_height.md)). Not yet tested on the ramp. |
@@ -76,7 +76,7 @@ The MPC converts it to the OCS2 centroidal state, as both references do (`Centro
 
 ## 5. Gaps Between Our Output and the MPC
 
-1. **Measured contacts.** The MPC's `buildSystemObservation( t, x_est, measuredContactFlags, u_last )` needs them; so do the diagrams (`Measured Contacts`, `contact_flag_t`, mode = 8c₁ + 4c₂ + 2c₃ + c₄). The node already computes the flags, so it could publish them. Options:
+1. **Measured contacts.** The MPC's `buildOcs2SystemObservation( t, x_est, measuredContactFlags, u_last )` needs them; so do the diagrams (`Measured Contacts`, `contact_flag_t`, mode = 8c₁ + 4c₂ + 2c₃ + c₄). The node already computes the flags, so it could publish them. Options:
     - a small message in `traversability_aware_legged_interfaces` (`bool[4]` FL, FR, RL, RR plus a stamp);
     - the MPC thresholds the foot forces itself, which would duplicate the threshold.
 

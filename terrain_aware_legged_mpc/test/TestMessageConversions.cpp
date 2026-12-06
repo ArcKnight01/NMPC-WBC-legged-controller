@@ -1,0 +1,90 @@
+/**
+Unit tests of the ROS message conversions of the MPC node (MessageConversions): rotations, Euler angles, joint states
+and the foothold plan
+*/
+
+#include <cmath>
+#include <stdexcept>
+
+#include <gtest/gtest.h>
+
+#include "terrain_aware_legged_mpc/MessageConversions.hpp"
+
+
+TEST( MessageConversions, EulerAnglesQuaternionAndMatrixRoundTrip )
+{
+    const Eigen::Vector3d angles( 0.7, -0.3, 0.2 );    // yaw, pitch, roll
+
+    const Eigen::Quaterniond quaternion = terrain_aware_legged_mpc::convertZyxEulerAnglesToQuaternion( angles );
+    const Eigen::Matrix3d    rotation   = terrain_aware_legged_mpc::computeRotationMatrixFromZyxEulerAngles( angles );
+
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::convertQuaternionToZyxEulerAngles( quaternion ) - angles ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::convertRotationMatrixToZyxEulerAngles( rotation ) - angles ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( ( quaternion.toRotationMatrix() - rotation ).norm(), 0.0, 1e-12 );
+
+    // R_WB = R_z( yaw ) R_y( pitch ) R_x( roll )
+    const Eigen::Matrix3d expected = ( Eigen::AngleAxisd( 0.7, Eigen::Vector3d::UnitZ() ) * Eigen::AngleAxisd( -0.3, Eigen::Vector3d::UnitY() )
+                                     * Eigen::AngleAxisd( 0.2, Eigen::Vector3d::UnitX() ) ).toRotationMatrix();
+    EXPECT_NEAR( ( rotation - expected ).norm(), 0.0, 1e-12 );
+}
+
+
+TEST( MessageConversions, BaseAndWorldRotationsAreInverse )
+{
+    const Eigen::Quaterniond orientation = terrain_aware_legged_mpc::convertZyxEulerAnglesToQuaternion( Eigen::Vector3d( 1.1, 0.2, -0.4 ) );
+    const Eigen::Vector3d    baseVector( 0.3, -1.0, 2.0 );
+
+    const Eigen::Vector3d worldVector = terrain_aware_legged_mpc::rotateBaseVectorToWorld( orientation, baseVector );
+
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::rotateBaseVectorToWorld( orientation.toRotationMatrix(), baseVector ) - worldVector ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::rotateWorldVectorToBase( orientation, worldVector ) - baseVector ).norm(), 0.0, 1e-12 );
+}
+
+
+TEST( MessageConversions, JointStateReordersAndRejectsMissingData )
+{
+    const std::vector<std::string> modelNames = { "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l" };
+
+    sensor_msgs::msg::JointState message;
+    message.name = { "l", "k", "j", "i", "h", "g", "f", "e", "d", "c", "b", "a" };
+    for ( int n = 0; n < 12; n++ )
+    {
+        message.position.push_back( n );
+        message.velocity.push_back( 10.0 * n );
+    }
+
+    const terrain_aware_legged_mpc::JointVectors joints = terrain_aware_legged_mpc::convertJointStateMessageToJointVectors( message, modelNames );
+    EXPECT_DOUBLE_EQ( joints.positions( 0 ), 11.0 );     // "a" is last in the message
+    EXPECT_DOUBLE_EQ( joints.velocities( 11 ), 0.0 );    // "l" is first
+
+    sensor_msgs::msg::JointState missingJoint = message;
+    missingJoint.name[ 0 ] = "z";
+    EXPECT_THROW( terrain_aware_legged_mpc::convertJointStateMessageToJointVectors( missingJoint, modelNames ), std::runtime_error );
+
+    sensor_msgs::msg::JointState noVelocities = message;
+    noVelocities.velocity.clear();
+    EXPECT_THROW( terrain_aware_legged_mpc::convertJointStateMessageToJointVectors( noVelocities, modelNames ), std::runtime_error );
+}
+
+
+TEST( MessageConversions, FootholdPlanKeepsPositionNormalAndValidity )
+{
+    traversability_aware_legged_interfaces::msg::FootholdPlan message;
+    message.header.frame_id = "odom";
+    for ( std::size_t i = 0; i < 4; i++ )
+    {
+        message.footholds[ i ].position.x = 1.0 * i;
+        message.footholds[ i ].position.z = 0.1;
+        message.footholds[ i ].normal.x   = 0.0;
+        message.footholds[ i ].normal.z   = 2.0;        // not unit: normalized on conversion
+        message.footholds[ i ].is_valid   = ( i != 2 );
+    }
+
+    const std::vector<terrain_aware_legged_mpc::Foothold> footholds = terrain_aware_legged_mpc::convertFootholdPlanMessageToFootholds( message );
+
+    ASSERT_EQ( footholds.size(), 4u );
+    EXPECT_DOUBLE_EQ( footholds[ 3 ].position.x(), 3.0 );
+    EXPECT_NEAR( ( footholds[ 1 ].normal - Eigen::Vector3d::UnitZ() ).norm(), 0.0, 1e-12 );
+    EXPECT_FALSE( footholds[ 2 ].isValid );
+    EXPECT_TRUE( footholds[ 0 ].isValid );
+}

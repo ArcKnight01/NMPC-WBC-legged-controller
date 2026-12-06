@@ -75,7 +75,7 @@ Status of every entry: **proposed stub, needs review.**
 No `.msg` file and no node wiring were added. Proposed, for review:
 
 - **Message** `traversability_aware_legged_interfaces/msg/ContactFlags`: `std_msgs/Header header`, `bool[4] contact` (FL, FR, RL, RR), `uint8 mode` ($8c_1 + 4c_2 + 2c_3 + c_4$); optionally `float64[4] confidence` ($\gamma_i$). `state_estimation/package.xml` would then depend on `traversability_aware_legged_interfaces`.
-- **Topic** `state_estimation/contact_flags`, one message per processed IMU sample, stamped like the odometry; subscribed by the MPC (`buildSystemObservation`).
+- **Topic** `state_estimation/contact_flags`, one message per processed IMU sample, stamped like the odometry; subscribed by the MPC (`buildOcs2SystemObservation`).
 - **External odometry**: a subscription `external_odometry_callback` in `StateEstimationNode` on a parameterized topic, buffering samples for `compute_interpolated_odometry_pose`, and calling `update_state_with_odometry` after the kinematic correction.
 
 ## Judged Already Implemented (not stubbed)

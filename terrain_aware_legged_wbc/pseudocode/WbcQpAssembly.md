@@ -1,5 +1,7 @@
 # WbcQpAssembly
 
+Implementation: [`WbcQpAssembly.cpp`](../src/WbcQpAssembly.cpp). See [implementation review](ImplementationReview.md) for unresolved decisions and caller preconditions.
+
 [`WbcQpAssembly.hpp`](../include/terrain_aware_legged_wbc/WbcQpAssembly.hpp)
 
 ![WBC: Tasks & Weighted QP](../../docs/diagrams/components/WBC/subcomponents/Tasks_and_Weighted_QP/wbc_tasks_and_weighted_qp.svg)
@@ -10,7 +12,7 @@ $$
 \mathbf A_w = \operatorname{col}_r\big(\sqrt{w_r}\,\mathbf A_r\big), \qquad \mathbf b_w = \operatorname{col}_r\big(\sqrt{w_r}\,\mathbf b_r\big), \qquad r \in \{\text{base acceleration, swing foot, contact force}\}
 $$
 
-- Inputs: the weighted tasks from `buildWeightedTask` in `WbcCost.md`.
+- Inputs: the weighted tasks from `computeWeightedTask` in `WbcCost.md`.
 - Outputs: $\mathbf A_w \in \mathbb R^{n_t\times42}$, $\mathbf b_w \in \mathbb R^{n_t}$, with $n_t = 6 + 3(4 - N_{\mathrm{st}}) + 12$.
 
 ```cpp
@@ -80,7 +82,7 @@ $$
 - Outputs: $\mathbf A \in \mathbb R^{n_c\times42}$, $\mathbf l_A$, $\mathbf u_A \in \mathbb R^{n_c}$, with $n_c = 30 + 5N_{\mathrm{st}}$.
 
 ```cpp
-ConstraintRows buildConstraintRows( const std::vector<Task> &           equalityConstraints,
+ConstraintRows buildQpConstraintRows( const std::vector<Task> &           equalityConstraints,
                                     const std::vector<InequalityTask> & inequalityConstraints )
 {
 

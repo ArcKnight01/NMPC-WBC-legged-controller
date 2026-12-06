@@ -23,7 +23,8 @@ find_package(pinocchio REQUIRED)        # WBC model: M, b, J, A_G
 find_package(qpoases_colcon REQUIRED)   # WBC weighted QP (qpOASES)
 
 # --- C++ ROS 2 component
-add_library(wbc_node_component SHARED src/WbcNode.cpp)
+add_library(wbc_node_component SHARED src/WbcNode.cpp
+  src/WbcConstraints.cpp src/WbcCost.cpp src/WbcQpAssembly.cpp)
 target_include_directories(wbc_node_component PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -54,5 +55,12 @@ ament_python_install_package(${PROJECT_NAME})
 
 ament_export_targets(export_wbc_node_component HAS_LIBRARY_TARGET)
 ament_export_dependencies(rclcpp rclcpp_components nav_msgs sensor_msgs std_msgs ocs2_msgs Eigen3 pinocchio qpoases_colcon)
+
+if(BUILD_TESTING)
+  enable_testing()
+  add_executable(test_wbc_mathematics test/TestWbcMathematics.cpp)
+  target_link_libraries(test_wbc_mathematics wbc_node_component)
+  add_test(NAME wbc_mathematics COMMAND test_wbc_mathematics)
+endif()
 
 ament_package()

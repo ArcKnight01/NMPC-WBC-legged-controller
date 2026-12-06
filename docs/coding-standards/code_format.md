@@ -80,6 +80,10 @@ Python functions, methods, and variables use lowercase `snake_case`, and the ful
 | `plot_` | One reusable plot, drawn onto supplied axes. |
 | `render_` | One reusable non-plot drawing: a scene, a grid or map image, a robot pose. |
 | `load_`, `save_` | File input and output, such as reading a bag file. They are separate from `get_` and `set_` because they have side effects. |
+| `express_` | The same physical quantity in another coordinate frame, by a frame transform only (`expressContactForceInContactFrame`). Distinct from `convert_`, which changes the data type, and `compute_`, which calculates a new quantity. |
+| `rotate_` | A vector re-expressed by a rotation alone, nothing translated (`rotateBaseVectorToWorld`). A special case of `express_` for pure rotations, kept because the name states that no translation happens. |
+| `pack_` | Stack values into one vector or array in a fixed, documented order, with no calculation (`packStateReference`). Distinct from `get_`, which extracts, and `build_`, which composes calls. |
+| `sample_` | Evaluate a sequence or function at one index or time on a grid (`sampleReferenceHorizonTime`). |
 
 ### 2.2 Higher-level prefixes
 
@@ -87,6 +91,8 @@ Python functions, methods, and variables use lowercase `snake_case`, and the ful
 |---|---|
 | `run_` | Execute a complete multi-step algorithm or pipeline end to end, including its loop over time or data. It is the entry point. |
 | `update_` | One recursive step that folds new information into a current state (a filter measurement update, one optimizer iteration, a map update). It returns the new state. |
+| `advance_` | Step a state forward in time by one interval without new measurements (`advanceReferenceYaw`, `advancePlanarReferencePose`). Distinct from `update_`, which folds in new information. |
+| `integrate_` | Integrate a derivative over one interval with a named numerical method, composing its evaluations (`integrateStateDerivative`, RK2). A single integration formula on its own is a `compute_` building block (`computeRungeKutta2Step`). |
 | `apply_` | Apply a defined operation to supplied data (a motion model, a gate, a filter, or a frame transform). |
 | `build_` | Construct and return a new structure from inputs by composing calls (a matrix, a cost map, a graph). |
 | `solve_` | Run a solver or search to completion (least squares, a QP, A*). |

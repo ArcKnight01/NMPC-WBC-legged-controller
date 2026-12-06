@@ -21,6 +21,8 @@
   <depend>builtin_interfaces</depend>
   <depend>ocs2_msgs</depend>
   <depend>traversability_aware_legged_interfaces</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>ament_index_cpp</depend>
 
   <!-- MPC core: OCS2 (built from source in the workspace; rosdep skips it with ignore-src) and Eigen -->
   <depend>eigen</depend>
@@ -33,6 +35,12 @@
   <depend>ocs2_pinocchio_interface</depend>
   <depend>ocs2_centroidal_model</depend>
   <depend>ocs2_legged_robot</depend>
+  <depend>ocs2_ros_interfaces</depend>   <!-- MPC_ROS_Interface::createMpcPolicyMsg for the policy message -->
+
+  <!-- URDF and OCS2 task/reference files of the Go2, found at run time -->
+  <exec_depend>go2_description</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

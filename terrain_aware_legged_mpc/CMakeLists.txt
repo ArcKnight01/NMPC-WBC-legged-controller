@@ -20,27 +20,47 @@ find_package(std_msgs REQUIRED)
 find_package(builtin_interfaces REQUIRED)
 find_package(ocs2_msgs REQUIRED)
 find_package(traversability_aware_legged_interfaces REQUIRED)
+find_package(ament_index_cpp REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
 # ocs2_core links Boost::system/filesystem/log_setup/log but exports only "Boost", which defines none of them
 find_package(Boost REQUIRED COMPONENTS system filesystem log_setup log)
 set(OCS2_DEPENDS
   ocs2_core ocs2_oc ocs2_mpc ocs2_sqp ocs2_robotic_tools
-  ocs2_pinocchio_interface ocs2_centroidal_model ocs2_legged_robot)
+  ocs2_pinocchio_interface ocs2_centroidal_model ocs2_legged_robot ocs2_ros_interfaces)
 foreach(dependency IN ITEMS ${OCS2_DEPENDS})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-# --- C++ ROS 2 component
-add_library(mpc_node_component SHARED src/MpcNode.cpp)
+# --- MPC core: observation, references, constraints, cost, prediction model, OCP and solver (no ROS messages)
+add_library(mpc_core SHARED
+  src/CentroidalObservation.cpp
+  src/ReferenceManager.cpp
+  src/ConstraintsManager.cpp
+  src/CostManager.cpp
+  src/PredictionModel.cpp
+  src/OptimalControlProblem.cpp
+  src/MpcSolver.cpp
+  src/BuildingBlockTerms.cpp)
+target_include_directories(mpc_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+ament_target_dependencies(mpc_core ${OCS2_DEPENDS})
+target_link_libraries(mpc_core Eigen3::Eigen)
+
+# --- C++ ROS 2 component: the node and the message conversions it uses
+add_library(mpc_node_component SHARED src/MpcNode.cpp src/MessageConversions.cpp)
 target_include_directories(mpc_node_component PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 ament_target_dependencies(mpc_node_component
-  rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs std_msgs builtin_interfaces
-  ocs2_msgs traversability_aware_legged_interfaces ${OCS2_DEPENDS})
-target_link_libraries(mpc_node_component Eigen3::Eigen)
-rclcpp_components_register_nodes(mpc_node_component "terrain_aware_legged_mpc::MpcNode")
-install(TARGETS mpc_node_component
+  rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs std_msgs builtin_interfaces rcl_interfaces
+  ament_index_cpp ocs2_msgs traversability_aware_legged_interfaces ${OCS2_DEPENDS})
+target_link_libraries(mpc_node_component mpc_core Eigen3::Eigen)
+rclcpp_components_register_node(mpc_node_component
+  PLUGIN "terrain_aware_legged_mpc::MpcNode"
+  EXECUTABLE mpc_node)
+install(TARGETS mpc_core mpc_node_component
   EXPORT export_mpc_node_component
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
@@ -55,6 +75,25 @@ install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
 ament_python_install_package(${PROJECT_NAME})
 
 # --- tests: building blocks are tested with no ROS running (pytest in test/, gtest for C++).
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_reference_manager test/TestReferenceManager.cpp)
+  target_link_libraries(test_reference_manager mpc_core)
+  ament_add_gtest(test_constraints_and_cost test/TestConstraintsAndCost.cpp)
+  target_link_libraries(test_constraints_and_cost mpc_core)
+  # these two load the Go2 URDF from go2_description
+  ament_add_gtest(test_centroidal_observation test/TestCentroidalObservation.cpp)
+  target_link_libraries(test_centroidal_observation mpc_core)
+  ament_target_dependencies(test_centroidal_observation ament_index_cpp)
+  ament_add_gtest(test_prediction_model test/TestPredictionModel.cpp)
+  target_link_libraries(test_prediction_model mpc_core)
+  ament_target_dependencies(test_prediction_model ament_index_cpp)
+  ament_add_gtest(test_building_block_terms test/TestBuildingBlockTerms.cpp)
+  target_link_libraries(test_building_block_terms mpc_core)
+  ament_target_dependencies(test_building_block_terms ament_index_cpp)
+  ament_add_gtest(test_message_conversions test/TestMessageConversions.cpp)
+  target_link_libraries(test_message_conversions mpc_node_component)
+endif()
 # When the first Python test exists, add ament_cmake_pytest and python3-pytest to package.xml and:
 #   if(BUILD_TESTING)
 #     find_package(ament_cmake_pytest REQUIRED)
@@ -63,6 +102,6 @@ ament_python_install_package(${PROJECT_NAME})
 
 ament_export_targets(export_mpc_node_component HAS_LIBRARY_TARGET)
 ament_export_dependencies(rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs std_msgs
-  builtin_interfaces ocs2_msgs traversability_aware_legged_interfaces Eigen3 ${OCS2_DEPENDS})
+  builtin_interfaces rcl_interfaces ament_index_cpp ocs2_msgs traversability_aware_legged_interfaces Eigen3 ${OCS2_DEPENDS})
 
 ament_package()

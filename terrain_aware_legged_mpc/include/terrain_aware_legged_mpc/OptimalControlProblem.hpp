@@ -1,8 +1,8 @@
 /**
  * @file OptimalControlProblem.hpp
  * @brief Declarations of the assembly of the OCS2 optimal control problem from the prediction
- *        model, the cost and the constraints. These functions only wire OCS2 objects, so their
- *        pseudocode is the OCS2 calls themselves.
+ *        model, the cost and the constraints. Each term is either OCS2's class or the building-block
+ *        class of BuildingBlockTerms.hpp (ProblemImplementation chooses); the pseudocode shows both calls.
  */
 
 #pragma once
@@ -34,29 +34,44 @@ namespace terrain_aware_legged_mpc{
         Eigen::MatrixXd      inputWeight;            // R, shape (24, 24), joint block mapped from foot velocities
         ConstraintParameters constraints;            // friction coefficient and cone regularization
         PenaltyParameters    frictionConePenalty;    // relaxed-barrier weight and threshold
+        Eigen::Vector3d      gravity;                // m/s^2, W, ( 0, 0, -9.81 ), used by the building-block terms
+    };
+
+
+    /** Which implementation each term of the problem uses (REVIEW: chosen in MpcNode's constructor; OCS2 by default). */
+    struct ProblemImplementation{
+        Implementation predictionModel    = Implementation::Ocs2;    // LeggedRobotDynamicsAD             or BuildingBlockCentroidalDynamics
+        Implementation trackingCost       = Implementation::Ocs2;    // LeggedRobotStateInputQuadraticCost or BuildingBlockTrackingCost
+        Implementation frictionCone       = Implementation::Ocs2;    // FrictionConeConstraint (normal z)  or BuildingBlockFrictionConeConstraint (terrain normal)
+        Implementation contactConstraints = Implementation::Ocs2;    // ZeroForce / ZeroVelocityCppAd / NormalVelocityCppAd or the BuildingBlock ones
     };
 
 
     // 1. Prediction model
 
     /**
-     * Set the prediction model of the problem: centroidal dynamics with automatic differentiation.
+     * Set the prediction model of the problem: centroidal dynamics.
      *
      * pseudo-code:
-     *     problem.dynamicsPtr.reset( new ocs2::legged_robot::LeggedRobotDynamicsAD( pinocchioInterface,
-     *                                                                               centroidalModelInfo,
-     *                                                                               "dynamics",
-     *                                                                               modelSettings ) );
+     *     Ocs2:            problem.dynamicsPtr = std::make_unique<ocs2::legged_robot::LeggedRobotDynamicsAD>( pinocchioInterface,
+     *                                                                                                        centroidalModelInfo,
+     *                                                                                                        "dynamics", modelSettings )
+     *     BuildingBlocks:  problem.dynamicsPtr = std::make_unique<BuildingBlockCentroidalDynamics>( pinocchioInterface, m, g )
+     *                      (buildStateDerivative, finite-difference linearization)
      *
      * @param problem              The OCS2 optimal control problem being assembled.
      * @param pinocchioInterface   The robot model.
      * @param centroidalModelInfo  State and input sizes, mass, contact frames.
      * @param modelSettings        CppAD folder and recompile flag.
+     * @param gravity              m/s^2, W (building-block path).
+     * @param implementation       Ocs2 or BuildingBlocks.
      */
     void setPredictionModel( ocs2::OptimalControlProblem &             problem,
                              const ocs2::PinocchioInterface &          pinocchioInterface,
                              const ocs2::CentroidalModelInfo &         centroidalModelInfo,
-                             const ocs2::legged_robot::ModelSettings & modelSettings );
+                             const ocs2::legged_robot::ModelSettings & modelSettings,
+                             const Eigen::Vector3d &                   gravity,
+                             Implementation                            implementation );
 
 
     // 2. Cost
@@ -65,22 +80,27 @@ namespace terrain_aware_legged_mpc{
      * Set the quadratic tracking cost of the problem.
      *
      * pseudo-code:
-     *     problem.costPtr->add( "baseTrackingCost",
-     *                           std::make_unique<ocs2::legged_robot::LeggedRobotStateInputQuadraticCost>( Q, R,
-     *                                                                                                     centroidalModelInfo,
-     *                                                                                                     referenceManager ) );
+     *     Ocs2:            cost = std::make_unique<ocs2::legged_robot::LeggedRobotStateInputQuadraticCost>( Q, R, centroidalModelInfo,
+     *                                                                                                      referenceManager )
+     *     BuildingBlocks:  cost = std::make_unique<BuildingBlockTrackingCost>( Q, R, m, g, referenceManager )
+     *
+     *     problem.costPtr->add( "baseTrackingCost", cost )
      *
      * @param problem              The OCS2 optimal control problem being assembled.
      * @param stateWeight          Q, shape (24, 24).
      * @param inputWeight          R, shape (24, 24).
      * @param centroidalModelInfo  State and input sizes, mass, contact frames.
      * @param referenceManager     Supplies x_ref( t ) and the planned contact flags for u_nom( t ).
+     * @param gravity              m/s^2, W (building-block path).
+     * @param implementation       Ocs2 or BuildingBlocks.
      */
-    void setTrackingCost( ocs2::OptimalControlProblem &                              problem,
-                          const Eigen::MatrixXd &                                    stateWeight,
-                          const Eigen::MatrixXd &                                    inputWeight,
-                          const ocs2::CentroidalModelInfo &                          centroidalModelInfo,
-                          const ocs2::legged_robot::SwitchedModelReferenceManager &  referenceManager );
+    void setTrackingCost( ocs2::OptimalControlProblem &   problem,
+                          const Eigen::MatrixXd &         stateWeight,
+                          const Eigen::MatrixXd &         inputWeight,
+                          const ocs2::CentroidalModelInfo & centroidalModelInfo,
+                          const TerrainAwareReferenceManager & referenceManager,
+                          const Eigen::Vector3d &         gravity,
+                          Implementation                  implementation );
 
 
     // 3. Constraints
@@ -103,6 +123,9 @@ namespace terrain_aware_legged_mpc{
      *                                                                        modelFolderCppAd, recompileLibrariesCppAd,
      *                                                                        verboseCppAd )
      *
+     * The CppAD counterpart of computeFootPositions (PredictionModel.hpp): foot position and velocity from the
+     * candidate base pose and joint angles. Touchdown and swing terms consume its output rather than doing FK again.
+     *
      * @param pinocchioInterface   The robot model.
      * @param centroidalModelInfo  State and input sizes, mass, contact frames.
      * @param modelSettings        CppAD folder and recompile flag.
@@ -118,10 +141,12 @@ namespace terrain_aware_legged_mpc{
      * Set the soft friction cone of one foot (active in stance).
      *
      * pseudo-code:
-     *     frictionCone = std::make_unique<ocs2::legged_robot::FrictionConeConstraint>(
-     *                        referenceManager,
-     *                        ocs2::legged_robot::FrictionConeConstraint::Config( mu, epsilon^2 ),
-     *                        contactIndex, centroidalModelInfo )
+     *     Ocs2:            frictionCone = std::make_unique<ocs2::legged_robot::FrictionConeConstraint>(
+     *                                         referenceManager,
+     *                                         ocs2::legged_robot::FrictionConeConstraint::Config( mu, epsilon^2 ),
+     *                                         contactIndex, centroidalModelInfo )                       (normal fixed to z)
+     *     BuildingBlocks:  frictionCone = std::make_unique<BuildingBlockFrictionConeConstraint>( referenceManager, ( mu, epsilon^2 ),
+     *                                                                                            contactIndex )   (terrain normal)
      *
      *     penalty      = std::make_unique<ocs2::RelaxedBarrierPenalty>( ocs2::RelaxedBarrierPenalty::Config( w, delta ) )
      *
@@ -129,8 +154,8 @@ namespace terrain_aware_legged_mpc{
      *                                     std::make_unique<ocs2::StateInputSoftConstraint>( std::move( frictionCone ),
      *                                                                                       std::move( penalty ) ) )
      *
-     *     terrain-aware target: our own cone in the contact frame R_WC from the planned normal,
-     *     because FrictionConeConstraint::setSurfaceNormalInWorld throws "not implemented"
+     *     OCS2's FrictionConeConstraint::setSurfaceNormalInWorld throws "not implemented", so the terrain-normal cone
+     *     is the building-block class
      *
      * @param problem              The OCS2 optimal control problem being assembled.
      * @param referenceManager     Supplies the planned contact flag of the foot.
@@ -138,43 +163,60 @@ namespace terrain_aware_legged_mpc{
      * @param parameters           mu, epsilon^2, w, delta.
      * @param contactIndex         Foot index, order FL, FR, RL, RR.
      * @param footName             Foot frame name.
+     * @param implementation       Ocs2 or BuildingBlocks.
      */
-    void setFrictionConeConstraint( ocs2::OptimalControlProblem &                              problem,
-                                    const ocs2::legged_robot::SwitchedModelReferenceManager &  referenceManager,
-                                    const ocs2::CentroidalModelInfo &                          centroidalModelInfo,
-                                    const OptimalControlProblemParameters &                    parameters,
-                                    std::size_t                                                contactIndex,
-                                    const std::string &                                        footName );
+    void setFrictionConeConstraint( ocs2::OptimalControlProblem &           problem,
+                                    const TerrainAwareReferenceManager &    referenceManager,
+                                    const ocs2::CentroidalModelInfo &       centroidalModelInfo,
+                                    const OptimalControlProblemParameters & parameters,
+                                    std::size_t                             contactIndex,
+                                    const std::string &                     footName,
+                                    Implementation                          implementation );
 
     /**
      * Set the contact equality constraints of one foot (zero force, zero velocity, normal velocity).
      *
      * pseudo-code:
-     *     problem.equalityConstraintPtr->add( footName + "_zeroForce",
-     *         std::make_unique<ocs2::legged_robot::ZeroForceConstraint>( referenceManager, contactIndex,
-     *                                                                    centroidalModelInfo ) )
+     *     zero-velocity configuration g = Ax * p_foot + Av * v_foot + b:
+     *         b = 0, Av = I, Ax( 2, 2 ) = k_p when positionErrorGain k_p != 0 (as OCS2's LeggedRobotInterface and legubiao)
      *
-     *     problem.equalityConstraintPtr->add( footName + "_zeroVelocity",
-     *         std::make_unique<ocs2::legged_robot::ZeroVelocityConstraintCppAd>( referenceManager, footKinematics,
-     *                                                                            contactIndex ) )
+     *     Ocs2:
+     *         problem.equalityConstraintPtr->add( footName + "_zeroForce",
+     *             std::make_unique<ocs2::legged_robot::ZeroForceConstraint>( referenceManager, contactIndex, centroidalModelInfo ) )
+     *         problem.equalityConstraintPtr->add( footName + "_zeroVelocity",
+     *             std::make_unique<ocs2::legged_robot::ZeroVelocityConstraintCppAd>( referenceManager, footKinematics,
+     *                                                                                contactIndex, configuration ) )
+     *         problem.equalityConstraintPtr->add( footName + "_normalVelocity",
+     *             std::make_unique<ocs2::legged_robot::NormalVelocityConstraintCppAd>( referenceManager, footKinematics, contactIndex ) )
      *
-     *     problem.equalityConstraintPtr->add( footName + "_normalVelocity",
-     *         std::make_unique<ocs2::legged_robot::NormalVelocityConstraintCppAd>( referenceManager, footKinematics,
-     *                                                                              contactIndex ) )
+     *     BuildingBlocks: the same three names with
+     *         BuildingBlockZeroForceConstraint( referenceManager, contactIndex )
+     *         BuildingBlockZeroVelocityConstraint( referenceManager, pinocchioInterface, m, k_p, contactIndex )
+     *         BuildingBlockNormalVelocityConstraint( referenceManager, pinocchioInterface, m, k_p, contactIndex )
+     *
+     *     OCS2's default Config is empty, which leaves the zero-velocity constraint without coefficients, so b and Av
+     *     must be given. With k_p != 0 the stance term pulls the foot frame to z = 0 of W (flat ground, and 0.02 m
+     *     below where the Go2 foot frame stands): REVIEW before raising k_p above the Go2 task.info value 0.
      *
      * @param problem              The OCS2 optimal control problem being assembled.
      * @param referenceManager     Supplies the planned contact flag and the swing references of the foot.
      * @param centroidalModelInfo  State and input sizes, mass, contact frames.
-     * @param footKinematics       CppAD kinematics of the foot.
+     * @param pinocchioInterface   The robot model (building-block path).
+     * @param footKinematics       CppAD kinematics of the foot (OCS2 path).
+     * @param positionErrorGain    k_p, model_settings.positionErrorGain of the task file.
      * @param contactIndex         Foot index, order FL, FR, RL, RR.
      * @param footName             Foot frame name.
+     * @param implementation       Ocs2 or BuildingBlocks.
      */
-    void setContactConstraints( ocs2::OptimalControlProblem &                              problem,
-                                const ocs2::legged_robot::SwitchedModelReferenceManager &  referenceManager,
-                                const ocs2::CentroidalModelInfo &                          centroidalModelInfo,
-                                const ocs2::EndEffectorKinematics<ocs2::scalar_t> &        footKinematics,
-                                std::size_t                                                contactIndex,
-                                const std::string &                                        footName );
+    void setContactConstraints( ocs2::OptimalControlProblem &                       problem,
+                                TerrainAwareReferenceManager &                      referenceManager,
+                                const ocs2::CentroidalModelInfo &                   centroidalModelInfo,
+                                const ocs2::PinocchioInterface &                    pinocchioInterface,
+                                const ocs2::EndEffectorKinematics<ocs2::scalar_t> & footKinematics,
+                                double                                              positionErrorGain,
+                                std::size_t                                         contactIndex,
+                                const std::string &                                 footName,
+                                Implementation                                      implementation );
 
 
     // 4. Shared computation
@@ -187,17 +229,20 @@ namespace terrain_aware_legged_mpc{
      *                                          pinocchioInterface, centroidalModelInfo,
      *                                          *referenceManager.getSwingTrajectoryPlanner(), modelSettings ) );
      *
+     *     always set: the OCS2 contact constraints read their configurations from it; the building-block terms
+     *     ignore it
+     *
      * @param problem              The OCS2 optimal control problem being assembled.
      * @param pinocchioInterface   The robot model.
      * @param centroidalModelInfo  State and input sizes, mass, contact frames.
      * @param referenceManager     Owns the swing trajectory planner.
      * @param modelSettings        Model settings.
      */
-    void setPreComputation( ocs2::OptimalControlProblem &                              problem,
-                            const ocs2::PinocchioInterface &                           pinocchioInterface,
-                            const ocs2::CentroidalModelInfo &                          centroidalModelInfo,
-                            const ocs2::legged_robot::SwitchedModelReferenceManager &  referenceManager,
-                            const ocs2::legged_robot::ModelSettings &                  modelSettings );
+    void setPreComputation( ocs2::OptimalControlProblem &             problem,
+                            const ocs2::PinocchioInterface &          pinocchioInterface,
+                            const ocs2::CentroidalModelInfo &         centroidalModelInfo,
+                            TerrainAwareReferenceManager &            referenceManager,
+                            const ocs2::legged_robot::ModelSettings & modelSettings );
 
 
     // 5. Assembly
@@ -208,13 +253,14 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     ocs2::OptimalControlProblem problem
      *
-     *     setPredictionModel( problem, pinocchioInterface, centroidalModelInfo, modelSettings )
-     *     setTrackingCost( problem, Q, R, centroidalModelInfo, referenceManager )
+     *     setPredictionModel( problem, pinocchioInterface, centroidalModelInfo, modelSettings, g, implementation.predictionModel )
+     *     setTrackingCost( problem, Q, R, centroidalModelInfo, referenceManager, g, implementation.trackingCost )
      *
      *     for i = 0, ..., 3 ( FL, FR, RL, RR ):
      *         footKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo, modelSettings, foot_i )
-     *         setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, foot_i )
-     *         setContactConstraints( problem, referenceManager, centroidalModelInfo, *footKinematics, i, foot_i )
+     *         setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, foot_i, implementation.frictionCone )
+     *         setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics,
+     *                                positionErrorGain, i, foot_i, implementation.contactConstraints )
      *
      *     setPreComputation( problem, pinocchioInterface, centroidalModelInfo, referenceManager, modelSettings )
      *
@@ -225,13 +271,15 @@ namespace terrain_aware_legged_mpc{
      * @param referenceManager     Mode schedule, target trajectories and swing references.
      * @param modelSettings        Model settings, including the foot names.
      * @param parameters           Weights, friction and penalty parameters.
+     * @param implementation       Which implementation each term uses (OCS2 by default).
      * @return                     The assembled ocs2::OptimalControlProblem, ready for ocs2::SqpMpc.
      */
-    ocs2::OptimalControlProblem buildOptimalControlProblem( const ocs2::PinocchioInterface &                           pinocchioInterface,
-                                                            const ocs2::CentroidalModelInfo &                          centroidalModelInfo,
-                                                            const ocs2::legged_robot::SwitchedModelReferenceManager &  referenceManager,
-                                                            const ocs2::legged_robot::ModelSettings &                  modelSettings,
-                                                            const OptimalControlProblemParameters &                    parameters );
+    ocs2::OptimalControlProblem buildOptimalControlProblem( const ocs2::PinocchioInterface &          pinocchioInterface,
+                                                            const ocs2::CentroidalModelInfo &         centroidalModelInfo,
+                                                            TerrainAwareReferenceManager &            referenceManager,
+                                                            const ocs2::legged_robot::ModelSettings & modelSettings,
+                                                            const OptimalControlProblemParameters &   parameters,
+                                                            const ProblemImplementation &             implementation = ProblemImplementation() );
 
 
 }  // namespace terrain_aware_legged_mpc

@@ -8,13 +8,16 @@
 
 Custom ROS 2 interfaces (messages, services, actions) shared by the traversability-aware legged controller packages. It is an interface-only `ament_cmake` package with no code, built as [Creating custom msg and srv files](https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Custom-ROS2-Interfaces.html) describes.
 
-**Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [rosidl_default_generators](https://github.com/ros2/rosidl_defaults/tree/jazzy)
+**Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [rosidl_default_generators](https://github.com/ros2/rosidl_defaults/tree/jazzy), `std_msgs`, `geometry_msgs`
 
 ## Interfaces
 
 ### Messages
 
 - `traversability_aware_legged_interfaces/msg/RigidBodyState`: the quadruped's rigid-body state as one `float64[36] state` vector. It is a placeholder, laid out like legged_control's `rbdState`: base ZYX orientation and position, 12 joint positions, then base angular and linear velocity and 12 joint velocities. The field comments in `msg/RigidBodyState.msg` give the index ranges.
+- `traversability_aware_legged_interfaces/msg/GaitSchedule`: the planned contact schedule from `gait_scheduler`: event times from the stamp and a 4-bit contact mask per phase (bit 3 FL ... bit 0 RR).
+- `traversability_aware_legged_interfaces/msg/Foothold`: one leg's planned foothold: `geometry_msgs/Point position` (the foot-frame touchdown target, the centre of the 0.02 m foot sphere), `geometry_msgs/Vector3 normal` (unit terrain normal) and `bool is_valid` (false when the flat-ground fallback was used).
+- `traversability_aware_legged_interfaces/msg/FootholdPlan`: `std_msgs/Header header` (stamp when computed, frame the odometry frame) and `Foothold[4] footholds`, order FL, FR, RL, RR. Published by `foothold_planner` on `foothold_planner/foothold_plan`, read by `terrain_aware_legged_mpc`. **Review:** one foothold per leg, with no touchdown time or phase index, so the consumer associates it with the leg's next touchdown.
 
 ## Build
 
