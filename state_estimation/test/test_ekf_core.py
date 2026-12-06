@@ -22,10 +22,13 @@ from state_estimation.ekf_core import (  # noqa: E402
     EkfNoise,
     compute_quaternion_from_rotation,
     compute_rotation_from_quaternion,
+    compute_foot_height_jacobian,
+    compute_foot_height_residual,
     compute_so3_exp,
     get_initial_state,
     get_reinitialized_state,
     update_state_estimate,
+    update_state_with_foot_heights,
 )
 from state_estimation.synthetic_data import (  # noqa: E402
     SyntheticLog,
@@ -317,6 +320,62 @@ def test_reinitialized_state_keeps_position_xy_and_biases() -> None:
     assert np.allclose( held.covariance, initial.covariance )
 
 
+def test_foot_height_measurement_pulls_drifted_height_back() -> None:
+    """
+    The stance-foot height measurement corrects a state whose base and feet have drifted up together.
+
+    Hand check: the feet start at z = 0 and the base at 0.3 m; both are moved up by 0.05 m (the drift the kinematics
+    cannot see, because base and feet move together). Residuals are h_0 - d_i,z = -0.05 m for the two stance feet and
+    nothing for the swing feet; H has a 1 in each stance foot's z column; the update lowers both stance feet and, through
+    their correlation with the base, the base height.
+    """
+
+
+    # pseudo-code:
+    # x = initial state, then p_z and every d_i,z + 0.05, P with base-foot z correlation from one kinematic update
+    # r = compute_foot_height_residual( x, c, 0 ), H = compute_foot_height_jacobian( c ),  c = FL and RR stance
+    # expect r = [ -0.05, -0.05 ], H rows at the FL and RR z columns
+    # x' = update_state_with_foot_heights( x, c, 0 ):  expect stance feet z and base z lower than in x
+
+
+    noise    = EkfNoise()
+    feet     = np.array( [ [ 0.19, 0.14, -0.3 ], [ 0.19, -0.14, -0.3 ], [ -0.19, 0.14, -0.3 ], [ -0.19, -0.14, -0.3 ] ] )
+    rotation = np.eye( 3 )
+    initial  = get_initial_state( rotation, feet, noise )
+    shifted  = initial.__class__( **{ **initial.__dict__,
+                                      "position"       : initial.position + np.array( [ 0.0, 0.0, 0.05 ] ),
+                                      "foot_positions" : initial.foot_positions + np.array( [ 0.0, 0.0, 0.05 ] ) } )
+    contact  = np.array( [ True, False, False, True ] )
+    drifted  = update_state_estimate( shifted, np.array( [ 0.0, 0.0, 9.81 ] ), np.zeros( 3 ), feet, contact, 0.002, noise )
+
+
+    residual = compute_foot_height_residual( drifted, contact, 0.0 )
+    jacobian = compute_foot_height_jacobian( contact )
+    assert residual.shape == ( 2, )
+    assert np.allclose( residual, -drifted.foot_positions[ [ 0, 3 ], 2 ] )
+    assert jacobian.shape == ( 2, 27 ) and jacobian[ 0, 9 + 2 ] == 1.0 and jacobian[ 1, 9 + 9 + 2 ] == 1.0 and jacobian.sum() == 2.0
+
+
+    corrected = update_state_with_foot_heights( drifted, contact, 0.0, EkfNoise( foot_height_noise = 0.01 ) )
+    assert np.all( corrected.foot_positions[ [ 0, 3 ], 2 ] < drifted.foot_positions[ [ 0, 3 ], 2 ] )
+    assert corrected.position[ 2 ] < drifted.position[ 2 ]
+    assert update_state_with_foot_heights( drifted, np.zeros( 4, dtype = bool ), 0.0, noise ) is drifted
+
+
 if __name__ == "__main__":
     test_reinitialized_state_keeps_position_xy_and_biases()
+    test_foot_height_measurement_pulls_drifted_height_back()
     main()
+
+
+def test_imu_stamp_decimation_and_joint_state_matching():
+    """Hand-checked: decimation 2 at 1 kHz admits >= 1.5 ms gaps; the joint state at or before the IMU stamp is chosen."""
+    from state_estimation.state_estimation_node import is_imu_sample_due, select_joint_state_at_or_before
+
+    assert not is_imu_sample_due( 10.0014, 10.0, 2, 0.001 )      # 1.4 ms < 1.5 ms
+    assert is_imu_sample_due( 10.0015, 10.0, 2, 0.001 )          # 1.5 ms: due even though a message was dropped or jittered
+    assert is_imu_sample_due( 10.003, 10.0, 2, 0.001 )           # 3 ms after a drop: due
+    history = [ ( 1.000, "q0", "v0" ), ( 1.002, "q1", "v1" ), ( 1.004, "q2", "v2" ) ]
+    assert select_joint_state_at_or_before( history, 1.003 ) == ( 1.002, "q1", "v1" )
+    assert select_joint_state_at_or_before( history, 1.004 ) == ( 1.004, "q2", "v2" )
+    assert select_joint_state_at_or_before( history, 0.999 ) is None

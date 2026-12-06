@@ -43,7 +43,8 @@ def generate_launch_description() -> LaunchDescription:
     # default URDF          = go2_description URDF, or "" if the package is not installed
     # declare the launch arguments
     # start ground_truth, foot_force_bridge and state_estimation, each under its condition,
-    # with the EKF parameters from config_file overridden by the launch arguments
+    # with the EKF parameters from config_file, then overlay_config_file ( default: config_file again, so no change ),
+    # overridden by the launch arguments
 
 
     share                    = get_package_share_directory( "state_estimation" )
@@ -79,6 +80,9 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument( "config_file",
                                    default_value = config,
                                    description   = "Parameter file for the EKF node" ),
+            DeclareLaunchArgument( "overlay_config_file",
+                                   default_value = LaunchConfiguration( "config_file" ),
+                                   description   = "Parameter file loaded after config_file (for example a bringup profile's state_estimation.yaml); default config_file, no change" ),
             DeclareLaunchArgument( "imu_decimation",
                                    default_value = "2",
                                    description   = "Process every Nth IMU message (same default as config/state_estimation.yaml)" ),
@@ -118,6 +122,7 @@ def generate_launch_description() -> LaunchDescription:
                 condition  = IfCondition( LaunchConfiguration( "run_estimator" ) ),
                 parameters = [
                     LaunchConfiguration( "config_file" ),
+                    LaunchConfiguration( "overlay_config_file" ),
                     {
                         "urdf_path"           : LaunchConfiguration( "urdf_path" ),
                         "output_topic"        : LaunchConfiguration( "output_topic" ),

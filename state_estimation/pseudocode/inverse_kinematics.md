@@ -4,6 +4,11 @@
 
 ## 1. Get the hip joint position of one leg
 
+<a id="compute-hip-position-body-pseudocode"></a>
+
+[contract:se-analytic-hip-offset](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#contract:se-analytic-hip-offset) · [`fk` · proposed analytic inverse kinematics beside the forward chain](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-hip-position-body) · [`state_estimation.robot_model.inverse_kinematics.compute_hip_position_body()`](../state_estimation/robot_model/inverse_kinematics.py#L45) · Exact · first-party analytic model helper.
+
+
 $$
 \mathbf h_i = \big(f_i\,h_x,\ s_i\,h_y,\ 0\big)
 $$
@@ -40,6 +45,11 @@ def compute_hip_position_body( leg_index : int ) -> np.ndarray:
 The offsets live in `go2_constants.py` and a test checks them against the URDF joint origins.
 
 ## 2. Solve one leg's joint angles for a foot position
+
+<a id="compute-leg-joint-angles-pseudocode"></a>
+
+[contract:se-analytic-leg-inverse](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#contract:se-analytic-leg-inverse) · [`fk` · proposed analytic inverse kinematics beside the forward chain](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-leg-joint-angles) · [`state_estimation.robot_model.inverse_kinematics.compute_leg_joint_angles()`](../state_estimation/robot_model/inverse_kinematics.py#L70) · Exact · first-party analytic model helper.
+
 
 $$
 (x, y, z) = {}^{B}\mathbf r_i^{\mathrm{ref}} - \mathbf h_i
@@ -140,6 +150,11 @@ def compute_leg_joint_angles( foot_position_body : np.ndarray, leg_index : int )
 This is the foot-below-hip ($u_z < 0$), knee-backwards ($q_3 < 0$) branch, the only one the calf limits allow; the derivation is in the equation reference's 02_robot_model/02_leg_kinematics_and_inverse_kinematics.md.
 
 ## 3. Solve the joint angles of all four legs
+
+<a id="compute-foot-joint-angles-pseudocode"></a>
+
+[contract:se-analytic-four-leg-inverse](../../../EECE555x_Project_Diagrams/equations_reference/02_robot_model/02_leg_kinematics_and_inverse_kinematics.md#contract:se-analytic-four-leg-inverse) · [`fk` · proposed analytic inverse kinematics beside the forward chain](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-joint-angles) · [`state_estimation.robot_model.inverse_kinematics.compute_foot_joint_angles()`](../state_estimation/robot_model/inverse_kinematics.py#L128) · Exact · first-party analytic model helper.
+
 
 $$
 (\mathbf q_i,\ \text{exact}_i) = IK_i\big({}^{B}\mathbf r_i^{\mathrm{ref}}\big)

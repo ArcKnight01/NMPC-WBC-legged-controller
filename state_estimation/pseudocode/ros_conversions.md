@@ -383,6 +383,11 @@ The stick-to-velocity maps and sign conventions are those of the controller, giv
 
 ## 10. Convert the filter estimate to odometry
 
+<a id="convert-state-to-odometry-message-pseudocode"></a>
+
+[contract:se-odometry-message](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-odometry-message) · [`se_fuse` / `pub`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convert-state-to-odometry-message) · [`state_estimation.ros_conversions.convert_state_to_odometry_message()`](../state_estimation/ros_conversions.py#L268) · Exact · live estimator output.
+
+
 $$
 \text{pose} = \big(\hat{\mathbf p},\ \mathbf q(\hat{\mathbf R}_{WB})\big)
 $$
@@ -476,6 +481,11 @@ def convert_state_to_odometry_message( state : EkfState, gyro : np.ndarray, stam
 The twist and covariance blocks are computed in [odometry_output](odometry_output.md); the base-frame default follows REP 105, and `twist_frame: world` is what OCS2's `FromOdomTopic` expects.
 
 ## 11. Convert odometry to a transform
+
+<a id="convert-odometry-message-to-transform-pseudocode"></a>
+
+[contract:se-odometry-transform](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-odometry-transform) · [`se_fuse` / `pub`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convert-odometry-message-to-transform) · [`state_estimation.ros_conversions.convert_odometry_message_to_transform()`](../state_estimation/ros_conversions.py#L328) · Exact · optional live TF output.
+
 
 $$
 \mathbf T_{\text{frame\_id} \to \text{child\_frame\_id}} = (\mathbf p,\ \mathbf q)
@@ -581,7 +591,12 @@ The twist is in the base frame like the estimator's default, so evaluation compa
 
 ## 13. Convert the contact flags to the proposed contact message
 
-**Status:** proposed stub, needs review.
+<a id="convert-contact-flags-to-message-pseudocode"></a>
+
+[contract:se-contact-flags-message](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-contact-flags-message) · [`se_corr` · proposed whole-robot contact export after `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convert-contact-flags-to-message) · [`state_estimation.ros_conversions.convert_contact_flags_to_message()`](../state_estimation/ros_conversions.py#L409) · Exact · proposed inactive aggregate-message (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \text{message} = \big(t,\ \mathbf c_{\mathrm{meas}},\ \mathrm{mode}_{\mathrm{meas}}\big)
@@ -595,13 +610,17 @@ $$
 ```python
 def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode : int, stamp : Time ) -> object:
     """
-    Proposed stub. Convert the measured contact flags and mode to a contact message.
+    Proposed, not wired. Convert the measured contact flags and mode to a contact message.
 
     The message type does not exist yet. Proposed:
     traversability_aware_legged_interfaces/msg/ContactFlags with
     std_msgs/Header header, bool[4] contact (FL, FR, RL, RR) and uint8 mode
     (8 c_FL + 4 c_FR + 2 c_RL + c_RR), published per processed IMU sample on
     a proposed topic state_estimation/contact_flags.
+
+    Note (2026-12-06): measured contact is now published per foot as
+    traversability_aware_legged_interfaces/msg/MeasuredFootContact on state_estimation/measured_contact
+    (StateEstimationNode.foot_force_callback); this whole-robot ContactFlags proposal remains unwired.
 
     Parameters
     ----------
@@ -615,12 +634,8 @@ def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode :
     Returns
     -------
     object
-        The proposed ContactFlags message.
-
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
+        The proposed ContactFlags message: until that type exists, a types.SimpleNamespace
+        with its fields header (std_msgs/Header), contact (list of 4 bool) and mode (int).
 
     Notes
     -----
@@ -632,16 +647,26 @@ def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode :
 
     # pseudo-code:
     # message = ( header.stamp = stamp, contact = ( c_FL, c_FR, c_RL, c_RR ), mode = mode_meas )
+    #
+    # The ContactFlags type does not exist, so the message is a SimpleNamespace with its proposed fields
+    # ( std_msgs/Header header, bool[4] contact, uint8 mode ) until the interface is added.
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return SimpleNamespace( header  = Header( stamp = stamp ),
+                            contact = [ bool( flag ) for flag in contact_flags ],
+                            mode    = int( contact_mode ) )
 ```
 
-No `.msg` file was created; see [proposed_stubs.md](../docs/proposed_stubs.md). Source: `03_odometry_fusion_and_output.md`, \"Output assembly\"; `state_output_review.md` §5.
+No `.msg` file was created; see [proposed_stubs.md](../docs/proposed_stubs.md). Source: `03_odometry_fusion_and_output.md`, \"Output assembly\"; `state_output_review.md` §5. Implemented choice (review): the `ContactFlags` type does not exist, so the function returns a `types.SimpleNamespace` with the proposed fields (`std_msgs/Header` header, list of four bool, int mode); replace it with the message class once the interface is added.
 
 ## 14. Convert external odometry to a pose and covariance
 
-**Status:** proposed stub, needs review.
+<a id="convert-odometry-message-to-pose-pseudocode"></a>
+
+[contract:se-external-odometry-message](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-external-odometry-message) · [`se_fuse` · proposed external pose admission before `ts`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convert-odometry-message-to-pose) · [`state_estimation.ros_conversions.convert_odometry_message_to_pose()`](../state_estimation/ros_conversions.py#L461) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 (t,\ \mathbf p_{\mathrm{odo}},\ \mathbf R(\mathbf q_{\mathrm{odo}}),\ \boldsymbol\Sigma_{\mathrm{odo}})
@@ -655,7 +680,7 @@ $$
 ```python
 def convert_odometry_message_to_pose( message : Odometry ) -> tuple[ float, np.ndarray, np.ndarray, np.ndarray ]:
     """
-    Proposed stub. Convert an external odometry message to its stamp, pose and pose covariance.
+    Proposed, not wired. Convert an external odometry message to its stamp, pose and pose covariance.
 
     Parameters
     ----------
@@ -667,11 +692,6 @@ def convert_odometry_message_to_pose( message : Odometry ) -> tuple[ float, np.n
     tuple[ float, np.ndarray, np.ndarray, np.ndarray ]
         Stamp (s); position (3,) in header.frame_id, m; rotation (3, 3),
         header.frame_id <- child_frame_id; pose covariance (6, 6) as in the message.
-
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
 
     Notes
     -----
@@ -685,10 +705,17 @@ def convert_odometry_message_to_pose( message : Odometry ) -> tuple[ float, np.n
     # t = stamp( message ) ; p = pose.position ; R = rotation( pose.orientation ) ; Sigma = reshape( pose.covariance, 6, 6 )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    pose       = message.pose.pose
+    stamp      = convert_stamp_to_seconds( message )
+    position   = np.array( [ pose.position.x, pose.position.y, pose.position.z ] )
+    rotation   = compute_rotation_from_quaternion( np.array( [ pose.orientation.w, pose.orientation.x, pose.orientation.y, pose.orientation.z ] ) )
+    covariance = np.asarray( message.pose.covariance, dtype = float ).reshape( 6, 6 )
+
+
+    return stamp, position, rotation, covariance
 ```
 
-Input of [odometry_fusion](odometry_fusion.md); the subscription is not added. Source: odometry-fusion diagram data object \"External Odometry\".
+Input of [odometry_fusion](odometry_fusion.md); the subscription is not added. Source: odometry-fusion diagram data object \"External Odometry\". Implemented as written; the covariance is returned in the message's own coordinates (`compute_odometry_covariance_in_world` rotates it), and the quaternion is normalized by `compute_rotation_from_quaternion`.
 
 ## Sources
 
@@ -707,4 +734,4 @@ Input of [odometry_fusion](odometry_fusion.md); the subscription is not added. S
 ## Notes
 
 - The equation reference's output assembly exports OCS2's 36-entry rigid-body state with a world-frame angular velocity; this file instead publishes `nav_msgs/Odometry`, with the twist in the base frame unless `twist_frame` is `world`.
-- Blocks 13-14 are proposed stubs (they raise `NotImplementedError` and are not called); the contact message type does not exist yet; see [proposed_stubs.md](../docs/proposed_stubs.md).
+- Blocks 13-14 are proposed functions, implemented 2026-12-06 but not wired (nothing calls them); the contact message type does not exist yet, so block 13 returns a `types.SimpleNamespace` with the proposed fields; see [proposed_stubs.md](../docs/proposed_stubs.md).

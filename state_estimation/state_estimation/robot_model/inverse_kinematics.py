@@ -58,6 +58,8 @@ def compute_hip_position_body( leg_index : int ) -> np.ndarray:
     """
 
 
+    # Reference: contract:se-analytic-hip-offset
+    # Companion: ../../pseudocode/inverse_kinematics.md#compute-hip-position-body-pseudocode
     # pseudo-code:
     # h_i = ( s_front,i * HIP_OFFSET_X, s_side,i * HIP_OFFSET_Y, 0 )
 
@@ -86,6 +88,8 @@ def compute_leg_joint_angles( foot_position_body : np.ndarray, leg_index : int )
     """
 
 
+    # Reference: contract:se-analytic-leg-inverse
+    # Companion: ../../pseudocode/inverse_kinematics.md#compute-leg-joint-angles-pseudocode
     # pseudo-code:
     # x, y, z = p - h_i                              (relative to the hip joint)
     # u_z = -sqrt( y^2 + z^2 - l_y^2 )               (leg length in the hip's y-z plane, foot below the hip)
@@ -139,6 +143,8 @@ def compute_foot_joint_angles( foot_positions_body : np.ndarray ) -> tuple[ np.n
     """
 
 
+    # Reference: contract:se-analytic-four-leg-inverse
+    # Companion: ../../pseudocode/inverse_kinematics.md#compute-foot-joint-angles-pseudocode
     # pseudo-code:
     # for each leg i:  q_i, exact_i = compute_leg_joint_angles( p_i, i )
 

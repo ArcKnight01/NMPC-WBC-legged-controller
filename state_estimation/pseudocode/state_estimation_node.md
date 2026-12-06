@@ -148,6 +148,11 @@ The filter uses the latest stored joints at each IMU sample, a zero-order hold w
 
 ## 3. Store a foot force and refresh the contact flags
 
+<a id="foot-force-callback-pseudocode"></a>
+
+[contract:se-foot-force-message](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-foot-force-message) · [`se_corr` / `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-foot-force-callback) · [`state_estimation.state_estimation_node.StateEstimationNode.foot_force_callback()`](../state_estimation/state_estimation_node.py#L235) · Exact · estimator function.
+
+
 $$
 \lVert\tilde{\mathbf f}_i\rVert,\ t_{f,i} \leftarrow m
 $$
@@ -193,6 +198,11 @@ def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> No
 The 15 N default sits between the measured swing (0.5 to 8 N) and stance (33 to 100 N) forces in simulation ([contact](contact.md)).
 
 ## 4. Run the filter on an IMU sample and publish
+
+<a id="imu-callback-pseudocode"></a>
+
+[contract:se-imu-tick](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-imu-tick) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-imu-callback) · [`state_estimation.state_estimation_node.StateEstimationNode.imu_callback()`](../state_estimation/state_estimation_node.py#L301) · Exact · estimator function.
+
 
 $$
 \Delta t_k = t_k - t_{k-1}
@@ -304,6 +314,11 @@ With $N_{\mathrm{dec}} > 1$ only every $N_{\mathrm{dec}}$-th sample is processed
 
 ## 5. Publish the estimate as odometry
 
+<a id="publish-odometry-pseudocode"></a>
+
+[alg:se-publish-odometry](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-publish-odometry) · [`se_fuse` / `pub`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-publish-odometry) · [`state_estimation.state_estimation_node.StateEstimationNode.publish_odometry()`](../state_estimation/state_estimation_node.py#L388) · Exact · custom estimator runtime.
+
+
 $$
 \big(\hat{\mathbf x}_k,\ \tilde{\boldsymbol\omega}_k,\ t_k\big) \mapsto m
 $$
@@ -354,6 +369,11 @@ def publish_odometry( self, imu_message : Imu, gyro : np.ndarray ) -> None:
 The estimate carries the IMU stamp rather than the node clock, so processing latency does not shift it in time; the conversion is [ros_conversions block 10](ros_conversions.md#10-convert-the-filter-estimate-to-odometry).
 
 ## 6. Broadcast the odom to base transform
+
+<a id="publish-transform-pseudocode"></a>
+
+[alg:se-publish-transform](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-publish-transform) · [`se_fuse` / `pub`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-publish-transform) · [`state_estimation.state_estimation_node.StateEstimationNode.publish_transform()`](../state_estimation/state_estimation_node.py#L423) · Exact · custom estimator runtime.
+
 
 $$
 m \mapsto \mathbf T_{\text{odom} \to \text{base}} = (\hat{\mathbf p},\ \mathbf q(\hat{\mathbf R}_{WB}))
@@ -418,6 +438,11 @@ def __has_received_joint_states( self ) -> bool:
 The forward kinematics cannot run without joint angles, so IMU samples before the first joint state are dropped.
 
 ## 8. Get the contact flags, applying the missing-force policy
+
+<a id="get-contact-flags-pseudocode"></a>
+
+[contract:se-force-freshness-gate](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-force-freshness-gate) · [`se_corr` · proposed force freshness and fallback after `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-contact-flags) · [`state_estimation.state_estimation_node.StateEstimationNode.__get_contact_flags()`](../state_estimation/state_estimation_node.py#L461) · Exact · estimator function.
+
 
 $$
 s_i = \mathbb 1\big[t_{f,i} \text{ unset} \ \vee\ t_k - t_{f,i} > \tau\big]
@@ -512,6 +537,54 @@ def main( args : list[ str ] | None = None ) -> None:
 ```
 
 A single-threaded executor serializes the callbacks, so the stored joints and flags never change during a filter step.
+
+## 10. Choose the IMU samples to process by stamp
+
+<a id="is-imu-sample-due-pseudocode"></a>
+
+Reference: missing in the index (sample-handling contract; terrain waypoint handoff item A3; related: [contract:se-imu-tick](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-imu-tick)) · [`state_estimation.state_estimation_node.is_imu_sample_due()`](../state_estimation/state_estimation_node.py) · caller `imu_callback` under `imu_decimation_mode: stamp`.
+
+$$
+\text{due} \iff t_k - t_{\mathrm{last}} \ge \left(N - \tfrac12\right) T_{\mathrm{IMU}}
+$$
+
+- Inputs: $t_k$ (s), the sample stamp; $t_{\mathrm{last}}$ (s), the stamp of the last processed sample; $N$, `imu_decimation`; $T_{\mathrm{IMU}}$ (s), `imu_period`, the nominal IMU period (0.001 s for the 1 kHz Gazebo and Go2 IMU).
+- Outputs: whether to process the sample.
+
+```python
+def is_imu_sample_due( stamp : float, last_stamp : float, decimation : int, imu_period : float ) -> bool:
+    """Whether an IMU sample is at least decimation periods (less half a period) after the last processed one."""
+
+
+    # pseudo-code:
+    # return stamp - last_stamp >= ( decimation - 0.5 ) * imu_period
+```
+
+`count` (default, the earlier behaviour) processes every $N$-th received message, so a dropped message shifts the grid and lengthens $\Delta t$ silently. `stamp` keeps the processed samples $N T_{\mathrm{IMU}}$ apart in sensor time whatever is dropped. The half period absorbs stamp jitter.
+
+## 11. Pair the IMU sample with the joint state at or before it
+
+<a id="select-joint-state-at-or-before-pseudocode"></a>
+
+Reference: missing in the index (sample-association contract; terrain waypoint handoff item A3: "joint state at or before the IMU stamp") · [`state_estimation.state_estimation_node.select_joint_state_at_or_before()`](../state_estimation/state_estimation_node.py) · caller `imu_callback` under `joint_state_matching: at_or_before`.
+
+$$
+j^\star = \arg\max_{j} \{\, t_j : t_j \le t_k \,\}
+$$
+
+- Inputs: the buffered joint states $(t_j, \mathbf q_j, \dot{\mathbf q}_j)$ ordered by stamp; $t_k$ (s), the IMU stamp.
+- Outputs: the selected joint positions and rates, or none when every buffered joint state is newer than the IMU sample (the sample is then skipped, as when no joint state has arrived).
+
+```python
+def select_joint_state_at_or_before( history : list, stamp : float ) -> tuple | None:
+    """The newest buffered (stamp, positions, velocities) at or before the IMU stamp, or None."""
+
+
+    # pseudo-code:
+    # j* = the last entry whose stamp <= stamp ( history ordered by stamp ); None if there is none
+```
+
+`latest` (default, the earlier behaviour) uses the newest received joint state, which may be newer than the IMU sample or several samples old under load. The offline replay that did not drift used `at_or_before`.
 
 ## Sources
 

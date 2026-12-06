@@ -6,6 +6,11 @@
 
 ## 1. Compute the force magnitude
 
+<a id="compute-force-magnitude-pseudocode"></a>
+
+[alg:se-compute-force-magnitude](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-force-magnitude) · [`se_corr` / `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-force-magnitude) · [`state_estimation.contact.compute_force_magnitude()`](../state_estimation/contact.py#L21) · Exact · custom estimator runtime.
+
+
 $$
 \lVert\tilde{\mathbf f}\rVert = \sqrt{\tilde f_x^2 + \tilde f_y^2 + \tilde f_z^2}
 $$
@@ -42,6 +47,11 @@ def compute_force_magnitude( force : np.ndarray ) -> float:
 The norm does not depend on the frame, so the orientation of each foot's force/torque sensor does not matter.
 
 ## 2. Classify each foot as stance or swing
+
+<a id="is-foot-in-stance-pseudocode"></a>
+
+[alg:se-is-foot-in-stance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-in-stance) · [`se_corr` / `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-in-stance) · [`state_estimation.contact.is_foot_in_stance()`](../state_estimation/contact.py#L46) · Exact · custom estimator runtime.
+
 
 $$
 c_i = \mathbb 1\big[\lVert\tilde{\mathbf f}_i\rVert > f_{th}\big]
@@ -81,6 +91,11 @@ def is_foot_in_stance( force_magnitudes : np.ndarray, threshold : float ) -> np.
 The 15 N default sits between the measured swing (0.5-8 N) and stance (33-100 N) forces in simulation; the flags select $\sigma_{st}$ or $\sigma_{sw}$ in [ekf_core.md](ekf_core.md), block 12.
 
 ## 3. Flag missing or stale force readings
+
+<a id="is-foot-force-stale-pseudocode"></a>
+
+[alg:se-is-foot-force-stale](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-force-stale) · [`se_corr` · proposed force age check before `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-force-stale) · [`state_estimation.contact.is_foot_force_stale()`](../state_estimation/contact.py#L73) · Exact · custom estimator runtime.
+
 
 $$
 \mathrm{stale}_i = \mathbb 1\big[t_i = \mathrm{NaN}\big] \lor \mathbb 1\big[t - t_i > \tau\big]
@@ -127,7 +142,12 @@ When any foot is stale the node either assumes all feet in stance or skips the s
 
 ## 4. Classify stance with two thresholds (hysteresis)
 
-**Status:** proposed stub, needs review.
+<a id="is-foot-in-stance-with-hysteresis-pseudocode"></a>
+
+[alg:se-is-foot-in-stance-with-hysteresis](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-in-stance-with-hysteresis) · [`se_corr` / `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-in-stance-with-hysteresis) · [`state_estimation.contact.is_foot_in_stance_with_hysteresis()`](../state_estimation/contact.py#L113) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 c_{i,k} = \begin{cases} 1, & \tilde F_{i,k} > F_{\mathrm{on}} \\ 0, & \tilde F_{i,k} < F_{\mathrm{off}} \\ c_{i,k-1}, & \text{otherwise} \end{cases}
@@ -141,7 +161,7 @@ $$
 ```python
 def is_foot_in_stance_with_hysteresis( force_magnitudes : np.ndarray, previous_contact_flags : np.ndarray, on_threshold : float, off_threshold : float ) -> np.ndarray:
     """
-    Proposed stub. Determine whether each foot is in stance with two thresholds (hysteresis).
+    Proposed, not wired. Determine whether each foot is in stance with two thresholds (hysteresis).
 
     A swing foot enters stance only above the on threshold and a stance foot
     leaves stance only below the off threshold, so the flag does not chatter
@@ -165,11 +185,6 @@ def is_foot_in_stance_with_hysteresis( force_magnitudes : np.ndarray, previous_c
     ndarray of bool, shape (4,)
         c_{i,k}.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     c_{i,k} = 1 if F_{i,k} > F_on ; 0 if F_{i,k} < F_off ; c_{i,k-1} otherwise.
@@ -183,14 +198,23 @@ def is_foot_in_stance_with_hysteresis( force_magnitudes : np.ndarray, previous_c
     # c_i = c_prev_i   otherwise
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    force_magnitudes       = np.asarray( force_magnitudes, dtype = float )
+    previous_contact_flags = np.asarray( previous_contact_flags, dtype = bool )
+
+
+    return np.where( force_magnitudes > on_threshold, True, np.where( force_magnitudes < off_threshold, False, previous_contact_flags ) )
 ```
 
-Per-sample form for the node; [`bias_experiments.compute_hysteresis_contact_flags`](bias_experiments.md) already applies the same rule offline to a recorded series. Source: `01_sensors/02_joint_encoders_and_foot_force.md`, Step 6 B.
+Per-sample form for the node; [`bias_experiments.compute_hysteresis_contact_flags`](bias_experiments.md) already applies the same rule offline to a recorded series. Source: `01_sensors/02_joint_encoders_and_foot_force.md`, Step 6 B. Implemented choice (review): strict inequalities, so a force exactly at $F_{\mathrm{on}}$ or $F_{\mathrm{off}}$ keeps the previous flag.
 
 ## 5. Predict the world-frame foot velocities
 
-**Status:** proposed stub, needs review.
+<a id="compute-predicted-foot-velocities-world-pseudocode"></a>
+
+[alg:se-compute-predicted-foot-velocities-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-predicted-foot-velocities-world) · [`se_corr` / `fvp`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-foot-velocities-world) · [`state_estimation.contact.compute_predicted_foot_velocities_world()`](../state_estimation/contact.py#L162) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \dot{\mathbf p}_i^W = \hat{\mathbf v} + \hat{\mathbf R}\big({}^{B}\boldsymbol\omega \times \mathbf r_i^B + \dot{\mathbf r}_i^B\big)
@@ -208,7 +232,7 @@ def compute_predicted_foot_velocities_world( velocity              : np.ndarray,
                                              foot_positions_body   : np.ndarray,
                                              foot_velocities_body  : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the predicted world-frame velocity of each foot.
+    Proposed, not wired. Compute the predicted world-frame velocity of each foot.
 
     A stance foot should not move in the world frame, so this velocity is the
     slip residual r_slip,i of the slip test.
@@ -231,11 +255,6 @@ def compute_predicted_foot_velocities_world( velocity              : np.ndarray,
     ndarray, shape (4, 3)
         p_dot_i^W for FL, FR, RL, RR, m/s.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     p_dot_i^W = v + R ( w_B x r_i^B + r_dot_i^B ).
@@ -248,14 +267,19 @@ def compute_predicted_foot_velocities_world( velocity              : np.ndarray,
     # p_dot_i = v + R ( w_B x r_i + r_dot_i )   for each foot i
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return velocity + ( np.cross( angular_velocity_body, foot_positions_body ) + foot_velocities_body ) @ rotation.T
 ```
 
-`robot_model` has no leg Jacobian or foot linear velocity yet, so $\dot{\mathbf r}_i^B$ has no producer. Source: correction diagram block \"Predict Foot Velocity\"; `02_contact_and_kinematic_correction.md`, \"Contact detection\".
+`robot_model` has no leg Jacobian or foot linear velocity yet, so $\dot{\mathbf r}_i^B$ has no producer. Source: correction diagram block \"Predict Foot Velocity\"; `02_contact_and_kinematic_correction.md`, \"Contact detection\". Implemented as written; $\dot{\mathbf r}_i^B$ still has no producer.
 
 ## 6. Compute the slip statistic of each foot
 
-**Status:** proposed stub, needs review.
+<a id="compute-slip-statistics-pseudocode"></a>
+
+[alg:se-compute-slip-statistics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-slip-statistics) · [`se_corr` / `slip`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-slip-statistics) · [`state_estimation.contact.compute_slip_statistics()`](../state_estimation/contact.py#L209) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 D_i^2 = \mathbf r_{\mathrm{slip},i}^\top\,\mathbf S_i^{-1}\,\mathbf r_{\mathrm{slip},i}
@@ -269,7 +293,7 @@ $$
 ```python
 def compute_slip_statistics( slip_residuals : np.ndarray, slip_covariances : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the squared Mahalanobis distance of each foot's slip residual.
+    Proposed, not wired. Compute the squared Mahalanobis distance of each foot's slip residual.
 
     Parameters
     ----------
@@ -282,11 +306,6 @@ def compute_slip_statistics( slip_residuals : np.ndarray, slip_covariances : np.
     -------
     ndarray, shape (4,)
         D_i^2, dimensionless.
-
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
 
     Notes
     -----
@@ -302,14 +321,19 @@ def compute_slip_statistics( slip_residuals : np.ndarray, slip_covariances : np.
     # robust alternative: D_i^2 = r_i^T solve( S_i, r_i )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return np.array( [ slip_residuals[ foot_index ] @ np.linalg.inv( slip_covariances[ foot_index ] ) @ slip_residuals[ foot_index ] for foot_index in range( NUM_FEET ) ] )
 ```
 
-The reference does not define $\mathbf S_i$ (open review question). Source: `02_contact_and_kinematic_correction.md`, \"Contact detection\" (slip test).
+The reference does not define $\mathbf S_i$ (open review question). Source: `02_contact_and_kinematic_correction.md`, \"Contact detection\" (slip test). Implemented as written with the explicit inverse; $\mathbf S_i$ is the caller's, since the reference does not define it.
 
 ## 7. Gate each stance foot with the chi-square bound
 
-**Status:** proposed stub, needs review.
+<a id="is-foot-slipping-pseudocode"></a>
+
+[alg:se-is-foot-slipping](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-slipping) · [`se_corr` / `slip`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-slipping) · [`state_estimation.contact.is_foot_slipping()`](../state_estimation/contact.py#L245) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathrm{slip}_i = c_i \land \big(D_i^2 > \chi^2_{3,\,1-\alpha}\big)
@@ -323,7 +347,7 @@ $$
 ```python
 def is_foot_slipping( contact_flags : np.ndarray, slip_statistics : np.ndarray, gate_threshold : float ) -> np.ndarray:
     """
-    Proposed stub. Determine whether each stance foot fails the chi-square slip gate.
+    Proposed, not wired. Determine whether each stance foot fails the chi-square slip gate.
 
     Parameters
     ----------
@@ -339,11 +363,6 @@ def is_foot_slipping( contact_flags : np.ndarray, slip_statistics : np.ndarray, 
     ndarray of bool, shape (4,)
         slip_i = c_i and D_i^2 > chi^2_3.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     slip_i = c_i AND ( D_i^2 > chi^2_{3, 1 - alpha} ).
@@ -355,14 +374,19 @@ def is_foot_slipping( contact_flags : np.ndarray, slip_statistics : np.ndarray, 
     # slip_i = c_i and D_i^2 > chi2_threshold
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return np.asarray( contact_flags, dtype = bool ) & ( np.asarray( slip_statistics, dtype = float ) > gate_threshold )
 ```
 
-Whether a slipping foot is dropped from the update or has its noise inflated is open. Source: `02_contact_and_kinematic_correction.md`, \"Contact detection\".
+Whether a slipping foot is dropped from the update or has its noise inflated is open. Source: `02_contact_and_kinematic_correction.md`, \"Contact detection\". Implemented choice (review): strict $D_i^2 > \chi^2$.
 
 ## 8. Compute the contact confidence
 
-**Status:** proposed stub, needs review.
+<a id="compute-contact-confidence-pseudocode"></a>
+
+[alg:se-compute-contact-confidence](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-contact-confidence) · [`se_corr` / `conf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-contact-confidence) · [`state_estimation.contact.compute_contact_confidence()`](../state_estimation/contact.py#L280) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \gamma_i = c_i\,\big(1 - F_{\chi^2_3}(D_i^2)\big)
@@ -380,7 +404,7 @@ $$
 ```python
 def compute_contact_confidence( contact_flags : np.ndarray, slip_statistics : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute a contact confidence in [0, 1] for each foot.
+    Proposed, not wired. Compute a contact confidence in [0, 1] for each foot.
 
     Parameters
     ----------
@@ -393,11 +417,6 @@ def compute_contact_confidence( contact_flags : np.ndarray, slip_statistics : np
     -------
     ndarray, shape (4,)
         gamma_i in [0, 1]; zero for swing feet.
-
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
 
     Notes
     -----
@@ -413,14 +432,23 @@ def compute_contact_confidence( contact_flags : np.ndarray, slip_statistics : np
     # gamma_i = c_i ( 1 - F_i )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    slip_statistics = np.asarray( slip_statistics, dtype = float )
+    chi_square_cdf  = np.array( [ math.erf( math.sqrt( x / 2.0 ) ) for x in slip_statistics ] ) - np.sqrt( 2.0 * slip_statistics / np.pi ) * np.exp( -slip_statistics / 2.0 )
+
+
+    return np.asarray( contact_flags, dtype = float ) * ( 1.0 - chi_square_cdf )
 ```
 
-Proposed form: the reference and the diagram give no formula for \"Compute Contact Confidence\", so this chi-square tail probability is a proposal.
+Proposed form: the reference and the diagram give no formula for \"Compute Contact Confidence\", so this chi-square tail probability is a proposal. Implemented as the proposed form; NumPy has no erf, so `math.erf` is applied per foot (scipy is not a declared dependency).
 
 ## 9. Adjust the confidence for the terrain
 
-**Status:** proposed stub, needs review.
+<a id="compute-terrain-adjusted-confidence-pseudocode"></a>
+
+[alg:se-compute-terrain-adjusted-confidence](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-terrain-adjusted-confidence) · [`se_corr` / `tconf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-terrain-adjusted-confidence) · [`state_estimation.contact.compute_terrain_adjusted_confidence()`](../state_estimation/contact.py#L320) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \gamma'_i = v_i\,\gamma_i
@@ -434,7 +462,7 @@ $$
 ```python
 def compute_terrain_adjusted_confidence( contact_confidence : np.ndarray, terrain_validity : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Compute the contact confidence after the terrain check.
+    Proposed, not wired. Compute the contact confidence after the terrain check.
 
     A foot on terrain that cannot support a contact (v_i = 0, the feasible
     force set F_i = {0}) gets zero confidence.
@@ -451,11 +479,6 @@ def compute_terrain_adjusted_confidence( contact_confidence : np.ndarray, terrai
     ndarray, shape (4,)
         gamma'_i = v_i gamma_i.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     gamma'_i = v_i gamma_i.
@@ -468,14 +491,19 @@ def compute_terrain_adjusted_confidence( contact_confidence : np.ndarray, terrai
     # gamma'_i = v_i gamma_i
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return np.asarray( terrain_validity, dtype = float ) * np.asarray( contact_confidence, dtype = float )
 ```
 
-Proposed form; the diagram's covariance scale $s_{\Sigma,i}$ is left out until its use (confidence or $\mathbf R_{\mathrm{KF},i}$) is decided. Source: correction diagram block \"Adjust Confidence for Terrain\".
+Proposed form; the diagram's covariance scale $s_{\Sigma,i}$ is left out until its use (confidence or $\mathbf R_{\mathrm{KF},i}$) is decided. Source: correction diagram block \"Adjust Confidence for Terrain\". Implemented as written; $s_{\Sigma,i}$ is not used.
 
 ## 10. Select the valid stance contacts
 
-**Status:** proposed stub, needs review.
+<a id="is-stance-contact-valid-pseudocode"></a>
+
+[alg:se-is-stance-contact-valid](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-stance-contact-valid) · [`se_corr` / `conf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-stance-contact-valid) · [`state_estimation.contact.is_stance_contact_valid()`](../state_estimation/contact.py#L357) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 c_{\mathrm{valid},i} = c_i \land \big(\gamma_i \ge \gamma_{\min}\big)
@@ -489,7 +517,7 @@ $$
 ```python
 def is_stance_contact_valid( contact_flags : np.ndarray, contact_confidence : np.ndarray, confidence_threshold : float ) -> np.ndarray:
     """
-    Proposed stub. Determine whether each measured stance contact is trusted.
+    Proposed, not wired. Determine whether each measured stance contact is trusted.
 
     Parameters
     ----------
@@ -505,11 +533,6 @@ def is_stance_contact_valid( contact_flags : np.ndarray, contact_confidence : np
     ndarray of bool, shape (4,)
         c_valid,i.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     c_valid,i = c_i AND ( gamma_i >= gamma_min ).
@@ -521,14 +544,19 @@ def is_stance_contact_valid( contact_flags : np.ndarray, contact_confidence : np
     # c_valid_i = c_i and gamma_i >= gamma_min
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return np.asarray( contact_flags, dtype = bool ) & ( np.asarray( contact_confidence, dtype = float ) >= confidence_threshold )
 ```
 
-The diagram routes $\mathbf c_{\mathrm{valid}}$ into \"Predict Measurements\" and into the anchor process noise; today the measured flags go there. Source: correction diagram data object \"Valid Stance Contacts\".
+The diagram routes $\mathbf c_{\mathrm{valid}}$ into \"Predict Measurements\" and into the anchor process noise; today the measured flags go there. Source: correction diagram data object \"Valid Stance Contacts\". Implemented choice (review): $\gamma_i \ge \gamma_{\min}$ (inclusive).
 
 ## 11. Detect touchdown
 
-**Status:** proposed stub, needs review.
+<a id="is-foot-touching-down-pseudocode"></a>
+
+[alg:se-is-foot-touching-down](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-touching-down) · [`se_corr` · proposed touchdown branch after contact classification](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-touching-down) · [`state_estimation.contact.is_foot_touching_down()`](../state_estimation/contact.py#L392) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathrm{td}_i = c_{i,k} \land \lnot c_{i,k-1}
@@ -542,7 +570,7 @@ $$
 ```python
 def is_foot_touching_down( contact_flags : np.ndarray, previous_contact_flags : np.ndarray ) -> np.ndarray:
     """
-    Proposed stub. Determine whether each foot has just gone from swing to stance.
+    Proposed, not wired. Determine whether each foot has just gone from swing to stance.
 
     Parameters
     ----------
@@ -556,11 +584,6 @@ def is_foot_touching_down( contact_flags : np.ndarray, previous_contact_flags : 
     ndarray of bool, shape (4,)
         touchdown_i.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     touchdown_i = c_{i,k} AND NOT c_{i,k-1}.
@@ -571,14 +594,19 @@ def is_foot_touching_down( contact_flags : np.ndarray, previous_contact_flags : 
     # touchdown_i = c_i and not c_prev_i
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return np.asarray( contact_flags, dtype = bool ) & ~np.asarray( previous_contact_flags, dtype = bool )
 ```
 
-Feeds [`ekf_core.update_state_at_touchdown`](ekf_core.md). Source: `02_contact_and_kinematic_correction.md`, \"Algorithmic Pseudocode\".
+Feeds [`ekf_core.update_state_at_touchdown`](ekf_core.md). Source: `02_contact_and_kinematic_correction.md`, \"Algorithmic Pseudocode\". Implemented as written.
 
 ## 12. Pack the flags into the contact mode
 
-**Status:** proposed stub, needs review.
+<a id="compute-contact-mode-pseudocode"></a>
+
+[eq:se-measured-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#eq:se-measured-contact-mode) · [`se_fuse` · proposed measured contact encode before rigid-state output](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-contact-mode) · [`state_estimation.contact.compute_contact_mode()`](../state_estimation/contact.py#L424) · Exact · proposed inactive aggregate contact (implemented 2026-12-06, not wired).
+
+
+**Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
 
 $$
 \mathrm{mode}_{\mathrm{meas}} = 8c_1 + 4c_2 + 2c_3 + c_4
@@ -592,7 +620,7 @@ $$
 ```python
 def compute_contact_mode( contact_flags : np.ndarray ) -> int:
     """
-    Proposed stub. Compute the contact mode number of the four measured flags.
+    Proposed, not wired. Compute the contact mode number of the four measured flags.
 
     Parameters
     ----------
@@ -603,11 +631,6 @@ def compute_contact_mode( contact_flags : np.ndarray ) -> int:
     -------
     int
         mode_meas in 0..15 (15 = all four feet in stance).
-
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
 
     Notes
     -----
@@ -620,10 +643,10 @@ def compute_contact_mode( contact_flags : np.ndarray ) -> int:
     # mode = 8 c_FL + 4 c_FR + 2 c_RL + c_RR
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return int( np.dot( [ 8, 4, 2, 1 ], np.asarray( contact_flags, dtype = int ) ) )
 ```
 
-Bit order as in `08_locomotion_reference/01_gait_scheduler.md`. Source: `03_odometry_fusion_and_output.md`, \"Output assembly\".
+Bit order as in `08_locomotion_reference/01_gait_scheduler.md`. Source: `03_odometry_fusion_and_output.md`, \"Output assembly\". Implemented as written, bit order FL = 8, FR = 4, RL = 2, RR = 1.
 
 ## Sources
 
@@ -638,4 +661,4 @@ Bit order as in `08_locomotion_reference/01_gait_scheduler.md`. Source: `03_odom
 ## Notes
 
 - Contact is a hard per-sample threshold with no hysteresis or slip test; the equation reference describes the stale case only as skipping the sample, while the node can also assume all feet in stance.
-- Blocks 4-12 are proposed stubs (they raise `NotImplementedError` and are not called); see [proposed_stubs.md](../docs/proposed_stubs.md) for the open review questions.
+- Blocks 4-12 are proposed functions, implemented 2026-12-06 as direct transcriptions but not wired (nothing in the node or the replay calls them); see [proposed_stubs.md](../docs/proposed_stubs.md) for the open review questions.

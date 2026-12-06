@@ -104,6 +104,10 @@ DEFAULT_SENSOR_QOS_DEPTH            = 1                               # newest s
 DEFAULT_MEASURED_CONTACT_PERIOD     = 0.0                             # s between a foot's unchanged measured-contact messages; 0 = every force sample
 DEFAULT_ORIENTATION_SOURCE          = OrientationSource.FILTER        # the IMU orientation only at start-up; imu_tilt / imu_full add it as a measurement
 DEFAULT_ODOMETRY_QOS_DEPTH          = 10                              # odometry messages queued for the publisher; consumers want the latest estimate
+DEFAULT_IMU_DECIMATION_MODE         = "count"                         # count: every Nth received message | stamp: samples N IMU periods apart in sensor time
+DEFAULT_IMU_PERIOD                  = 0.001                           # s: the 1 kHz Gazebo / Go2 IMU (imu_decimation_mode stamp)
+DEFAULT_JOINT_STATE_MATCHING        = "latest"                        # latest: newest received | at_or_before: newest at or before the IMU stamp
+JOINT_STATE_HISTORY_SPAN            = 0.1                             # s of joint states kept for at_or_before (= max_dt default)
 DEFAULT_GRAVITY                     = GRAVITY                         # m/s^2: standard gravity, 9.81 (Gazebo's default is 9.8; the accelerometer bias absorbs the difference)
 
 
@@ -158,6 +162,18 @@ class StateEstimationNode( Node ):
                                                                           ParameterDescriptor( description = "Queue depth of the odometry publisher." ) ).value )
         self.__measured_contact_period     = float( self.declare_parameter( "measured_contact_period", DEFAULT_MEASURED_CONTACT_PERIOD,
                                                                             ParameterDescriptor( description = "Smallest time between a foot's measured-contact messages while its flag and touchdown do not change, s; 0 publishes every force sample." ) ).value )
+        self.__is_foot_height_measured     = bool( self.declare_parameter( "foot_height_measurement", False,
+                                                                            ParameterDescriptor( description = "Measure stance feet at the start plane's height (flat ground; legubiao's KF feet_heights), noise noise.foot_height_noise." ) ).value )
+        decimation_mode                    = self.declare_parameter( "imu_decimation_mode", DEFAULT_IMU_DECIMATION_MODE,
+                                                                     ParameterDescriptor( description = "count (every Nth received IMU message) or stamp (samples imu_decimation IMU periods apart by stamp)." ) ).value
+        self.__imu_period                  = float( self.declare_parameter( "imu_period", DEFAULT_IMU_PERIOD,
+                                                                            ParameterDescriptor( description = "Nominal IMU period for imu_decimation_mode stamp, s." ) ).value )
+        joint_matching                     = self.declare_parameter( "joint_state_matching", DEFAULT_JOINT_STATE_MATCHING,
+                                                                     ParameterDescriptor( description = "latest (newest received joint state) or at_or_before (newest at or before the IMU stamp)." ) ).value
+        if decimation_mode not in ( "count", "stamp" ) or joint_matching not in ( "latest", "at_or_before" ):
+            raise ValueError( "imu_decimation_mode must be count or stamp, joint_state_matching latest or at_or_before" )
+        self.__is_stamp_decimated          = decimation_mode == "stamp"
+        self.__is_joint_state_matched      = joint_matching == "at_or_before"
         self.__gravity                     = float( self.declare_parameter( "gravity", DEFAULT_GRAVITY,
                                                                             ParameterDescriptor( description = "Gravity magnitude used in the IMU prediction, m/s^2." ) ).value )
 
@@ -185,6 +201,7 @@ class StateEstimationNode( Node ):
         self.__last_force_times  = np.full( len( FOOT_NAMES ), np.nan )
         self.__last_contact_messages = [ None ] * len( FOOT_NAMES )        # ( stamp, in_contact, touchdown ) last published per foot
         self.__imu_count         = 0
+        self.__joint_state_history = []                                    # ( stamp, positions, velocities ), joint_state_matching at_or_before
         self.__last_contact_time = None
 
 
@@ -224,10 +241,16 @@ class StateEstimationNode( Node ):
         # pseudo-code:
         # joint_positions = positions indexed by joint name
         # joint_velocities = velocities indexed by joint name
+        # at_or_before: append ( stamp, positions, velocities ) to the history, drop entries older than its span
 
 
         self.__joint_positions  = convert_joint_state_message_to_positions( message )
         self.__joint_velocities = convert_joint_state_message_to_velocities( message )
+        if self.__is_joint_state_matched:
+            stamp = convert_stamp_to_seconds( message )
+            self.__joint_state_history.append( ( stamp, self.__joint_positions, self.__joint_velocities ) )
+            while len( self.__joint_state_history ) > 1 and self.__joint_state_history[ 1 ][ 0 ] < stamp - JOINT_STATE_HISTORY_SPAN:
+                self.__joint_state_history.pop( 0 )
 
 
     def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> None:
@@ -249,6 +272,8 @@ class StateEstimationNode( Node ):
         """
 
 
+        # Reference: contract:se-foot-force-message
+        # Companion: ../pseudocode/state_estimation_node.md#foot-force-callback-pseudocode
         # pseudo-code:
         # if force is not finite, or stamp <= 0, or stamp <= last_force_time[i]: ignore the sample
         # force_magnitude[i] = norm(force)
@@ -309,9 +334,12 @@ class StateEstimationNode( Node ):
         """
 
 
+        # Reference: contract:se-imu-tick
+        # Companion: ../pseudocode/state_estimation_node.md#imu-callback-pseudocode
         # pseudo-code:
         # if joint states or contact flags are unavailable: return
-        # if initialized and this sample is decimated: return
+        # if initialized and this sample is decimated ( count: Nth message | stamp: is_imu_sample_due ): return
+        # joints = latest | select_joint_state_at_or_before( history, stamp ) ; none: return
         # foot_body = forward_kinematics(joint_positions)
         # if uninitialized: initialize state and timestamps; return
         # dt = stamp - last_imu_time; update last_imu_time
@@ -327,15 +355,24 @@ class StateEstimationNode( Node ):
         if not self.__has_received_joint_states() or contact is None:
             return
 
-        # Process every Nth IMU message; dt then spans the skipped samples
+        # Process every Nth IMU message ( count ) or samples N periods apart by stamp ( stamp ); dt then spans the skipped samples
+        stamp            = convert_stamp_to_seconds( message )
         self.__imu_count += 1
-        if self.__state is not None and self.__imu_count % self.__imu_decimation != 0:
+        is_due           = ( self.__state is None or ( is_imu_sample_due( stamp, self.__last_imu_time, self.__imu_decimation, self.__imu_period )
+                                                       if self.__is_stamp_decimated else self.__imu_count % self.__imu_decimation == 0 ) )
+        if not is_due:
             return
 
 
+        joints = ( select_joint_state_at_or_before( self.__joint_state_history, stamp ) if self.__is_joint_state_matched
+                   else ( stamp, self.__joint_positions, self.__joint_velocities ) )
+        if joints is None:
+            return
+        _, joint_positions, joint_velocities = joints
+
+
         quat, accel, gyro = convert_imu_message_to_arrays( message )
-        stamp             = convert_stamp_to_seconds( message )
-        foot_body         = compute_foot_positions_body( self.__kinematics, self.__joint_positions )
+        foot_body         = compute_foot_positions_body( self.__kinematics, joint_positions )
 
 
         if self.__state is None:
@@ -364,7 +401,7 @@ class StateEstimationNode( Node ):
 
 
         if self.__rolling_foot_radius > 0.0:
-            omega_relative         = compute_foot_angular_velocities_body( self.__kinematics, self.__joint_positions, self.__joint_velocities )
+            omega_relative         = compute_foot_angular_velocities_body( self.__kinematics, joint_positions, joint_velocities )
             foot_center_velocities = compute_rolling_foot_center_velocities_body( gyro - self.__state.gyro_bias, omega_relative,
                                                                                   self.__state.rotation, self.__rolling_foot_radius )
             self.__state           = apply_rolling_foot_motion( self.__state, foot_center_velocities, contact, dt )
@@ -374,7 +411,8 @@ class StateEstimationNode( Node ):
         rotation_measured = ( compute_rotation_from_quaternion( quat ) if self.__orientation_source != OrientationSource.FILTER
                               and np.linalg.norm( quat ) > MIN_QUATERNION_NORM else None )
         self.__state      = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
-                                                   self.__orientation_source, self.__gravity )
+                                                   self.__orientation_source, self.__gravity,
+                                                   0.0 if self.__is_foot_height_measured else None )    # h_0 = 0: the feet's mean height at initialization
         self.publish_odometry( message, gyro )
 
 
@@ -395,6 +433,8 @@ class StateEstimationNode( Node ):
         """
 
 
+        # Reference: alg:se-publish-odometry
+        # Companion: ../pseudocode/state_estimation_node.md#publish-odometry-pseudocode
         # pseudo-code:
         # odometry = convert_state_to_odometry_message( state, gyro, IMU stamp, frames, twist frame, sigma_g )
         # publish odometry ; if TF is enabled, publish the odom -> base transform
@@ -422,6 +462,8 @@ class StateEstimationNode( Node ):
         """
 
 
+        # Reference: alg:se-publish-transform
+        # Companion: ../pseudocode/state_estimation_node.md#publish-transform-pseudocode
         # pseudo-code:
         # broadcast convert_odometry_message_to_transform( odom )
 
@@ -464,6 +506,8 @@ class StateEstimationNode( Node ):
         """
 
 
+        # Reference: contract:se-force-freshness-gate
+        # Companion: ../pseudocode/state_estimation_node.md#get-contact-flags-pseudocode
         # pseudo-code:
         # stale_i = stamp - last_force_time_i > timeout
         # no stale foot: latest flags ; otherwise warn, then all True ( assume stance ) or None ( skip )
@@ -481,6 +525,67 @@ class StateEstimationNode( Node ):
 
 
         return np.ones( len( FOOT_NAMES ), dtype = bool ) if self.__assume_stance_without_force else None
+
+
+def is_imu_sample_due( stamp : float, last_stamp : float, decimation : int, imu_period : float ) -> bool:
+    """
+    Decide whether an IMU sample is at least decimation IMU periods, less half a period, after the last processed one.
+
+    Parameters
+    ----------
+    stamp : float
+        IMU sample stamp, s.
+    last_stamp : float
+        Stamp of the last processed IMU sample, s.
+    decimation : int
+        imu_decimation, N.
+    imu_period : float
+        Nominal IMU period, s.
+
+    Returns
+    -------
+    bool
+        stamp - last_stamp >= ( N - 1/2 ) T_IMU.
+    """
+
+
+    # Reference: missing in the index (contract; terrain waypoint handoff A3)
+    # Companion: state_estimation/pseudocode/state_estimation_node.md#is-imu-sample-due-pseudocode
+    # pseudo-code:
+    # return stamp - last_stamp >= ( decimation - 0.5 ) * imu_period
+
+
+    return stamp - last_stamp >= ( decimation - 0.5 ) * imu_period
+
+
+def select_joint_state_at_or_before( history : list, stamp : float ) -> tuple | None:
+    """
+    Select the newest buffered joint state at or before an IMU stamp.
+
+    Parameters
+    ----------
+    history : list
+        ( stamp, positions, velocities ) tuples ordered by stamp; stamp in s, positions in rad, velocities in rad/s.
+    stamp : float
+        IMU sample stamp, s.
+
+    Returns
+    -------
+    tuple | None
+        The selected ( stamp, positions, velocities ), or None if every entry is newer than the IMU stamp.
+    """
+
+
+    # Reference: missing in the index (contract; terrain waypoint handoff A3)
+    # Companion: state_estimation/pseudocode/state_estimation_node.md#select-joint-state-at-or-before-pseudocode
+    # pseudo-code:
+    # j* = the last entry whose stamp <= stamp ( history ordered by stamp ); None if there is none
+
+
+    for entry in reversed( history ):
+        if entry[ 0 ] <= stamp:
+            return entry
+    return None
 
 
 def main( args : list[ str ] | None = None ) -> None:

@@ -12,12 +12,15 @@ nodes, where they first appeared on Tue Dec 01 05:49:15 2026.)
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 from builtin_interfaces.msg import Time
 from control_input_msgs.msg import Inputs
 from geometry_msgs.msg import TransformStamped, WrenchStamped
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Imu, JointState
+from std_msgs.msg import Header
 
 from state_estimation.ekf_core import EkfState, compute_quaternion_from_rotation, compute_rotation_from_quaternion
 from state_estimation.ground_truth import GroundTruthSample
@@ -291,6 +294,8 @@ def convert_state_to_odometry_message( state : EkfState, gyro : np.ndarray, stam
     """
 
 
+    # Reference: contract:se-odometry-message
+    # Companion: ../pseudocode/ros_conversions.md#convert-state-to-odometry-message-pseudocode
     # pseudo-code:
     # pose  = ( p, quaternion( R ) ),        Sigma_pose  = compute_pose_covariance( state )
     # twist = compute_twist( state, w_m ),   Sigma_twist = compute_twist_covariance( state, twist_frame, sigma_g )
@@ -336,6 +341,8 @@ def convert_odometry_message_to_transform( message : Odometry ) -> TransformStam
     """
 
 
+    # Reference: contract:se-odometry-transform
+    # Companion: ../pseudocode/ros_conversions.md#convert-odometry-message-to-transform-pseudocode
     # pseudo-code:
     # T = ( header, child_frame_id, translation = position, rotation = orientation )
 
@@ -393,15 +400,15 @@ def convert_ground_truth_sample_to_odometry_message( sample : GroundTruthSample,
 
 
 # ---------------------------------------------------------------------------
-# Proposed stubs (review): contact output and external odometry input.
-# Not called by any node; each raises NotImplementedError.
+# Proposed (implemented 2026-12-06, not wired; review): contact output and external odometry input.
+# Not called by any node.
 # ---------------------------------------------------------------------------
 
 
-# PROPOSED STUB (review): 03_state_estimation/03_odometry_fusion_and_output.md, "Output assembly" (contact flags and mode); docs/state_output_review.md section 5, gap 1
+# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/03_odometry_fusion_and_output.md, "Output assembly" (contact flags and mode); docs/state_output_review.md section 5, gap 1
 def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode : int, stamp : Time ) -> object:
     """
-    Proposed stub. Convert the measured contact flags and mode to a contact message.
+    Proposed, not wired. Convert the measured contact flags and mode to a contact message.
 
     The message type does not exist yet. Proposed:
     traversability_aware_legged_interfaces/msg/ContactFlags with
@@ -411,7 +418,7 @@ def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode :
 
     Note (2026-12-06): measured contact is now published per foot as
     traversability_aware_legged_interfaces/msg/MeasuredFootContact on state_estimation/measured_contact
-    (StateEstimationNode.foot_force_callback); this whole-robot ContactFlags proposal remains unimplemented.
+    (StateEstimationNode.foot_force_callback); this whole-robot ContactFlags proposal remains unwired.
 
     Parameters
     ----------
@@ -425,12 +432,8 @@ def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode :
     Returns
     -------
     object
-        The proposed ContactFlags message.
-
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
+        The proposed ContactFlags message: until that type exists, a types.SimpleNamespace
+        with its fields header (std_msgs/Header), contact (list of 4 bool) and mode (int).
 
     Notes
     -----
@@ -440,17 +443,24 @@ def convert_contact_flags_to_message( contact_flags : np.ndarray, contact_mode :
     """
 
 
+    # Reference: contract:se-contact-flags-message
+    # Companion: ../pseudocode/ros_conversions.md#convert-contact-flags-to-message-pseudocode
     # pseudo-code:
     # message = ( header.stamp = stamp, contact = ( c_FL, c_FR, c_RL, c_RR ), mode = mode_meas )
+    #
+    # The ContactFlags type does not exist, so the message is a SimpleNamespace with its proposed fields
+    # ( std_msgs/Header header, bool[4] contact, uint8 mode ) until the interface is added.
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    return SimpleNamespace( header  = Header( stamp = stamp ),
+                            contact = [ bool( flag ) for flag in contact_flags ],
+                            mode    = int( contact_mode ) )
 
 
-# PROPOSED STUB (review): odometry-fusion diagram data object "External Odometry" (nav_msgs/msg/Odometry (?), T_odo and Sigma_odo)
+# PROPOSED (implemented 2026-12-06, not wired; review): odometry-fusion diagram data object "External Odometry" (nav_msgs/msg/Odometry (?), T_odo and Sigma_odo)
 def convert_odometry_message_to_pose( message : Odometry ) -> tuple[ float, np.ndarray, np.ndarray, np.ndarray ]:
     """
-    Proposed stub. Convert an external odometry message to its stamp, pose and pose covariance.
+    Proposed, not wired. Convert an external odometry message to its stamp, pose and pose covariance.
 
     Parameters
     ----------
@@ -463,11 +473,6 @@ def convert_odometry_message_to_pose( message : Odometry ) -> tuple[ float, np.n
         Stamp (s); position (3,) in header.frame_id, m; rotation (3, 3),
         header.frame_id <- child_frame_id; pose covariance (6, 6) as in the message.
 
-    Raises
-    ------
-    NotImplementedError
-        Always: proposed stub, needs review.
-
     Notes
     -----
     ( t, p_odo, R( q_odo ), Sigma_odo ) with q in (w, x, y, z) order and
@@ -476,8 +481,17 @@ def convert_odometry_message_to_pose( message : Odometry ) -> tuple[ float, np.n
     """
 
 
+    # Reference: contract:se-external-odometry-message
+    # Companion: ../pseudocode/ros_conversions.md#convert-odometry-message-to-pose-pseudocode
     # pseudo-code:
     # t = stamp( message ) ; p = pose.position ; R = rotation( pose.orientation ) ; Sigma = reshape( pose.covariance, 6, 6 )
 
 
-    raise NotImplementedError( "proposed stub: needs review" )
+    pose       = message.pose.pose
+    stamp      = convert_stamp_to_seconds( message )
+    position   = np.array( [ pose.position.x, pose.position.y, pose.position.z ] )
+    rotation   = compute_rotation_from_quaternion( np.array( [ pose.orientation.w, pose.orientation.x, pose.orientation.y, pose.orientation.z ] ) )
+    covariance = np.asarray( message.pose.covariance, dtype = float ).reshape( 6, 6 )
+
+
+    return stamp, position, rotation, covariance

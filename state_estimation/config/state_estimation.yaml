@@ -16,6 +16,9 @@ state_estimation:
     foot_force_timeout: 0.05            # s; older force readings count as missing
     assume_stance_without_force: false  # if forces are missing: true = all stance, false = skip samples
     imu_decimation: 2                   # process every Nth IMU message; at 1 the Python node cannot keep up with the 1 kHz IMU
+    imu_decimation_mode: count          # count: every Nth received message | stamp: samples N imu_period apart by stamp (drops do not shift the grid)
+    imu_period: 0.001                   # s; 1 kHz IMU (gazebo.yaml controller_manager update_rate 1000)
+    joint_state_matching: latest        # latest: newest received joint state | at_or_before: newest at or before the IMU stamp
     sensor_qos_depth: 1                 # sensor queue depth; 1 = newest sample only. At 50 the saturated node ran 50 ms behind (odom and measured contacts 50 ms old, 2026-12-06); at 1 they are 1-2 ms old
     measured_contact_period: 0.005      # s; a foot's measured contact is published on a change, else at most every 5 ms. Publishing
                                         # every 1 kHz force sample (4 feet) starved the IMU callback: the processed IMU rate fell and z drifted
@@ -28,6 +31,11 @@ state_estimation:
     # the Gazebo worlds set no <gravity>, so Gazebo uses its default 9.8. The 0.01 m/s^2 difference
     # is absorbed by the accelerometer bias estimate (z component).
     gravity: 9.81                       # m/s^2
+    # Stance-foot height pseudo-measurement (fall audit 2026-12-06, F2): every stance foot is measured at the start plane's
+    # height (z = 0, the feet's mean height at start-up), as legubiao's linear KF does. It makes the height observable
+    # (without it base and feet height drift together) but assumes flat ground: on a slope or step the estimate is off by the
+    # height climbed. Noise: noise.foot_height_noise.
+    foot_height_measurement: false
     # Rolling-foot term (REPORT.md Task B): stance feet move by the pure-rolling
     # velocity of the foot sphere before each step. 0.02 m is the Go2 foot radius
     # (go2_description const.xacro); 0 turns the term off.
@@ -61,6 +69,7 @@ state_estimation:
       foot_swing_walk: 100.0
       position_walk: 0.0001
       kinematics_noise: 0.005             # m; was 0.02 (tuned on legubiao runs), originally 0.01
+      foot_height_noise: 0.1              # m; legubiao task.info footHeightSensorNoise 0.01, used as a variance there
       orientation_noise: 0.01             # rad per axis, IMU orientation measurement (orientation_source imu_*); raise on hardware
       init_position: 0.01
       init_velocity: 0.1
