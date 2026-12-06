@@ -2,7 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 6th, 2026 (COMMIT_PENDING, terrain clearance, implementation-mix timing, MPC solve timing, controller-only sim findings):
+- Dec 6th, 2026 (9b8b7a2, terrain clearance, implementation-mix timing, MPC solve timing, controller-only sim findings):
     - New (design change): swing-foot terrain clearance, the diagram's "Terrain Clearance" box (previously the helper `computeSwingClearanceValue` only). `TerrainClearanceConstraint` (OptimalControlProblem.cpp) is a relaxed-barrier soft state constraint p_z - h_plane(p_xy) - r_foot >= 0, active in the middle 60 % of each planned swing. New `TerrainAwareReferenceManager::getTerrainPlane()`. MpcNode parameters `terrain_clearance` (default false), `terrain_clearance_barrier_weight` and `terrain_clearance_barrier_relaxation` (no defaults; required when enabled). On flat ground the gradient matches finite differences (7e-8) and the trot policy moves by at most 2.4 N.
     - MpcNode logs the `updateMpc` wall time (mean and max) every 200 solves.
     - Tests: `ImplementationMixesUnderAPlannedTrot` (seven OCS2/building-block mixes: timing, and policy against all-OCS2) and `TerrainClearanceKeepsThePolicyOnFlatGroundAndItsGradientMatches`. MPC 50 and WBC 16 tests pass.
