@@ -2,12 +2,12 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
-- Dec 6th, 2026 (no commit, COMMIT_PENDING, OCS2 gait schedule as an MPC contact-schedule option):
+- Dec 6th, 2026 (commit: 03aa1c0, "MPC/WBC: Go2 wiring, OCS2 gait-schedule option, bringup profiles"):
     - `terrain_aware_legged_mpc`: new parameter `contact_schedule_source` (`gait_scheduler` default, or `ocs2_gait_schedule`), plus `gait_file` and `ocs2_gait`. Option C builds the mode schedule from `ocs2::legged_robot::GaitSchedule` (the trot in `gait.info` matches `gait.yaml`: LF_RH/RF_LH, 0.6 s) and skips the gait_scheduler subscription. Option A is unchanged. Companion block `#ocs2-gait-schedule-pseudocode` in `mpc_pseudo.md`.
     - Purpose: rule our gait code in or out on the stair failures. Built; a stair run on the OCS2 path fell at the 6 cm rise.
     - Also in these commits: `legged_controller_bringup` (profile chain launch, profiles), `docs/notes/custom_stack_fall_audit_2026-12-06.md`, the `reference_candidates/` and `execution_interface/pseudocode/` folders, and `execution_interface/uncrustify.cfg`.
 
-- Dec 6th, 2026 (no commit, state_estimation proposed stubs implemented but not wired):
+- Dec 6th, 2026 (commit: 0553df4, "state_estimation: implement proposed stubs (not wired)"):
     - state_estimation: all 37 "PROPOSED STUB (review)" functions now have NumPy bodies (the IntersectionCriterion enum banner is updated too) that transcribe their pseudocode (ekf_core: G_c, Q_c, Q_d, R_KF, stance-only update, reset Jacobian/covariance, touchdown re-anchoring, flight hold; contact: hysteresis, slip residual and gate, confidence, terrain confidence, valid contacts, touchdown, contact mode; odometry_fusion: time gate, interpolation, frame and covariance transforms, residual, H, covariance intersection, omega search, Mahalanobis gate, fusion step; odometry_output: 36-entry rigid-body state, base covariance; ros_conversions: contact message, external odometry). Banners now read "PROPOSED (implemented 2026-12-06, not wired; review)". Nothing in the node, launch files, replay or tools calls them: live behaviour unchanged. New imports: `math` (contact), `std_msgs.msg.Header` and `types.SimpleNamespace` (ros_conversions), `evaluation.compute_euler_zyx` (odometry_output).
     - Choices needing owner review are listed in `state_estimation/docs/proposed_stubs.md` "Implementation choices" and in each companion block's last paragraph (first-order Q_d; stance update composes gain/Joseph/inject to get dx for the reset; derived touchdown covariance; flight hold takes v and P from the prediction; omega golden-section over the full 27-dim Lambda, which drives omega to 1 unless tr(H P H^T R^-1) > 27; ContactFlags returned as a SimpleNamespace because the message type does not exist).
     - Docs: companions (ekf_core, contact, odometry_fusion, odometry_output, ros_conversions) synced with the source, status lines and `#L` anchors refreshed; `state_estimation/design.md`, `test/design.md`, `docs/proposed_stubs.md`, README.
@@ -43,14 +43,14 @@ Newest first. One entry per commit on `main`; "no commit" marks work outside the
     - code_format pass on the Codex snippets: MPC foothold acceptance block, parameter block (`declareImplementation`, descriptions on every selector), `TouchdownPositionCost`, `getTouchdownTarget` (Doxygen), `getMessageJointIndices`; locomotion_reference `FootholdPlanner` (gait validity, terrain header, plan provenance) and `GaitScheduler` (session, revision, phase ids); state_estimation `foot_force_callback` (renamed `__contact_publisher` to `__measured_contact_publisher`). Behaviour unchanged except where listed above.
     - rosdep/CMake: every key resolves. Added missing direct dependencies (boost in locomotion_reference; pinocchio and launch tools in the MPC; grid_map_msgs/core, ocs2_core/oc/centroidal_model/pinocchio_interface, boost and launch tools in the WBC; broadcasters and the interfaces package in state_estimation; controller_manager, effort_controllers, ros2controlcli in execution_interface). execution_interface installs `config/` and `connect_controller.sh`, drops a nonexistent include directory, and the script no longer sources a hard-coded `/home/mgeisel/...` workspace.
 
-- Dec 6th, 2026 (no commit, Go2 MPC/WBC wiring completed on top of `ba027bf`; builds, not run):
+- Dec 6th, 2026 (commit: 03aa1c0, "MPC/WBC: Go2 wiring, OCS2 gait-schedule option, bringup profiles"):
     - WBC: `WbcSampling.cpp` added to the library (the checkpoint did not compile it). New `config/wbc.yaml` (values with a cited source), `config/wbc_commissioning.yaml` (every unverified age, tolerance, conditioning floor and task weight as `.nan`; the node names all of them and refuses to start) and `launch/wbc.launch.py`, which no existing launch or script starts.
     - WBC: task weights are commissioning parameters instead of squared `task.info` multipliers; odometry and torque topics relative again (`odom`, `ctrl_msgs/torque_output`); `world_up` treats measured contact as a diagnostic only; joint-rate history advances on each admitted sample; pseudocode in every new function.
     - MPC: `touchdown_xy_tracking` defaults off (it was on with a rejected zero weight, so the node could not start); the weight has no default. Overlay `config/mpc_touchdown_xy.yaml` and launch argument `overlay_parameters_file`. Cited defaults for the new acceptance parameters in `mpc.yaml`; null guard on the gait record.
     - Companions: `wbc_pseudo.md` implementation-status table (signature differences kept, not renamed), `WbcCost.md`, `WbcQpAssembly.md`, `OptimalControlProblem.md` section 7a, `ReferenceManager.md` names, handoff completion note.
     - Built with colcon: interfaces, locomotion_reference, state_estimation, terrain_aware_legged_mpc, terrain_aware_legged_wbc, execution_interface.
 
-- Dec 5th, 2026 (no commit, expanded MPC child diagrams and WBC five-part split):
+- Dec 5th, 2026 (commit: 1a3768f, "Docs: changelog, coding standards, diagrams, fall audit notes"):
     - New folder `docs/diagrams/expanded/` with 20 diagram views (.drawio and .svg), built with the EECE555x_Project_Diagrams generator, which is imported read-only. Nothing in that repository was edited.
     - MPC: 11 child diagrams, one for each box that hides several steps inside one OCS2 or Pinocchio call:
         - Centroidal Momentum Matrix;
@@ -72,7 +72,7 @@ Newest first. One entry per commit on `main`; "no commit" marks work outside the
         - QP Solve & Torque Extraction, with a qpOASES child (REVIEW).
     - `build_expanded.py`, `d_mpc_expanded.py`, `d_wbc_split.py`; `README.md` maps each view to its parent box, code functions and equation sections, and lists the REVIEW flags. All 20 views pass the generator's validation.
 
-- Dec 5th, 2026 (no commit, Go2 MPC review items integrated, OCS2 and building-block paths):
+- Dec 5th, 2026 (commits: 03aa1c0 code, 1a3768f docs; Go2 MPC review items integrated, OCS2 and building-block paths):
     - Every review suggestion is integrated, with the decisions given: terrain from the stance footholds, `computeCombinedFrictionConeCost`, OCS2's defect sign, the zero-velocity position gain, `rotateBaseVectorToWorld`, swing heights minus the 0.02 m foot radius.
     - Interchangeable implementations: where the diagrams or the equation reference spell out steps that OCS2 does in one call, both run. `enum class Implementation { Ocs2, BuildingBlocks }` and one REVIEW block in the `MpcNode` constructor select:
         - the observation path (default building blocks);
@@ -103,7 +103,7 @@ Newest first. One entry per commit on `main`; "no commit" marks work outside the
     - Tests: 47 pass, 0 failures. New `test_building_block_terms`, `test_message_conversions`, and five terrain and swing tests.
     - Timing (synthetic inputs): all OCS2, LQ 24 ms (about 37 Hz); all building blocks, LQ 73 ms (about 13 Hz). The OCS2 path measured LQ 8.3 ms earlier the same day. The cause of the tripling is not found: it persists with the terrain features off and on an idle machine, and there is no baseline to bisect.
 
-- Dec 5th, 2026 (no commit, Go2 MPC design review applied):
+- Dec 5th, 2026 (commits: 03aa1c0 code, 1a3768f docs; Go2 MPC design review applied):
     - Response: `docs/handoffs/Go2_MPC_Design_Review_Claude_Response.md`, for `Go2_MPC_Design_Review_Claude_Handoff.md`. The renames, the requested stubs and the review items are kept separate in it.
     - Renames: the 26 approved names in the `terrain_aware_legged_mpc` headers, companions and `MpcNode`, and in the docs that cite them (`state_estimation/docs`, `locomotion_reference/docs`, both `companion-doc-format.md`, `DIAGRAM_CODE_ANNOTATIONS.md` in EECE555x_Project_Diagrams). The math is unchanged. W replaces the frame `odom` in the math; ROS names keep `odom`.
     - Stubs and helpers:
