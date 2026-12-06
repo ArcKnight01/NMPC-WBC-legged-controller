@@ -109,6 +109,8 @@ Results on flat ground, headless, custom MPC + WBC, `mpc_sim.yaml` overlay (flat
 
 Best configuration so far (simulation): the repository estimator config; `wbc.yaml` + trial `wbc_commissioning_sim.yaml` (ages 0.15/0.1/0.25 s, swing 10000, base 1, contact 0.0025 = legubiao's task.info weights squared, as `computeWeightedTask` takes the square root); `execution_interface` `joint_damping` 5.5; MPC `mpc_sim.yaml` with `sqp.nThreads` 4–8.
 
+This configuration is committed as the `legged_controller_bringup` profile `sim_blind` (4 SQP threads; `sim_blind_threads8` for 8): `ros2 launch legged_controller_bringup controller_stack.launch.py profile:=sim_blind`. The MPC's new `sqp_threads` parameter replaces the task.info copies.
+
 Still open:
 - The node-versus-test MPC CPU gap: the node does about 2.6× the work per solve under the same load.
 - Velocity tracking: short, drifting sides in the open-loop square. The base reference restarts at the measured pose every solve (velocity tracking only, as in legubiao's TargetManager), so the cause is elsewhere.

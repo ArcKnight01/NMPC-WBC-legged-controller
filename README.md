@@ -46,6 +46,7 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
   - `gait_scheduler`: publishes the planned contact schedule (`traversability_aware_legged_interfaces/GaitSchedule`) on `/gait_scheduler/gait_schedule`; defaults to OCS2's trot.
   - `foothold_planner`: from the gait schedule, `/state_estimation/odom`, `/cmd_vel` and the elevation map (`/elevation_mapping_node/elevation_map_raw`), places a Raibert foothold per leg and moves it to the best nearby spot on the terrain (`RaibertHeuristics`, `FootholdSelector`, `TerrainMap`); publishes the next touchdown points (12 values, odom) on `/foothold_planner/footholds`.
   - `swing_leg_controller`: from the gait schedule, the footholds, `/state_estimation/odom` and `/joint_states`, builds swing trajectories and solves leg inverse kinematics (Pinocchio); publishes 12 joint angles on `/swing_leg_controller/joint_positions`.
+- [`legged_controller_bringup`](legged_controller_bringup/README.md): no nodes of its own; `launch/controller_stack.launch.py profile:=<name>` starts the estimator, gait scheduler, MPC, WBC and execution interface with a named parameter profile from `config/profiles/` (`sim_blind`, `sim_blind_threads8`).
 - `execution_interface` (package [`execution_interface`](execution_interface/)): forwards the WBC torques from `/ctrl_msgs/torque_output` to the Gazebo effort controller on `/effort_controller/commands`; `scripts/connect_controller.sh` and `config/execution_interface.yaml` set up the controller.
 
 - [`terrain_aware_legged_mpc`](terrain_aware_legged_mpc/README.md): composable node `terrain_aware_legged_mpc::MpcNode` (stub). Subscribes to `odom`, `joint_states`, `cmd_vel` and `mpc_mode_schedule`, solves on a 100 Hz timer and publishes the policy (`ocs2_msgs/MpcFlattenedController`) on `mpc_policy`. Its headers declare the reference manager, observation, cost, constraints, prediction model, OCS2 problem and solver, with pseudocode; companions in `pseudocode/`.
@@ -151,6 +152,7 @@ NMPC-WBC-legged-controller/
 ├── execution_interface/       (C++ package: src/execution_interface.cpp, config/, scripts/connect_controller.sh)
 ├── interfaces/
 │   └── traversability_aware_legged_interfaces/  (interface-only package: msg/GaitSchedule.msg, msg/RigidBodyState.msg)
+├── legged_controller_bringup/ (launch/controller_stack.launch.py and config/profiles/<profile>/: named parameter profiles of the custom stack)
 ├── locomotion_reference/      (C++ package: gait_scheduler, foothold_planner and swing_leg_controller components in src/nodes/, their ROS-free cores in src/<node>/, docs/ and pseudocode/ companions, config/, launch/, test/)
 ├── state_estimation/          (contact-aided EKF for the Go2 base, ament_python: robot model, filter, nodes, launch, tools, tests)
 ├── terrain_aware_legged_mpc/  (mixed C++ and Python package: MpcNode in src/, stub headers in include/, pseudocode/ companions, scripts/, Python module, launch/, config/, test/)
