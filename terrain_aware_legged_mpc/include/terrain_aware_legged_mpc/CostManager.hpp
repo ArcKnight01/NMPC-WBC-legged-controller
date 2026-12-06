@@ -2,6 +2,9 @@
  * @file CostManager.hpp
  * @brief Declarations of the MPC cost: quadratic tracking of the state and input references, the
  *        foot-space input weight, the soft friction cone penalty, and the cost over the horizon.
+ *
+ * Frames: W is the world frame (z up, gravity-aligned) and B the base frame. The ROS TF2 frame ID of W
+ * is odom (REP 105); literal ROS names, topics and configuration keep the name odom.
  */
 
 #pragma once
@@ -36,7 +39,7 @@ namespace terrain_aware_legged_mpc{
      * @param stateReference  x_ref( t ), shape (24,), same order.
      * @return                dx, shape (24,).
      */
-    Eigen::VectorXd computeStateDeviation( const Eigen::VectorXd & state,
+    Eigen::VectorXd computeStateTrackingResidual( const Eigen::VectorXd & state,
                                            const Eigen::VectorXd & stateReference );
 
     /**
@@ -49,7 +52,7 @@ namespace terrain_aware_legged_mpc{
      * @param inputReference  u_nom( t ), shape (24,), the weight-compensating input.
      * @return                du, shape (24,).
      */
-    Eigen::VectorXd computeInputDeviation( const Eigen::VectorXd & input,
+    Eigen::VectorXd computeInputTrackingResidual( const Eigen::VectorXd & input,
                                            const Eigen::VectorXd & inputReference );
 
     /**
@@ -66,7 +69,7 @@ namespace terrain_aware_legged_mpc{
      * @param footJacobian        J, shape (12, 12), rows in foot order, columns in joint order.
      * @return                    R, shape (24, 24).
      */
-    Eigen::MatrixXd computeInputWeight( const Eigen::MatrixXd & forceWeight,
+    Eigen::MatrixXd computeInputWeightMatrix( const Eigen::MatrixXd & forceWeight,
                                         const Eigen::MatrixXd & footVelocityWeight,
                                         const Eigen::MatrixXd & footJacobian );
 
@@ -82,7 +85,7 @@ namespace terrain_aware_legged_mpc{
      * @param inputWeight     R, shape (24, 24).
      * @return                l, the stage cost.
      */
-    double computeStageCost( const Eigen::VectorXd & stateDeviation,
+    double computeTrackingStageCost( const Eigen::VectorXd & stateDeviation,
                              const Eigen::VectorXd & inputDeviation,
                              const Eigen::MatrixXd & stateWeight,
                              const Eigen::MatrixXd & inputWeight );
@@ -93,8 +96,11 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     l_swing = 1/2 * sum over i with c_i = 0 of ( p_i - p_i_ref )^T W_i ( p_i - p_i_ref )
      *
-     * @param footPositions           m, FK_i( q ) of the four feet, odom.
-     * @param referenceFootPositions  m, swing-curve positions p_i_ref( t ), odom.
+     * p_i comes from the candidate base pose and joint angles through computeFootPositions (PredictionModel.hpp)
+     * or buildFootKinematics (OptimalControlProblem.hpp); this cost consumes the positions and does no FK itself.
+     *
+     * @param footPositions           m, FK_i( q ) of the four feet, W.
+     * @param referenceFootPositions  m, swing-curve positions p_i_ref( t ), W.
      * @param contactFlags            Planned contact flags at this time.
      * @param footPositionWeight      W_i, shape (3, 3), the same for every foot.
      * @return                        l_swing.
@@ -131,7 +137,7 @@ namespace terrain_aware_legged_mpc{
      * @param contactFlags  Planned contact flags at this time.
      * @return              l_cone, a cost.
      */
-    double computeFrictionConeCost( const std::array<double, 4> & penalties,
+    double computeCombinedFrictionConeCost( const std::array<double, 4> & penalties,
                                     const ContactFlags &          contactFlags );
 
 

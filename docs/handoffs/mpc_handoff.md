@@ -962,7 +962,7 @@ The math-layer functions (`buildStateDerivative`, `computeStageCost`, `computeFr
 
 ### 6.2 To the WBC (`terrain_aware_legged_wbc`, exists as scaffold)
 
-- `wbc_node` subscribes to `mpc_policy` (`MpcFlattenedController`, reliable, transient local, depth 1), `odom`, `joint_states`; publishes `ctrl_msgs/torque_output` (12 torques, best effort, depth 1); `control_rate` 200 Hz drives `controlUpdate()`. Callbacks empty.
+- `wbc_node` subscribes to `mpc_policy` (`MpcFlattenedController`, reliable, transient local, depth 1), `odom`, `joint_states`; publishes `ctrl_msgs/torque_output` (12 torques, best effort, depth 1); `control_rate` 200 Hz drives `controlTimerCallback()`. Callbacks empty.
 - The WBC evaluates the policy at its tick (Section 4.9) to get $\mathbf x^*(t)$, $\mathbf u^*(t)$ and $m^*(t)$; it gets its measured rigid-body state separately. The MPC never outputs torques.
 - Shared requirements: one clock (`use_sim_time`); stale-policy rejection by `reset_epoch`/`policy_sequence`; identical leg and joint order. The WBC handoff (`wbc_handoff.md`) covers the WBC side.
 

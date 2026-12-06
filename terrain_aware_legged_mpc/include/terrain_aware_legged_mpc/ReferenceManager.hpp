@@ -2,6 +2,9 @@
  * @file ReferenceManager.hpp
  * @brief Declarations of the MPC reference generation: planned mode schedule, desired base
  *        trajectory, state and input references, and their handoff to the OCS2 reference manager.
+ *
+ * Frames: W is the world frame (z up, gravity-aligned) and B the base frame. The ROS TF2 frame ID of W
+ * is odom (REP 105); literal ROS names, topics and configuration keep the name odom.
  */
 
 #pragma once
@@ -14,7 +17,10 @@
 
 #include <ocs2_core/reference/ModeSchedule.h>
 #include <ocs2_core/reference/TargetTrajectories.h>
+#include <mutex>
+
 #include <ocs2_legged_robot/gait/ModeSequenceTemplate.h>
+#include <ocs2_legged_robot/reference_manager/SwitchedModelReferenceManager.h>
 #include <ocs2_oc/synchronized_module/ReferenceManagerInterface.h>
 
 
@@ -51,12 +57,12 @@
 // TODO Get the planned contact flags and switch times from the gait scheduler.
 // TODO Encode each phase: mode = 8*c_FL + 4*c_FR + 2*c_RL + c_RR.
 // TODO Build ocs2::ModeSchedule(switch_times, modes).
-// TODO Get each planned foothold and its surface normal in odom.
+// TODO Get each planned foothold and its surface normal in W.
 
 // 2. Desired base trajectory
 // TODO Start from the estimated base XY, yaw, and timestamp t_0.
 // TODO Sample the horizon: t[k] = t_0 + k*dt, k = 0, ..., N.
-// TODO At each sample, rotate commanded XY velocity into odom: v_ref = R_z(yaw_ref)*v_cmd.
+// TODO At each sample, rotate commanded XY velocity into the world frame W: v_ref = R_z(yaw_ref)*v_cmd.
 // TODO Advance desired XY: p_ref_xy[k+1] = p_ref_xy[k] + dt*v_ref[k].
 // TODO Advance desired yaw: yaw_ref[k+1] = yaw_ref[k] + dt*yaw_rate_cmd.
 // TODO Set desired base height: z_ref = h_support + z_nom.
@@ -69,7 +75,7 @@
 
 // 4. Input reference (24 values per sample)
 // TODO Count planned stance feet: N_st = sum_i(c_i).
-// TODO Set each stance foot's force reference to -m*g_odom/N_st when N_st > 0.
+// TODO Set each stance foot's force reference to -m*g_W/N_st when N_st > 0.
 // TODO Set swing-foot force references to zero.
 // TODO Set all force references to zero if N_st = 0.
 // TODO Set nominal joint velocities to zero (12 values).
@@ -90,27 +96,55 @@ namespace terrain_aware_legged_mpc{
 
 
     /**
+     * Which of two interchangeable implementations of one step runs: OCS2's single call, or our building blocks, which
+     * spell out the intermediate steps of the equation reference and the diagrams. Both compute the same quantity; each
+     * pair is listed in docs/ocs2_equivalence_audit.md and selected in one place, MpcNode's constructor.
+     */
+    enum class Implementation{
+        Ocs2,              // OCS2's function or class (CppAD derivatives where it has them)
+        BuildingBlocks     // this package's building blocks (finite-difference derivatives inside the solver)
+    };
+
+
+    /** Where the terrain plane under the robot comes from (REVIEW: which source to keep is open; both are kept). */
+    enum class TerrainSource{
+        FlatGround,            // plane ( 0, 0, 0 ): the flat-ground baseline
+        MeasuredStanceFeet,    // T1: FK of the measured joint state at each foot's last planned stance
+        FootholdPlan           // T2: T1, with each swing foot replaced by its valid planned foothold (FootholdPlan.msg)
+    };
+
+
+    /** How OCS2's swing planner gets its lift-off and touch-down heights. */
+    enum class SwingHeightSource{
+        Ocs2FlatGround,    // OCS2's update( modeSchedule, 0 )
+        TerrainAware       // buildSwingHeightSequences: support heights and planned footholds
+    };
+
+
+    /**
      * Planned contact schedule from the gait scheduler, in the layout of ocs2::ModeSchedule:
      * phase i lies between switchTimes[ i - 1 ] and switchTimes[ i ], so there is one more phase
      * than there are switch times.
      */
     struct PlannedContactSchedule{
-        std::vector<double>       switchTimes;          // s, increasing
+        double                    windowStartTime;      // s, earliest time the schedule covers (event_times[ 0 ], the stamp of the message)
+        std::vector<double>       switchTimes;          // s, increasing, all after windowStartTime
         std::vector<ContactFlags> phaseContactFlags;    // one per phase, size switchTimes.size() + 1
     };
 
 
-    /** One planned foothold from the foothold planner, expressed in odom. */
+    /** One planned foothold from the foothold planner, expressed in W. */
     struct Foothold{
-        Eigen::Vector3d position;    // m, odom
-        Eigen::Vector3d normal;      // unit surface normal, odom
+        Eigen::Vector3d position;    // m, W
+        Eigen::Vector3d normal;      // unit surface normal, W
+        bool            isValid;     // false when the planner fell back to flat ground (no terrain map under the foot)
     };
 
 
-    /** The estimated base pose at the start of the horizon, expressed in odom. */
+    /** The estimated base pose at the start of the horizon, expressed in W. */
     struct BaseEstimate{
         double          time;           // s, t_0
-        Eigen::Vector3d position;       // m, odom
+        Eigen::Vector3d position;       // m, W
         Eigen::Vector3d orientation;    // rad, ZYX Euler angles (yaw, pitch, roll)
     };
 
@@ -122,12 +156,55 @@ namespace terrain_aware_legged_mpc{
     };
 
 
-    /** One sample of the desired base trajectory over the horizon, expressed in odom. */
+    /**
+     * The commanded base twist with all six components, from cmd_vel (proposed spatial reference).
+     * The command frame is still to be decided (heading frame, as for VelocityCommand, or the tilted base
+     * frame B); until then the components are kept exactly as received.
+     */
+    struct SpatialVelocityCommand{
+        Eigen::Vector3d linearVelocity;     // m/s, ( v_x, v_y, v_z ), command frame
+        Eigen::Vector3d angularVelocity;    // rad/s, ( omega_x, omega_y, omega_z ), command frame
+    };
+
+
+    /** The desired planar base pose at one horizon sample: position and yaw, expressed in W. */
+    struct PlanarReferencePose{
+        Eigen::Vector2d position;    // m, ( x, y ), W
+        double          yaw;         // rad
+    };
+
+
+    /** The desired full base pose at one horizon sample, expressed in W (proposed spatial reference). */
+    struct SpatialReferencePose{
+        Eigen::Vector3d position;    // m, W
+        Eigen::Matrix3d rotation;    // R_WB, rotation of the base frame B relative to W
+    };
+
+
+    /** One sample of the desired base trajectory over the horizon, expressed in W. */
     struct BaseReferenceSample{
-        double          time;               // s, t[ k ]
-        Eigen::Vector3d position;           // m, odom
-        double          yaw;                // rad
-        Eigen::Vector2d planarVelocity;     // m/s, odom
+        double          time;                // s, t[ k ]
+        Eigen::Vector3d position;            // m, W
+        double          yaw;                 // rad
+        double          pitch;               // rad, from the terrain plane (0 on flat ground)
+        double          roll;                // rad, from the terrain plane (0 on flat ground)
+        Eigen::Vector2d planarVelocity;      // m/s, W
+        double          verticalVelocity;    // m/s, W, dz_ref/dt along the terrain plane (0 on flat ground)
+    };
+
+
+    /** Terrain plane z = a + b*x + c*y in W, fitted to the support points of the feet (the terrain surface, not the foot frames). */
+    struct TerrainPlane{
+        double height;    // m, a, the plane's height at x = y = 0 of W
+        double slopeX;    // b, dz/dx in W
+        double slopeY;    // c, dz/dy in W
+    };
+
+
+    /** The lift-off and touch-down heights of every foot for every phase of a mode schedule, as OCS2's swing planner reads them. */
+    struct SwingHeightSequences{
+        std::array<std::vector<double>, 4> liftOffHeights;      // m, W, [ foot ][ phase ], terrain surface (foot frame minus foot radius)
+        std::array<std::vector<double>, 4> touchDownHeights;    // m, W, [ foot ][ phase ]
     };
 
 
@@ -135,9 +212,9 @@ namespace terrain_aware_legged_mpc{
     struct ReferenceParameters{
         double                       timeStep;                  // s, dt
         int                          numberOfSteps;             // N, so the horizon has N + 1 samples
-        double                       nominalBaseHeight;         // m, z_nom
+        double                       nominalBaseClearance;      // m, z_nom, base height above the terrain plane
         double                       robotMass;                 // kg, m
-        Eigen::Vector3d              gravity;                   // m/s^2, odom, ( 0, 0, -9.81 )
+        Eigen::Vector3d              gravity;                   // m/s^2, W, ( 0, 0, -9.81 )
         Eigen::Matrix<double, 12, 1> standingJointPositions;    // rad, order FL, FR, RL, RR
     };
 
@@ -161,10 +238,10 @@ namespace terrain_aware_legged_mpc{
      * @param contactFlags  Planned contact flags, order FL, FR, RL, RR.
      * @return              mode = 8*c_FL + 4*c_FR + 2*c_RL + c_RR, in [ 0, 15 ].
      */
-    std::size_t computeContactMode( const ContactFlags & contactFlags );
+    std::size_t computeContactModeFromFlags( const ContactFlags & contactFlags );
 
     /**
-     * Compute the planned contact flags of one OCS2 contact mode (the inverse of computeContactMode).
+     * Compute the planned contact flags of one OCS2 contact mode (the inverse of computeContactModeFromFlags).
      *
      * pseudo-code:
      *     c_FL = ( mode >> 3 ) & 1
@@ -175,24 +252,58 @@ namespace terrain_aware_legged_mpc{
      * @param mode  OCS2 contact mode, in [ 0, 15 ].
      * @return      Contact flags, order FL, FR, RL, RR.
      */
-    ContactFlags computeContactFlags( std::size_t mode );
+    ContactFlags computeContactFlagsFromMode( std::size_t mode );
+
+    /**
+     * Update the planned contact schedule with a newly received one, keeping the recent history.
+     *
+     * pseudo-code:
+     *     t_w      = latest.windowStartTime
+     *     history  = previous switch times s with t_w - T_hist < s < t_w, with the phase that follows each
+     *     phase_0  = previous phase in force before the first kept switch (or latest phase 0 if none is kept)
+     *
+     *     merged.switchTimes       = [ history, t_w if latest phase 0 differs from the last history phase, latest.switchTimes ]
+     *     merged.phaseContactFlags = [ phase_0, phases after history, ( latest phase 0 ), latest phases 1.. ]
+     *     merged.windowStartTime   = max( previous.windowStartTime, t_w - T_hist )   when history is kept, or when none is
+     *                                kept but the previous first phase continues into the latest one; otherwise t_w
+     *
+     * Each gait schedule message starts at its stamp, in the middle of a phase. OCS2's swing planner needs the
+     * lift-off time of every swing in the schedule, and the swing in progress lifted off before the stamp; the
+     * history keeps that lift-off from an earlier message (ocs2::legged_robot::GaitSchedule likewise keeps
+     * one horizon of history).
+     *
+     * @param previous         The stored planned schedule.
+     * @param latest           The schedule just received.
+     * @param historyDuration  s, T_hist, how far back before the latest window switches are kept (the MPC horizon).
+     * @return                 The merged schedule.
+     */
+    PlannedContactSchedule updatePlannedContactSchedule( const PlannedContactSchedule & previous,
+                                                         const PlannedContactSchedule & latest,
+                                                         double                         historyDuration );
 
     /**
      * Build the OCS2 mode schedule from the planned contact schedule (contact schedule option A: GaitSchedule).
      *
      * pseudo-code:
      *     for each phase i:
-     *         modes[ i ] = computeContactMode( phaseContactFlags[ i ] )
+     *         modes[ i ] = computeContactModeFromFlags( phaseContactFlags[ i ] )
      *
-     *     the schedule covers one gait period ( 0.6 s ), less than the horizon: past its end, repeat its last
-     *     period ( the trot is periodic ) until t_f, or raise the gait scheduler's window to the horizon
+     *     before windowStartTime: one stance phase ( mode 15 ), so every swing in the schedule has a lift-off time
+     *     modes       = [ 15, modes ]
+     *     switchTimes = [ windowStartTime, switchTimes ]
+     *
+     *     past the last switch, ocs2::legged_robot::SwitchedModelReferenceManager tiles its default gait template
+     *     (reference.info) when it reads the schedule, so the schedule need not cover the whole horizon
      *
      *     modeSchedule = ocs2::ModeSchedule( switchTimes, modes )
+     *
+     * The stance phase lies before the window, so it does not change the mode at or after the start of the
+     * horizon; only the first swing after start-up gets windowStartTime as its lift-off time.
      *
      * @param plannedContactSchedule  Switch times and contact flags per phase, from the gait scheduler.
      * @return                        ocs2::ModeSchedule( switchTimes, modes ).
      */
-    ocs2::ModeSchedule buildModeSchedule( const PlannedContactSchedule & plannedContactSchedule );
+    ocs2::ModeSchedule buildOcs2ModeSchedule( const PlannedContactSchedule & plannedContactSchedule );
 
     /**
      * Build the OCS2 mode schedule over the horizon by tiling a periodic gait template from t = 0
@@ -218,9 +329,108 @@ namespace terrain_aware_legged_mpc{
      * @param finalTime             t_f, end of the horizon, s.
      * @return                      ocs2::ModeSchedule( switchTimes, modes ) covering [ t_0, t_f ].
      */
-    ocs2::ModeSchedule buildModeScheduleFromTemplate( const ocs2::legged_robot::ModeSequenceTemplate & modeSequenceTemplate,
+    ocs2::ModeSchedule buildModeScheduleFromOcs2GaitTemplate( const ocs2::legged_robot::ModeSequenceTemplate & modeSequenceTemplate,
                                                       double                                         initTime,
                                                       double                                         finalTime );
+
+
+    /**
+     * Update the support position of each foot: the foot frame's position at its most recent planned stance.
+     *
+     * pseudo-code:
+     *     for each foot i:
+     *         p_sup,i = FK_i( q ),          c_i = 1 (planned stance now)
+     *         p_sup,i = previous p_sup,i,   c_i = 0 (swing: keep where the foot last stood)
+     *
+     * FK_i( q ) comes from computeFootPositions (PredictionModel.hpp) on the measured configuration. The flags are the
+     * planned ones (no measured contacts yet), so a late touchdown stores an airborne position for one tick.
+     *
+     * @param previousSupportPositions  m, p_sup,i from the previous tick, W, order FL, FR, RL, RR.
+     * @param footPositions             m, FK_i( q ) now, W.
+     * @param contactFlags              Planned contact flags now.
+     * @return                          m, the updated support positions, W.
+     */
+    std::array<Eigen::Vector3d, 4> updateFootSupportPositions( const std::array<Eigen::Vector3d, 4> & previousSupportPositions,
+                                                               const std::array<Eigen::Vector3d, 4> & footPositions,
+                                                               const ContactFlags &                   contactFlags );
+
+    /**
+     * Build the four terrain support points from the support positions and the planned footholds (terrain source option T2).
+     *
+     * pseudo-code:
+     *     for each foot i:
+     *         s_i = foothold_i.position,   c_i = 0 and foothold_i is valid        (a swing foot: where it will land)
+     *         s_i = p_sup,i,               otherwise                              (where the foot stands or last stood)
+     *
+     *     option T1 (measured stance feet) uses s_i = p_sup,i for every foot and does not call this function
+     *
+     * @param supportPositions  m, p_sup,i, W, foot-frame heights.
+     * @param footholds         Planned footholds, order FL, FR, RL, RR, W, foot-frame heights; empty means none.
+     * @param contactFlags      Planned contact flags now.
+     * @return                  m, s_i, W, foot-frame heights.
+     */
+    std::array<Eigen::Vector3d, 4> buildTerrainSupportPoints( const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                                              const std::vector<Foothold> &          footholds,
+                                                              const ContactFlags &                   contactFlags );
+
+    /**
+     * Compute the terrain plane through the support points of the four feet (least squares).
+     *
+     * pseudo-code:
+     *     z_i = s_i,z - r_foot                    (foot frame to terrain surface: the foot frame is the centre of the foot sphere)
+     *
+     *     [ 1  s_1,x  s_1,y ]   [ a ]   [ z_1 ]
+     *     [ ...           ] * [ b ] = [ ... ]      solved in the least-squares sense (4 points, 3 unknowns)
+     *     [ 1  s_4,x  s_4,y ]   [ c ]   [ z_4 ]
+     *
+     * @param supportPoints  m, s_i, W, foot-frame heights, order FL, FR, RL, RR.
+     * @param footRadius     m, r_foot (0.02 on the Go2).
+     * @return               The terrain plane z = a + b*x + c*y.
+     */
+    TerrainPlane computeTerrainPlaneFromFootPositions( const std::array<Eigen::Vector3d, 4> & supportPoints,
+                                                       double                                 footRadius );
+
+    /**
+     * Compute the terrain height at a planar position.
+     *
+     * pseudo-code:
+     *     h( x, y ) = a + b*x + c*y
+     *
+     * @param terrainPlane  The terrain plane.
+     * @param position      m, ( x, y ), W.
+     * @return              m, h( x, y ), W.
+     */
+    double computeTerrainHeightAtPosition( const TerrainPlane & terrainPlane, const Eigen::Vector2d & position );
+
+    /**
+     * Compute the base pitch and roll that align the base z axis with the terrain normal, at a given yaw.
+     *
+     * pseudo-code:
+     *     s_x = b*cos( yaw ) + c*sin( yaw )            (slope along the heading)
+     *     s_y = -b*sin( yaw ) + c*cos( yaw )           (slope to the left)
+     *     N   = sqrt( 1 + s_x^2 + s_y^2 )
+     *
+     *     pitch = atan( -s_x )                         (nose up on an uphill slope)
+     *     roll  = asin( s_y / N )                      (left side up when the ground rises to the left)
+     *
+     *     then the z column of R_z( yaw ) R_y( pitch ) R_x( roll ) is the plane normal ( -b, -c, 1 ) / N
+     *
+     * @param terrainPlane  The terrain plane.
+     * @param yaw           rad, the desired yaw.
+     * @return              rad, ( pitch, roll ).
+     */
+    Eigen::Vector2d computeTerrainAlignedPitchRoll( const TerrainPlane & terrainPlane, double yaw );
+
+    /**
+     * Compute the unit normal of the terrain plane.
+     *
+     * pseudo-code:
+     *     n = ( -b, -c, 1 ) / sqrt( 1 + b^2 + c^2 )
+     *
+     * @param terrainPlane  The terrain plane.
+     * @return              Unit normal n, W.
+     */
+    Eigen::Vector3d computeTerrainNormal( const TerrainPlane & terrainPlane );
 
 
     // 2. Desired base trajectory
@@ -236,10 +446,10 @@ namespace terrain_aware_legged_mpc{
      * @param k            Sample index, in [ 0, N ].
      * @return             s, t[ k ] = t_0 + k*dt.
      */
-    double computeSampleTime( double initialTime, double timeStep, int k );
+    double sampleReferenceHorizonTime( double initialTime, double timeStep, int k );
 
     /**
-     * Compute the commanded planar velocity expressed in odom.
+     * Compute the commanded planar velocity expressed in W.
      *
      * pseudo-code:
      *     R_z( yaw_ref ) = [ cos( yaw_ref )  -sin( yaw_ref ) ]
@@ -249,9 +459,9 @@ namespace terrain_aware_legged_mpc{
      *
      * @param yaw             rad, the desired yaw at this sample.
      * @param planarVelocity  m/s, commanded planar velocity in the heading frame.
-     * @return                m/s, v_ref = R_z( yaw_ref ) * v_cmd, odom.
+     * @return                m/s, v_ref = R_z( yaw_ref ) * v_cmd, W.
      */
-    Eigen::Vector2d computeReferenceVelocity( double yaw, const Eigen::Vector2d & planarVelocity );
+    Eigen::Vector2d computeReferenceVelocityFromHeading( double yaw, const Eigen::Vector2d & planarVelocity );
 
     /**
      * Compute the desired planar position at the next sample (forward Euler).
@@ -262,12 +472,12 @@ namespace terrain_aware_legged_mpc{
      *     exact alternative for a constant command (the chord of the arc):
      *     p_xy( s ) = p_0,xy + s * sinc( w*s/2 ) * R( yaw_0 + w*s/2 ) * v_H
      *
-     * @param position           m, p_ref_xy[ k ], odom.
-     * @param referenceVelocity  m/s, v_ref[ k ], odom.
+     * @param position           m, p_ref_xy[ k ], W.
+     * @param referenceVelocity  m/s, v_ref[ k ], W.
      * @param timeStep           s, dt.
-     * @return                   m, p_ref_xy[ k + 1 ] = p_ref_xy[ k ] + dt * v_ref[ k ], odom.
+     * @return                   m, p_ref_xy[ k + 1 ] = p_ref_xy[ k ] + dt * v_ref[ k ], W.
      */
-    Eigen::Vector2d computeNextPlanarPosition( const Eigen::Vector2d & position,
+    Eigen::Vector2d advancePlanarReferencePosition( const Eigen::Vector2d & position,
                                                const Eigen::Vector2d & referenceVelocity,
                                                double                  timeStep );
 
@@ -282,7 +492,64 @@ namespace terrain_aware_legged_mpc{
      * @param timeStep  s, dt.
      * @return          rad, yaw_ref[ k + 1 ] = yaw_ref[ k ] + dt * yaw_rate_cmd.
      */
-    double computeNextYaw( double yaw, double yawRate, double timeStep );
+    double advanceReferenceYaw( double yaw, double yawRate, double timeStep );
+
+    /**
+     * Advance the desired planar pose by one step (forward Euler), composing the position and yaw steps.
+     *
+     * pseudo-code:
+     *     v_ref[ k ]        = computeReferenceVelocityFromHeading( yaw_ref[ k ], v_cmd )        (velocity at the start-of-step yaw)
+     *     p_ref_xy[ k + 1 ] = advancePlanarReferencePosition( p_ref_xy[ k ], v_ref[ k ], dt )
+     *     yaw_ref[ k + 1 ]  = advanceReferenceYaw( yaw_ref[ k ], yaw_rate_cmd, dt )
+     *
+     * Returns one pose ( x, y, yaw ), not a trajectory; buildBaseReferenceTrajectory keeps its own loop
+     * because it also stores v_ref[ k ] in every sample.
+     *
+     * @param pose             Desired planar pose at sample k, W.
+     * @param velocityCommand  Commanded planar velocity (heading frame) and yaw rate.
+     * @param timeStep         s, dt.
+     * @return                 Desired planar pose at sample k + 1, W.
+     */
+    PlanarReferencePose advancePlanarReferencePose( const PlanarReferencePose & pose,
+                                                    const VelocityCommand &     velocityCommand,
+                                                    double                      timeStep );
+
+    /**
+     * Get the planar velocity command from the spatial one (projection, used only where the planar
+     * reference generation needs it).
+     *
+     * pseudo-code:
+     *     v_cmd        = ( v_x, v_y )
+     *     yaw_rate_cmd = omega_z
+     *
+     *     v_z, omega_x and omega_y are dropped here but kept in the spatial command
+     *
+     * @param spatialVelocityCommand  The full commanded twist.
+     * @return                        The planar velocity command.
+     */
+    VelocityCommand getPlanarVelocityCommand( const SpatialVelocityCommand & spatialVelocityCommand );
+
+    // Proposed, declared only: no definition until the command frame, the SE(3) integration convention
+    // and the terrain-versus-command treatment of vertical motion and tilt are decided. Nothing calls it.
+    /**
+     * Advance the desired full base pose by one step under the spatial velocity command (proposed).
+     *
+     * pseudo-code (one candidate convention, not decided):
+     *     twist in B:   T_WB[ k + 1 ] = T_WB[ k ] * exp( dt * [ v_B; omega_B ]^ )        (right, body-frame increment)
+     *     twist in W:   T_WB[ k + 1 ] = exp( dt * [ v_W; omega_W ]^ ) * T_WB[ k ]        (left, world-frame increment)
+     *     decoupled:    p[ k + 1 ] = p[ k ] + dt * R_WH( yaw ) * v_H,  R[ k + 1 ] = R[ k ] * exp( dt * omega^ )
+     *
+     *     open: whether z and roll/pitch follow the command or the terrain ( z_ref = h + z_nom, tilt from the
+     *     planned footholds ), and which frame cmd_vel is expressed in
+     *
+     * @param pose                    Desired base pose at sample k, W.
+     * @param spatialVelocityCommand  The full commanded twist.
+     * @param timeStep                s, dt.
+     * @return                        Desired base pose at sample k + 1, W.
+     */
+    SpatialReferencePose advanceSpatialReferencePose( const SpatialReferencePose &   pose,
+                                                      const SpatialVelocityCommand & spatialVelocityCommand,
+                                                      double                         timeStep );
 
     /**
      * Compute the terrain-relative desired base height.
@@ -290,38 +557,43 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     z_ref = h_support + z_nom
      *
-     * @param supportHeight      m, h_support, terrain height under the support feet (0 on flat ground).
-     * @param nominalBaseHeight  m, z_nom.
-     * @return                   m, z_ref = h_support + z_nom, odom.
+     * @param terrainHeight         m, h_support, terrain height under the desired base position (0 on flat ground).
+     * @param nominalBaseClearance  m, z_nom.
+     * @return                      m, z_ref = h_support + z_nom, W.
      */
-    double computeBaseHeight( double supportHeight, double nominalBaseHeight );
+    double computeBaseReferenceHeight( double terrainHeight, double nominalBaseClearance );
 
     /**
-     * Build the desired base trajectory over the horizon from the estimate and the command.
+     * Build the desired base trajectory over the horizon from the estimate, the command and the terrain plane.
      *
      * pseudo-code:
      *     p_ref_xy[ 0 ] = estimated base XY
      *     yaw_ref[ 0 ]  = estimated base yaw
-     *     z_ref         = computeBaseHeight( h_support, z_nom )
      *
      *     for k = 0, ..., N:
-     *         t[ k ]     = computeSampleTime( t_0, dt, k )
-     *         v_ref[ k ] = computeReferenceVelocity( yaw_ref[ k ], v_cmd )
-     *         sample[ k ] = ( t[ k ], ( p_ref_xy[ k ], z_ref ), yaw_ref[ k ], v_ref[ k ] )
+     *         t[ k ]               = sampleReferenceHorizonTime( t_0, dt, k )
+     *         v_ref[ k ]           = computeReferenceVelocityFromHeading( yaw_ref[ k ], v_cmd )
+     *         h[ k ]               = computeTerrainHeightAtPosition( plane, p_ref_xy[ k ] )
+     *         z_ref[ k ]           = computeBaseReferenceHeight( h[ k ], z_nom )
+     *         ( pitch, roll )[ k ] = computeTerrainAlignedPitchRoll( plane, yaw_ref[ k ] )
+     *         vz_ref[ k ]          = b * v_ref,x[ k ] + c * v_ref,y[ k ]        (moving along the plane)
+     *         sample[ k ] = ( t[ k ], ( p_ref_xy[ k ], z_ref[ k ] ), yaw_ref[ k ], pitch, roll, v_ref[ k ], vz_ref[ k ] )
      *
-     *         p_ref_xy[ k + 1 ] = computeNextPlanarPosition( p_ref_xy[ k ], v_ref[ k ], dt )
-     *         yaw_ref[ k + 1 ]  = computeNextYaw( yaw_ref[ k ], yaw_rate_cmd, dt )
+     *         p_ref_xy[ k + 1 ] = advancePlanarReferencePosition( p_ref_xy[ k ], v_ref[ k ], dt )
+     *         yaw_ref[ k + 1 ]  = advanceReferenceYaw( yaw_ref[ k ], yaw_rate_cmd, dt )
+     *
+     *     the flat-ground baseline is the plane ( 0, 0, 0 ): z_ref = z_nom, pitch = roll = vz_ref = 0
      *
      * @param baseEstimate     Estimated base pose and stamp t_0.
      * @param velocityCommand  Commanded planar velocity and yaw rate.
-     * @param supportHeight    m, h_support (0 for the flat-ground baseline).
+     * @param terrainPlane     The terrain plane under the support feet.
      * @param parameters       Reference parameters (dt, N, z_nom).
      * @return                 N + 1 samples, k = 0, ..., N.
      */
-    std::vector<BaseReferenceSample> buildBaseTrajectory( const BaseEstimate &        baseEstimate,
-                                                          const VelocityCommand &     velocityCommand,
-                                                          double                      supportHeight,
-                                                          const ReferenceParameters & parameters );
+    std::vector<BaseReferenceSample> buildBaseReferenceTrajectory( const BaseEstimate &        baseEstimate,
+                                                                   const VelocityCommand &     velocityCommand,
+                                                                   const TerrainPlane &        terrainPlane,
+                                                                   const ReferenceParameters & parameters );
 
 
     // 3. State reference (24 values per sample)
@@ -333,31 +605,68 @@ namespace terrain_aware_legged_mpc{
      *     x_ref = [ h_ref/m (6), base position (3), yaw/pitch/roll (3), joint angles (12) ]
      *
      * @param normalizedMomentum  h_ref/m, shape (6,), linear then angular.
-     * @param basePosition        m, shape (3,), odom.
+     * @param basePosition        m, shape (3,), W.
      * @param baseOrientation     rad, shape (3,), ZYX Euler angles (yaw, pitch, roll).
      * @param jointPositions      rad, shape (12,), order FL, FR, RL, RR.
      * @return                    x_ref = [ h_ref/m, base position, yaw/pitch/roll, joint angles ], shape (24,).
      */
-    Eigen::VectorXd getStateReference( const Eigen::Matrix<double, 6, 1> &  normalizedMomentum,
+    Eigen::VectorXd packStateReference( const Eigen::Matrix<double, 6, 1> &  normalizedMomentum,
                                        const Eigen::Vector3d &              basePosition,
                                        const Eigen::Vector3d &              baseOrientation,
                                        const Eigen::Matrix<double, 12, 1> & jointPositions );
 
     /**
+     * Compute the reference normalized centroidal momentum of one sample.
+     *
+     * pseudo-code:
+     *     h_ref/m = [ v_ref_x, v_ref_y, vz_ref, 0, 0, 0 ]        (linear: the base velocity; angular: zero)
+     *
+     * @param planarVelocity    m/s, v_ref, W.
+     * @param verticalVelocity  m/s, vz_ref, W (0 on flat ground).
+     * @return                  h_ref/m, shape (6,), linear then angular.
+     */
+    Eigen::Matrix<double, 6, 1> computeReferenceNormalizedMomentum( const Eigen::Vector2d & planarVelocity,
+                                                                    double                  verticalVelocity );
+
+    /**
+     * Compute the reference base orientation of one sample.
+     *
+     * pseudo-code:
+     *     orientation = [ yaw_ref, pitch_ref, roll_ref ]        (ZYX; pitch and roll from the terrain plane, 0 on flat ground)
+     *
+     * @param yaw    rad, yaw_ref.
+     * @param pitch  rad, pitch_ref.
+     * @param roll   rad, roll_ref.
+     * @return       rad, ( yaw, pitch, roll ).
+     */
+    Eigen::Vector3d computeReferenceBaseOrientation( double yaw, double pitch, double roll );
+
+    /**
+     * Get the reference joint posture.
+     *
+     * pseudo-code:
+     *     q_j_ref = nominal standing joint angles (12 values, reference.info defaultJointState)
+     *
+     * @param parameters  Reference parameters (standing joint angles).
+     * @return            rad, q_j_ref, order FL, FR, RL, RR.
+     */
+    Eigen::Matrix<double, 12, 1> getReferenceJointPositions( const ReferenceParameters & parameters );
+
+    /**
      * Build the state reference of one horizon sample.
      *
      * pseudo-code:
-     *     h_ref/m     = [ v_ref_x, v_ref_y, 0, 0, 0, 0 ]
-     *     orientation = [ yaw_ref, 0, 0 ]               (roll and pitch zero on flat ground)
-     *     q_j_ref     = nominal standing joint angles (12 values)
+     *     h_ref/m     = computeReferenceNormalizedMomentum( v_ref, vz_ref )
+     *     orientation = computeReferenceBaseOrientation( yaw_ref, pitch_ref, roll_ref )
+     *     q_j_ref     = getReferenceJointPositions( parameters )
      *
-     *     x_ref = getStateReference( h_ref/m, base position, orientation, q_j_ref )
+     *     x_ref = packStateReference( h_ref/m, base position, orientation, q_j_ref )
      *
      * @param baseReferenceSample  Desired base position, yaw and planar velocity at this sample.
      * @param parameters           Reference parameters (standing joint angles).
      * @return                     x_ref, shape (24,).
      */
-    Eigen::VectorXd buildStateReference( const BaseReferenceSample & baseReferenceSample,
+    Eigen::VectorXd buildStateReferenceForSample( const BaseReferenceSample & baseReferenceSample,
                                          const ReferenceParameters & parameters );
 
 
@@ -378,14 +687,14 @@ namespace terrain_aware_legged_mpc{
      * Compute the gravity-compensating force reference of one foot (equal weight sharing).
      *
      * pseudo-code:
-     *     f_ref,i = -m*g_odom/N_st,   c_i = 1 and N_st > 0
+     *     f_ref,i = -m*g_W/N_st,   c_i = 1 and N_st > 0
      *     f_ref,i = 0,                c_i = 0 (swing) or N_st = 0
      *
      * @param isStance         Whether this foot is planned in stance (c_i).
      * @param stanceFootCount  N_st.
      * @param robotMass        kg, m.
-     * @param gravity          m/s^2, odom.
-     * @return                 N, odom: -m*g/N_st in stance with N_st > 0, otherwise zero.
+     * @param gravity          m/s^2, W.
+     * @return                 N, W: -m*g/N_st in stance with N_st > 0, otherwise zero.
      */
     Eigen::Vector3d computeFootForceReference( bool                    isStance,
                                                int                     stanceFootCount,
@@ -398,7 +707,7 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     u_ref = [ f_FL (3), f_FR (3), f_RL (3), f_RR (3), joint velocities (12) ]
      *
-     * @param footForces       N, four 3D foot force references, order FL, FR, RL, RR, odom.
+     * @param footForces       N, four 3D foot force references, order FL, FR, RL, RR, W.
      * @param jointVelocities  rad/s, shape (12,).
      * @return                 u_ref = [ four 3D foot force references, joint velocities ], shape (24,).
      */
@@ -412,7 +721,7 @@ namespace terrain_aware_legged_mpc{
      *     N_st = computeStanceFootCount( c )
      *
      *     for each foot i:
-     *         f_ref,i = computeFootForceReference( c_i, N_st, m, g_odom )
+     *         f_ref,i = computeFootForceReference( c_i, N_st, m, g_W )
      *
      *     qdot_j_ref = 0 (12 values)
      *
@@ -433,9 +742,9 @@ namespace terrain_aware_legged_mpc{
      *
      * pseudo-code:
      *     for each sample k:
-     *         c[ k ]          = computeContactFlags( modeSchedule.modeAtTime( t[ k ] ) )
+     *         c[ k ]          = computeContactFlagsFromMode( modeSchedule.modeAtTime( t[ k ] ) )
      *         times[ k ]      = t[ k ]
-     *         state_refs[ k ] = buildStateReference( sample[ k ], parameters )
+     *         state_refs[ k ] = buildStateReferenceForSample( sample[ k ], parameters )
      *         input_refs[ k ] = buildInputReference( c[ k ], parameters )
      *
      *     targetTrajectories = ocs2::TargetTrajectories( times, state_refs, input_refs )
@@ -445,7 +754,7 @@ namespace terrain_aware_legged_mpc{
      * @param parameters      Reference parameters.
      * @return                ocs2::TargetTrajectories( times, state_refs, input_refs ).
      */
-    ocs2::TargetTrajectories buildTargetTrajectories( const std::vector<BaseReferenceSample> & baseTrajectory,
+    ocs2::TargetTrajectories buildOcs2TargetTrajectories( const std::vector<BaseReferenceSample> & baseTrajectory,
                                                       const ocs2::ModeSchedule &               modeSchedule,
                                                       const ReferenceParameters &              parameters );
 
@@ -455,17 +764,18 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     MPC reference generation only: the measured contact mode belongs in the observation.
      *
-     *     modeSchedule comes from buildModeSchedule (option A) or buildModeScheduleFromTemplate (option B)
-     *     h_support          = 0 (flat-ground baseline; later from the planned footholds)
-     *     baseTrajectory     = buildBaseTrajectory( baseEstimate, velocityCommand, h_support, parameters )
-     *     targetTrajectories = buildTargetTrajectories( baseTrajectory, modeSchedule, parameters )
+     *     modeSchedule comes from buildOcs2ModeSchedule (option A) or buildModeScheduleFromOcs2GaitTemplate (option B)
+     *     plane comes from computeTerrainPlaneFromFootPositions (terrain source T1 or T2), or ( 0, 0, 0 ) for flat ground
+     *     baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, velocityCommand, plane, parameters )
+     *     targetTrajectories = buildOcs2TargetTrajectories( baseTrajectory, modeSchedule, parameters )
      *
      *     references = ( targetTrajectories, modeSchedule, footholds )
      *
      * @param baseEstimate            Estimated base pose and stamp t_0.
      * @param velocityCommand         Commanded planar velocity and yaw rate.
      * @param modeSchedule            Planned mode schedule over the horizon, from either contact schedule option.
-     * @param footholds               Planned footholds and surface normals in odom, from the foothold planner.
+     * @param footholds               Planned footholds and surface normals in W, from the foothold planner.
+     * @param terrainPlane            The terrain plane under the support feet.
      * @param parameters              Reference parameters.
      * @return                        The cost and constraint references of the optimal control problem.
      */
@@ -473,6 +783,7 @@ namespace terrain_aware_legged_mpc{
                                       const VelocityCommand &        velocityCommand,
                                       const ocs2::ModeSchedule &     modeSchedule,
                                       const std::vector<Foothold> &  footholds,
+                                      const TerrainPlane &           terrainPlane,
                                       const ReferenceParameters &    parameters );
 
     /**
@@ -488,8 +799,114 @@ namespace terrain_aware_legged_mpc{
      * @param referenceManager  The OCS2 reference manager read by the optimal control problem.
      * @param mpcReferences     The references built for this solve.
      */
-    void setReferenceManagerReferences( ocs2::ReferenceManagerInterface & referenceManager,
+    void setOcs2References( ocs2::ReferenceManagerInterface & referenceManager,
                                         const MpcReferences &             mpcReferences );
+
+    /**
+     * Build the lift-off and touch-down heights of every foot for every phase of the mode schedule.
+     *
+     * pseudo-code:
+     *     for each foot i ( FL, FR, RL, RR ):
+     *         h = p_sup,i,z - r_foot                                (terrain surface under the foot's last stance position)
+     *         first = true unless footholds are given and foothold_i is valid
+     *
+     *         for each phase k of modeSchedule:
+     *             stance:  liftOff[ i ][ k ] = touchDown[ i ][ k ] = h
+     *             swing:   the swing runs over phases k .. m - 1, ending at the touchdown time t_td = eventTimes[ m - 1 ]
+     *                      h_td = foothold_i.position.z - r_foot    for the first swing with t_td > t_0, if first is false
+     *                      h_td = h                                 otherwise (later swings hold the height: one foothold per foot)
+     *                      liftOff[ i ][ k..m-1 ] = h,  touchDown[ i ][ k..m-1 ] = h_td,  then h = h_td
+     *
+     *     consumer: swingTrajectoryPlanner.update( modeSchedule, liftOff, touchDown ) in TerrainAwareReferenceManager,
+     *     in place of OCS2's update( modeSchedule, 0 )
+     *
+     * Heights are terrain-surface heights: the foothold planner and FK give the foot frame (the centre of the 0.02 m
+     * foot sphere), and OCS2's flat-ground call uses 0 for the ground under the foot. The swing apex is OCS2's
+     * min( h, h_td ) + swingHeight, so a step up higher than swingHeight still clips (review).
+     *
+     * @param modeSchedule      Planned mode schedule (with its history before t_0, as OCS2's reference manager reads it).
+     * @param supportPositions  m, p_sup,i, foot-frame positions at each foot's last stance, W.
+     * @param footholds         Planned footholds, order FL, FR, RL, RR, W, foot-frame heights; empty for terrain source T1.
+     * @param initTime          s, t_0, start of the horizon.
+     * @param footRadius        m, r_foot.
+     * @return                  { liftOffHeights, touchDownHeights }, each [ foot ][ phase ], m, W.
+     */
+    SwingHeightSequences buildSwingHeightSequences( const ocs2::ModeSchedule &             modeSchedule,
+                                                    const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                                    const std::vector<Foothold> &          footholds,
+                                                    double                                 initTime,
+                                                    double                                 footRadius );
+
+
+    /**
+     * OCS2's switched-model reference manager with terrain-aware swing heights: the same mode schedule handling, and the
+     * swing planner updated from buildSwingHeightSequences instead of a flat terrain height of 0.
+     *
+     * Swing ownership is unchanged: the MPC's swing references stay OCS2's swing planner, and locomotion_reference's
+     * swing leg controller keeps producing joint positions for the WBC.
+     */
+    class TerrainAwareReferenceManager : public ocs2::legged_robot::SwitchedModelReferenceManager{
+        public:
+            using ocs2::legged_robot::SwitchedModelReferenceManager::SwitchedModelReferenceManager;
+
+            /**
+             * Set the terrain references read at the next solve.
+             *
+             * pseudo-code:
+             *     store ( p_sup, footholds, plane, r_foot ) under the lock; until the first call the swing planner stays
+             *     flat and the terrain normal is z
+             *
+             * @param supportPositions  m, p_sup,i, W.
+             * @param footholds         Planned footholds, W; empty for terrain source T1.
+             * @param terrainPlane      The terrain plane under the support feet.
+             * @param footRadius        m, r_foot.
+             */
+            void setTerrainReferences( const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                       const std::vector<Foothold> &          footholds,
+                                       const TerrainPlane &                   terrainPlane,
+                                       double                                 footRadius );
+
+            /**
+             * Choose how the swing planner gets its heights (set once, before the first solve).
+             *
+             * pseudo-code:
+             *     swingHeightSource = source
+             *
+             * @param source  Ocs2FlatGround or TerrainAware.
+             */
+            void setSwingHeightSource( SwingHeightSource source );
+
+            /**
+             * Get the terrain normal used by the building-block friction cone (thread-safe; read during the solve).
+             *
+             * pseudo-code:
+             *     n = computeTerrainNormal( plane ),   ( 0, 0, 1 ) before the first setTerrainReferences
+             *
+             * @return  Unit normal n, W.
+             */
+            Eigen::Vector3d getTerrainNormal() const;
+
+        private:
+            /**
+             * Read the mode schedule and update the swing planner, before each solve (called by OCS2).
+             *
+             * pseudo-code:
+             *     modeSchedule = gaitSchedule.getModeSchedule( t_0 - T, t_f + T )        (as OCS2's SwitchedModelReferenceManager)
+             *
+             *     TerrainAware:    swingPlanner.update( modeSchedule, buildSwingHeightSequences( modeSchedule, p_sup, footholds, t_0, r_foot ) )
+             *     Ocs2FlatGround:  swingPlanner.update( modeSchedule, 0 )        (also before the first setTerrainReferences)
+             */
+            void modifyReferences( ocs2::scalar_t initTime, ocs2::scalar_t finalTime, const ocs2::vector_t & initState,
+                                   ocs2::TargetTrajectories & targetTrajectories, ocs2::ModeSchedule & modeSchedule ) override;
+
+            mutable std::mutex             terrainReferencesMutex;
+            std::array<Eigen::Vector3d, 4> supportPositions;
+            std::vector<Foothold>          footholds;
+            TerrainPlane                   terrainPlane          = { 0.0, 0.0, 0.0 };
+            double                         footRadius            = 0.0;
+            bool                           hasTerrainReferences  = false;
+            SwingHeightSource              swingHeightSource     = SwingHeightSource::TerrainAware;
+    };
 
 
 }  // namespace terrain_aware_legged_mpc

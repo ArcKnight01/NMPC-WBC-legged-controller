@@ -1,0 +1,360 @@
+/**
+Unit tests of the MPC reference generation (ReferenceManager), against values worked out by hand
+*/
+
+#include <cmath>
+
+#include <gtest/gtest.h>
+
+#include <ocs2_robotic_tools/common/RotationTransforms.h>
+
+#include "terrain_aware_legged_mpc/CentroidalObservation.hpp"
+#include "terrain_aware_legged_mpc/ReferenceManager.hpp"
+
+
+namespace
+{
+
+    terrain_aware_legged_mpc::ReferenceParameters buildExampleParameters()
+    {
+        terrain_aware_legged_mpc::ReferenceParameters parameters;
+        parameters.timeStep               = 0.1;
+        parameters.numberOfSteps          = 10;
+        parameters.nominalBaseClearance      = 0.35;
+        parameters.robotMass              = 15.0;
+        parameters.gravity                = Eigen::Vector3d( 0.0, 0.0, -9.81 );
+        parameters.standingJointPositions = Eigen::Matrix<double, 12, 1>::Constant( 0.5 );
+        return parameters;
+    }
+
+}
+
+
+TEST( ContactMode, EncodesAndDecodesEveryMode )
+{
+    // trot pairs: FL + RR = 0b1001 = 9, FR + RL = 0b0110 = 6
+    EXPECT_EQ( terrain_aware_legged_mpc::computeContactModeFromFlags( { true, false, false, true } ), 9u );
+    EXPECT_EQ( terrain_aware_legged_mpc::computeContactModeFromFlags( { false, true, true, false } ), 6u );
+
+    for ( std::size_t mode = 0; mode < 16; mode++ )
+    {
+        EXPECT_EQ( terrain_aware_legged_mpc::computeContactModeFromFlags( terrain_aware_legged_mpc::computeContactFlagsFromMode( mode ) ), mode );
+    }
+}
+
+
+TEST( ModeSchedule, PlannedScheduleKeepsSwitchTimesAndModes )
+{
+    const terrain_aware_legged_mpc::PlannedContactSchedule plannedContactSchedule{ 1.0, { 1.2, 1.5 }, { { false, true, true, false }, { true, false, false, true }, { false, true, true, false } } };
+
+    const ocs2::ModeSchedule modeSchedule = terrain_aware_legged_mpc::buildOcs2ModeSchedule( plannedContactSchedule );
+
+    // a stance phase before the window start, then the planned phases
+    EXPECT_EQ( modeSchedule.eventTimes, ( std::vector<double>{ 1.0, 1.2, 1.5 } ) );
+    EXPECT_EQ( modeSchedule.modeSequence, ( std::vector<std::size_t>{ 15, 6, 9, 6 } ) );
+    EXPECT_EQ( modeSchedule.modeAtTime( 1.1 ), 6u );
+}
+
+
+TEST( ModeSchedule, UpdateKeepsTheLiftOffOfTheSwingInProgress )
+{
+    // trot, T/2 = 0.3 s. First message at 1.0 (inside the phase 0.9..1.2, mode 6); second at 1.25 (inside 1.2..1.5, mode 9)
+    const terrain_aware_legged_mpc::ContactFlags frRl = { false, true, true, false };
+    const terrain_aware_legged_mpc::ContactFlags flRr = { true, false, false, true };
+    const terrain_aware_legged_mpc::PlannedContactSchedule first{ 1.0, { 1.2, 1.5 }, { frRl, flRr, frRl } };
+    const terrain_aware_legged_mpc::PlannedContactSchedule second{ 1.25, { 1.5, 1.8 }, { flRr, frRl, flRr } };
+
+    const terrain_aware_legged_mpc::PlannedContactSchedule merged = terrain_aware_legged_mpc::updatePlannedContactSchedule( first, second, 1.0 );
+
+    // the switch at 1.2, where the swing in progress lifted off, is kept; no extra switch at 1.25
+    EXPECT_DOUBLE_EQ( merged.windowStartTime, 1.0 );
+    EXPECT_EQ( merged.switchTimes, ( std::vector<double>{ 1.2, 1.5, 1.8 } ) );
+    ASSERT_EQ( merged.phaseContactFlags.size(), 4u );
+    EXPECT_EQ( merged.phaseContactFlags[ 0 ], frRl );
+    EXPECT_EQ( merged.phaseContactFlags[ 1 ], flRr );
+    EXPECT_EQ( merged.phaseContactFlags[ 3 ], flRr );
+
+    // a second message inside the same first phase keeps the earlier window start
+    const terrain_aware_legged_mpc::PlannedContactSchedule soon{ 1.02, { 1.2, 1.5 }, { frRl, flRr, frRl } };
+    EXPECT_DOUBLE_EQ( terrain_aware_legged_mpc::updatePlannedContactSchedule( first, soon, 1.0 ).windowStartTime, 1.0 );
+
+    // history older than T_hist is dropped
+    const terrain_aware_legged_mpc::PlannedContactSchedule late{ 3.0, { 3.3 }, { frRl, flRr } };
+    const terrain_aware_legged_mpc::PlannedContactSchedule trimmed = terrain_aware_legged_mpc::updatePlannedContactSchedule( merged, late, 1.0 );
+    EXPECT_DOUBLE_EQ( trimmed.windowStartTime, 3.0 );
+    EXPECT_EQ( trimmed.switchTimes, ( std::vector<double>{ 3.3 } ) );
+}
+
+
+TEST( ModeSchedule, TemplateIsTiledFromTimeZero )
+{
+    // T = 0.6 s, modes 6 on [ 0, 0.3 ), 9 on [ 0.3, 0.6 ). At t_0 = 1.0 the cycle starting at 0.6 is in its second
+    // half (mode 9, since 0.9); the phases starting at 1.2 (6), 1.5 (9) and 1.8 (6) lie in ( 1.0, 2.0 )
+    const ocs2::legged_robot::ModeSequenceTemplate trotTemplate( { 0.0, 0.3, 0.6 }, { 6, 9 } );
+
+    const ocs2::ModeSchedule modeSchedule = terrain_aware_legged_mpc::buildModeScheduleFromOcs2GaitTemplate( trotTemplate, 1.0, 2.0 );
+
+    ASSERT_EQ( modeSchedule.eventTimes.size(), 3u );
+    EXPECT_NEAR( modeSchedule.eventTimes[ 0 ], 1.2, 1e-12 );
+    EXPECT_NEAR( modeSchedule.eventTimes[ 1 ], 1.5, 1e-12 );
+    EXPECT_NEAR( modeSchedule.eventTimes[ 2 ], 1.8, 1e-12 );
+    EXPECT_EQ( modeSchedule.modeSequence, ( std::vector<std::size_t>{ 9, 6, 9, 6 } ) );
+}
+
+
+TEST( BaseReference, StraightCommandAdvancesLinearly )
+{
+    const terrain_aware_legged_mpc::ReferenceParameters parameters = buildExampleParameters();
+    const terrain_aware_legged_mpc::BaseEstimate        estimate{ 5.0, Eigen::Vector3d( 1.0, 2.0, 0.3 ), Eigen::Vector3d( M_PI / 2.0, 0.0, 0.0 ) };
+    const terrain_aware_legged_mpc::VelocityCommand     command{ Eigen::Vector2d( 0.5, 0.0 ), 0.0 };
+
+    const std::vector<terrain_aware_legged_mpc::BaseReferenceSample> trajectory = terrain_aware_legged_mpc::buildBaseReferenceTrajectory( estimate, command, { 0.0, 0.0, 0.0 }, parameters );
+
+    // heading pi/2: forward is +y in W, 0.5 m/s for 1 s
+    ASSERT_EQ( trajectory.size(), 11u );
+    EXPECT_NEAR( trajectory.back().time, 6.0, 1e-12 );
+    EXPECT_NEAR( trajectory.back().position( 0 ), 1.0, 1e-12 );
+    EXPECT_NEAR( trajectory.back().position( 1 ), 2.5, 1e-12 );
+    EXPECT_NEAR( trajectory.back().position( 2 ), 0.35, 1e-12 );
+    EXPECT_NEAR( trajectory.back().planarVelocity( 1 ), 0.5, 1e-12 );
+}
+
+
+TEST( BaseReference, PoseStepComposesThePrimitivesAtTheStartOfStepYaw )
+{
+    // yaw 0, v_cmd = ( 1, 0 ), yaw rate 1 rad/s, dt 0.1: the velocity uses the start yaw 0, so p = ( 0.1, 0 ), yaw = 0.1
+    const terrain_aware_legged_mpc::PlanarReferencePose pose{ Eigen::Vector2d::Zero(), 0.0 };
+    const terrain_aware_legged_mpc::VelocityCommand     command{ Eigen::Vector2d( 1.0, 0.0 ), 1.0 };
+
+    const terrain_aware_legged_mpc::PlanarReferencePose nextPose = terrain_aware_legged_mpc::advancePlanarReferencePose( pose, command, 0.1 );
+
+    EXPECT_NEAR( nextPose.position( 0 ), 0.1, 1e-12 );
+    EXPECT_NEAR( nextPose.position( 1 ), 0.0, 1e-12 );
+    EXPECT_NEAR( nextPose.yaw, 0.1, 1e-12 );
+}
+
+
+TEST( BaseReference, PoseStepMatchesTheTrajectorySamples )
+{
+    const terrain_aware_legged_mpc::ReferenceParameters parameters = buildExampleParameters();
+    const terrain_aware_legged_mpc::BaseEstimate        estimate{ 0.0, Eigen::Vector3d( 0.2, -0.1, 0.3 ), Eigen::Vector3d( 0.4, 0.0, 0.0 ) };
+    const terrain_aware_legged_mpc::VelocityCommand     command{ Eigen::Vector2d( 0.6, 0.2 ), 0.8 };
+
+    const std::vector<terrain_aware_legged_mpc::BaseReferenceSample> trajectory = terrain_aware_legged_mpc::buildBaseReferenceTrajectory( estimate, command, { 0.0, 0.0, 0.0 }, parameters );
+
+    terrain_aware_legged_mpc::PlanarReferencePose pose{ estimate.position.head<2>(), estimate.orientation( 0 ) };
+    for ( int k = 0; k < parameters.numberOfSteps; k++ )
+    {
+        pose = terrain_aware_legged_mpc::advancePlanarReferencePose( pose, command, parameters.timeStep );
+
+        EXPECT_NEAR( ( pose.position - trajectory[ k + 1 ].position.head<2>() ).norm(), 0.0, 1e-12 );
+        EXPECT_NEAR( pose.yaw, trajectory[ k + 1 ].yaw, 1e-12 );
+    }
+}
+
+
+TEST( BaseReference, SpatialCommandProjectsToPlanar )
+{
+    const terrain_aware_legged_mpc::SpatialVelocityCommand spatialCommand{ Eigen::Vector3d( 0.4, -0.2, 0.1 ), Eigen::Vector3d( 0.05, -0.03, 0.7 ) };
+
+    const terrain_aware_legged_mpc::VelocityCommand command = terrain_aware_legged_mpc::getPlanarVelocityCommand( spatialCommand );
+
+    EXPECT_DOUBLE_EQ( command.planarVelocity( 0 ), 0.4 );
+    EXPECT_DOUBLE_EQ( command.planarVelocity( 1 ), -0.2 );
+    EXPECT_DOUBLE_EQ( command.yawRate, 0.7 );
+}
+
+
+TEST( StateAndInputReference, ShareTheWeightAcrossStanceFeet )
+{
+    const terrain_aware_legged_mpc::ReferenceParameters parameters = buildExampleParameters();
+
+    // trot: two stance feet carry m*g/2 = 73.575 N each, the swing feet nothing
+    const Eigen::VectorXd inputReference = terrain_aware_legged_mpc::buildInputReference( { true, false, false, true }, parameters );
+
+    EXPECT_NEAR( inputReference( 2 ), 73.575, 1e-9 );
+    EXPECT_NEAR( inputReference.segment<3>( 3 ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( inputReference.segment<3>( 6 ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( inputReference( 11 ), 73.575, 1e-9 );
+    EXPECT_NEAR( inputReference.tail<12>().norm(), 0.0, 1e-12 );
+
+    // flight: no stance foot, no force
+    EXPECT_NEAR( terrain_aware_legged_mpc::buildInputReference( { false, false, false, false }, parameters ).norm(), 0.0, 1e-12 );
+}
+
+
+TEST( StateAndInputReference, StateReferenceOrder )
+{
+    const terrain_aware_legged_mpc::ReferenceParameters  parameters = buildExampleParameters();
+    const terrain_aware_legged_mpc::BaseReferenceSample sample{ 0.0, Eigen::Vector3d( 1.0, 2.0, 0.35 ), 0.3, 0.0, 0.0, Eigen::Vector2d( 0.5, -0.1 ), 0.0 };
+
+    const Eigen::VectorXd stateReference = terrain_aware_legged_mpc::buildStateReferenceForSample( sample, parameters );
+
+    ASSERT_EQ( stateReference.size(), 24 );
+    EXPECT_DOUBLE_EQ( stateReference( 0 ), 0.5 );
+    EXPECT_DOUBLE_EQ( stateReference( 1 ), -0.1 );
+    EXPECT_DOUBLE_EQ( stateReference( 8 ), 0.35 );
+    EXPECT_DOUBLE_EQ( stateReference( 9 ), 0.3 );
+    EXPECT_DOUBLE_EQ( stateReference( 10 ), 0.0 );
+    EXPECT_DOUBLE_EQ( stateReference( 23 ), 0.5 );
+}
+
+
+TEST( AngleUnwrapping, SelectsTheEquivalentAngleClosestToTheReference )
+{
+    EXPECT_NEAR( terrain_aware_legged_mpc::computeUnwrappedAngle( -3.1, 3.1 ), 2.0 * M_PI - 3.1, 1e-12 );
+    EXPECT_NEAR( terrain_aware_legged_mpc::computeUnwrappedAngle( 0.1, 4.0 * M_PI ), 4.0 * M_PI + 0.1, 1e-12 );
+    EXPECT_NEAR( terrain_aware_legged_mpc::computeUnwrappedAngle( 1.0, 0.0 ), 1.0, 1e-12 );
+
+    // the yaw form gives the same answer
+    EXPECT_NEAR( terrain_aware_legged_mpc::computeUnwrappedYaw( -3.1, 3.1 ), terrain_aware_legged_mpc::computeUnwrappedAngle( -3.1, 3.1 ), 1e-12 );
+}
+
+
+TEST( AngleUnwrapping, MatchesOcs2ModuloAngleWithReference )
+{
+    // OCS2's equivalent, a candidate for the shared placement; the two differ only exactly on the boundary
+    // reference + pi / reference - pi, which this sweep avoids
+    for ( double reference = -10.0; reference <= 10.0; reference += 0.37 )
+    {
+        for ( double angle = -20.0; angle <= 20.0; angle += 0.53 )
+        {
+            EXPECT_NEAR( terrain_aware_legged_mpc::computeUnwrappedAngle( angle, reference ), ocs2::moduloAngleWithReference( angle, reference ), 1e-9 );
+        }
+    }
+}
+
+
+TEST( TerrainPlane, FitsThePlaneThroughTheSupportPoints )
+{
+    // feet on the plane z = 0.1 + 0.2 x - 0.1 y, foot frames 0.02 m above it (the foot sphere)
+    const auto surface = []( double x, double y ) { return 0.1 + 0.2 * x - 0.1 * y; };
+    const std::array<Eigen::Vector3d, 4> supportPoints = { Eigen::Vector3d( 0.2, 0.15, surface( 0.2, 0.15 ) + 0.02 ),
+                                                           Eigen::Vector3d( 0.2, -0.15, surface( 0.2, -0.15 ) + 0.02 ),
+                                                           Eigen::Vector3d( -0.2, 0.15, surface( -0.2, 0.15 ) + 0.02 ),
+                                                           Eigen::Vector3d( -0.2, -0.15, surface( -0.2, -0.15 ) + 0.02 ) };
+
+    const terrain_aware_legged_mpc::TerrainPlane plane = terrain_aware_legged_mpc::computeTerrainPlaneFromFootPositions( supportPoints, 0.02 );
+
+    EXPECT_NEAR( plane.height, 0.1, 1e-12 );
+    EXPECT_NEAR( plane.slopeX, 0.2, 1e-12 );
+    EXPECT_NEAR( plane.slopeY, -0.1, 1e-12 );
+    EXPECT_NEAR( terrain_aware_legged_mpc::computeTerrainHeightAtPosition( plane, Eigen::Vector2d( 1.0, 2.0 ) ), surface( 1.0, 2.0 ), 1e-12 );
+}
+
+
+TEST( TerrainPlane, PitchAndRollAlignTheBaseZAxisWithTheNormal )
+{
+    const terrain_aware_legged_mpc::TerrainPlane plane{ 0.0, 0.2, -0.1 };
+    const Eigen::Vector3d                        normal = terrain_aware_legged_mpc::computeTerrainNormal( plane );
+
+    for ( double yaw : { 0.0, 0.7, 2.5, -1.9 } )
+    {
+        const Eigen::Vector2d pitchRoll = terrain_aware_legged_mpc::computeTerrainAlignedPitchRoll( plane, yaw );
+        const Eigen::Matrix3d rotation  = ( Eigen::AngleAxisd( yaw, Eigen::Vector3d::UnitZ() ) * Eigen::AngleAxisd( pitchRoll( 0 ), Eigen::Vector3d::UnitY() )
+                                          * Eigen::AngleAxisd( pitchRoll( 1 ), Eigen::Vector3d::UnitX() ) ).toRotationMatrix();
+
+        EXPECT_NEAR( ( rotation.col( 2 ) - normal ).norm(), 0.0, 1e-12 );
+    }
+
+    // uphill along the heading: nose up (negative pitch); flat: no tilt
+    EXPECT_LT( terrain_aware_legged_mpc::computeTerrainAlignedPitchRoll( { 0.0, 0.3, 0.0 }, 0.0 )( 0 ), 0.0 );
+    EXPECT_NEAR( terrain_aware_legged_mpc::computeTerrainAlignedPitchRoll( { 0.0, 0.0, 0.0 }, 1.0 ).norm(), 0.0, 1e-12 );
+}
+
+
+TEST( TerrainPlane, BaseTrajectoryFollowsThePlane )
+{
+    const terrain_aware_legged_mpc::ReferenceParameters parameters = buildExampleParameters();
+    const terrain_aware_legged_mpc::BaseEstimate        estimate{ 0.0, Eigen::Vector3d( 0.0, 0.0, 0.3 ), Eigen::Vector3d::Zero() };
+    const terrain_aware_legged_mpc::VelocityCommand     command{ Eigen::Vector2d( 0.5, 0.0 ), 0.0 };
+    const terrain_aware_legged_mpc::TerrainPlane        plane{ 0.05, 0.2, 0.0 };
+
+    const std::vector<terrain_aware_legged_mpc::BaseReferenceSample> trajectory = terrain_aware_legged_mpc::buildBaseReferenceTrajectory( estimate, command, plane, parameters );
+
+    // after 1 s at 0.5 m/s: x = 0.5, terrain 0.05 + 0.1 = 0.15, z_ref = 0.15 + 0.35; climbing at vz = 0.2 * 0.5
+    EXPECT_NEAR( trajectory.back().position( 2 ), 0.5, 1e-12 );
+    EXPECT_NEAR( trajectory.back().verticalVelocity, 0.1, 1e-12 );
+    EXPECT_NEAR( trajectory.back().pitch, std::atan( -0.2 ), 1e-12 );
+    EXPECT_NEAR( trajectory.back().roll, 0.0, 1e-12 );
+
+    // the state reference carries the vertical velocity and the tilt
+    const Eigen::VectorXd stateReference = terrain_aware_legged_mpc::buildStateReferenceForSample( trajectory.back(), parameters );
+    EXPECT_NEAR( stateReference( 2 ), 0.1, 1e-12 );
+    EXPECT_NEAR( stateReference( 10 ), std::atan( -0.2 ), 1e-12 );
+}
+
+
+TEST( TerrainPlane, SupportPositionsKeepWhereEachFootLastStood )
+{
+    const std::array<Eigen::Vector3d, 4> previous = { Eigen::Vector3d( 1, 0, 0 ), Eigen::Vector3d( 2, 0, 0 ), Eigen::Vector3d( 3, 0, 0 ), Eigen::Vector3d( 4, 0, 0 ) };
+    const std::array<Eigen::Vector3d, 4> current  = { Eigen::Vector3d( 1, 1, 0 ), Eigen::Vector3d( 2, 1, 0.1 ), Eigen::Vector3d( 3, 1, 0.1 ), Eigen::Vector3d( 4, 1, 0 ) };
+
+    const std::array<Eigen::Vector3d, 4> support = terrain_aware_legged_mpc::updateFootSupportPositions( previous, current, { true, false, false, true } );
+
+    EXPECT_EQ( support[ 0 ], current[ 0 ] );
+    EXPECT_EQ( support[ 1 ], previous[ 1 ] );
+    EXPECT_EQ( support[ 2 ], previous[ 2 ] );
+    EXPECT_EQ( support[ 3 ], current[ 3 ] );
+
+    // option T2: a swing foot with a valid foothold is replaced by it; an invalid one keeps its support position
+    const std::vector<terrain_aware_legged_mpc::Foothold> footholds = { { Eigen::Vector3d( 9, 9, 9 ), Eigen::Vector3d::UnitZ(), true },
+                                                                        { Eigen::Vector3d( 5, 5, 0.2 ), Eigen::Vector3d::UnitZ(), true },
+                                                                        { Eigen::Vector3d( 6, 6, 0.2 ), Eigen::Vector3d::UnitZ(), false },
+                                                                        { Eigen::Vector3d( 9, 9, 9 ), Eigen::Vector3d::UnitZ(), true } };
+    const std::array<Eigen::Vector3d, 4> points = terrain_aware_legged_mpc::buildTerrainSupportPoints( support, footholds, { true, false, false, true } );
+
+    EXPECT_EQ( points[ 0 ], support[ 0 ] );
+    EXPECT_EQ( points[ 1 ], footholds[ 1 ].position );
+    EXPECT_EQ( points[ 2 ], support[ 2 ] );
+    EXPECT_EQ( points[ 3 ], support[ 3 ] );
+
+    // option T1 is the support positions themselves: no footholds changes nothing
+    EXPECT_EQ( terrain_aware_legged_mpc::buildTerrainSupportPoints( support, {}, { false, false, false, false } ), support );
+}
+
+
+TEST( SwingHeights, FirstUpcomingTouchdownTakesTheFootholdLaterOnesHold )
+{
+    // stance until 1.0, then trot phases 9, 6, 9, 6 switching at 1.3, 1.6, 1.9
+    const ocs2::ModeSchedule modeSchedule( { 1.0, 1.3, 1.6, 1.9 }, { 15, 9, 6, 9, 6 } );
+    const std::array<Eigen::Vector3d, 4> support = { Eigen::Vector3d( 0.2, 0.15, 0.02 ), Eigen::Vector3d( 0.2, -0.15, 0.02 ),
+                                                     Eigen::Vector3d( -0.2, 0.15, 0.02 ), Eigen::Vector3d( -0.2, -0.15, 0.02 ) };
+    const std::vector<terrain_aware_legged_mpc::Foothold> footholds = { { Eigen::Vector3d( 0.4, 0.15, 0.12 ), Eigen::Vector3d::UnitZ(), true },
+                                                                        { Eigen::Vector3d( 0.4, -0.15, 0.07 ), Eigen::Vector3d::UnitZ(), true },
+                                                                        { Eigen::Vector3d( 0.0, 0.15, 0.30 ), Eigen::Vector3d::UnitZ(), false },
+                                                                        { Eigen::Vector3d( 0.0, -0.15, 0.07 ), Eigen::Vector3d::UnitZ(), true } };
+
+    const terrain_aware_legged_mpc::SwingHeightSequences heights = terrain_aware_legged_mpc::buildSwingHeightSequences( modeSchedule, support, footholds, 1.1, 0.02 );
+
+    // FR swings in phases 1 (touchdown 1.3, after t_0: the foothold) and 3 (touchdown 1.9: holds 0.05)
+    EXPECT_NEAR( heights.liftOffHeights[ 1 ][ 1 ], 0.0, 1e-12 );
+    EXPECT_NEAR( heights.touchDownHeights[ 1 ][ 1 ], 0.05, 1e-12 );
+    EXPECT_NEAR( heights.liftOffHeights[ 1 ][ 2 ], 0.05, 1e-12 );
+    EXPECT_NEAR( heights.liftOffHeights[ 1 ][ 3 ], 0.05, 1e-12 );
+    EXPECT_NEAR( heights.touchDownHeights[ 1 ][ 3 ], 0.05, 1e-12 );
+
+    // FL swings in phase 2 (the foothold) and in the last phase (no touchdown in the schedule: holds)
+    EXPECT_NEAR( heights.touchDownHeights[ 0 ][ 1 ], 0.0, 1e-12 );
+    EXPECT_NEAR( heights.touchDownHeights[ 0 ][ 2 ], 0.10, 1e-12 );
+    EXPECT_NEAR( heights.liftOffHeights[ 0 ][ 4 ], 0.10, 1e-12 );
+    EXPECT_NEAR( heights.touchDownHeights[ 0 ][ 4 ], 0.10, 1e-12 );
+
+    // RL's foothold is invalid (flat-ground fallback): its swing stays at the lift-off height
+    EXPECT_NEAR( heights.touchDownHeights[ 2 ][ 1 ], 0.0, 1e-12 );
+
+    // a swing that touched down before t_0 does not take the foothold: FR's next one does
+    const terrain_aware_legged_mpc::SwingHeightSequences later = terrain_aware_legged_mpc::buildSwingHeightSequences( modeSchedule, support, footholds, 1.4, 0.02 );
+    EXPECT_NEAR( later.touchDownHeights[ 1 ][ 1 ], 0.0, 1e-12 );
+    EXPECT_NEAR( later.touchDownHeights[ 1 ][ 3 ], 0.05, 1e-12 );
+
+    // no footholds (terrain source T1): every height is the support height
+    const terrain_aware_legged_mpc::SwingHeightSequences flat = terrain_aware_legged_mpc::buildSwingHeightSequences( modeSchedule, support, {}, 1.1, 0.02 );
+    for ( std::size_t i = 0; i < 4; i++ )
+    {
+        for ( std::size_t k = 0; k < 5; k++ )
+        {
+            EXPECT_NEAR( flat.touchDownHeights[ i ][ k ], 0.0, 1e-12 );
+        }
+    }
+}

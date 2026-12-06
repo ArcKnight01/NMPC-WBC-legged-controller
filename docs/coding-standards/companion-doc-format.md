@@ -64,7 +64,7 @@ $$
 - Outputs: $z_b^{\mathrm{ref}}$ (m), the desired base height in odom.
 
 ```cpp
-double computeBaseHeight( double supportHeight, double nominalBaseHeight )
+double computeBaseReferenceHeight( double terrainHeight, double nominalBaseClearance )
 {
 
 

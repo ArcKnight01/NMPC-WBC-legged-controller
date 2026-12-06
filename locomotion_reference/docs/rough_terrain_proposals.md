@@ -122,7 +122,7 @@ $$
 
 **Code.** The MPC reference uses `h_support = 0`.
 
-**Add** the support height and slope from the planned footholds: $h_{\mathrm{support}} = \frac14\sum_i p_{\mathrm{td},i,z} - r_f$, and the pitch and roll of the plane through the four footholds. These go in `ReferenceManager::buildBaseTrajectory`. They only become meaningful once P1 is fixed.
+**Add** the support height and slope from the planned footholds: $h_{\mathrm{support}} = \frac14\sum_i p_{\mathrm{td},i,z} - r_f$, and the pitch and roll of the plane through the four footholds. These go in `ReferenceManager::buildBaseReferenceTrajectory`. They only become meaningful once P1 is fixed.
 
 ## Hardcoded Values that Should Move to YAML
 

@@ -33,7 +33,7 @@ namespace terrain_aware_legged_wbc{
 
         torquePublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "ctrl_msgs/torque_output", torqueQos );
 
-        controlTimer = create_wall_timer( std::chrono::duration<double>( 1.0 / controlRate ), std::bind( &WbcNode::controlUpdate, this ) );
+        controlTimer = create_wall_timer( std::chrono::duration<double>( 1.0 / controlRate ), std::bind( &WbcNode::controlTimerCallback, this ) );
     }
 
 
@@ -50,7 +50,7 @@ namespace terrain_aware_legged_wbc{
 
     // Control update: evaluate the policy at the current time, solve the weighted QP for
     // z* = (dv*, f*, tau*) and publish tau_ff = z*[30:42] (12 joint torques) on ctrl_msgs/torque_output
-    void WbcNode::controlUpdate() {}
+    void WbcNode::controlTimerCallback() {}
 
     //TODO add the terrain contact geometry input (normals, contact frames, mu) from terrain processing
     //TODO add the measured foot contacts for the contact-consistency check

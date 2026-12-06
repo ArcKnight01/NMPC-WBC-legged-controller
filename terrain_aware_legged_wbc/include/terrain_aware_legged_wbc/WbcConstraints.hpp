@@ -101,7 +101,7 @@ namespace terrain_aware_legged_wbc{
      * @param measured  Model terms at the measured state.
      * @return          18 equality rows.
      */
-    Task buildFloatingBaseDynamicsConstraint( const MeasuredModelTerms & measured );
+    Task buildRigidBodyDynamicsConstraint( const MeasuredModelTerms & measured );
 
     /**
      * Build the stance no-acceleration constraint, J_i qddot = -Jdot_i qdot for each stance foot.
@@ -122,7 +122,7 @@ namespace terrain_aware_legged_wbc{
      * @param contactFlags  Contact flags of the planned mode at the current time.
      * @return              3 N_st equality rows.
      */
-    Task buildStanceNoAccelerationConstraint( const MeasuredModelTerms & measured, const ContactFlags & contactFlags );
+    Task buildPlannedStanceZeroAccelerationConstraint( const MeasuredModelTerms & measured, const ContactFlags & contactFlags );
 
     /**
      * Build the swing zero-force constraint, f_i = 0 for each swing foot.
@@ -140,7 +140,7 @@ namespace terrain_aware_legged_wbc{
      * @param contactFlags  Contact flags of the planned mode at the current time.
      * @return              3 ( 4 - N_st ) equality rows.
      */
-    Task buildSwingZeroForceConstraint( const ContactFlags & contactFlags );
+    Task buildPlannedSwingZeroForceConstraint( const ContactFlags & contactFlags );
 
 
     // 3. Inequality constraints and bounds
@@ -160,7 +160,7 @@ namespace terrain_aware_legged_wbc{
      * @param frictionCoefficient  mu, Coulomb friction coefficient (0.3 on the Go2).
      * @return                     D, shape (5, 3); the pyramid lies inside the Coulomb cone.
      */
-    Eigen::Matrix<double, 5, 3> buildFrictionPyramidMatrix( double frictionCoefficient );
+    Eigen::Matrix<double, 5, 3> computeFrictionPyramidMatrix( double frictionCoefficient );
 
     /**
      * Build the friction pyramid constraint, D R_WC_i^T f_i <= 0 for each stance foot.
@@ -180,7 +180,7 @@ namespace terrain_aware_legged_wbc{
      * @param contactFlags   Contact flags of the planned mode at the current time.
      * @return               5 N_st inequality rows.
      */
-    InequalityTask buildFrictionPyramidConstraint( const Eigen::Matrix<double, 5, 3> &     D,
+    InequalityTask buildPlannedStanceFrictionPyramidConstraint( const Eigen::Matrix<double, 5, 3> &     D,
                                                    const std::array<Eigen::Matrix3d, 4> &  contactFrames,
                                                    const ContactFlags &                    contactFlags );
 

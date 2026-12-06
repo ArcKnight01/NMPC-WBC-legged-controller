@@ -19,7 +19,7 @@ bool isFootInStance( const ocs2::ModeSchedule & modeSchedule, std::size_t footIn
 
 
     // pseudo-code:
-    // c = computeContactFlags( modeSchedule.modeAtTime( t ) )
+    // c = computeContactFlagsFromMode( modeSchedule.modeAtTime( t ) )
     //
     // return c[ footIndex ] == 1
 }
@@ -34,7 +34,7 @@ $$
 $$
 
 - Inputs: the planned foothold of foot $i$, from the foothold planner.
-- Outputs: $\mathbf n_i$, the unit surface normal in odom.
+- Outputs: $\mathbf n_i$, the unit surface normal in W.
 
 ```cpp
 Eigen::Vector3d getSurfaceNormal( const Foothold & foothold )
@@ -42,11 +42,13 @@ Eigen::Vector3d getSurfaceNormal( const Foothold & foothold )
 
 
     // pseudo-code:
-    // n_i = foothold_i.normal        (unit, odom; from terrain processing via the foothold planner)
+    // n_i = foothold_i.normal        (unit, W; from terrain processing via the foothold planner)
 }
 ```
 
 This is the future contact geometry at the planned foothold, kept separate from the current contact geometry the WBC uses.
+
+Not yet called in the solve: `BuildingBlockFrictionConeConstraint` takes one normal for all feet, the terrain-plane normal (`ReferenceManager.md` block 4f); a per-foot normal from the foothold plan is the next refinement (REVIEW).
 
 ## 3. Get the friction coefficient
 
@@ -75,11 +77,11 @@ $$
 \mathbf t_1 = \frac{\mathbf a - (\mathbf a^\top\mathbf n)\,\mathbf n}{\big\|\mathbf a - (\mathbf a^\top\mathbf n)\,\mathbf n\big\|}
 $$
 
-- Inputs: $\mathbf a \in \mathbb R^3$, a reference axis in odom (for example the robot heading); $\mathbf n \in \mathbb R^3$, the unit surface normal.
+- Inputs: $\mathbf a \in \mathbb R^3$, a reference axis in W (for example the robot heading); $\mathbf n \in \mathbb R^3$, the unit surface normal.
 - Outputs: $\mathbf t_1 \in \mathbb R^3$, the unit first tangent.
 
 ```cpp
-Eigen::Vector3d computeFirstTangent( const Eigen::Vector3d & referenceAxis,
+Eigen::Vector3d computeFirstContactFrameTangent( const Eigen::Vector3d & referenceAxis,
                                      const Eigen::Vector3d & normal )
 {
 
@@ -102,7 +104,7 @@ $$
 - Outputs: $\mathbf t_2 \in \mathbb R^3$, the unit second tangent.
 
 ```cpp
-Eigen::Vector3d computeSecondTangent( const Eigen::Vector3d & normal,
+Eigen::Vector3d computeSecondContactFrameTangent( const Eigen::Vector3d & normal,
                                       const Eigen::Vector3d & firstTangent )
 {
 
@@ -121,7 +123,7 @@ $$
 $$
 
 - Inputs: $\mathbf a$, the reference axis; $\mathbf n_i$, the surface normal under foot $i$.
-- Outputs: $\mathbf R_{WC,i}$, the contact frame of foot $i$ in odom.
+- Outputs: $\mathbf R_{WC,i}$, the contact frame of foot $i$ in W.
 
 ```cpp
 Eigen::Matrix3d buildContactFrame( const Eigen::Vector3d & referenceAxis,
@@ -130,8 +132,8 @@ Eigen::Matrix3d buildContactFrame( const Eigen::Vector3d & referenceAxis,
 
 
     // pseudo-code:
-    // t_1 = computeFirstTangent( a, n )
-    // t_2 = computeSecondTangent( n, t_1 )
+    // t_1 = computeFirstContactFrameTangent( a, n )
+    // t_2 = computeSecondContactFrameTangent( n, t_1 )
     //
     // R_WC = [ t_1  t_2  n ]
 }
@@ -145,11 +147,11 @@ $$
 \mathbf f_i^C = \mathbf R_{WC,i}^\top\,\mathbf f_i
 $$
 
-- Inputs: $\mathbf R_{WC,i}$, the contact frame; $\mathbf f_i \in \mathbb R^3$ (N), the contact force in odom (from the MPC input).
+- Inputs: $\mathbf R_{WC,i}$, the contact frame; $\mathbf f_i \in \mathbb R^3$ (N), the contact force in W (from the MPC input).
 - Outputs: $\mathbf f_i^C = (f^C_{i,x}, f^C_{i,y}, f^C_{i,z})$ (N), tangential then normal components.
 
 ```cpp
-Eigen::Vector3d computeContactFrameForce( const Eigen::Matrix3d & contactFrame,
+Eigen::Vector3d expressContactForceInContactFrame( const Eigen::Matrix3d & contactFrame,
                                           const Eigen::Vector3d & force )
 {
 
@@ -192,6 +194,8 @@ double computeFrictionConeValue( const Eigen::Vector3d & contactFrameForce,
 
 $\epsilon^2$ keeps the square root differentiable at zero force and moves the zero tangential-force crossing to $f^C_{i,z} = \epsilon/\mu = 16.7$ N, a margin.
 
+Interchangeable in the solve: blocks 4 to 8 with the terrain normal run as `BuildingBlockFrictionConeConstraint` (`BuildingBlockTerms.md` block 4), or OCS2's `FrictionConeConstraint` evaluates the cone with the normal fixed to z.
+
 ## 9. Zero force on a swing foot
 
 $$
@@ -212,6 +216,8 @@ Eigen::Vector3d computeZeroForceResidual( const Eigen::Vector3d & force )
 ```
 
 A hard equality; OCS2 projects it out of each QP.
+
+Interchangeable: `BuildingBlockZeroForceConstraint` or OCS2's `ZeroForceConstraint` (`BuildingBlockTerms.md` block 5).
 
 ## 10. Zero velocity on a stance foot
 
@@ -234,6 +240,8 @@ Eigen::Vector3d computeZeroVelocityResidual( const Eigen::MatrixXd & footJacobia
 ```
 
 A hard equality: a stance foot neither slides nor lifts.
+
+Interchangeable: `BuildingBlockZeroVelocityConstraint` (with $\mathbf J_i$ from `computeFootJacobian` and $\dot{\mathbf q}$ from `buildGeneralizedVelocityFromCentroidalState`) or OCS2's `ZeroVelocityConstraintCppAd` (`BuildingBlockTerms.md` block 6); both add the `positionErrorGain` term on z.
 
 ## 11. Track the swing curve along the normal
 
@@ -258,6 +266,8 @@ double computeNormalVelocityResidual( const Eigen::Vector3d & footVelocity,
 
 The running controller enforces only the vertical component, $\mathbf n = \mathbf e_z$.
 
+Interchangeable: `BuildingBlockNormalVelocityConstraint` or OCS2's `NormalVelocityConstraintCppAd` (`BuildingBlockTerms.md` block 7); both use $\mathbf n = \mathbf e_z$ and the swing planner's terrain-aware heights.
+
 ## 12. Touch down at the planned foothold (tentative)
 
 $$
@@ -279,6 +289,8 @@ Eigen::Vector3d computeTouchdownResidual( const Eigen::Vector3d & footPosition,
 ```
 
 A target-design addition, not in the running controller.
+
+The foot position comes from `computeFootPositions` (`PredictionModel.md` block 2) or, inside OCS2, from the foot kinematics of `buildFootKinematics` (`OptimalControlProblem.md` block 3); this residual consumes it and does no FK itself.
 
 ## 13. Keep the swing foot clear of the terrain (tentative)
 
@@ -313,4 +325,4 @@ A target-design addition; as an inequality it would be softened with the relaxed
 
 ## Notes
 
-- OCS2's `FrictionConeConstraint::setSurfaceNormalInWorld` throws "not implemented", so blocks 6 and 7 need our own constraint or a patched one.
+- OCS2's `FrictionConeConstraint::setSurfaceNormalInWorld` throws "not implemented", so the terrain-normal cone is `BuildingBlockFrictionConeConstraint`.
