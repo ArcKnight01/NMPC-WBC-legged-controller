@@ -58,6 +58,7 @@ namespace terrain_aware_legged_wbc{
      * @param stackedTask  A_w, b_w.
      * @return             H, shape (42, 42), symmetric positive semidefinite.
      */
+    // REVIEW: declaration only; see pseudocode/ImplementationReview.md.
     Eigen::MatrixXd computeQpHessian( const Task & stackedTask );
 
     /**
@@ -91,7 +92,7 @@ namespace terrain_aware_legged_wbc{
      * @param inequalityConstraints  Friction pyramid.
      * @return                       A, shape ( 30 + 5 N_st, 42 ), and its bounds.
      */
-    ConstraintRows buildConstraintRows( const std::vector<Task> &           equalityConstraints,
+    ConstraintRows buildQpConstraintRows( const std::vector<Task> &           equalityConstraints,
                                         const std::vector<InequalityTask> & inequalityConstraints );
 
     /**
@@ -139,6 +140,7 @@ namespace terrain_aware_legged_wbc{
      * @param maxWorkingSetRecalculations  nWSR, the active-set iteration limit (20).
      * @return                             Status and z*.
      */
+    // REVIEW: declaration only; see pseudocode/ImplementationReview.md.
     QpSolution solveWeightedQp( const Eigen::MatrixXd & H,
                                 const Eigen::VectorXd & g,
                                 const VariableBounds &  bounds,
@@ -165,6 +167,7 @@ namespace terrain_aware_legged_wbc{
      * @param inequalityTolerance  eps_ineq, largest inequality violation accepted.
      * @return                     True when z* is valid; false lets the node hold the last valid torques.
      */
+    // REVIEW: declaration only; see pseudocode/ImplementationReview.md.
     bool isQpSolutionValid( const QpSolution &     solution,
                             const ConstraintRows & constraints,
                             double                 equalityTolerance,

@@ -23,7 +23,7 @@ Index convention: 0-based, half-open slices, as in the stubs: $\mathbf z_{30:42}
 
 | Part | Status | Where |
 |---|---|---|
-| `WbcNode` ROS 2 component: subscriptions `mpc_policy`, `odom`, `joint_states`; publisher `ctrl_msgs/torque_output`; 200 Hz timer | **Existing (ours)**, scaffold only: all callbacks and `controlUpdate()` are empty | `src/WbcNode.cpp`, `include/.../WbcNode.hpp` |
+| `WbcNode` ROS 2 component: subscriptions `mpc_policy`, `odom`, `joint_states`; publisher `ctrl_msgs/torque_output`; 200 Hz timer | **Existing (ours)**, scaffold only: all callbacks and `controlTimerCallback()` are empty | `src/WbcNode.cpp`, `include/.../WbcNode.hpp` |
 | Constraints: model evaluation, dynamics, stance, swing, friction pyramid, torque bounds | **Proposed (stub)**: declarations with pseudocode in Doxygen, no `.cpp` | `WbcConstraints.hpp`, `pseudocode/WbcConstraints.md` |
 | Cost: desired model from the policy, three tasks, weighting | **Proposed (stub)** | `WbcCost.hpp`, `pseudocode/WbcCost.md` |
 | QP assembly and qpOASES solve, validity check, torque extraction | **Proposed (stub)** | `WbcQpAssembly.hpp`, `pseudocode/WbcQpAssembly.md` |
@@ -116,7 +116,7 @@ $$
 - $\mathbf q_j \in \mathbb R^{12}$ (rad): joint angles, FL, FR, RL, RR, each hip, thigh, calf.
 - $\dot{\mathbf p}_b$ (m/s): base linear velocity **in $W$**; $\dot{\boldsymbol\theta}_b$ (rad/s): **Euler-angle rates**, not an angular velocity.
 
-The stubs follow this form: `computeDesiredConfiguration` returns $\mathbf q^* = \mathbf x^*_{6:24} \in \mathbb R^{18}$, and `MeasuredModelTerms::massMatrix` is $18\times18$. The stubs write $\ddot{\mathbf q}$, $\dot{\mathbf q}$; the diagrams and `wbc_pseudo.md` write $\dot{\mathbf v}$, $\mathbf v$. In the Euler form they are the same vector.
+The stubs follow this form: `getDesiredConfigurationFromPlannedState` returns $\mathbf q^* = \mathbf x^*_{6:24} \in \mathbb R^{18}$, and `MeasuredModelTerms::massMatrix` is $18\times18$. The stubs write $\ddot{\mathbf q}$, $\dot{\mathbf q}$; the diagrams and `wbc_pseudo.md` write $\dot{\mathbf v}$, $\mathbf v$. In the Euler form they are the same vector.
 
 **Pinocchio free-flyer form (not used here).** $\mathbf q_{\mathrm{pin}} = (\mathbf p_b, \mathbf Q_{WB}, \mathbf q_j) \in \mathbb R^{19}$ with a unit quaternion, and $\mathbf v = ({}^{B}\mathbf v_b, {}^{B}\boldsymbol\omega_b, \dot{\mathbf q}_j) \in \mathbb R^{18}$ in body coordinates; $\dot{\mathbf q}_{\mathrm{pin}} \ne \mathbf v$. It avoids the Euler singularity at pitch $\pm 90^\circ$, but every quantity from the MPC would then need converting. Keep the Euler form unless Aidan decides otherwise.
 
@@ -335,7 +335,7 @@ $$
 \mathbf M\ddot{\mathbf q} + \mathbf b = \mathbf S^\top\boldsymbol\tau + \mathbf J^\top\mathbf f \;\Longleftrightarrow\; \underbrace{\begin{bmatrix}\mathbf M & -\mathbf J^\top & -\mathbf S^\top\end{bmatrix}}_{18\times42}\mathbf z = \underbrace{-\mathbf b}_{18}
 $$
 
-Block positions (stub `buildFloatingBaseDynamicsConstraint`): columns 0:18 $= \mathbf M$; columns 18:30 $= -\mathbf J^\top$ (all four feet; swing forces are zeroed by 4.3); rows 6:18, columns 30:42 $= -\mathbf I_{12}$; rows 0:6, columns 30:42 $= \mathbf 0$ (this is $-\mathbf S^\top$: the unactuated base). All three sources agree.
+Block positions (stub `buildRigidBodyDynamicsConstraint`): columns 0:18 $= \mathbf M$; columns 18:30 $= -\mathbf J^\top$ (all four feet; swing forces are zeroed by 4.3); rows 6:18, columns 30:42 $= -\mathbf I_{12}$; rows 0:6, columns 30:42 $= \mathbf 0$ (this is $-\mathbf S^\top$: the unactuated base). All three sources agree.
 
 ### 4.2 Stance feet do not accelerate ($3N_{\mathrm{st}}$ equality rows)
 
@@ -345,7 +345,7 @@ $$
 \begin{bmatrix}\mathbf J_i & \mathbf 0_{3\times12} & \mathbf 0_{3\times12}\end{bmatrix}\mathbf z = -\dot{\mathbf J}_i\dot{\mathbf q}
 $$
 
-Stub `buildStanceNoAccelerationConstraint`. Units: m/s² both sides.
+Stub `buildPlannedStanceZeroAccelerationConstraint`. Units: m/s² both sides.
 
 ### 4.3 Swing feet carry no force ($3(4 - N_{\mathrm{st}})$ equality rows)
 
@@ -355,7 +355,7 @@ $$
 \begin{bmatrix}\mathbf 0_{3\times18} & \mathbf E_i & \mathbf 0_{3\times12}\end{bmatrix}\mathbf z = \mathbf 0
 $$
 
-Stub `buildSwingZeroForceConstraint`. Together with 4.1 and 4.2: $18 + 3N_{\mathrm{st}} + 3(4 - N_{\mathrm{st}}) = 30$ equality rows in **every** mode, a useful check. (In legged_control these rows live inside `formulateFrictionConeTask`; the stubs give them their own function.)
+Stub `buildPlannedSwingZeroForceConstraint`. Together with 4.1 and 4.2: $18 + 3N_{\mathrm{st}} + 3(4 - N_{\mathrm{st}}) = 30$ equality rows in **every** mode, a useful check. (In legged_control these rows live inside `formulateFrictionConeTask`; the stubs give them their own function.)
 
 ### 4.4 Friction: from cone to pyramid
 
@@ -402,7 +402,7 @@ $$
 
 Row by row this is easy to read in world terms: $(\mathbf t_1 - \tilde\mu\,\mathbf n)^\top\mathbf f_i \le 0$, $(-\mathbf t_1 - \tilde\mu\,\mathbf n)^\top\mathbf f_i \le 0$, $(\mathbf t_2 - \tilde\mu\,\mathbf n)^\top\mathbf f_i \le 0$, $(-\mathbf t_2 - \tilde\mu\,\mathbf n)^\top\mathbf f_i \le 0$, $-\mathbf n^\top\mathbf f_i \le 0$.
 
-With $\mathbf R_{WC,i} = \mathbf I$ this is the world-aligned pyramid of the running code. Stubs: `buildFrictionPyramidMatrix(mu)` returns $\mathbf D(\mu/\sqrt2)$; `buildFrictionPyramidConstraint(D, contactFrames, contactFlags)` places $\mathbf D\mathbf R_{WC,i}^\top$ in columns $18 + 3i$.
+With $\mathbf R_{WC,i} = \mathbf I$ this is the world-aligned pyramid of the running code. Stubs: `computeFrictionPyramidMatrix(mu)` returns $\mathbf D(\mu/\sqrt2)$; `buildPlannedStanceFrictionPyramidConstraint(D, contactFrames, contactFlags)` places $\mathbf D\mathbf R_{WC,i}^\top$ in columns $18 + 3i$.
 
 **Building $\mathbf R_{WC,i}$ from a normal (Option; no stub yet).** Given a unit normal $\mathbf n$ in $W$, one choice is $\mathbf t_1 = \mathrm{normalize}(\mathbf e_x - (\mathbf e_x^\top\mathbf n)\mathbf n)$ (or the base heading instead of $\mathbf e_x$), $\mathbf t_2 = \mathbf n\times\mathbf t_1$. A normal source now exists: `foothold_planner` publishes `/foothold_planner/foothold_plan` (`traversability_aware_legged_interfaces/msg/FootholdPlan`): per leg the touchdown position, the unit terrain normal from central differences of the elevation map, and `is_valid` (false means the flat-ground fallback, normal $+z$), odom frame. It is the normal at the **planned** touchdown; for a foot already in stance it is the normal at the foothold it landed on, provided the WBC keeps the last value per leg.
 
@@ -478,7 +478,7 @@ The factor 2 and the constant do not move the minimizer. Each task below is an a
 
 ### 5.2 Task 1: base acceleration (6 rows)
 
-The MPC plans a momentum rate, not a base acceleration. The steps (stubs `computeDesiredConfiguration`, `computeDesiredVelocity`, `computeDesiredModelTerms`, `computeDesiredMomentumRate`, `computeDesiredJointAcceleration`, `computeDesiredBaseAcceleration`; legged_control `formulateBaseAccelTask`):
+The MPC plans a momentum rate, not a base acceleration. The steps (stubs `getDesiredConfigurationFromPlannedState`, `computeDesiredGeneralizedVelocity`, `computeDesiredModelTerms`, `computeDesiredCentroidalMomentumRateFromPlannedContactForces`, `computeDesiredJointAcceleration`, `computeDesiredBaseAcceleration`; legged_control `formulateBaseAccelTask`):
 
 1. **Desired configuration**: $\mathbf q^* = \mathbf x^*_{6:24} = (\mathbf p_b^*, \boldsymbol\theta_b^*, \mathbf q_j^*) \in \mathbb R^{18}$.
 2. **Desired velocity** (base velocity from momentum, joints from the input), with $\mathbf A_G(\mathbf q^*) = [\mathbf A_b\ \mathbf A_j]$ and $m$ (kg) the total mass:
@@ -508,7 +508,7 @@ $$
 \dot{\mathbf h}_G = \mathbf A_b\ddot{\mathbf q}_b + \mathbf A_j\ddot{\mathbf q}_j + \dot{\mathbf A}_G\dot{\mathbf q} \;\Rightarrow\; \ddot{\mathbf q}_b^* = \mathbf A_b^{-1}\big(\dot{\mathbf h}_G^* - \dot{\mathbf A}_G\dot{\mathbf q}^* - \mathbf A_j\ddot{\mathbf q}_j^*\big) \in \mathbb R^6
 $$
 
-7. **Task** (stub `buildBaseAccelerationTask`):
+7. **Task** (stub `buildBaseAccelerationTrackingTask`):
 
 $$
 \begin{bmatrix}\mathbf I_6 & \mathbf 0_{6\times36}\end{bmatrix}\mathbf z = \ddot{\mathbf q}_b^* \qquad (\text{m/s}^2 \text{ and rad/s}^2\text{, Euler accelerations})
@@ -524,7 +524,7 @@ $$
 \mathbf a_i^{\mathrm{cmd}} = k_p\,(\mathbf p_i^* - \mathbf p_i) + k_d\,(\dot{\mathbf p}_i^* - \dot{\mathbf p}_i) \quad (\text{m/s}^2,\ W)
 $$
 
-$k_p = 350$ s⁻², $k_d = 37$ s⁻¹ (`swingLegTask` in `task.info`, same in legged_control). There is **no feedforward** $\ddot{\mathbf p}_i^*$ in any source WBC; the general form is $\mathbf a_i^{\mathrm{cmd}} = \ddot{\mathbf p}_i^{\mathrm{ref}} + k_p\mathbf e + k_d\dot{\mathbf e}$ (Decision 9.6). Then, from $\ddot{\mathbf p}_i = \mathbf J_i\ddot{\mathbf q} + \dot{\mathbf J}_i\dot{\mathbf q}$ (stub `buildSwingFootTask`, for $c_i = 0$):
+$k_p = 350$ s⁻², $k_d = 37$ s⁻¹ (`swingLegTask` in `task.info`, same in legged_control). There is **no feedforward** $\ddot{\mathbf p}_i^*$ in any source WBC; the general form is $\mathbf a_i^{\mathrm{cmd}} = \ddot{\mathbf p}_i^{\mathrm{ref}} + k_p\mathbf e + k_d\dot{\mathbf e}$ (Decision 9.6). Then, from $\ddot{\mathbf p}_i = \mathbf J_i\ddot{\mathbf q} + \dot{\mathbf J}_i\dot{\mathbf q}$ (stub `buildSwingFootAccelerationTrackingTask`, for $c_i = 0$):
 
 $$
 \begin{bmatrix}\mathbf J_i & \mathbf 0 & \mathbf 0\end{bmatrix}\mathbf z = \mathbf a_i^{\mathrm{cmd}} - \dot{\mathbf J}_i\dot{\mathbf q}
@@ -556,7 +556,7 @@ No task touches $\boldsymbol\tau$, so $\mathbf H$ has a 12-dimensional null spac
 
 ### 5.7 Weighted QP assembly
 
-Stack the weighted tasks (stubs `buildWeightedTask`, `buildStackedTask`, `computeQpHessian`, `computeQpGradient`):
+Stack the weighted tasks (stubs `computeWeightedTask`, `buildStackedTask`, `computeQpHessian`, `computeQpGradient`):
 
 $$
 \mathbf A_w = \operatorname{col}_r\big(\sqrt{w_r}\,\mathbf A_r\big) \in \mathbb R^{n_t\times42}, \quad \mathbf b_w = \operatorname{col}_r\big(\sqrt{w_r}\,\mathbf b_r\big), \quad n_t = 6 + 3(4 - N_{\mathrm{st}}) + 12
@@ -566,7 +566,7 @@ $$
 \mathbf H = \mathbf A_w^\top\mathbf A_w = \sum_r w_r\mathbf A_r^\top\mathbf A_r \in \mathbb R^{42\times42}, \qquad \mathbf g = -\mathbf A_w^\top\mathbf b_w = -\sum_r w_r\mathbf A_r^\top\mathbf b_r \in \mathbb R^{42}
 $$
 
-Constraints in qpOASES form (stub `buildConstraintRows`): qpOASES has no separate equality block; an equality is a row with equal lower and upper bounds:
+Constraints in qpOASES form (stub `buildQpConstraintRows`): qpOASES has no separate equality block; an equality is a row with equal lower and upper bounds:
 
 $$
 \min_{\mathbf z}\ \tfrac12\mathbf z^\top\mathbf H\mathbf z + \mathbf g^\top\mathbf z \quad\text{s.t.}\quad \begin{bmatrix}\mathbf b_{\mathrm{eq}}\\ -\boldsymbol\infty\end{bmatrix} \le \begin{bmatrix}\mathbf A_{\mathrm{eq}}\\ \mathbf A_{\mathrm{in}}\end{bmatrix}\mathbf z \le \begin{bmatrix}\mathbf b_{\mathrm{eq}}\\ \mathbf b_{\mathrm{in}}\end{bmatrix}, \qquad \mathbf l \le \mathbf z \le \mathbf u
@@ -651,11 +651,11 @@ Shared types declared here:
 | # | Function | Signature (abridged) | Purpose | Equation |
 |---|---|---|---|---|
 | 1 | `computeMeasuredModelTerms` | `(const pinocchio::Model&, pinocchio::Data&, const VectorXd& q, const VectorXd& qdot) → MeasuredModelTerms` | Pinocchio calls of 3.6 at the measured state | $\mathbf M$, $\mathbf b$, $\mathbf J_i$, $\dot{\mathbf J}_i\dot{\mathbf q}$, $\mathbf p_i$, $\dot{\mathbf p}_i = \mathbf J_i\dot{\mathbf q}$ |
-| 2 | `buildFloatingBaseDynamicsConstraint` | `(const MeasuredModelTerms&) → Task` | 18 rows | 4.1 |
-| 3 | `buildStanceNoAccelerationConstraint` | `(const MeasuredModelTerms&, const ContactFlags&) → Task` | $3N_{\mathrm{st}}$ rows | 4.2 |
-| 4 | `buildSwingZeroForceConstraint` | `(const ContactFlags&) → Task` | $3(4-N_{\mathrm{st}})$ rows | 4.3 |
-| 5 | `buildFrictionPyramidMatrix` | `(double frictionCoefficient) → Matrix<5,3>` | $\mathbf D(\mu/\sqrt2)$, faces then unilateral row | 4.4 |
-| 6 | `buildFrictionPyramidConstraint` | `(const Matrix<5,3>& D, const array<Matrix3d,4>& contactFrames, const ContactFlags&) → InequalityTask` | $5N_{\mathrm{st}}$ rows $\mathbf D\mathbf R_{WC,i}^\top\mathbf f_i \le 0$ | 4.4 |
+| 2 | `buildRigidBodyDynamicsConstraint` | `(const MeasuredModelTerms&) → Task` | 18 rows | 4.1 |
+| 3 | `buildPlannedStanceZeroAccelerationConstraint` | `(const MeasuredModelTerms&, const ContactFlags&) → Task` | $3N_{\mathrm{st}}$ rows | 4.2 |
+| 4 | `buildPlannedSwingZeroForceConstraint` | `(const ContactFlags&) → Task` | $3(4-N_{\mathrm{st}})$ rows | 4.3 |
+| 5 | `computeFrictionPyramidMatrix` | `(double frictionCoefficient) → Matrix<5,3>` | $\mathbf D(\mu/\sqrt2)$, faces then unilateral row | 4.4 |
+| 6 | `buildPlannedStanceFrictionPyramidConstraint` | `(const Matrix<5,3>& D, const array<Matrix3d,4>& contactFrames, const ContactFlags&) → InequalityTask` | $5N_{\mathrm{st}}$ rows $\mathbf D\mathbf R_{WC,i}^\top\mathbf f_i \le 0$ | 4.4 |
 | 7 | `buildTorqueLimitBounds` | `(const Matrix<12,1>& torqueLimits) → VariableBounds` | Bounds on $\mathbf z_{30:42}$, $\pm$INFTY elsewhere | 4.6 |
 
 ### 7.2 `WbcCost.hpp`
@@ -664,17 +664,17 @@ Type: `DesiredModelTerms { centroidalMomentumMatrix (6×18), centroidalMomentumM
 
 | # | Function | Signature (abridged) | Purpose | Equation |
 |---|---|---|---|---|
-| 1 | `computeDesiredConfiguration` | `(const VectorXd& plannedState) → VectorXd(18)` | Slice $\mathbf x^*_{6:24}$ | 5.2 step 1 |
-| 2 | `computeDesiredVelocity` | `(plannedState, plannedInput, const Matrix<6,18>& A_G, double totalMass) → VectorXd(18)` | Base velocity from momentum | 5.2 step 2 |
+| 1 | `getDesiredConfigurationFromPlannedState` | `(const VectorXd& plannedState) → VectorXd(18)` | Slice $\mathbf x^*_{6:24}$ | 5.2 step 1 |
+| 2 | `computeDesiredGeneralizedVelocity` | `(plannedState, plannedInput, const Matrix<6,18>& A_G, double totalMass) → VectorXd(18)` | Base velocity from momentum | 5.2 step 2 |
 | 3 | `computeDesiredModelTerms` | `(model, data (desired copy), qStar, qdotStar) → DesiredModelTerms` | `dccrba`, `centerOfMass`, desired foot motion | 5.2 step 3 |
-| 4 | `computeDesiredMomentumRate` | `(plannedInput, desiredFootPositions, desiredComPosition, totalMass) → Matrix<6,1>` | $\dot{\mathbf h}_G^*$ | 5.2 step 4 |
+| 4 | `computeDesiredCentroidalMomentumRateFromPlannedContactForces` | `(plannedInput, desiredFootPositions, desiredComPosition, totalMass) → Matrix<6,1>` | $\dot{\mathbf h}_G^*$ | 5.2 step 4 |
 | 5 | `computeDesiredJointAcceleration` | `(desiredJointVelocity, Matrix<12,1>& previousDesiredJointVelocity, double period) → Matrix<12,1>` | Backward difference; updates the history in place | 5.2 step 5 |
 | 6 | `computeDesiredBaseAcceleration` | `(desiredMomentumRate, A_G, Adot_G, desiredVelocity, desiredJointAcceleration) → Matrix<6,1>` | $\ddot{\mathbf q}_b^*$ | 5.2 step 6 |
-| 7 | `buildBaseAccelerationTask` | `(desiredBaseAcceleration) → Task` | 6 rows | 5.2 step 7 |
+| 7 | `buildBaseAccelerationTrackingTask` | `(desiredBaseAcceleration) → Task` | 6 rows | 5.2 step 7 |
 | 8 | `computeSwingFootAccelerationCommand` | `(p*, pdot*, p, pdot, kp, kd) → Vector3d` | Cartesian PD, no feedforward | 5.3 |
-| 9 | `buildSwingFootTask` | `(const MeasuredModelTerms&, const array<Vector3d,4>& accelerationCommands, const ContactFlags&) → Task` | $3(4-N_{\mathrm{st}})$ rows | 5.3 |
-| 10 | `buildContactForceTask` | `(plannedInput) → Task` | 12 rows | 5.4 |
-| 11 | `buildWeightedTask` | `(const Task&, double weight) → Task` | Scale both sides by $\sqrt w$ | 5.6 |
+| 9 | `buildSwingFootAccelerationTrackingTask` | `(const MeasuredModelTerms&, const array<Vector3d,4>& accelerationCommands, const ContactFlags&) → Task` | $3(4-N_{\mathrm{st}})$ rows | 5.3 |
+| 10 | `buildContactForceTrackingTask` | `(plannedInput) → Task` | 12 rows | 5.4 |
+| 11 | `computeWeightedTask` | `(const Task&, double weight) → Task` | Scale both sides by $\sqrt w$ | 5.6 |
 
 ### 7.3 `WbcQpAssembly.hpp`
 
@@ -685,7 +685,7 @@ Types: `ConstraintRows { A (n_c×42), lowerA, upperA }`, `QpSolution { int statu
 | 1 | `buildStackedTask` | `(const vector<Task>&) → Task` | Vertical concatenation (also reused for the equality blocks) | 5.7 |
 | 2 | `computeQpHessian` | `(const Task& stacked) → MatrixXd(42×42)` | $\mathbf H = \mathbf A_w^\top\mathbf A_w$ | 5.7 |
 | 3 | `computeQpGradient` | `(const Task& stacked) → VectorXd(42)` | $\mathbf g = -\mathbf A_w^\top\mathbf b_w$ | 5.7 |
-| 4 | `buildConstraintRows` | `(const vector<Task>& equalities, const vector<InequalityTask>& inequalities) → ConstraintRows` | $[\mathbf A_{\mathrm{eq}}; \mathbf A_{\mathrm{in}}]$, equal bounds for equalities, $-\infty$ lower for inequalities | 5.7 |
+| 4 | `buildQpConstraintRows` | `(const vector<Task>& equalities, const vector<InequalityTask>& inequalities) → ConstraintRows` | $[\mathbf A_{\mathrm{eq}}; \mathbf A_{\mathrm{in}}]$, equal bounds for equalities, $-\infty$ lower for inequalities | 5.7 |
 | 5 | `convertMatrixToRowMajor` | `(const MatrixXd&) → Matrix<Dynamic,Dynamic,RowMajor>` | Storage order for qpOASES | 5.9 |
 | 6 | `solveWeightedQp` | `(H, g, const VariableBounds&, const ConstraintRows&, int maxWorkingSetRecalculations) → QpSolution` | qpOASES `QProblem`, `setToMPC`, `init`, `getPrimalSolution` | 5.7, 5.9 |
 | 7 | `isQpSolutionValid` | `(const QpSolution&, const ConstraintRows&, double equalityTolerance, double inequalityTolerance) → bool` | Status, finiteness, residuals | 5.9 |
@@ -699,7 +699,7 @@ Types: `ConstraintRows { A (n_c×42), lowerA, upperA }`, `QpSolution { int statu
 | `policyCallback(MpcFlattenedController::ConstSharedPtr)` | subscription callback, topic `mpc_policy` | Empty |
 | `odometryCallback(Odometry::ConstSharedPtr)` | subscription callback, topic `odom` | Empty |
 | `jointStatesCallback(JointState::ConstSharedPtr)` | subscription callback, topic `joint_states` | Empty |
-| `controlUpdate()` | timer callback | Empty; one WBC tick (Section 8) |
+| `controlTimerCallback()` | timer callback | Empty; one WBC tick (Section 8) |
 | `policySubscription`, `odometrySubscription`, `jointStatesSubscription`, `torquePublisher`, `controlTimer` | members | |
 
 ### 7.5 Groupings, file split and naming conventions
@@ -732,14 +732,14 @@ load the Go2 Pinocchio model the MPC uses (OCS2 composite root: translation + sp
     -> model, dataMeasured, dataDesired (two separate pinocchio::Data)
     confirm joint order (FL, FR, RL, RR; hip, thigh, calf) and foot frames against the MPC and execution_interface
 m = pinocchio::computeTotalMass( model )
-D = buildFrictionPyramidMatrix( mu )
+D = computeFrictionPyramidMatrix( mu )
 bounds = buildTorqueLimitBounds( torqueLimits )
 previousDesiredJointVelocity = unset         (reset to the first qdot_j* received, and on a new reset epoch)
 lastValidTorque = zeros( 12 )
 create subscriptions (mpc_policy, odom, joint_states), publisher (ctrl_msgs/torque_output), timer (1 / control_rate)
 ```
 
-### 8.2 One WBC tick (`controlUpdate`, every $\Delta t$ = 5 ms)
+### 8.2 One WBC tick (`controlTimerCallback`, every $\Delta t$ = 5 ms)
 
 ```text
 if no policy, odometry or joint states yet, or any is stale: return            (hold / let execution_interface zero torques)
@@ -753,33 +753,33 @@ contactFrames        = [buildContactFrames]( normals )  or identity             
 
 # Measured model -> constraints
 measured   = computeMeasuredModelTerms( model, dataMeasured, q, qdot )
-eqDynamics = buildFloatingBaseDynamicsConstraint( measured )
-eqStance   = buildStanceNoAccelerationConstraint( measured, contactFlags )
-eqSwing    = buildSwingZeroForceConstraint( contactFlags )
-inFriction = buildFrictionPyramidConstraint( D, contactFrames, contactFlags )
+eqDynamics = buildRigidBodyDynamicsConstraint( measured )
+eqStance   = buildPlannedStanceZeroAccelerationConstraint( measured, contactFlags )
+eqSwing    = buildPlannedSwingZeroForceConstraint( contactFlags )
+inFriction = buildPlannedStanceFrictionPyramidConstraint( D, contactFrames, contactFlags )
 
 # Desired model -> tasks
-qStar    = computeDesiredConfiguration( x_star )
-A_G      = (centroidal map at qStar)                                             (computeDesiredVelocity needs A_G first)
-qdotStar = computeDesiredVelocity( x_star, u_star, A_G, m )
+qStar    = getDesiredConfigurationFromPlannedState( x_star )
+A_G      = (centroidal map at qStar)                                             (computeDesiredGeneralizedVelocity needs A_G first)
+qdotStar = computeDesiredGeneralizedVelocity( x_star, u_star, A_G, m )
 desired  = computeDesiredModelTerms( model, dataDesired, qStar, qdotStar )
-hdotStar = computeDesiredMomentumRate( u_star, desired.footPositions, desired.comPosition, m )
+hdotStar = computeDesiredCentroidalMomentumRateFromPlannedContactForces( u_star, desired.footPositions, desired.comPosition, m )
 qddotJ   = computeDesiredJointAcceleration( u_star[12:24], previousDesiredJointVelocity, dt )
 qddotB   = computeDesiredBaseAcceleration( hdotStar, desired.A_G, desired.Adot_G, qdotStar, qddotJ )
 
-baseTask = buildBaseAccelerationTask( qddotB )
+baseTask = buildBaseAccelerationTrackingTask( qddotB )
 for each foot i: a_cmd[i] = computeSwingFootAccelerationCommand( desired.p[i], desired.pdot[i],
                                                                  measured.p[i], measured.pdot[i], kp, kd )
-swingTask = buildSwingFootTask( measured, a_cmd, contactFlags )
-forceTask = buildContactForceTask( u_star )
+swingTask = buildSwingFootAccelerationTrackingTask( measured, a_cmd, contactFlags )
+forceTask = buildContactForceTrackingTask( u_star )
 
 # QP
-stacked     = buildStackedTask( { buildWeightedTask( swingTask, w_sw ),
-                                  buildWeightedTask( baseTask, w_base ),
-                                  buildWeightedTask( forceTask, w_f ) } )
+stacked     = buildStackedTask( { computeWeightedTask( swingTask, w_sw ),
+                                  computeWeightedTask( baseTask, w_base ),
+                                  computeWeightedTask( forceTask, w_f ) } )
 H           = computeQpHessian( stacked )
 g           = computeQpGradient( stacked )
-constraints = buildConstraintRows( { eqDynamics, eqStance, eqSwing }, { inFriction } )
+constraints = buildQpConstraintRows( { eqDynamics, eqStance, eqSwing }, { inFriction } )
 solution    = solveWeightedQp( H, g, bounds, constraints, nWSR )
 
 # Output

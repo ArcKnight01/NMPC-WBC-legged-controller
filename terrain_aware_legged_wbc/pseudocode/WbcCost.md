@@ -1,8 +1,12 @@
 # WbcCost
 
+Implementation: [`WbcCost.cpp`](../src/WbcCost.cpp). See [implementation review](ImplementationReview.md) for unresolved decisions and caller preconditions.
+
 [`WbcCost.hpp`](../include/terrain_aware_legged_wbc/WbcCost.hpp)
 
-![WBC: Tasks & Weighted QP](../../docs/diagrams/components/WBC/subcomponents/Tasks_and_Weighted_QP/wbc_tasks_and_weighted_qp.svg)
+Diagram key `wbc_cost` under `wbc` (Cost). The updated export is pending.
+
+The implemented motion helpers feed the proposed [desired-motion branch](wbc_pseudo.md#wbc-d1-finish-desired-motion). [WbcModelEvaluation](WbcModelEvaluation.md#wbc-m2-desired-reconstruction) specifies the preceding configuration-only map. The implemented task builders and weighting helper feed proposed [`buildWbcCost`](wbc_pseudo.md#wbc-q1-compose-solve-and-validate).
 
 ## 1. Compute the desired configuration
 
@@ -14,7 +18,7 @@ $$
 - Outputs: $\mathbf q^* \in \mathbb R^{18}$.
 
 ```cpp
-Eigen::VectorXd computeDesiredConfiguration( const Eigen::VectorXd & plannedState )
+Eigen::VectorXd getDesiredConfigurationFromPlannedState( const Eigen::VectorXd & plannedState )
 {
 
 
@@ -35,7 +39,7 @@ $$
 - Outputs: $\dot{\mathbf q}^* \in \mathbb R^{18}$.
 
 ```cpp
-Eigen::VectorXd computeDesiredVelocity( const Eigen::VectorXd &              plannedState,
+Eigen::VectorXd computeDesiredGeneralizedVelocity( const Eigen::VectorXd &              plannedState,
                                         const Eigen::VectorXd &              plannedInput,
                                         const Eigen::Matrix<double, 6, 18> & centroidalMomentumMatrix,
                                         double                               totalMass )
@@ -99,7 +103,7 @@ $$
 - Outputs: $\dot{\mathbf h}_G^* \in \mathbb R^6$, linear then angular, unnormalized.
 
 ```cpp
-Eigen::Matrix<double, 6, 1> computeDesiredMomentumRate( const Eigen::VectorXd &                plannedInput,
+Eigen::Matrix<double, 6, 1> computeDesiredCentroidalMomentumRateFromPlannedContactForces( const Eigen::VectorXd &                plannedInput,
                                                         const std::array<Eigen::Vector3d, 4> & desiredFootPositions,
                                                         const Eigen::Vector3d &                desiredComPosition,
                                                         double                                 totalMass )
@@ -135,7 +139,7 @@ $$
 \ddot{\mathbf q}_j^* \approx \frac{\dot{\mathbf q}_j^*(t) - \dot{\mathbf q}_j^*(t - \Delta t)}{\Delta t}
 $$
 
-- Inputs: $\dot{\mathbf q}_j^*(t) = \mathbf u^*_{12:24}$; $\dot{\mathbf q}_j^*(t - \Delta t)$, the value kept from the previous tick; $\Delta t$, the WBC tick period (s).
+- Inputs: $\dot{\mathbf q}_j^*(t) = \mathbf u^*_{12:24}$; $\dot{\mathbf q}_j^*(t - \Delta t)$, the value kept from the previous tick; $\Delta t$, the supplied interval (s).
 - Outputs: $\ddot{\mathbf q}_j^* \in \mathbb R^{12}$.
 
 ```cpp
@@ -148,13 +152,13 @@ Eigen::Matrix<double, 12, 1> computeDesiredJointAcceleration( const Eigen::Matri
     // pseudo-code:
     // qddot_j_star = ( qdot_j_star - qdot_j_star_prev ) / dt
     //
-    // qdot_j_star_prev = qdot_j_star        (history; reset to qdot_j_star at startup and on a new reset epoch)
+    // qdot_j_star_prev = qdot_j_star        (existing helper mutates history inline)
     //
     // return qddot_j_star
 }
 ```
 
-The MPC does not output joint accelerations; a new policy arriving between ticks makes a jump in $\dot{\mathbf q}_j^*$, so a shorter $\Delta t$ gives a larger spike.
+A discontinuous policy change can produce a large difference. The proposed history owner and its open decisions are described in [WBC-D1](wbc_pseudo.md#wbc-d1-finish-desired-motion).
 
 ## 6. Compute the desired base acceleration
 
@@ -193,7 +197,7 @@ $$
 - Outputs: 6 task rows.
 
 ```cpp
-Task buildBaseAccelerationTask( const Eigen::Matrix<double, 6, 1> & desiredBaseAcceleration )
+Task buildBaseAccelerationTrackingTask( const Eigen::Matrix<double, 6, 1> & desiredBaseAcceleration )
 {
 
 
@@ -215,7 +219,7 @@ $$
 \mathbf a_i^{\mathrm{cmd}} = k_p\,(\mathbf p_i^* - \mathbf p_i) + k_d\,(\dot{\mathbf p}_i^* - \dot{\mathbf p}_i), \qquad \mathbf p_i^* = FK_i(\mathbf q^*), \quad \dot{\mathbf p}_i^* = \mathbf J_i(\mathbf q^*)\,\dot{\mathbf q}^*
 $$
 
-- Inputs: $\mathbf p_i^*$, $\dot{\mathbf p}_i^*$ from block 3; $\mathbf p_i$, $\dot{\mathbf p}_i = \mathbf J_i\dot{\mathbf q}$ from the measured model; $k_p = 350$, $k_d = 37$.
+- Inputs: $\mathbf p_i^*$, $\dot{\mathbf p}_i^*$ from block 3; $\mathbf p_i$, $\dot{\mathbf p}_i = \mathbf J_i\dot{\mathbf q}$ from the measured model; $k_p$ (s⁻²), $k_d$ (s⁻¹), both supplied by the caller.
 - Outputs: $\mathbf a_i^{\mathrm{cmd}} \in \mathbb R^3$ (m/s²).
 
 ```cpp
@@ -233,7 +237,7 @@ Eigen::Vector3d computeSwingFootAccelerationCommand( const Eigen::Vector3d & des
 }
 ```
 
-With the task held exactly the foot error has $\omega_n = \sqrt{k_p} \approx 18.7$ rad/s and $\zeta = k_d/(2\sqrt{k_p}) \approx 0.99$.
+For the legubiao reference gains $k_p=350$ and $k_d=37$, and with the task held exactly, the foot error has $\omega_n = \sqrt{k_p} \approx 18.7$ rad/s and $\zeta = k_d/(2\sqrt{k_p}) \approx 0.99$.
 
 ## 9. Build the swing foot task
 
@@ -245,7 +249,7 @@ $$
 - Outputs: $3(4 - N_{\mathrm{st}})$ task rows.
 
 ```cpp
-Task buildSwingFootTask( const MeasuredModelTerms &              measured,
+Task buildSwingFootAccelerationTrackingTask( const MeasuredModelTerms &              measured,
                          const std::array<Eigen::Vector3d, 4> &  accelerationCommands,
                          const ContactFlags &                    contactFlags )
 {
@@ -276,7 +280,7 @@ $$
 - Outputs: 12 task rows.
 
 ```cpp
-Task buildContactForceTask( const Eigen::VectorXd & plannedInput )
+Task buildContactForceTrackingTask( const Eigen::VectorXd & plannedInput )
 {
 
 
@@ -302,7 +306,7 @@ $$
 - Outputs: the task with both sides scaled by $\sqrt{w_r}$.
 
 ```cpp
-Task buildWeightedTask( const Task & task, double weight )
+Task computeWeightedTask( const Task & task, double weight )
 {
 
 
@@ -313,7 +317,7 @@ Task buildWeightedTask( const Task & task, double weight )
 }
 ```
 
-Go2 cost weights equal to the running code: swing foot $10^4$, base acceleration 1, contact force 0.0025.
+Reference parity converts legubiao row multipliers to cost weights: swing foot $10^4$, base acceleration 1, contact force 0.0025. Custom runtime weights remain open.
 
 ## Sources
 
@@ -326,5 +330,5 @@ Go2 cost weights equal to the running code: swing foot $10^4$, base acceleration
 
 ## Notes
 
-- The running code scales rows by $w$, not $\sqrt w$, so its weights 100, 1, 0.05 are cost weights $10^4$, 1, 0.0025; weights are not interchangeable between the two conventions.
+- The legubiao reference uses direct row multipliers, so its values 100, 1, 0.05 are cost weights $10^4$, 1, 0.0025; weights are not interchangeable between the two conventions.
 - Blocks 1 to 6 evaluate the desired model; blocks 7 to 10 are the tasks; `DesiredModelTerms` holds the block 3 outputs; the stacked weighted tasks become $\mathbf H$ and $\mathbf g$ in `WbcQpAssembly.md`.

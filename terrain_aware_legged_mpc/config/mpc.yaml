@@ -1,0 +1,16 @@
+# Parameters of terrain_aware_legged_mpc's mpc_node. The OCS2 weights, solver and MPC settings live in the task file
+# (go2_description config/ocs2/task.info); empty paths mean the go2_description defaults.
+mpc_node:
+  ros__parameters:
+    mpc_rate: 100.0                    # Hz; one SQP iteration takes about 27 ms on this laptop (OCS2 terms), so about 37 Hz is reached
+    task_file: ""                      # empty: <go2_description>/config/ocs2/task.info
+    reference_file: ""                 # empty: <go2_description>/config/ocs2/reference.info
+    urdf_file: ""                      # empty: <go2_description>/urdf/robot.urdf
+    model_folder_cpp_ad: "ocs2_cpp_ad/terrain_aware_legged_mpc"   # relative to $HOME; the first start generates the libraries (minutes)
+    friction_cone_regularization: 25.0 # N^2, epsilon^2 of the smoothed cone (OCS2's default)
+    foot_radius: 0.02                  # m, Go2 foot sphere: foot-frame heights minus this are terrain heights
+    joint_names: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+                   "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+                   "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
+                   "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
+    foot_names: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]

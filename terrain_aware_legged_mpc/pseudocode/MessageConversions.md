@@ -14,7 +14,7 @@ $$
 - Outputs: $t$ (s).
 
 ```cpp
-double computeTimeInSeconds( const builtin_interfaces::msg::Time & stamp )
+double convertTimeToSeconds( const builtin_interfaces::msg::Time & stamp )
 {
 
 
@@ -24,6 +24,30 @@ double computeTimeInSeconds( const builtin_interfaces::msg::Time & stamp )
 ```
 
 Every time in the MPC comes from message stamps, so the MPC and WBC nodes must share one clock (`use_sim_time` under Gazebo).
+
+## 1a. Find each model joint in the message
+
+$$
+n_j = \text{index of joint name } j \text{ in } \texttt{message.name}, \qquad j = 0, \dots, 11
+$$
+
+- Inputs: the joint names of the message; the 12 model joint names.
+- Outputs: $n_j$, the message index of each model joint; an error naming the first missing joint.
+
+```cpp
+std::vector<std::size_t> getMessageJointIndices( const std::vector<std::string> & messageJointNames,
+                                                 const std::vector<std::string> & jointNames )
+{
+
+
+    // pseudo-code:
+    // for each model joint j:
+    //     n[ j ] = index of jointNames[ j ] in messageJointNames
+    //     if jointNames[ j ] is missing: error naming the joint
+}
+```
+
+Reorder only, no values read; throws `std::runtime_error`, and the node drops that message with a throttled warning.
 
 ## 2. Reorder the joint states into the model's joint order
 
@@ -41,14 +65,16 @@ JointVectors convertJointStateMessageToJointVectors( const sensor_msgs::msg::Joi
 
 
     // pseudo-code:
+    // if message.position or message.velocity is shorter than message.name: error
+    //
+    // n = getMessageJointIndices( message.name, jointNames )
     // for each model joint j:
-    //     n = index of jointNames[ j ] in message.name
-    //     q_j[ j ]    = message.position[ n ]
-    //     qdot_j[ j ] = message.velocity[ n ]
+    //     q_j[ j ]    = message.position[ n[ j ] ]
+    //     qdot_j[ j ] = message.velocity[ n[ j ] ]
 }
 ```
 
-The joint order of the message is not guaranteed, so joints are matched by name, never by position.
+The joint order of the message is not guaranteed, so joints are matched by name, never by position; a missing joint, position or velocity throws `std::runtime_error` instead of reading past the end.
 
 ## 3. Compute ZYX Euler angles from a quaternion
 
@@ -56,11 +82,11 @@ $$
 \psi = \operatorname{atan2}\big(2(wz + xy),\ 1 - 2(y^2 + z^2)\big), \qquad \theta = \arcsin\big(2(wy - zx)\big), \qquad \phi = \operatorname{atan2}\big(2(wx + yz),\ 1 - 2(x^2 + y^2)\big)
 $$
 
-- Inputs: the unit quaternion $(w, x, y, z)$ of the base in odom.
+- Inputs: the unit quaternion $(w, x, y, z)$ of the base in W.
 - Outputs: $\boldsymbol\theta_b = (\psi, \theta, \phi)$ (rad).
 
 ```cpp
-Eigen::Vector3d computeEulerAnglesFromQuaternion( const Eigen::Quaterniond & orientation )
+Eigen::Vector3d convertQuaternionToZyxEulerAngles( const Eigen::Quaterniond & orientation )
 {
 
 
@@ -71,19 +97,92 @@ Eigen::Vector3d computeEulerAnglesFromQuaternion( const Eigen::Quaterniond & ori
 }
 ```
 
+**OCS2 equivalent** (not used; same angles away from $\theta = \pm\pi/2$):
+
+```cpp
+// pseudo-code:
+// theta_b = quaternion.toRotationMatrix().eulerAngles( 2, 1, 0 )
+// ocs2::makeEulerAnglesUnique( theta_b )        (ocs2_robotic_tools/common/RotationTransforms.h: theta in [ -pi/2, pi/2 ])
+```
+
 The $\arcsin$ argument is clipped to $[-1, 1]$ against rounding; the yaw is unwrapped later, in the observation.
 
-## 4. Express a base-frame vector in odom
+## 3a. Convert ZYX Euler angles to a quaternion
+
+$$
+q = q_z(\psi)\, q_y(\theta)\, q_x(\phi), \qquad \mathbf R_{WB} = \mathbf R_z(\psi)\mathbf R_y(\theta)\mathbf R_x(\phi)
+$$
+
+- Inputs: $\boldsymbol\theta_b = (\psi, \theta, \phi)$ (rad).
+- Outputs: the unit quaternion of the base in W.
+
+```cpp
+Eigen::Quaterniond convertZyxEulerAnglesToQuaternion( const Eigen::Vector3d & zyxEulerAngles )
+{
+
+
+    // pseudo-code:
+    // q = q_z( psi ) * q_y( theta ) * q_x( phi )        (R_WB = R_z( psi ) R_y( theta ) R_x( phi ))
+}
+```
+
+The inverse of block 3; OCS2's `getQuaternionFromEulerAnglesZyx` (`ocs2_robotic_tools/common/RotationTransforms.h`) computes the same quaternion.
+
+## 3b. Compute the rotation matrix from ZYX Euler angles
+
+$$
+\mathbf R_{WB} = \mathbf R_z(\psi)\,\mathbf R_y(\theta)\,\mathbf R_x(\phi)
+$$
+
+- Inputs: $\boldsymbol\theta_b$ (rad).
+- Outputs: $\mathbf R_{WB} \in SO(3)$.
+
+```cpp
+Eigen::Matrix3d computeRotationMatrixFromZyxEulerAngles( const Eigen::Vector3d & zyxEulerAngles )
+{
+
+
+    // pseudo-code:
+    // R_WB = R_z( psi ) * R_y( theta ) * R_x( phi )
+}
+```
+
+OCS2's `getRotationMatrixFromZyxEulerAngles` (same header) is the same matrix.
+
+## 3c. Convert a rotation matrix to ZYX Euler angles
+
+$$
+\psi = \operatorname{atan2}(R_{10}, R_{00}), \qquad \theta = \arcsin(-R_{20}), \qquad \phi = \operatorname{atan2}(R_{21}, R_{22})
+$$
+
+- Inputs: $\mathbf R_{WB}$.
+- Outputs: $\boldsymbol\theta_b$ (rad), $\theta \in [-\pi/2, \pi/2]$.
+
+```cpp
+Eigen::Vector3d convertRotationMatrixToZyxEulerAngles( const Eigen::Matrix3d & rotation )
+{
+
+
+    // pseudo-code:
+    // psi   = atan2( R( 1, 0 ), R( 0, 0 ) )
+    // theta = asin( clip( -R( 2, 0 ), -1, 1 ) )
+    // phi   = atan2( R( 2, 1 ), R( 2, 2 ) )
+}
+```
+
+The inverse of block 3b; blocks 3, 3a, 3b and 3c round-trip to 1e-12 (`TestMessageConversions`).
+
+## 4. Express a base-frame vector in the world frame W
 
 $$
 \mathbf v_W = \mathbf R_{WB}(w, x, y, z)\,\mathbf v_B
 $$
 
 - Inputs: the base orientation quaternion; $\mathbf v_B$, a vector in the base frame.
-- Outputs: $\mathbf v_W$, the same vector in odom.
+- Outputs: $\mathbf v_W$, the same vector in W.
 
 ```cpp
-Eigen::Vector3d computeWorldFrameVector( const Eigen::Quaterniond & orientation,
+Eigen::Vector3d rotateBaseVectorToWorld( const Eigen::Quaterniond & orientation,
                                          const Eigen::Vector3d &    vector )
 {
 
@@ -93,7 +192,51 @@ Eigen::Vector3d computeWorldFrameVector( const Eigen::Quaterniond & orientation,
 }
 ```
 
-`nav_msgs/Odometry` gives its twist in `child_frame_id` (the base), while the rigid-body state needs $\boldsymbol\omega_W$ and $\dot{\mathbf p}_b$ in odom.
+`nav_msgs/Odometry` gives its twist in `child_frame_id` (the base), while the rigid-body state needs $\boldsymbol\omega_W$ and $\dot{\mathbf p}_b$ in W.
+
+## 4a. Rotate a base-frame vector into W, rotation as a matrix
+
+$$
+\mathbf v_W = \mathbf R_{WB}\,\mathbf v_B
+$$
+
+- Inputs: $\mathbf R_{WB}$; $\mathbf v_B$.
+- Outputs: $\mathbf v_W$.
+
+```cpp
+Eigen::Vector3d rotateBaseVectorToWorld( const Eigen::Matrix3d & rotation,
+                                         const Eigen::Vector3d & vector )
+{
+
+
+    // pseudo-code:
+    // v_W = R_WB * v_B
+}
+```
+
+An overload of block 4 for callers that already hold $\mathbf R_{WB}$ (block 3b).
+
+## 4b. Rotate a W vector into the base frame
+
+$$
+\mathbf v_B = \mathbf R_{WB}^\top\,\mathbf v_W
+$$
+
+- Inputs: the base orientation quaternion; $\mathbf v_W$.
+- Outputs: $\mathbf v_B$.
+
+```cpp
+Eigen::Vector3d rotateWorldVectorToBase( const Eigen::Quaterniond & orientation,
+                                         const Eigen::Vector3d &    vector )
+{
+
+
+    // pseudo-code:
+    // v_B = R_WB( quaternion )^T * v_W
+}
+```
+
+The reverse of block 4; no caller in the node yet (a `twist_frame: world` estimator would need it).
 
 ## 5. Build the rigid-body state from odometry and joint states
 
@@ -101,7 +244,7 @@ $$
 \mathbf s = \big(\boldsymbol\theta_b,\ \mathbf p_b,\ \mathbf q_j,\ \mathbf R_{WB}\boldsymbol\omega_B,\ \mathbf R_{WB}\mathbf v_B,\ \dot{\mathbf q}_j\big) \in \mathbb R^{36}
 $$
 
-- Inputs: `nav_msgs/Odometry` (pose in odom, twist in the base frame); the joint vectors from block 2.
+- Inputs: `nav_msgs/Odometry` (pose in W, twist in the base frame); the joint vectors from block 2.
 - Outputs: $\mathbf s$, the rigid-body state in the OCS2 order.
 
 ```cpp
@@ -111,10 +254,10 @@ RigidBodyState buildRigidBodyState( const nav_msgs::msg::Odometry & odometryMess
 
 
     // pseudo-code:
-    // theta_b = computeEulerAnglesFromQuaternion( odometry.pose.orientation )
+    // theta_b = convertQuaternionToZyxEulerAngles( odometry.pose.orientation )
     // p_b     = odometry.pose.position
-    // omega_W = computeWorldFrameVector( orientation, odometry.twist.angular )        (twist is in child_frame_id)
-    // pdot_b  = computeWorldFrameVector( orientation, odometry.twist.linear )
+    // omega_W = rotateBaseVectorToWorld( orientation, odometry.twist.angular )        (twist is in child_frame_id)
+    // pdot_b  = rotateBaseVectorToWorld( orientation, odometry.twist.linear )
     //
     // s = [ theta_b, p_b, q_j, omega_W, pdot_b, qdot_j ]
 }
@@ -165,6 +308,28 @@ VelocityCommand convertTwistMessageToVelocityCommand( const geometry_msgs::msg::
 
 The vertical velocity and roll and pitch rates of the twist are ignored.
 
+## 7a. Convert the twist command, all six components
+
+$$
+\mathbf v_{\mathrm{cmd}} = (v_x, v_y, v_z), \qquad \boldsymbol\omega_{\mathrm{cmd}} = (\omega_x, \omega_y, \omega_z)
+$$
+
+- Inputs: `geometry_msgs/Twist` from `cmd_vel`.
+- Outputs: `SpatialVelocityCommand`, the components exactly as received.
+
+```cpp
+SpatialVelocityCommand convertTwistMessageToSpatialVelocityCommand( const geometry_msgs::msg::Twist & message )
+{
+
+
+    // pseudo-code:
+    // v_cmd     = ( message.linear.x, message.linear.y, message.linear.z )
+    // omega_cmd = ( message.angular.x, message.angular.y, message.angular.z )
+}
+```
+
+The command frame is not decided yet (heading frame as in block 7, or the tilted base frame B), so no rotation is applied.
+
 ## 8. Convert the gait schedule
 
 $$
@@ -180,10 +345,11 @@ PlannedContactSchedule convertGaitScheduleMessageToPlannedContactSchedule( const
 
 
     // pseudo-code:
-    // switch_times = message.event_times[ 1 : ]        (event_times[ 0 ] is the start of the first phase)
+    // t_w          = message.event_times[ 0 ]          (the stamp: the window starts inside the first phase)
+    // switch_times = message.event_times[ 1 : ]
     //
     // for each phase k:
-    //     c_k = computeContactFlags( message.contacts[ k ] )        (bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR)
+    //     c_k = computeContactFlagsFromMode( message.contacts[ k ] )        (bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR)
 }
 ```
 
@@ -195,7 +361,7 @@ $$
 \mathbf p_i = (\texttt{data}[3i],\ \texttt{data}[3i + 1],\ \texttt{data}[3i + 2]), \qquad \mathbf n_i = (0, 0, 1), \qquad i = 0, \dots, 3
 $$
 
-- Inputs: `std_msgs/Float64MultiArray` from `/foothold_planner/footholds`, 12 values in odom.
+- Inputs: `std_msgs/Float64MultiArray` from `/foothold_planner/footholds`, 12 values in W.
 - Outputs: four footholds, order FL, FR, RL, RR.
 
 ```cpp
@@ -205,12 +371,39 @@ std::vector<Foothold> convertFootholdsMessageToFootholds( const std_msgs::msg::F
 
     // pseudo-code:
     // for each foot i ( FL, FR, RL, RR ):
-    //     p_i = ( data[ 3*i ], data[ 3*i + 1 ], data[ 3*i + 2 ] )        (odom, m)
-    //     n_i = ( 0, 0, 1 )        (the message carries no normal yet)
+    //     p_i = ( data[ 3*i ], data[ 3*i + 1 ], data[ 3*i + 2 ] )        (W, m)
+    //     n_i = ( 0, 0, 1 )        (the message carries no normal)
+    //     valid_i = true           (the message carries no validity)
 }
 ```
 
-The normal is a flat-ground placeholder until the foothold planner publishes surface normals.
+The normal is a flat-ground placeholder and `isValid` is true; terrain source T2 uses block 9a instead.
+
+## 9a. Convert the foothold plan
+
+$$
+\mathbf p_i = \texttt{footholds}[i].\texttt{position}, \qquad \mathbf n_i = \frac{\texttt{footholds}[i].\texttt{normal}}{\lVert\texttt{footholds}[i].\texttt{normal}\rVert}, \qquad i = 0, \dots, 3
+$$
+
+- Inputs: `traversability_aware_legged_interfaces/FootholdPlan` from `foothold_planner/foothold_plan`, in W.
+- Outputs: four footholds (position, unit normal, validity), order FL, FR, RL, RR.
+
+```cpp
+std::vector<Foothold> convertFootholdPlanMessageToFootholds( const traversability_aware_legged_interfaces::msg::FootholdPlan & message )
+{
+
+
+    // pseudo-code:
+    // for each foot i ( FL, FR, RL, RR ):
+    //     p_i     = message.footholds[ i ].position        (W, m, foot-frame height: the centre of the foot sphere)
+    //     n_i     = message.footholds[ i ].normal / | normal |
+    //     valid_i = message.footholds[ i ].is_valid        (false: flat-ground fallback, not from the terrain map)
+    //
+    // the caller checks message.header.frame_id against the odometry frame and keeps message.header.stamp
+}
+```
+
+Terrain source T2 (REVIEW); one foothold per leg, for that leg's next touchdown, so a horizon spanning two swings of one leg reuses it.
 
 ## 10. Convert an OCS2 gait template message
 

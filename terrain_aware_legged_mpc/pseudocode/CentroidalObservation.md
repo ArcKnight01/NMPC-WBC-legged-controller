@@ -4,6 +4,8 @@
 
 ![MPC: References & Observation](../../docs/diagrams/components/MPC/subcomponents/References_and_Observation/mpc_references_and_observation.svg)
 
+Entry point of the observation walkthrough. Each tick, `MpcNode` decodes `odom` and `joint_states` into the 36-value rigid-body state $\mathbf s$ ([`MessageConversions.md`](MessageConversions.md) blocks 1 to 5), converts $\mathbf s$ to the 24-value centroidal state by one of two interchangeable paths, block 9 (building blocks 1 to 8, the steps of the equation reference) or block 9a (OCS2's single call, then block 7), and assembles the OCS2 observation (block 10). `observationImplementation` in the implementation-choices block of `MpcNode`'s constructor picks the path; building blocks is the default (REVIEW).
+
 ## 1. Get the generalized configuration
 
 $$
@@ -14,7 +16,7 @@ $$
 - Outputs: $\mathbf q$, base position (m), ZYX Euler angles (rad) and joint angles (rad).
 
 ```cpp
-Eigen::VectorXd getGeneralizedConfiguration( const RigidBodyState & rigidBodyState )
+Eigen::VectorXd getGeneralizedConfigurationFromRigidBodyState( const RigidBodyState & rigidBodyState )
 {
 
 
@@ -31,11 +33,11 @@ $$
 \dot{\boldsymbol\theta}_b = \mathbf T^{-1}(\boldsymbol\theta_b)\,\boldsymbol\omega_W = \begin{bmatrix} c_\psi s_\theta / c_\theta & s_\psi s_\theta / c_\theta & 1 \\ -s_\psi & c_\psi & 0 \\ c_\psi / c_\theta & s_\psi / c_\theta & 0 \end{bmatrix}\boldsymbol\omega_W
 $$
 
-- Inputs: $\boldsymbol\theta_b = (\psi, \theta, \phi)$ (rad), the base orientation; $\boldsymbol\omega_W$ (rad/s), the base angular velocity in odom.
+- Inputs: $\boldsymbol\theta_b = (\psi, \theta, \phi)$ (rad), the base orientation; $\boldsymbol\omega_W$ (rad/s), the base angular velocity in W.
 - Outputs: $\dot{\boldsymbol\theta}_b$ (rad/s), the ZYX Euler-angle rates.
 
 ```cpp
-Eigen::Vector3d computeEulerAngleRates( const Eigen::Vector3d & baseOrientation,
+Eigen::Vector3d computeZyxEulerRatesFromWorldAngularVelocity( const Eigen::Vector3d & baseOrientation,
                                         const Eigen::Vector3d & angularVelocity )
 {
 
@@ -61,12 +63,12 @@ $$
 - Outputs: $\mathbf v$, base linear velocity (m/s), Euler-angle rates (rad/s), joint velocities (rad/s).
 
 ```cpp
-Eigen::VectorXd buildGeneralizedVelocity( const RigidBodyState & rigidBodyState )
+Eigen::VectorXd buildGeneralizedVelocityFromRigidBodyState( const RigidBodyState & rigidBodyState )
 {
 
 
     // pseudo-code:
-    // thetadot_b = computeEulerAngleRates( theta_b, omega_W )
+    // thetadot_b = computeZyxEulerRatesFromWorldAngularVelocity( theta_b, omega_W )
     //
     // v = [ pdot_b (3), thetadot_b (3), qdot_j (12) ]
 }
@@ -161,6 +163,29 @@ double computeUnwrappedYaw( double measuredYaw, double previousYaw )
 
 The tracking cost subtracts yaws directly, so a $2\pi$ jump would read as a full turn of error.
 
+## 7a. Unwrap any angle against a reference
+
+$$
+\alpha^{\star} = \alpha_{\mathrm{ref}} + \operatorname{wrap}_{(-\pi, \pi]}\big(\alpha - \alpha_{\mathrm{ref}}\big), \qquad \operatorname{wrap}_{(-\pi, \pi]}(a) = a - 2\pi\left\lceil \frac{a - \pi}{2\pi} \right\rceil
+$$
+
+- Inputs: $\alpha$ (rad), any angle; $\alpha_{\mathrm{ref}}$ (rad), the reference angle.
+- Outputs: $\alpha^{\star} \in (\alpha_{\mathrm{ref}} - \pi, \alpha_{\mathrm{ref}} + \pi]$ (rad), the angle equivalent to $\alpha$ closest to $\alpha_{\mathrm{ref}}$.
+
+```cpp
+double computeUnwrappedAngle( double angle, double referenceAngle )
+{
+
+
+    // pseudo-code:
+    // alpha_unwrapped = alpha_ref + wrap_(-pi, pi]( alpha - alpha_ref )
+    //
+    // wrap_(-pi, pi]( a ) = a - 2*pi * ceil( ( a - pi ) / ( 2*pi ) )
+}
+```
+
+The general form of block 7, kept beside it in this package until its shared placement across packages is decided.
+
 ## 8. Stack the estimated centroidal state
 
 $$
@@ -194,8 +219,10 @@ $$
 - Inputs: $\mathbf s$, the rigid-body state; $\psi_{k-1}$, the previous yaw; the robot model; $m$.
 - Outputs: $\mathbf x_{\mathrm{est}} \in \mathbb R^{24}$.
 
+**Building blocks** (`Implementation::BuildingBlocks`, default):
+
 ```cpp
-Eigen::VectorXd buildEstimatedCentroidalState( const RigidBodyState &     rigidBodyState,
+Eigen::VectorXd buildCentroidalState( const RigidBodyState &     rigidBodyState,
                                                double                     previousYaw,
                                                ocs2::PinocchioInterface & pinocchioInterface,
                                                double                     robotMass )
@@ -203,33 +230,62 @@ Eigen::VectorXd buildEstimatedCentroidalState( const RigidBodyState &     rigidB
 
 
     // pseudo-code:
-    // q       = getGeneralizedConfiguration( s )
-    // v       = buildGeneralizedVelocity( s )
+    // q       = getGeneralizedConfigurationFromRigidBodyState( s )
+    // v       = buildGeneralizedVelocityFromRigidBodyState( s )
     // A_G     = computeCentroidalMomentumMatrix( model, q )
     // h_G     = computeCentroidalMomentum( A_G, v )
     // h_G / m = computeNormalizedMomentum( h_G, m )
     // psi     = computeUnwrappedYaw( psi_measured, psi_previous )
     //
     // x_est   = getCentroidalState( h_G/m, p_b, ( psi, theta, phi ), q_j )
-    //
-    // equivalent library call: ocs2::CentroidalModelRbdConversions::computeCentroidalStateFromRbdModel( s ),
-    // followed by the yaw unwrapping
 }
 ```
 
-The same result as `computeCentroidalStateFromRbdModel` followed by the yaw unwrapping the running controllers add.
+**OCS2** (`Implementation::Ocs2`), as `MpcNode` composes it:
+
+```cpp
+// pseudo-code:
+// x_est      = convertRigidBodyStateToCentroidalState( s, rbdConversions )        (block 9a)
+// x_est[ 9 ] = computeUnwrappedYaw( x_est[ 9 ], psi_previous )                   (block 7, kept separate)
+```
+
+Both paths give the same $\mathbf x_{\mathrm{est}}$ to 1e-9 for the full centroidal model (type 0); the building-block path exposes $\mathbf q$, $\mathbf v$, $\mathbf A_G$ and $\mathbf h_G$ for inspection, the OCS2 path is one call.
+
+## 9a. Convert with OCS2 (library path)
+
+$$
+\mathbf x = \Big(\tfrac{1}{m}\mathbf A_G(\mathbf q)\,\mathbf v,\ \hat{\mathbf p}_b,\ \hat{\boldsymbol\theta}_b,\ \tilde{\mathbf q}_j\Big) \quad \text{via } \texttt{CentroidalModelRbdConversions::computeCentroidalStateFromRbdModel}
+$$
+
+- Inputs: $\mathbf s$, the rigid-body state; `ocs2::CentroidalModelRbdConversions`, built from the same robot model and centroidal model info.
+- Outputs: $\mathbf x \in \mathbb R^{24}$, yaw as measured (not unwrapped).
+
+```cpp
+Eigen::VectorXd convertRigidBodyStateToCentroidalState( const RigidBodyState &                rigidBodyState,
+                                                        ocs2::CentroidalModelRbdConversions & rbdConversions )
+{
+
+
+    // pseudo-code:
+    // x = rbdConversions.computeCentroidalStateFromRbdModel( s )
+    //     q = [ p_b, theta_b, q_j ],  v = [ pdot_b, T^-1( theta_b ) * omega_W, qdot_j ]
+    //     x = [ A_G( q ) * v / m, q ]
+}
+```
+
+Pure conversion, kept separate from yaw continuity and observation assembly; the OCS2 path of block 9 runs it in the control loop when `observationImplementation = Implementation::Ocs2`, and `test/TestCentroidalObservation.cpp` shows it equals block 9 when the previous yaw equals the measured yaw.
 
 ## 10. Assemble the observation
 
 $$
-\mathcal O = \big(t,\ \mathbf x_{\mathrm{est}},\ \mathbf u_{\mathrm{last}},\ \mathrm{mode}_{\mathrm{meas}}\big), \qquad \mathrm{mode}_{\mathrm{meas}} = 8\tilde c_{FL} + 4\tilde c_{FR} + 2\tilde c_{RL} + \tilde c_{RR}
+\mathcal O = \big(t,\ \mathbf x_{\mathrm{est}},\ \mathbf u_{\mathrm{last}},\ \mathrm{mode}_{\mathrm{plan}}\big), \qquad \mathrm{mode}_{\mathrm{plan}} = 8c_{FL} + 4c_{FR} + 2c_{RL} + c_{RR}
 $$
 
-- Inputs: $t$ (s), the stamp of the estimate; $\mathbf x_{\mathrm{est}}$; $\tilde c_i$, the measured contact flags; $\mathbf u_{\mathrm{last}} \in \mathbb R^{24}$, the last evaluated policy input.
+- Inputs: $t$ (s), the stamp of the estimate; $\mathbf x_{\mathrm{est}}$; $c_i$, the measured contact flags; $\mathbf u_{\mathrm{last}} \in \mathbb R^{24}$, the last evaluated policy input.
 - Outputs: $\mathcal O$, `ocs2::SystemObservation`.
 
 ```cpp
-ocs2::SystemObservation buildSystemObservation( double                  time,
+ocs2::SystemObservation buildOcs2SystemObservation( double                  time,
                                                 const Eigen::VectorXd & estimatedState,
                                                 const ContactFlags &    measuredContactFlags,
                                                 const Eigen::VectorXd & lastInput )
@@ -237,7 +293,7 @@ ocs2::SystemObservation buildSystemObservation( double                  time,
 
 
     // pseudo-code:
-    // mode = computeContactMode( measured contact flags )        (measured, not planned)
+    // mode = computeContactModeFromFlags( measuredContactFlags )        (the caller supplies planned flags)
     //
     // observation.time  = t
     // observation.state = x_est
@@ -246,7 +302,11 @@ ocs2::SystemObservation buildSystemObservation( double                  time,
 }
 ```
 
-The measured mode is kept separate from the planned mode schedule, so an early touchdown cannot rewrite the plan.
+The parameter name `measuredContactFlags` is retained from the implementation. The current MPC caller supplies planned flags.
+
+`MpcNode::mpcUpdate()` takes $t$ from the odometry stamp. The default `buildCentroidalState` unwraps yaw inside the conversion and divides only the six centroidal momentum entries by mass. The OCS2 alternative `convertRigidBodyStateToCentroidalState` builds the equivalent representation, with `computeUnwrappedYaw` applied to state index 9 afterwards by the node.
+
+The observation joins $t$, the estimated state, planned flags at $t$ and `lastInput`. With a prior policy, `lastInput = latestPolicy->primalSolution.controllerPtr_->computeInput(time, estimatedState)`; this is an evaluation of the prior controller at the current estimated state. The first-tick branch calls `buildInputReference(plannedContactFlags, referenceParameters)` for weight-compensating stance forces and zero joint rates. Both yield 24 entries, four odom forces on the robot in N followed by twelve joint rates in rad/s. `computeContactFlagsFromMode(modeSchedule.modeAtTime(time))` gives the current planned flags. The future event/mode schedule is a separate reference. Measured-contact input is future work.
 
 ## Sources
 
@@ -258,4 +318,4 @@ The measured mode is kept separate from the planned mode schedule, so an early t
 
 ## Notes
 
-- The input is the 36-value rigid-body state of `traversability_aware_legged_interfaces/msg/RigidBodyState`; `MpcNode` still subscribes to `odom` and `joint_states` separately.
+- The input is the 36-value rigid-body state of `traversability_aware_legged_interfaces/msg/RigidBodyState`; `MpcNode` still subscribes to `odom` and `joint_states` separately and builds it with `buildRigidBodyState`.

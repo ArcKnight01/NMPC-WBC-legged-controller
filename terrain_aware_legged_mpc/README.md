@@ -8,15 +8,28 @@
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
-Terrain-aware nonlinear model predictive control for the Unitree Go2: the optimal control problem formulation, its integration with OCS2 (SQP with HPIPM, the MPC-MRT interface) and generation of the optimized policy. The package contains a C++ ROS 2 component scaffold. It does not solve or publish policies yet.
+Terrain-aware nonlinear model predictive control for the Unitree Go2: the optimal control problem formulation, its integration with OCS2 (SQP with HPIPM, the MPC-MRT interface) and generation of the optimized policy. The package builds the OCS2 problem from its own building blocks and runs one SQP iteration per tick in a composable node that publishes the policy. It is not yet in the Go2 Gazebo launch, and no WBC reads its policy yet.
 
-**Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python)
+**Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [OCS2](https://github.com/leggedrobotics/ocs2/tree/ros2) (`ocs2_legged_robot`, `ocs2_sqp`, `ocs2_centroidal_model`, `ocs2_ros_interfaces`), [Pinocchio](https://github.com/stack-of-tasks/pinocchio), `go2_description`
 
 <p align="center"><img src="../docs/diagrams/components/MPC/mpc.svg" width="100%" alt="MPC component diagram: centroidal observation, references, the optimal control problem, the OCS2 SQP solver and the MPC-MRT interface" /></p>
 
-**Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in traversability) differs:
+Frames: W is the world frame (z up, gravity-aligned); its ROS TF2 frame ID is `odom` (REP 105). The code and companions write W; topics and parameters keep `odom`.
 
-- This package has no solver implementation yet. The MPC that runs is legubiao's `ocs2_quadruped_controller` (OCS2 `SqpMpc` + HPIPM); its settings match the diagram (dt 0.015 s, 1 SQP iteration, RK2, 1 s horizon, 100 Hz).
+**Implementation differences in this package** (December 5, 2026), against the diagram:
+
+- Two interchangeable implementations of each step the diagram or equation reference spells out and OCS2 does in one call: OCS2's (CppAD) and this package's building blocks (finite differences inside the solver). All choices are in one block of the `MpcNode` constructor (REVIEW); defaults: building-block observation, OCS2 dynamics, cost and constraints, terrain-aware swing heights, terrain source T2. Pairs, tolerances and timings: [OCS2 equivalence audit](docs/ocs2_equivalence_audit.md); both stubs of each pair are in the companions.
+- Terrain: a plane fitted through the four support points (FK at each foot's last stance; T2 replaces swing feet by their valid planned footholds; foot radius subtracted) sets the base height, pitch, roll and vertical velocity of the reference, and the normal of the building-block friction cone. OCS2's friction cone keeps the normal z. Which terrain source to keep is open (REVIEW).
+- The planned footholds reach OCS2's swing planner through `TerrainAwareReferenceManager` (`buildSwingHeightSequences`); the swing apex is still OCS2's min( lift-off, touchdown ) + swingHeight.
+- Zero velocity: b = 0, A_v = I, plus A_x( 2, 2 ) = `positionErrorGain` when nonzero (0 in the Go2 `task.info`; REVIEW before raising it, it pulls the foot frame to z = 0).
+- No measured-contact topic exists: `observation.mode` is the planned mode at t (warned once). Planned contact is not a substitute for measured contact.
+- The gait schedule is merged with one horizon of history and prefixed with a stance phase, because each message starts mid-phase and OCS2's swing planner needs every lift-off time.
+- One SQP iteration takes about 27 ms on the development laptop (LQ about 24 ms), so `mpc_rate: 100` gives about 37 Hz; the same path measured 11 ms (LQ 8 ms) earlier on December 5 and the cause of the slowdown is not found. All building blocks: LQ about 73 ms, about 13 Hz.
+- No self-collision constraint (legubiao's controller has one).
+
+**Implementation differences in the Go2 Gazebo launch** (checked against the code on Dec 3rd, 2026). What runs in `launch/go2_planner.launch.py` (traversability) is not this package:
+
+- The MPC that runs is legubiao's `ocs2_quadruped_controller` (OCS2 `SqpMpc` + HPIPM); its settings match the diagram (dt 0.015 s, 1 SQP iteration, RK2, 1 s horizon, 100 Hz).
 - The observation comes from OCS2's linear Kalman filter, not the State Estimation component.
 - The mode schedule comes from `GaitManager`'s `gait.info` templates, selected through `/control_input`; swing is vertical only (`SwingTrajectoryPlanner`, 0.08 m) and there is no foothold input.
 - Perceptive mode is off, so the terrain inputs are unused and the OCP is flat-ground.
@@ -24,32 +37,72 @@ Terrain-aware nonlinear model predictive control for the Unitree Go2: the optima
 
 ## Nodes
 
-`terrain_aware_legged_mpc::MpcNode` is a composable `rclcpp` node named `mpc_node`. The topic names below are relative and can be remapped.
+`terrain_aware_legged_mpc::MpcNode` is a composable `rclcpp` node named `mpc_node`, also built as the executable `mpc_node`. The topic names below are relative and can be remapped.
 
-- Subscribes to `odom` (`nav_msgs/msg/Odometry`) for the base estimate.
+- Subscribes to `odom` (`nav_msgs/msg/Odometry`) for the base estimate (pose in W, twist in the base frame).
 - Subscribes to `joint_states` (`sensor_msgs/msg/JointState`) for joint positions and velocities.
 - Subscribes to `cmd_vel` (`geometry_msgs/msg/Twist`) for the velocity command.
 - Subscribes to one contact schedule source, chosen in the `MpcNode` constructor by commenting out the other:
   - option A (active): `gait_scheduler/gait_schedule` (`traversability_aware_legged_interfaces/msg/GaitSchedule`), the schedule that `locomotion_reference`'s foothold planner and swing controller also use;
   - option B: `mpc_mode_schedule` (`ocs2_msgs/msg/ModeSchedule`), an OCS2 gait template ( event times 0..T, mode sequence ) as OCS2's gait keyboard publisher sends, tiled over the horizon from t = 0.
-- Advertises `mpc_policy` (`ocs2_msgs/msg/MpcFlattenedController`) for the whole policy.
+- Subscribes to `foothold_planner/foothold_plan` (`traversability_aware_legged_interfaces/msg/FootholdPlan`) when the terrain source is T2; a plan whose frame is not the odometry frame is dropped.
+- Publishes `mpc_policy` (`ocs2_msgs/msg/MpcFlattenedController`), the whole policy, built by OCS2's `createMpcPolicyMsg`.
 
-Callbacks are empty. This scaffold does not create a timer, solve MPC, send torques, or publish placeholder policies. The measured-contact and foothold/swing subscriptions are deferred until their message contracts are defined. Planned contact mode is not a substitute for measured contact.
+A wall timer at `mpc_rate` waits until odometry, joint states, the command and a schedule have all arrived, then builds the centroidal observation (yaw unwrapped against the previous one), updates the support positions and the terrain plane, builds the references and the mode schedule, hands the terrain references to the reference manager, initializes the MPC on the first tick, runs `updateMpc` and publishes the policy. A joint state with a missing joint, position or velocity is dropped with a throttled warning.
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `task_file` | `""` | OCS2 task file; empty means `<go2_description>/config/ocs2/task.info` |
+| `reference_file` | `""` | empty means `<go2_description>/config/ocs2/reference.info` |
+| `urdf_file` | `""` | empty means `<go2_description>/urdf/robot.urdf` |
+| `model_folder_cpp_ad` | `ocs2_cpp_ad/terrain_aware_legged_mpc` | CppAD library folder, relative to `$HOME`; the first start generates the libraries (minutes) |
+| `joint_names`, `foot_names` | Go2 names, order FL, FR, RL, RR | model joint and foot frame order |
+| `friction_cone_regularization` | 25.0 | N², ε² of the smoothed cone |
+| `mpc_rate` | 100.0 | Hz |
+| `foot_radius` | 0.02 | m, foot-sphere radius: foot-frame heights minus this are terrain heights |
+
+Weights, solver and MPC settings come from the task file; R is built from `R_f`, `R_v` and the foot Jacobian at the nominal posture.
 
 ## Build
 
+The OCS2 build has frozen the development laptop; build one package at a time with few jobs:
+
 ```bash
 source /opt/ros/jazzy/setup.bash
-colcon build --packages-select terrain_aware_legged_mpc
+MAKEFLAGS=-j4 colcon build --packages-select terrain_aware_legged_mpc --parallel-workers 1
 source install/setup.bash
 ```
+
+## Run
+
+```bash
+ros2 launch terrain_aware_legged_mpc mpc.launch.py odometry_topic:=state_estimation/odom
+```
+
+Arguments: `use_sim_time`, `namespace`, `parameters_file` (default `config/mpc.yaml`), `odometry_topic` (remapped onto `odom`). The node runs in the component container `mpc_container`.
+
+## Test
+
+```bash
+colcon test --packages-select terrain_aware_legged_mpc --parallel-workers 1
+colcon test-result --verbose
+```
+
+- `test_reference_manager`: contact modes, schedule history merge and stance prefix, template tiling, base trajectory, pose step, force sharing, yaw unwrapping against `moduloAngleWithReference`, terrain plane fit, pitch/roll against the normal, trajectory on the plane, support points, swing heights.
+- `test_constraints_and_cost`: contact frame, friction cone, barrier, tracking residuals, input weight.
+- `test_centroidal_observation`: explicit and OCS2 centroidal state agree to 1e-9; Euler rates match OCS2.
+- `test_prediction_model`: `buildStateDerivative` matches `PinocchioCentroidalDynamics` to 1e-8; closed-form base inverse; RK2 step; foot positions.
+- `test_building_block_terms`: each building-block term against its OCS2 class (dynamics linearization 1e-5, tracking cost 1e-9, friction cone and zero force on flat ground, terrain-normal cone, zero velocity).
+- `test_message_conversions`: Euler, quaternion and matrix round trips, base/world rotations, joint-state reordering and errors, foothold plan.
 
 ## Dependencies
 
 - [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html) and [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python): build system for the C++ and Python parts.
-- [rclcpp](https://github.com/ros2/rclcpp) and [rclpy](https://github.com/ros2/rclpy): ROS 2 client libraries.
-
-Only the ROS message package `ocs2_msgs` is required by the scaffold. OCS2 solver libraries and Pinocchio are not linked.
+- [rclcpp](https://github.com/ros2/rclcpp), `rclcpp_components`, [rclpy](https://github.com/ros2/rclpy): ROS 2 client libraries.
+- OCS2 (`ocs2_core`, `ocs2_sqp`, `ocs2_centroidal_model`, `ocs2_legged_robot`, `ocs2_ros_interfaces`, `ocs2_msgs`) and Pinocchio.
+- `traversability_aware_legged_interfaces` for the gait schedule, foothold plan and rigid-body state messages; `go2_description` (run time) for the task files and URDF.
 
 ## File Structure
 
@@ -61,19 +114,21 @@ terrain_aware_legged_mpc/
 ├── terrain_aware_legged_mpc/     (Python core module, no ROS imports)
 │   └── __init__.py
 ├── scripts/                      (Python node scripts)
-├── include/terrain_aware_legged_mpc/   (C++ headers)
-├── src/                          (C++ sources)
-├── launch/
-├── config/
-└── test/
+├── include/terrain_aware_legged_mpc/   (C++ headers, pseudocode in the Doxygen comments)
+├── src/                          (C++ sources: mpc_core library, MpcNode component)
+├── pseudocode/                   (companion docs, one numbered block per function)
+├── docs/                         (reviews and the OCS2 equivalence audit)
+├── launch/mpc.launch.py
+├── config/mpc.yaml
+└── test/                         (gtests)
 ```
-
-Empty directories hold a `.gitkeep` so that git tracks them.
 
 ## Key Files
 
-- [`package.xml`](package.xml): Package manifest.
-- [`CMakeLists.txt`](CMakeLists.txt): Builds and installs the C++ and Python parts; commented lines show where nodes and tests are added.
+- [`include/terrain_aware_legged_mpc/`](include/terrain_aware_legged_mpc/): one header per diagram subcomponent, plus `BuildingBlockTerms.hpp` (the building-block dynamics, cost and constraint classes); [`pseudocode/`](pseudocode/) holds the matching companions, starting at [`CentroidalObservation.md`](pseudocode/CentroidalObservation.md).
+- [`src/MpcNode.cpp`](src/MpcNode.cpp): the node and its MPC loop.
+- [`docs/ocs2_equivalence_audit.md`](docs/ocs2_equivalence_audit.md): which building block has an OCS2 counterpart and how they compare.
+- [`config/mpc.yaml`](config/mpc.yaml), [`launch/mpc.launch.py`](launch/mpc.launch.py).
 
 ## References
 

@@ -1,0 +1,310 @@
+/**
+Assembly of the OCS2 optimal control problem from the prediction model, the cost and the constraints. Each term is
+OCS2's class or the building-block class of BuildingBlockTerms.hpp, chosen by ProblemImplementation.
+*/
+
+#include "terrain_aware_legged_mpc/OptimalControlProblem.hpp"
+
+#include <pinocchio/fwd.hpp>
+
+#include <ocs2_centroidal_model/AccessHelperFunctions.h>
+#include <ocs2_centroidal_model/CentroidalModelPinocchioMapping.h>
+#include <ocs2_centroidal_model/ModelHelperFunctions.h>
+#include <ocs2_core/penalties/penalties/RelaxedBarrierPenalty.h>
+#include <ocs2_core/soft_constraint/StateInputSoftConstraint.h>
+#include <ocs2_legged_robot/LeggedRobotPreComputation.h>
+#include <ocs2_legged_robot/constraint/EndEffectorLinearConstraint.h>
+#include <ocs2_legged_robot/constraint/FrictionConeConstraint.h>
+#include <ocs2_legged_robot/constraint/NormalVelocityConstraintCppAd.h>
+#include <ocs2_legged_robot/constraint/ZeroForceConstraint.h>
+#include <ocs2_legged_robot/constraint/ZeroVelocityConstraintCppAd.h>
+#include <ocs2_legged_robot/cost/LeggedRobotQuadraticTrackingCost.h>
+#include <ocs2_legged_robot/dynamics/LeggedRobotDynamicsAD.h>
+#include <ocs2_pinocchio_interface/PinocchioEndEffectorKinematicsCppAd.h>
+
+#include "terrain_aware_legged_mpc/BuildingBlockTerms.hpp"
+
+
+namespace terrain_aware_legged_mpc
+{
+
+    // 1. Prediction model
+
+    void setPredictionModel( ocs2::OptimalControlProblem &             problem,
+                             const ocs2::PinocchioInterface &          pinocchioInterface,
+                             const ocs2::CentroidalModelInfo &         centroidalModelInfo,
+                             const ocs2::legged_robot::ModelSettings & modelSettings,
+                             const Eigen::Vector3d &                   gravity,
+                             Implementation                            implementation )
+    {
+
+
+        // pseudo-code:
+        // Ocs2:            problem.dynamicsPtr = LeggedRobotDynamicsAD( pinocchioInterface, centroidalModelInfo, "dynamics", modelSettings )
+        // BuildingBlocks:  problem.dynamicsPtr = BuildingBlockCentroidalDynamics( pinocchioInterface, m, g )
+
+
+        if ( implementation == Implementation::BuildingBlocks )
+        {
+            problem.dynamicsPtr = std::make_unique<BuildingBlockCentroidalDynamics>( pinocchioInterface, centroidalModelInfo.robotMass, gravity );
+            return;
+        }
+
+        problem.dynamicsPtr = std::make_unique<ocs2::legged_robot::LeggedRobotDynamicsAD>( pinocchioInterface, centroidalModelInfo, "dynamics", modelSettings );
+    }
+
+
+    // 2. Cost
+
+    void setTrackingCost( ocs2::OptimalControlProblem &   problem,
+                          const Eigen::MatrixXd &         stateWeight,
+                          const Eigen::MatrixXd &         inputWeight,
+                          const ocs2::CentroidalModelInfo & centroidalModelInfo,
+                          const TerrainAwareReferenceManager & referenceManager,
+                          const Eigen::Vector3d &         gravity,
+                          Implementation                  implementation )
+    {
+
+
+        // pseudo-code:
+        // Ocs2:            cost = LeggedRobotStateInputQuadraticCost( Q, R, centroidalModelInfo, referenceManager )
+        // BuildingBlocks:  cost = BuildingBlockTrackingCost( Q, R, m, g, referenceManager )
+        //
+        // problem.costPtr->add( "baseTrackingCost", cost )
+
+
+        if ( implementation == Implementation::BuildingBlocks )
+        {
+            problem.costPtr->add( "baseTrackingCost",
+                                  std::make_unique<BuildingBlockTrackingCost>( stateWeight, inputWeight, centroidalModelInfo.robotMass, gravity, referenceManager ) );
+            return;
+        }
+
+        problem.costPtr->add( "baseTrackingCost",
+                              std::make_unique<ocs2::legged_robot::LeggedRobotStateInputQuadraticCost>( stateWeight, inputWeight, centroidalModelInfo, referenceManager ) );
+    }
+
+
+    // 3. Constraints
+
+    std::unique_ptr<ocs2::EndEffectorKinematics<ocs2::scalar_t>> buildFootKinematics( const ocs2::PinocchioInterface &          pinocchioInterface,
+                                                                                      const ocs2::CentroidalModelInfo &         centroidalModelInfo,
+                                                                                      const ocs2::legged_robot::ModelSettings & modelSettings,
+                                                                                      const std::string &                       footName )
+    {
+
+
+        // pseudo-code:
+        // infoCppAd             = centroidalModelInfo.toCppAd()
+        // pinocchioMappingCppAd = ocs2::CentroidalModelPinocchioMappingCppAd( infoCppAd )
+        // velocityUpdate        = [ & ]( state, pinocchioInterfaceAd )
+        //                         {
+        //                             q = ocs2::centroidal_model::getGeneralizedCoordinates( state, infoCppAd )
+        //                             ocs2::updateCentroidalDynamics( pinocchioInterfaceAd, infoCppAd, q )
+        //                         }
+        //
+        // return std::make_unique<ocs2::PinocchioEndEffectorKinematicsCppAd>( pinocchioInterface, pinocchioMappingCppAd,
+        //                                                                    { footName }, stateDim, inputDim,
+        //                                                                    velocityUpdate, footName,
+        //                                                                    modelFolderCppAd, recompileLibrariesCppAd,
+        //                                                                    verboseCppAd )
+
+
+        const ocs2::CentroidalModelInfoCppAd               infoCppAd = centroidalModelInfo.toCppAd();
+        const ocs2::CentroidalModelPinocchioMappingCppAd pinocchioMappingCppAd( infoCppAd );
+
+        auto velocityUpdate = [ &infoCppAd ]( const ocs2::ad_vector_t & state, ocs2::PinocchioInterfaceCppAd & pinocchioInterfaceAd )
+        {
+            const ocs2::ad_vector_t q = ocs2::centroidal_model::getGeneralizedCoordinates( state, infoCppAd );
+            ocs2::updateCentroidalDynamics( pinocchioInterfaceAd, infoCppAd, q );
+        };
+
+
+        return std::make_unique<ocs2::PinocchioEndEffectorKinematicsCppAd>( pinocchioInterface, pinocchioMappingCppAd,
+                                                                            std::vector<std::string>{ footName },
+                                                                            centroidalModelInfo.stateDim, centroidalModelInfo.inputDim,
+                                                                            velocityUpdate, footName,
+                                                                            modelSettings.modelFolderCppAd, modelSettings.recompileLibrariesCppAd,
+                                                                            modelSettings.verboseCppAd );
+    }
+
+
+    void setFrictionConeConstraint( ocs2::OptimalControlProblem &           problem,
+                                    const TerrainAwareReferenceManager &    referenceManager,
+                                    const ocs2::CentroidalModelInfo &       centroidalModelInfo,
+                                    const OptimalControlProblemParameters & parameters,
+                                    std::size_t                             contactIndex,
+                                    const std::string &                     footName,
+                                    Implementation                          implementation )
+    {
+
+
+        // pseudo-code:
+        // Ocs2:            frictionCone = FrictionConeConstraint( referenceManager, Config( mu, epsilon^2 ), contactIndex, centroidalModelInfo )
+        // BuildingBlocks:  frictionCone = BuildingBlockFrictionConeConstraint( referenceManager, ( mu, epsilon^2 ), contactIndex )
+        //
+        // penalty      = std::make_unique<ocs2::RelaxedBarrierPenalty>( ocs2::RelaxedBarrierPenalty::Config( w, delta ) )
+        //
+        // problem.softConstraintPtr->add( footName + "_frictionCone",
+        //                                 std::make_unique<ocs2::StateInputSoftConstraint>( std::move( frictionCone ),
+        //                                                                                   std::move( penalty ) ) )
+
+
+        std::unique_ptr<ocs2::StateInputConstraint> frictionCone;
+        if ( implementation == Implementation::BuildingBlocks )
+        {
+            frictionCone = std::make_unique<BuildingBlockFrictionConeConstraint>( referenceManager, parameters.constraints, contactIndex );
+        }
+        else
+        {
+            frictionCone = std::make_unique<ocs2::legged_robot::FrictionConeConstraint>(
+                               referenceManager,
+                               ocs2::legged_robot::FrictionConeConstraint::Config( parameters.constraints.frictionCoefficient,
+                                                                                   parameters.constraints.coneRegularization ),
+                               contactIndex, centroidalModelInfo );
+        }
+
+        auto penalty = std::make_unique<ocs2::RelaxedBarrierPenalty>( ocs2::RelaxedBarrierPenalty::Config( parameters.frictionConePenalty.barrierWeight,
+                                                                                                          parameters.frictionConePenalty.barrierRelaxation ) );
+
+
+        problem.softConstraintPtr->add( footName + "_frictionCone",
+                                        std::make_unique<ocs2::StateInputSoftConstraint>( std::move( frictionCone ), std::move( penalty ) ) );
+    }
+
+
+    void setContactConstraints( ocs2::OptimalControlProblem &                       problem,
+                                TerrainAwareReferenceManager &                      referenceManager,
+                                const ocs2::CentroidalModelInfo &                   centroidalModelInfo,
+                                const ocs2::PinocchioInterface &                    pinocchioInterface,
+                                const ocs2::EndEffectorKinematics<ocs2::scalar_t> & footKinematics,
+                                double                                              positionErrorGain,
+                                std::size_t                                         contactIndex,
+                                const std::string &                                 footName,
+                                Implementation                                      implementation )
+    {
+
+
+        // pseudo-code:
+        // zero-velocity configuration: b = 0, Av = I, Ax( 2, 2 ) = k_p when k_p != 0
+        //
+        // Ocs2:            ZeroForceConstraint, ZeroVelocityCppAd( configuration ), NormalVelocityCppAd
+        // BuildingBlocks:  BuildingBlockZeroForceConstraint, BuildingBlockZeroVelocityConstraint( k_p ),
+        //                  BuildingBlockNormalVelocityConstraint( k_p )
+        //
+        // each added as footName + "_zeroForce", "_zeroVelocity", "_normalVelocity"
+
+
+        if ( implementation == Implementation::BuildingBlocks )
+        {
+            problem.equalityConstraintPtr->add( footName + "_zeroForce",
+                                                std::make_unique<BuildingBlockZeroForceConstraint>( referenceManager, contactIndex ) );
+            problem.equalityConstraintPtr->add( footName + "_zeroVelocity",
+                                                std::make_unique<BuildingBlockZeroVelocityConstraint>( referenceManager, pinocchioInterface, centroidalModelInfo.robotMass,
+                                                                                                       positionErrorGain, contactIndex ) );
+            problem.equalityConstraintPtr->add( footName + "_normalVelocity",
+                                                std::make_unique<BuildingBlockNormalVelocityConstraint>( referenceManager, pinocchioInterface, centroidalModelInfo.robotMass,
+                                                                                                         positionErrorGain, contactIndex ) );
+            return;
+        }
+
+
+        ocs2::legged_robot::EndEffectorLinearConstraint::Config zeroVelocityConfig;
+        zeroVelocityConfig.b  = Eigen::VectorXd::Zero( 3 );
+        zeroVelocityConfig.Av = Eigen::MatrixXd::Identity( 3, 3 );
+        if ( positionErrorGain != 0.0 )
+        {
+            zeroVelocityConfig.Ax          = Eigen::MatrixXd::Zero( 3, 3 );
+            zeroVelocityConfig.Ax( 2, 2 )  = positionErrorGain;
+        }
+
+
+        problem.equalityConstraintPtr->add( footName + "_zeroForce",
+                                            std::make_unique<ocs2::legged_robot::ZeroForceConstraint>( referenceManager, contactIndex, centroidalModelInfo ) );
+
+        problem.equalityConstraintPtr->add( footName + "_zeroVelocity",
+                                            std::make_unique<ocs2::legged_robot::ZeroVelocityConstraintCppAd>( referenceManager, footKinematics, contactIndex,
+                                                                                                               zeroVelocityConfig ) );
+
+        problem.equalityConstraintPtr->add( footName + "_normalVelocity",
+                                            std::make_unique<ocs2::legged_robot::NormalVelocityConstraintCppAd>( referenceManager, footKinematics, contactIndex ) );
+    }
+
+
+    // 4. Shared computation
+
+    void setPreComputation( ocs2::OptimalControlProblem &             problem,
+                            const ocs2::PinocchioInterface &          pinocchioInterface,
+                            const ocs2::CentroidalModelInfo &         centroidalModelInfo,
+                            TerrainAwareReferenceManager &            referenceManager,
+                            const ocs2::legged_robot::ModelSettings & modelSettings )
+    {
+
+
+        // pseudo-code:
+        // problem.preComputationPtr.reset( new ocs2::legged_robot::LeggedRobotPreComputation(
+        //                                      pinocchioInterface, centroidalModelInfo,
+        //                                      *referenceManager.getSwingTrajectoryPlanner(), modelSettings ) );
+
+
+        problem.preComputationPtr = std::make_unique<ocs2::legged_robot::LeggedRobotPreComputation>( pinocchioInterface, centroidalModelInfo,
+                                                                                                     *referenceManager.getSwingTrajectoryPlanner(),
+                                                                                                     modelSettings );
+    }
+
+
+    // 5. Assembly
+
+    ocs2::OptimalControlProblem buildOptimalControlProblem( const ocs2::PinocchioInterface &          pinocchioInterface,
+                                                            const ocs2::CentroidalModelInfo &         centroidalModelInfo,
+                                                            TerrainAwareReferenceManager &            referenceManager,
+                                                            const ocs2::legged_robot::ModelSettings & modelSettings,
+                                                            const OptimalControlProblemParameters &   parameters,
+                                                            const ProblemImplementation &             implementation )
+    {
+
+
+        // pseudo-code:
+        // ocs2::OptimalControlProblem problem
+        //
+        // setPredictionModel( problem, pinocchioInterface, centroidalModelInfo, modelSettings, g, implementation.predictionModel )
+        // setTrackingCost( problem, Q, R, centroidalModelInfo, referenceManager, g, implementation.trackingCost )
+        //
+        // for i = 0, ..., 3 ( FL, FR, RL, RR ):
+        //     footKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo, modelSettings, foot_i )
+        //     setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, foot_i, implementation.frictionCone )
+        //     setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics,
+        //                            positionErrorGain, i, foot_i, implementation.contactConstraints )
+        //
+        // setPreComputation( problem, pinocchioInterface, centroidalModelInfo, referenceManager, modelSettings )
+        //
+        // no final cost; the solver points problem.targetTrajectoriesPtr at the reference manager's targets
+
+
+        ocs2::OptimalControlProblem problem;
+
+        setPredictionModel( problem, pinocchioInterface, centroidalModelInfo, modelSettings, parameters.gravity, implementation.predictionModel );
+        setTrackingCost( problem, parameters.stateWeight, parameters.inputWeight, centroidalModelInfo, referenceManager, parameters.gravity,
+                         implementation.trackingCost );
+
+
+        for ( std::size_t i = 0; i < centroidalModelInfo.numThreeDofContacts; i++ )
+        {
+            const std::string & footName = modelSettings.contactNames3DoF[ i ];
+
+            const std::unique_ptr<ocs2::EndEffectorKinematics<ocs2::scalar_t>> footKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo,
+                                                                                                                    modelSettings, footName );
+
+            setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, footName, implementation.frictionCone );
+            setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics, modelSettings.positionErrorGain,
+                                   i, footName, implementation.contactConstraints );
+        }
+
+
+        setPreComputation( problem, pinocchioInterface, centroidalModelInfo, referenceManager, modelSettings );
+
+
+        return problem;
+    }
+
+}  // namespace terrain_aware_legged_mpc
