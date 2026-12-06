@@ -34,8 +34,11 @@ namespace terrain_aware_legged_mpc{
         Eigen::MatrixXd      inputWeight;            // R, shape (24, 24), joint block mapped from foot velocities
         ConstraintParameters constraints;            // friction coefficient and cone regularization
         PenaltyParameters    frictionConePenalty;    // relaxed-barrier weight and threshold
-        Eigen::Vector3d      gravity;
-        double               touchdownWeight = 0;                // m/s^2, W, ( 0, 0, -9.81 ), used by the building-block terms
+        Eigen::Vector3d      gravity;                // m/s^2, W, ( 0, 0, -9.81 ), used by the building-block terms
+        double               touchdownWeight = 0;    // 1/m^2, weight of the touchdown-position cost ( 0: term not added )
+        bool                 isTerrainClearanceUsed = false;        // add the swing-foot terrain clearance soft constraint
+        double               terrainClearance       = 0;            // m, d, foot-centre height above the terrain plane
+        PenaltyParameters    terrainClearancePenalty = { 0, 0 };    // relaxed-barrier weight and threshold (m)
     };
 
 
@@ -259,11 +262,20 @@ namespace terrain_aware_legged_mpc{
      *
      *     for i = 0, ..., 3 ( FL, FR, RL, RR ):
      *         footKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo, modelSettings, foot_i )
+     *         if touchdownWeight > 0:  problem.preJumpCost += TouchdownPositionCost( referenceManager, footKinematics, i, w_td )
+     *         if isTerrainClearanceUsed:
+     *             problem.stateSoftConstraint += RelaxedBarrier( w, delta ) on TerrainClearanceConstraint( referenceManager, footKinematics, i, d )
+     *                                            ( p_i,z - h_plane( p_i,xy ) - d >= 0 in the middle 60 % of each planned swing of leg i )
      *         setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, foot_i, implementation.frictionCone )
      *         setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics,
      *                                positionErrorGain, i, foot_i, implementation.contactConstraints )
      *
      *     setPreComputation( problem, pinocchioInterface, centroidalModelInfo, referenceManager, modelSettings )
+     *
+     *     Design change (2026-12-06): the "Terrain Clearance" box was a helper only (computeSwingClearanceValue); it is now
+     *     an optional soft constraint against the reference manager's terrain plane (off by default, MpcNode
+     *     terrain_clearance). It sees the fitted plane, not the map: it keeps swing feet above sloped ground, not above
+     *     individual obstacles.
      *
      *     no final cost; the solver points problem.targetTrajectoriesPtr at the reference manager's targets
      *

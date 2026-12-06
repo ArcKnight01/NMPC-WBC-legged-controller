@@ -27,6 +27,9 @@ mpc_node:
     # XY touchdown tracking (soft pre-jump cost at each in-horizon touchdown): off in this profile, because its
     # weight has no verified value. Enable it with the overlay config/mpc_touchdown_xy.yaml after filling its weight.
     touchdown_xy_tracking: false
+    terrain_clearance: false           # swing-foot clearance above the terrain plane (soft, middle 60 % of each swing); needs both barrier values
+    # terrain_clearance_barrier_weight: commissioning value, no default (tests use 0.1)
+    # terrain_clearance_barrier_relaxation: m, commissioning value, no default (tests use 0.005)
 
     # input acceptance (sources: locomotion_reference footholds.yaml and state_estimation.yaml)
     input_timeout: 0.1                 # s; odometry, joint states, gait schedule and foothold plan source age (footholds.yaml input_timeout)

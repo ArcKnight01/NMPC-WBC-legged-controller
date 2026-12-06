@@ -14,6 +14,7 @@
 
 #include <limits>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -47,6 +48,8 @@ namespace
     constexpr double GRAVITY                              = -9.81;     // m/s^2, along z of W
     constexpr bool   DEFAULT_TOUCHDOWN_XY_TRACKING        = false;     // off: keeps the comparison without XY touchdown terms until a weight is commissioned
     constexpr char   DEFAULT_STALE_CMD_VEL_RESPONSE[]     = "reject";  // no new policy on a stale command (no motion command is injected)
+    constexpr bool   DEFAULT_TERRAIN_CLEARANCE            = false;     // off: the barrier parameters are not commissioned
+    constexpr int    SOLVE_TIMING_REPORT_COUNT            = 200;       // solves per logged updateMpc timing (about 2 s at 100 Hz)
     constexpr double DEFAULT_CMD_VEL_TIMEOUT              = 0.5;       // s: footholds.yaml cmd_vel_timeout (receipt age of the Twist command)
     constexpr double DEFAULT_INPUT_TIMEOUT                = 0.1;       // s: footholds.yaml input_timeout (odometry, joint states, gait schedule, foothold plan)
     constexpr double DEFAULT_TERRAIN_TIMEOUT              = 2.0;       // s: footholds.yaml terrain_timeout (elevation map behind the foothold plan)
@@ -163,6 +166,22 @@ namespace terrain_aware_legged_mpc{
         }
 
 
+        // swing-foot terrain clearance (the "Terrain Clearance" box): p_z - h_plane( p_xy ) - r_foot >= 0 on swing feet, a
+        // relaxed barrier. Its barrier parameters have no verified value: enabling it requires both, positive and finite.
+        const bool   isTerrainClearanceUsed = declare_parameter( "terrain_clearance", DEFAULT_TERRAIN_CLEARANCE,
+                                                                 describeParameter( "Add the swing-foot clearance above the terrain plane (soft)." ) );
+        const double clearanceBarrierWeight = declare_parameter( "terrain_clearance_barrier_weight", std::numeric_limits<double>::quiet_NaN(),
+                                                                 describeParameter( "Relaxed-barrier weight of the clearance; commissioning value, no default." ) );
+        const double clearanceRelaxation    = declare_parameter( "terrain_clearance_barrier_relaxation", std::numeric_limits<double>::quiet_NaN(),
+                                                                 describeParameter( "Relaxed-barrier threshold of the clearance, m; commissioning value, no default." ) );
+        const bool   isClearanceBarrierUsable = std::isfinite( clearanceBarrierWeight ) && clearanceBarrierWeight > 0 &&
+                                                std::isfinite( clearanceRelaxation ) && clearanceRelaxation > 0;
+        if ( isTerrainClearanceUsed && !isClearanceBarrierUsable )
+        {
+            throw std::invalid_argument( "terrain_clearance requires positive finite terrain_clearance_barrier_weight and terrain_clearance_barrier_relaxation (m)" );
+        }
+
+
         commandTimeout = declare_parameter( "cmd_vel_timeout", DEFAULT_CMD_VEL_TIMEOUT, describeParameter( "Largest receipt age of the Twist command, s." ) );
         const std::string staleCommandResponse = declare_parameter<std::string>( "stale_cmd_vel_response", DEFAULT_STALE_CMD_VEL_RESPONSE,
                                                                                   describeParameter( "reject (no new policy) or zero_command (stand still, as the foothold planner does)." ) );
@@ -246,7 +265,8 @@ namespace terrain_aware_legged_mpc{
         ocs2::loadData::loadCppDataType( taskPath, "frictionConeSoftConstraint.delta", barrierRelaxation );
 
         const OptimalControlProblemParameters problemParameters{ stateWeight, inputWeight, { frictionCoefficient, coneRegularization },
-                                                                 { barrierWeight, barrierRelaxation }, Eigen::Vector3d( 0.0, 0.0, GRAVITY ), touchdownTracking ? touchdownWeight : 0.0 };
+                                                                 { barrierWeight, barrierRelaxation }, Eigen::Vector3d( 0.0, 0.0, GRAVITY ), touchdownTracking ? touchdownWeight : 0.0,
+                                                                 isTerrainClearanceUsed, footRadius, { clearanceBarrierWeight, clearanceRelaxation } };
 
 
         // --- optimal control problem and solver (the first start generates the CppAD libraries, which takes minutes)
@@ -442,7 +462,7 @@ namespace terrain_aware_legged_mpc{
         // setOcs2References( referenceManager, references )
         // referenceManager.setTerrainReferences( p_sup, footholds, plane, r_foot )
         //
-        // if updateMpc( mpc, observation ):
+        // if updateMpc( mpc, observation ):        (its wall time is logged as mean and max every SOLVE_TIMING_REPORT_COUNT solves)
         //     policy = getMpcPolicy( mpc, observation )
         //     publish convertMpcPolicyToFlattenedControllerMessage( policy, resetEpoch, ++policySequence ) on mpc_policy
 
@@ -612,7 +632,22 @@ namespace terrain_aware_legged_mpc{
 
 
         // solve and hand off the policy
-        if ( updateMpc( *mpc, observation ) )
+        const std::chrono::steady_clock::time_point solveStart = std::chrono::steady_clock::now();
+        const bool                                  isSolved   = updateMpc( *mpc, observation );
+        const double solveDuration = std::chrono::duration<double>( std::chrono::steady_clock::now() - solveStart ).count();
+        solveDurationSum += solveDuration;
+        solveDurationMax  = std::max( solveDurationMax, solveDuration );
+        ++solveCount;
+        if ( solveCount == SOLVE_TIMING_REPORT_COUNT )
+        {
+            RCLCPP_INFO( get_logger(), "updateMpc wall time over %d solves: mean %.1f ms, max %.1f ms", solveCount,
+                         1e3 * solveDurationSum / solveCount, 1e3 * solveDurationMax );
+            solveCount       = 0;
+            solveDurationSum = 0.0;
+            solveDurationMax = 0.0;
+        }
+
+        if ( isSolved )
         {
             latestPolicy = getMpcPolicy( *mpc, observation );
             policySequence++;
