@@ -104,6 +104,9 @@ namespace terrain_aware_legged_mpc{
             bool                     isMpcInitialized = false;
             std::uint64_t            resetEpoch       = 1;
             std::uint64_t            policySequence   = 0;
+            int                      solveCount       = 0;      // solves since the last timing report
+            double                   solveDurationSum = 0.0;    // s, updateMpc wall time summed since the last report
+            double                   solveDurationMax = 0.0;    // s, longest updateMpc wall time since the last report
     };
 
 }  // namespace terrain_aware_legged_mpc

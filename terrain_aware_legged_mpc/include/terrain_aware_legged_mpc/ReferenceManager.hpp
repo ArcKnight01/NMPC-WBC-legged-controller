@@ -913,6 +913,17 @@ namespace terrain_aware_legged_mpc{
             Eigen::Vector3d getTerrainNormal() const;
 
             /**
+             * Get the terrain plane under the support feet (thread-safe; read during the solve by the terrain
+             * clearance constraint).
+             *
+             * pseudo-code:
+             *     return plane,   ( 0, 0, 0 ) before the first setTerrainReferences
+             *
+             * @return  The terrain plane, W.
+             */
+            TerrainPlane getTerrainPlane() const;
+
+            /**
              * Get the XY touchdown target of one leg at an exact event time (thread-safe; read during the solve by
              * the pre-jump touchdown cost).
              *

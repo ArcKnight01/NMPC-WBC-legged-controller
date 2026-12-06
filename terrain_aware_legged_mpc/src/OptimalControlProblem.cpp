@@ -5,6 +5,8 @@ OCS2's class or the building-block class of BuildingBlockTerms.hpp, chosen by Pr
 
 #include "terrain_aware_legged_mpc/OptimalControlProblem.hpp"
 
+#include <algorithm>
+
 #include <pinocchio/fwd.hpp>
 
 #include <ocs2_centroidal_model/AccessHelperFunctions.h>
@@ -12,6 +14,7 @@ OCS2's class or the building-block class of BuildingBlockTerms.hpp, chosen by Pr
 #include <ocs2_centroidal_model/ModelHelperFunctions.h>
 #include <ocs2_core/penalties/penalties/RelaxedBarrierPenalty.h>
 #include <ocs2_core/soft_constraint/StateInputSoftConstraint.h>
+#include <ocs2_core/soft_constraint/StateSoftConstraint.h>
 #include <ocs2_legged_robot/LeggedRobotPreComputation.h>
 #include <ocs2_legged_robot/constraint/EndEffectorLinearConstraint.h>
 #include <ocs2_legged_robot/constraint/FrictionConeConstraint.h>
@@ -112,6 +115,133 @@ namespace terrain_aware_legged_mpc
             std::unique_ptr<Kinematics>          kinematics;
             size_t                               leg;
             double                               weight;    // cost/m^2
+    };
+
+
+    /**
+     * Swing-foot clearance above the terrain plane of one foot (the "Terrain Clearance" box; ConstraintsManager's
+     * computeSwingClearanceValue). Active in the middle of each planned swing (phase margin at both ends); soft, through a
+     * relaxed barrier.
+     */
+    class TerrainClearanceConstraint final : public ocs2::StateConstraint
+    {
+        using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
+
+        static constexpr double SWING_PHASE_MARGIN = 0.2;    // swing-phase fraction at each end without clearance (lift-off and touchdown are on the ground)
+
+        public:
+            /**
+             * @param manager    Reference manager holding the planned contact flags and the terrain plane (outlives the constraint).
+             * @param foot       Foot-centre kinematics; cloned.
+             * @param index      Leg index, FL, FR, RL, RR.
+             * @param clearance  m, d, required height of the foot centre above the plane (the foot radius keeps the sphere out of it).
+             */
+            TerrainClearanceConstraint( const TerrainAwareReferenceManager & manager, const Kinematics & foot, size_t index, double clearance )
+                : ocs2::StateConstraint( ocs2::ConstraintOrder::Linear ), references( manager ), kinematics( foot.clone() ), leg( index ),
+                  minimumClearance( clearance )
+            {
+            }
+
+            TerrainClearanceConstraint * clone() const override
+            {
+                return new TerrainClearanceConstraint( references, *kinematics, leg, minimumClearance );
+            }
+
+            bool isActive( double time ) const override
+            {
+
+
+                // pseudo-code:
+                // active when leg i is planned in swing at t and its swing phase s = ( t - t_lo ) / ( t_td - t_lo ) lies in
+                // [ m, 1 - m ], m = SWING_PHASE_MARGIN: d_i( t ) of the clearance equation is zero near lift-off and touchdown,
+                // where the foot must be on the ground
+                // t_lo, t_td = the mode-schedule switches around t where leg i changes to swing and back to stance
+
+
+                if ( references.getContactFlags( time )[ leg ] )
+                {
+                    return false;
+                }
+                const ocs2::ModeSchedule & schedule = references.getModeSchedule();
+                const std::vector<double> & events  = schedule.eventTimes;
+                const auto isSwing = [ & ]( size_t phase ){ return !computeContactFlagsFromMode( schedule.modeSequence[ phase ] )[ leg ]; };
+                const size_t phase = static_cast<size_t>( std::upper_bound( events.begin(), events.end(), time ) - events.begin() );
+                size_t first = phase, last = phase;
+                while ( first > 0 && isSwing( first - 1 ) )
+                {
+                    --first;
+                }
+                while ( last + 1 < schedule.modeSequence.size() && isSwing( last + 1 ) )
+                {
+                    ++last;
+                }
+                if ( first == 0 || last + 1 >= schedule.modeSequence.size() )
+                {
+                    return false;    // the lift-off or the touchdown is outside the schedule
+                }
+                const double liftOff   = events[ first - 1 ];
+                const double touchdown = events[ last ];
+                const double swingPhase = ( time - liftOff ) / ( touchdown - liftOff );
+
+
+                return swingPhase >= SWING_PHASE_MARGIN && swingPhase <= 1.0 - SWING_PHASE_MARGIN;
+            }
+
+            size_t getNumConstraints( double ) const override
+            {
+                return 1;
+            }
+
+            ocs2::vector_t getValue( double, const ocs2::vector_t & state, const ocs2::PreComputation & ) const override
+            {
+
+
+                // pseudo-code:
+                // p = FK_i( x )                                         (foot centre, W)
+                // h = computeSwingClearanceValue( p, computeTerrainHeightAtPosition( plane, p_xy ), d )        (feasible when h >= 0)
+
+
+                const Eigen::Vector3d position = kinematics->getPosition( state ).front();
+                const TerrainPlane    plane    = references.getTerrainPlane();
+
+
+                return ocs2::vector_t::Constant( 1, computeSwingClearanceValue( position, computeTerrainHeightAtPosition( plane, position.head<2>() ),
+                                                                                minimumClearance ) );
+            }
+
+            ocs2::VectorFunctionLinearApproximation getLinearApproximation( double time, const ocs2::vector_t & state,
+                                                                            const ocs2::PreComputation & preComputation ) const override
+            {
+
+
+                // pseudo-code:
+                // h        = getValue( x )
+                // dh/dx    = ( -b, -c, 1 ) J_p( x )        (plane z = a + b x + c y;  J_p the foot-position Jacobian)
+
+
+                const ocs2::VectorFunctionLinearApproximation position = kinematics->getPositionLinearApproximation( state ).front();
+                const TerrainPlane                            plane    = references.getTerrainPlane();
+                const Eigen::RowVector3d                      gradient( -plane.slopeX, -plane.slopeY, 1.0 );
+
+                ocs2::VectorFunctionLinearApproximation clearance( 1, state.size(), 0 );
+                clearance.f    = getValue( time, state, preComputation );
+                clearance.dfdx = gradient * position.dfdx;
+
+
+                return clearance;
+            }
+
+        private:
+            TerrainClearanceConstraint( const TerrainClearanceConstraint & other )
+                : ocs2::StateConstraint( other ), references( other.references ), kinematics( other.kinematics->clone() ), leg( other.leg ),
+                  minimumClearance( other.minimumClearance )
+            {
+            }
+
+            const TerrainAwareReferenceManager & references;
+            std::unique_ptr<Kinematics>          kinematics;
+            size_t                               leg;
+            double                               minimumClearance;    // m, d
     };
 
 
@@ -359,6 +489,9 @@ namespace terrain_aware_legged_mpc
         //
         // for i = 0, ..., 3 ( FL, FR, RL, RR ):
         //     footKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo, modelSettings, foot_i )
+        //     if touchdownWeight > 0:  problem.preJumpCost += TouchdownPositionCost( referenceManager, footKinematics, i, w_td )
+        //     if isTerrainClearanceUsed:
+        //         problem.stateSoftConstraint += RelaxedBarrier( w, delta ) on TerrainClearanceConstraint( referenceManager, footKinematics, i, d )
         //     setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, foot_i, implementation.frictionCone )
         //     setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics,
         //                            positionErrorGain, i, foot_i, implementation.contactConstraints )
@@ -385,6 +518,13 @@ namespace terrain_aware_legged_mpc
             if ( parameters.touchdownWeight > 0 )
                 problem.preJumpCostPtr->add( footName + "_touchdown_xy", std::make_unique<TouchdownPositionCost>(
                     referenceManager, *footKinematics, i, parameters.touchdownWeight ) );
+            if ( parameters.isTerrainClearanceUsed )
+            {
+                auto penalty = std::make_unique<ocs2::RelaxedBarrierPenalty>( ocs2::RelaxedBarrierPenalty::Config( parameters.terrainClearancePenalty.barrierWeight,
+                                                                                                                  parameters.terrainClearancePenalty.barrierRelaxation ) );
+                problem.stateSoftConstraintPtr->add( footName + "_terrain_clearance", std::make_unique<ocs2::StateSoftConstraint>(
+                    std::make_unique<TerrainClearanceConstraint>( referenceManager, *footKinematics, i, parameters.terrainClearance ), std::move( penalty ) ) );
+            }
             setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, footName, implementation.frictionCone );
             setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics, modelSettings.positionErrorGain,
                                    i, footName, implementation.contactConstraints );

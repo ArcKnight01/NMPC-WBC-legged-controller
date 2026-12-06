@@ -953,6 +953,21 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    TerrainPlane TerrainAwareReferenceManager::getTerrainPlane() const
+    {
+
+
+        // pseudo-code:
+        // return plane,   ( 0, 0, 0 ) before the first setTerrainReferences
+
+
+        std::lock_guard<std::mutex> lock( terrainReferencesMutex );
+
+
+        return terrainPlane;
+    }
+
+
     std::optional<Eigen::Vector2d> TerrainAwareReferenceManager::getTouchdownTarget( size_t leg, double time ) const
     {
 

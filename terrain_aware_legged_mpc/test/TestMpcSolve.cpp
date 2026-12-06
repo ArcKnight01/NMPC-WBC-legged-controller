@@ -12,7 +12,10 @@
 
 #include <pinocchio/fwd.hpp>
 
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
+#include <numeric>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -45,6 +48,9 @@ namespace
     constexpr double FRICTION_CONE_REGULARIZATION = 25.0;   // N^2, MpcNode's DEFAULT_FRICTION_CONE_REGULARIZATION
     constexpr int    SOLVES                     = 20;       // receding-horizon solves (one SQP iteration each, task.info)
     constexpr double MPC_PERIOD                 = 0.01;     // s, 100 Hz
+    constexpr double FOOT_RADIUS                  = 0.02;   // m, mpc.yaml foot_radius
+    constexpr double CLEARANCE_BARRIER_WEIGHT     = 0.1;    // test values for the clearance barrier (not commissioned)
+    constexpr double CLEARANCE_BARRIER_RELAXATION = 0.005;  // m
 
     /** Everything one MPC owns, built as MpcNode's constructor builds it. */
     struct StandingMpc{
@@ -58,7 +64,7 @@ namespace
     };
 
 
-    StandingMpc buildStandingMpc( const ProblemImplementation & implementation )
+    StandingMpc buildStandingMpc( const ProblemImplementation & implementation, bool isTerrainClearanceUsed = false )
     {
         const std::string share         = ament_index_cpp::get_package_share_directory( "go2_description" );
         const std::string taskPath      = share + "/config/ocs2/task.info";
@@ -103,7 +109,8 @@ namespace
         ocs2::loadData::loadCppDataType( taskPath, "frictionConeSoftConstraint.mu", barrierWeight );
         ocs2::loadData::loadCppDataType( taskPath, "frictionConeSoftConstraint.delta", barrierRelaxation );
         const OptimalControlProblemParameters parameters{ stateWeight, inputWeight, { frictionCoefficient, FRICTION_CONE_REGULARIZATION },
-                                                          { barrierWeight, barrierRelaxation }, Eigen::Vector3d( 0.0, 0.0, GRAVITY ), 0.0 };
+                                                          { barrierWeight, barrierRelaxation }, Eigen::Vector3d( 0.0, 0.0, GRAVITY ), 0.0,
+                                                          isTerrainClearanceUsed, FOOT_RADIUS, { CLEARANCE_BARRIER_WEIGHT, CLEARANCE_BARRIER_RELAXATION } };
 
         const ocs2::OptimalControlProblem problem = buildOptimalControlProblem( *built.pinocchioInterface, built.centroidalModelInfo, *built.referenceManager,
                                                                                 modelSettings, parameters, implementation );
@@ -122,7 +129,9 @@ namespace
     using ScheduleAtTime = std::function<ocs2::ModeSchedule( double )>;
 
     /** Run the receding-horizon loop from the initial state (the robot follows the plan exactly); return the last policy. */
-    MpcPolicy runStandingLoop( StandingMpc & built, const ScheduleAtTime & scheduleAt = []( double ){ return ocs2::ModeSchedule( {}, { 15 } ); } )
+    MpcPolicy runStandingLoop( StandingMpc &          built,
+                               const ScheduleAtTime & scheduleAt = []( double ){ return ocs2::ModeSchedule( {}, { 15 } ); },
+                               std::vector<double> *  solveTimes = nullptr )
     {
         Eigen::VectorXd          state     = built.initialState;
         Eigen::VectorXd          lastInput = Eigen::VectorXd::Zero( 24 );
@@ -139,7 +148,12 @@ namespace
                 initializeMpc( *built.mpc, references.targetTrajectories );
             }
             setOcs2References( *built.referenceManager, references );
+            const auto solveStart = std::chrono::steady_clock::now();
             EXPECT_TRUE( updateMpc( *built.mpc, observation ) );
+            if ( solveTimes != nullptr )
+            {
+                solveTimes->push_back( std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - solveStart ).count() );
+            }
             policy    = getMpcPolicy( *built.mpc, observation );
             lastInput = policy.primalSolution.inputTrajectory_.front();
         }
@@ -267,6 +281,131 @@ TEST( MpcSolve, PlannedTrotReachesThePolicy )
             EXPECT_NEAR( u[ 5 ] + u[ 8 ], weight, 0.3 * weight ) << "FR/RL stance force at t = " << times[ k ];
         }
     }
+}
+
+
+TEST( MpcSolve, ImplementationMixesUnderAPlannedTrot )
+{
+    // every ProblemImplementation mix the node's YAML can select, on the planned trot (history merged as MpcNode
+    // does): the policy against all-OCS2 and the update time per solve (CppAD generation is outside the timing; the
+    // first solve, a cold start, is dropped)
+    constexpr double PERIOD  = 0.6;
+    const double     horizon = 1.0;
+    const auto runTrot = [ & ]( const ProblemImplementation & implementation, std::vector<double> & solveTimes ){
+        StandingMpc                           built = buildStandingMpc( implementation );
+        std::optional<PlannedContactSchedule> stored;
+        return runStandingLoop( built, [ & ]( double time ){
+            const PlannedContactSchedule received = buildTrotWindow( time, PERIOD );
+            stored = stored ? updatePlannedContactSchedule( *stored, received, horizon ) : received;
+            return buildOcs2ModeSchedule( extendPlannedContactSchedule( *stored, time + 2.0 * horizon ) ); }, &solveTimes );
+    };
+
+    struct Mix{ const char * name; ProblemImplementation implementation; };
+    const Implementation O = Implementation::Ocs2, B = Implementation::BuildingBlocks;
+    const std::vector<Mix> mixes = { { "all ocs2",                 { O, O, O, O } },
+                                     { "prediction_model",         { B, O, O, O } },
+                                     { "tracking_cost",            { O, B, O, O } },
+                                     { "friction_cone",            { O, O, B, O } },
+                                     { "contact_constraints",      { O, O, O, B } },
+                                     { "cost + cone (analytic)",   { O, B, B, O } },
+                                     { "all building blocks",      { B, B, B, B } } };
+
+    MpcPolicy reference;
+    for ( const Mix & mix : mixes )
+    {
+        SCOPED_TRACE( mix.name );
+        std::vector<double> solveTimes;
+        const MpcPolicy     policy = runTrot( mix.implementation, solveTimes );
+        if ( reference.primalSolution.inputTrajectory_.empty() )
+        {
+            reference = policy;
+        }
+        solveTimes.erase( solveTimes.begin() );
+        const double meanTime = std::accumulate( solveTimes.begin(), solveTimes.end(), 0.0 ) / solveTimes.size();
+        const double maxTime  = *std::max_element( solveTimes.begin(), solveTimes.end() );
+        const Eigen::VectorXd & u0 = policy.primalSolution.inputTrajectory_.front();
+        const Eigen::VectorXd & r0 = reference.primalSolution.inputTrajectory_.front();
+        const double forceDifference = ( u0.head<12>() - r0.head<12>() ).cwiseAbs().maxCoeff();
+        const double rateDifference  = ( u0.tail<12>() - r0.tail<12>() ).cwiseAbs().maxCoeff();
+        std::cout << "[ trot mix: " << mix.name << " ] update mean " << meanTime << " ms, max " << maxTime << " ms; max |df0| "
+                  << forceDifference << " N, max |dqdot0| " << rateDifference << " rad/s\n";
+        EXPECT_TRUE( u0.allFinite() );
+        EXPECT_LT( forceDifference, 0.5 );
+        EXPECT_LT( rateDifference, 0.05 );
+    }
+}
+
+
+TEST( MpcSolve, TerrainClearanceKeepsThePolicyOnFlatGroundAndItsGradientMatches )
+{
+    // the swing-foot clearance against the (flat, z = 0) terrain plane: inactive in stance, active in swing, its LQ
+    // gradient matches a central difference of its value, and on flat ground the trot policy barely changes
+    constexpr double PERIOD  = 0.6;
+    const double     horizon = 1.0;
+    const auto runTrot = [ & ]( StandingMpc & built ){
+        std::optional<PlannedContactSchedule> stored;
+        return runStandingLoop( built, [ & ]( double time ){
+            const PlannedContactSchedule received = buildTrotWindow( time, PERIOD );
+            stored = stored ? updatePlannedContactSchedule( *stored, received, horizon ) : received;
+            return buildOcs2ModeSchedule( extendPlannedContactSchedule( *stored, time + 2.0 * horizon ) ); } );
+    };
+    StandingMpc     plain       = buildStandingMpc( ProblemImplementation() );
+    StandingMpc     clearance   = buildStandingMpc( ProblemImplementation(), true );
+    const MpcPolicy plainPolicy = runTrot( plain );
+    const MpcPolicy policy      = runTrot( clearance );
+
+
+    // the soft-constraint collection of the problem the solver owns is not reachable; rebuild one for the check
+    const std::string share = ament_index_cpp::get_package_share_directory( "go2_description" );
+    ocs2::legged_robot::ModelSettings modelSettings = ocs2::legged_robot::loadModelSettings( share + "/config/ocs2/task.info", "model_settings", false );
+    modelSettings.jointNames       = { "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+                                       "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint", "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" };
+    modelSettings.contactNames3DoF = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };
+    modelSettings.modelFolderCppAd = std::string( std::getenv( "HOME" ) ) + "/ocs2_cpp_ad/terrain_aware_legged_mpc";
+    const OptimalControlProblemParameters parameters{ Eigen::MatrixXd::Identity( 24, 24 ), Eigen::MatrixXd::Identity( 24, 24 ), { 0.3, 25.0 }, { 0.1, 5.0 },
+                                                      Eigen::Vector3d( 0.0, 0.0, GRAVITY ), 0.0, true, FOOT_RADIUS,
+                                                      { CLEARANCE_BARRIER_WEIGHT, CLEARANCE_BARRIER_RELAXATION } };
+    const ocs2::OptimalControlProblem problem = buildOptimalControlProblem( *clearance.pinocchioInterface, clearance.centroidalModelInfo,
+                                                                            *clearance.referenceManager, modelSettings, parameters );
+    const ocs2::ModeSchedule & schedule = clearance.referenceManager->getModeSchedule();
+    double swingTime = -1.0, stanceTime = -1.0;
+    for ( double t = 0.2; t < 0.9; t += 0.01 )
+    {
+        const size_t mode = schedule.modeAtTime( t );
+        if ( mode == 9u && swingTime < 0 ) { swingTime = t + 0.005; }
+        if ( mode == 15u && stanceTime < 0 ) { stanceTime = t + 0.005; }
+    }
+    ASSERT_GT( swingTime, 0.0 );
+    size_t termIndex = 0;
+    EXPECT_TRUE( problem.stateSoftConstraintPtr->getTermIndex( "FL_foot_terrain_clearance", termIndex ) );
+
+
+    const ocs2::vector_t &           x      = policy.primalSolution.stateTrajectory_.front();
+    const ocs2::TargetTrajectories & target = clearance.referenceManager->getTargetTrajectories();
+    const ocs2::ScalarFunctionQuadraticApproximation lq = problem.stateSoftConstraintPtr->getQuadraticApproximation( swingTime, x, target, *problem.preComputationPtr );
+    ocs2::vector_t numerical( x.size() );
+    for ( int k = 0; k < x.size(); ++k )
+    {
+        ocs2::vector_t step = ocs2::vector_t::Zero( x.size() );
+        step[ k ] = 1e-6;
+        numerical[ k ] = ( problem.stateSoftConstraintPtr->getValue( swingTime, x + step, target, *problem.preComputationPtr ) -
+                           problem.stateSoftConstraintPtr->getValue( swingTime, x - step, target, *problem.preComputationPtr ) ) / 2e-6;
+    }
+    std::cout << "[ terrain clearance ] swing-time penalty " << lq.f << ", max |grad - FD| " << ( lq.dfdx - numerical ).cwiseAbs().maxCoeff() << "\n";
+    EXPECT_GT( lq.f, 0.0 );                                     // swing legs (FR, RL in mode 9) carry the barrier
+    EXPECT_LT( ( lq.dfdx - numerical ).cwiseAbs().maxCoeff(), 1e-4 * std::max( 1.0, lq.dfdx.cwiseAbs().maxCoeff() ) );
+    if ( stanceTime > 0 )
+    {
+        EXPECT_EQ( problem.stateSoftConstraintPtr->getValue( stanceTime, x, target, *problem.preComputationPtr ), 0.0 );    // no swing leg
+    }
+
+
+    const Eigen::VectorXd & u0 = policy.primalSolution.inputTrajectory_.front();
+    const Eigen::VectorXd & r0 = plainPolicy.primalSolution.inputTrajectory_.front();
+    std::cout << "[ terrain clearance ] trot max |df0| " << ( u0.head<12>() - r0.head<12>() ).cwiseAbs().maxCoeff() << " N, max |dqdot0| "
+              << ( u0.tail<12>() - r0.tail<12>() ).cwiseAbs().maxCoeff() << " rad/s\n";
+    EXPECT_TRUE( u0.allFinite() );
+    EXPECT_LT( ( u0.head<12>() - r0.head<12>() ).cwiseAbs().maxCoeff(), 5.0 );
 }
 
 
