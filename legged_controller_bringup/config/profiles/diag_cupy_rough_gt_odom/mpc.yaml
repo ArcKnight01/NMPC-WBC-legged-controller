@@ -1,0 +1,9 @@
+# diag_cupy_rough_gt_odom: sim_cupy_rough mpc.yaml plus the ground-truth frame.
+mpc_node:
+  ros__parameters:
+    contact_schedule_source: gait_scheduler
+    terrain_source: foothold_plan
+    terrain_swing_heights: true
+    stale_cmd_vel_response: zero_command
+    sqp_threads: 4
+    odom_frame: world                  # ground_truth_node frame

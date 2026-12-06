@@ -1,0 +1,7 @@
+# Profile diag_cupy_rough_gt_odom: SIM DIAGNOSTIC (Gazebo, 2026-12-06). sim_cupy_rough (CuPy elevation map terrain,
+# foothold_plan terrain source) on simulator ground-truth odometry (ground_truth_node, frame world) instead of our
+# estimator, so a CuPy-map failure can be told apart from an odometry failure. Its mpc.yaml, wbc.yaml and footholds.yaml
+# are full copies of sim_cupy_rough's (profile files are not merged) plus the ground-truth frame and topic; the rest
+# comes from sim_cupy_rough's chain. Used by traversability launch/go2_rough_trot_cupy_height_gt_odom.launch.py, which
+# also maps in frame world. Evaluation only: never a fix and never on hardware.
+base: sim_cupy_rough

@@ -1,0 +1,5 @@
+# Profile diag_board_strict_ours: SIM DIAGNOSTIC (Gazebo, 2026-12-06). Copy of diag_board_strict with one difference:
+# odom_frame odom (MPC and WBC) so the stack reads our state_estimation odometry (ODOM_SOURCE=ours). Run with GT_MAP=1
+# GT_MAP_FRAME=odom: the ground-truth map, in world coordinates, is labelled odom; valid only while odom ~ world (spawn at
+# the origin, short flat route). Tests the WBC rate interaction with 450 Hz odometry. Every file is here. Never on hardware.
+base: ""
