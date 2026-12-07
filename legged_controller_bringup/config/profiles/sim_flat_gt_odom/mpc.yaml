@@ -1,0 +1,8 @@
+# Profile sim_flat_gt_odom: SIM DIAGNOSTIC values (Gazebo, 2026-12-06). Overlay on terrain_aware_legged_mpc config/mpc.yaml.
+mpc_node:
+  ros__parameters:
+    terrain_source: flat_ground          # flat-ground assumption: no foothold_planner output to read
+    terrain_swing_heights: false         # OCS2 flat-ground swing heights
+    stale_cmd_vel_response: zero_command
+    sqp_threads: 4
+    odom_frame: world                  # ground_truth_node frame

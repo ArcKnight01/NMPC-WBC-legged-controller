@@ -1,0 +1,2 @@
+# SIM DIAGNOSTIC profile (Gazebo, 2026-12-06): sim_flat_robust on ground-truth odometry, evaluation only
+base: sim_flat_robust

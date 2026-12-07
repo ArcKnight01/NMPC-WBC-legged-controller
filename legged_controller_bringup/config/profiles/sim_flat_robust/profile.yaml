@@ -1,0 +1,3 @@
+# Profile sim_flat_robust: sim_blind_robust with the MPC assuming flat ground (no foothold plan, no elevation map),
+# on state_estimation odometry. For the flat-ground square test. SIM TRIAL, 2026-12-06. Never on hardware.
+base: sim_blind_robust
