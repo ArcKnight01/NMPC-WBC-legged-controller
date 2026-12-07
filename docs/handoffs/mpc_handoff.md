@@ -1,6 +1,8 @@
 # MPC Handoff: `terrain_aware_legged_mpc`
 
 > **Status (2026-12-07):** resolved — historical teaching handoff; terrain_aware_legged_mpc implemented.
+>
+> **Status (2026-12-07, later):** not covered here: the Grandia et al. options `foothold_mode: convex_region` (`FootholdRegionConstraints`) and `swing_collision_avoidance` (`SwingCollisionConstraints`), added in c80fa4a and split into their own files in 2ef9c92. Both are off by default and not fed (`support_region` empty, no SDF producer). Equations: 09.07 Sec. 7; review: `docs/reviews/review_2026-12-07.md`; next steps: [grandia_plane_footholds_review_2026-12-07.md](grandia_plane_footholds_review_2026-12-07.md).
 
 Self-contained briefing on the Go2 MPC package for a ChatGPT session. The reader cannot open the repository, so every equation, name and contract needed is written out here. Repository paths are collected in Section 10.
 
