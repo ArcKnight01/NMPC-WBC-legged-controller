@@ -54,3 +54,10 @@ CATKIN_IGNORE
 build/
 install/
 log/
+
+# Recorded rosbags and analysis runs (large; keep outside git)
+/analysis/data/
+
+# Python bytecode
+__pycache__/
+*.py[cod]

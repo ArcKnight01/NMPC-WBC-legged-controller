@@ -36,8 +36,11 @@ endforeach()
 # --- MPC core: observation, references, constraints, cost, prediction model, OCP and solver (no ROS messages)
 add_library(mpc_core SHARED
   src/CentroidalObservation.cpp
+  src/FrameRotations.cpp
   src/ReferenceManager.cpp
   src/ConstraintsManager.cpp
+  src/FootholdRegionConstraints.cpp
+  src/SwingCollisionConstraints.cpp
   src/CostManager.cpp
   src/PredictionModel.cpp
   src/OptimalControlProblem.cpp
@@ -123,6 +126,8 @@ if(BUILD_TESTING)
   ament_add_gtest(test_building_block_terms test/TestBuildingBlockTerms.cpp)
   target_link_libraries(test_building_block_terms mpc_core)
   ament_target_dependencies(test_building_block_terms ament_index_cpp)
+  ament_add_gtest(test_frame_rotations test/TestFrameRotations.cpp)
+  target_link_libraries(test_frame_rotations mpc_core)
   ament_add_gtest(test_message_conversions test/TestMessageConversions.cpp)
   target_link_libraries(test_message_conversions mpc_node_component)
   # the whole MPC; the first run generates the CppAD libraries in $HOME/ocs2_cpp_ad/terrain_aware_legged_mpc

@@ -23,6 +23,8 @@
 #include <ocs2_robotic_tools/end_effector/EndEffectorKinematics.h>
 
 #include "terrain_aware_legged_mpc/ConstraintsManager.hpp"
+#include "terrain_aware_legged_mpc/FootholdRegionConstraints.hpp"
+#include "terrain_aware_legged_mpc/SwingCollisionConstraints.hpp"
 #include "terrain_aware_legged_mpc/CostManager.hpp"
 
 

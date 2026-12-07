@@ -47,7 +47,7 @@ import rosbag2_py  # noqa: E402
 sys.path.insert( 0, os.path.join( os.path.dirname( __file__ ), ".." ) )
 sys.path.insert( 0, os.path.dirname( __file__ ) )
 
-from evaluate_ocs2_waypoints import apply_odom_to_world_transform, compute_reach_rows, load_path_waypoints  # noqa: E402
+from evaluate_ocs2_waypoints import apply_world_from_odom_transform, compute_reach_rows, load_path_waypoints  # noqa: E402
 from evaluate_run import FALL_HEIGHT_M, compute_total_yaw_change, get_odometry_trajectory, get_run_window  # noqa: E402
 from replay_bag import DEFAULT_URDF, get_node_parameters, get_noise, get_replay_options  # noqa: E402
 from state_estimation.bag_reader import RunLog, get_segment_intervals, load_odometry_log, load_run_log  # noqa: E402
@@ -260,7 +260,7 @@ def build_corner_rows( run_name : str, run : RunLog, truth : Trajectory, estimat
 
     waypoints       = load_path_waypoints( bag )
     builtin         = estimates[ "builtin" ]
-    waypoints_world = apply_odom_to_world_transform( waypoints, *ties[ "builtin" ], world_origin, world_yaw )
+    waypoints_world = apply_world_from_odom_transform( waypoints, *ties[ "builtin" ], world_origin, world_yaw )
     mask            = ( builtin.times >= t0 ) & ( builtin.times <= t_end )
     rows            = compute_reach_rows( builtin.times[ mask ], builtin.positions[ mask, :2 ], waypoints, tolerance, t_end )
     out             = []
@@ -271,7 +271,7 @@ def build_corner_rows( run_name : str, run : RunLog, truth : Trajectory, estimat
                     "corner_dist_m" : float( np.linalg.norm( true_xy - waypoints_world[ row[ "index" ] ] ) ) }
         for label, estimate in estimates.items():
             estimate_xy                = compute_trajectory_at( estimate, np.array( [ row[ "time" ] ] ) ).positions[ 0, :2 ]
-            estimate_world_xy          = apply_odom_to_world_transform( estimate_xy, *ties[ label ], world_origin, world_yaw )[ 0 ]
+            estimate_world_xy          = apply_world_from_odom_transform( estimate_xy, *ties[ label ], world_origin, world_yaw )[ 0 ]
             entry[ f"{label}_err_m" ]  = float( np.linalg.norm( estimate_world_xy - true_xy ) )
         out.append( entry )
 

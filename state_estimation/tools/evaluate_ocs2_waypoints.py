@@ -105,11 +105,11 @@ def load_path_waypoints( bag_path : str ) -> np.ndarray:
     return np.loadtxt( waypoint_file, delimiter = ",", ndmin = 2 )
 
 
-def apply_odom_to_world_transform( xy           : np.ndarray,
-                                   odom_origin  : np.ndarray,
-                                   odom_yaw     : float,
-                                   world_origin : np.ndarray,
-                                   world_yaw    : float ) -> np.ndarray:
+def apply_world_from_odom_transform( xy           : np.ndarray,
+                                     odom_origin  : np.ndarray,
+                                     odom_yaw     : float,
+                                     world_origin : np.ndarray,
+                                     world_yaw    : float ) -> np.ndarray:
     """
     Apply the planar transform that ties the odom frame to the world at one instant.
 
@@ -289,7 +289,7 @@ def run_ocs2_waypoint_evaluation( bag : str, name : str, out_dir : str, twist_fr
     estimate_start          = compute_trajectory_at( estimate, np.array( [ t0 ] ) )
     world_origin, world_yaw = truth_start.positions[ 0, :2 ], compute_euler_zyx( truth_start.rotations[ 0 ] )[ 2 ]
     odom_origin, odom_yaw   = estimate_start.positions[ 0, :2 ], compute_euler_zyx( estimate_start.rotations[ 0 ] )[ 2 ]
-    waypoints_world         = apply_odom_to_world_transform( waypoints, odom_origin, odom_yaw, world_origin, world_yaw )
+    waypoints_world         = apply_world_from_odom_transform( waypoints, odom_origin, odom_yaw, world_origin, world_yaw )
 
 
     mask = ( estimate.times >= t0 ) & ( estimate.times <= t_end )
@@ -297,7 +297,7 @@ def run_ocs2_waypoint_evaluation( bag : str, name : str, out_dir : str, twist_fr
     for row in rows:
         true_xy           = compute_trajectory_at( truth, np.array( [ row[ "time" ] ] ) ).positions[ 0, :2 ]
         estimate_xy       = compute_trajectory_at( estimate, np.array( [ row[ "time" ] ] ) ).positions[ 0, :2 ]
-        estimate_world_xy = apply_odom_to_world_transform( estimate_xy, odom_origin, odom_yaw, world_origin, world_yaw )[ 0 ]
+        estimate_world_xy = apply_world_from_odom_transform( estimate_xy, odom_origin, odom_yaw, world_origin, world_yaw )[ 0 ]
         window            = ( truth.times >= t0 ) & ( truth.times <= row[ "time" ] )
         waypoint          = waypoints[ row[ "index" ] ]
         row.update( { "run" : name, "wp_x" : waypoint[ 0 ], "wp_y" : waypoint[ 1 ], "time_s" : row[ "time" ] - t0,
@@ -311,7 +311,7 @@ def run_ocs2_waypoint_evaluation( bag : str, name : str, out_dir : str, twist_fr
     truth_mask = ( truth.times >= t0 ) & ( truth.times <= t_end )
     visualize_waypoint_run( os.path.join( out_dir, f"{name}_ocs2_waypoints.png" ), f"{name}: trajectory_follower on {ODOM_TOPIC}",
                             truth.positions[ truth_mask, :2 ],
-                            apply_odom_to_world_transform( estimate.positions[ mask, :2 ], odom_origin, odom_yaw, world_origin, world_yaw ),
+                            apply_world_from_odom_transform( estimate.positions[ mask, :2 ], odom_origin, odom_yaw, world_origin, world_yaw ),
                             waypoints_world, world_origin )
 
 

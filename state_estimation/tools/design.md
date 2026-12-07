@@ -79,7 +79,7 @@ Offline analysis, evaluation, tuning and world-generation scripts for the estima
 **[evaluate_ocs2_waypoints.py](evaluate_ocs2_waypoints.py)**
 
 - [`load_path_waypoints(bag_path: str)`](#evaluate_ocs2_waypointsload_path_waypoints) → `np.ndarray`: Load the waypoints of a run, odom frame: the last /path in the bag, else <bag>_logs/waypoints.txt.
-- [`apply_odom_to_world_transform(xy: np.ndarray, odom_origin: np.ndarray, odom_yaw: float, world_origin: np.ndarray, world_yaw: float)`](#evaluate_ocs2_waypointsapply_odom_to_world_transform) → `np.ndarray`: Apply the planar transform that ties the odom frame to the world at one instant.
+- [`apply_world_from_odom_transform(xy: np.ndarray, odom_origin: np.ndarray, odom_yaw: float, world_origin: np.ndarray, world_yaw: float)`](#evaluate_ocs2_waypointsapply_world_from_odom_transform) → `np.ndarray`: Apply the planar transform that ties the odom frame to the world at one instant.
 - [`compute_reach_rows(estimate_times: np.ndarray, estimate_xy: np.ndarray, waypoints: np.ndarray, tolerance: float, end_time: float)`](#evaluate_ocs2_waypointscompute_reach_rows) → `list[dict]`: Compute when the estimate reached each waypoint, as the follower decides it.
 - [`save_waypoint_rows(path: str, rows: list[dict])`](#evaluate_ocs2_waypointssave_waypoint_rows) → `None`: Save the per-waypoint rows as CSV.
 - [`visualize_waypoint_run(path: str, title: str, truth_xy: np.ndarray, estimate_world_xy: np.ndarray, waypoints_world: np.ndarray, start_xy: np.ndarray)`](#evaluate_ocs2_waypointsvisualize_waypoint_run) → `None`: Plot the commanded waypoints, the true path and the estimate (feedback) in the world frame and save the figure.
@@ -534,7 +534,7 @@ path = last /path message in the bag
 if found: return its (x, y) ;  else: return the rows of <bag>_logs/waypoints.txt
 ```
 
-### evaluate_ocs2_waypoints.apply_odom_to_world_transform
+### evaluate_ocs2_waypoints.apply_world_from_odom_transform
 
 Apply the planar transform that ties the odom frame to the world at one instant.
 
@@ -543,11 +543,11 @@ Apply the planar transform that ties the odom frame to the world at one instant.
 **Declaration:**
 
 ```python
-def apply_odom_to_world_transform( xy           : np.ndarray,
-                                   odom_origin  : np.ndarray,
-                                   odom_yaw     : float,
-                                   world_origin : np.ndarray,
-                                   world_yaw    : float ) -> np.ndarray:
+def apply_world_from_odom_transform( xy           : np.ndarray,
+                                     odom_origin  : np.ndarray,
+                                     odom_yaw     : float,
+                                     world_origin : np.ndarray,
+                                     world_yaw    : float ) -> np.ndarray:
 ```
 
 #### Parameters
