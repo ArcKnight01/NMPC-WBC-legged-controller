@@ -44,9 +44,40 @@
 
 <a id="mpcupdate-pseudocode"></a>
 
-[contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick) · [`mpc_terr` / `sel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpcupdate) · [`terrain_aware_legged_mpc::MpcNode::mpcUpdate()`](../src/MpcNode.cpp#L444) · Exact · live solver caller.
+[contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick) · [`mpc_terr` / `sel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpcupdate) · [`terrain_aware_legged_mpc::MpcNode::mpcUpdate()`](../src/MpcNode.cpp#L490) · Exact · live solver caller.
 
 Check the current input snapshot and assemble the estimated observation and selected references. Submit the observation and reference data to the solver. Publish an optimized policy only when the solve produces a new policy.
+
+Only the odometry, joint-state, command and schedule checks reject a tick. A foothold plan (`terrain_source: foothold_plan`, T2) degrades the terrain reference instead, because a skipped solve lets the WBC's policy expire and the robot falls:
+
+- Plan rejected (wrong frame, stale plan or map, other gait session or revision, or none received yet): this tick has no footholds and uses the measured-stance-feet plane (T1). The node logs a throttled warning.
+- Leg touchdown not matched (no touchdown on a planned swing, planner flat-ground fallback, nonfinite position, phase id not in the schedule, not a swing-to-stance event, event time mismatch, touchdown already passed): only that foothold is marked invalid. Its swing ends at the leg's last support height, its support point stays $\mathbf p_{\mathrm{sup},i}$ and it has no XY touchdown target. One throttled warning lists every unusable leg and its reason.
+- A planned-stance leg without a touchdown is marked invalid without a warning, as before.
+
+Where the foothold heights come from is `foothold_height_source`. With `map` (default), the accepted footholds keep the plan's heights and move into the estimator's height reference (`foothold_height_bias_correction`, default true; [ReferenceManager.md block 4g](ReferenceManager.md#footholdheightbias-pseudocode)). The estimator's z drifts against the map, so raw map heights mixed with estimator stance heights flip the plane and the swing heights at every pair swap, which shows up as a base bounce at the step rate. The bias $b$ is the low-passed mean of (estimated stance-foot height minus the recorded map height of the touchdown it stands on). It is added to a copy of every valid foothold, logged at INFO when it moves more than 1 cm (at most every 2 s), and reset with a new gait session.
+
+With `stance_feet`, the plan gives only where to step: acceptance, the per-leg fallback, touchdown times, xy targets and normals stay as above, but the plane is the T1 plane through the measured stance feet and every valid foothold's height is that plane's height at its xy plus $r_{\mathrm{foot}}$ ([ReferenceManager.md block 4h](ReferenceManager.md#footholdheightsource-pseudocode)). No bias is kept. This is for a live map with holes under the robot or heights that disagree with the estimator.
+
+```cpp
+// footholds ( T2 only; never skips the solve ):
+//     plan rejected:                       footholds = none,  plane = computeTerrainPlaneFromFootPositions( p_sup, r_foot )
+//     otherwise, for each leg i:
+//         planned stance, no touchdown:    foothold_i invalid
+//         touchdown not matched:           foothold_i invalid, warn ( leg, first failed condition )
+//         otherwise:                       foothold_i.touchdownTime = touchdown time
+//
+// foothold_height_source map, height bias ( foothold_height_bias_correction ):
+//     record    = updateTouchdownHeightRecord( record, footholds ( raw map z ), flags, t )
+//     b         = updateFootholdHeightBias( b, computeFootholdHeightResidual( p_sup, record, flags ), t - t_prev, tau, b_max )
+//     footholds = applyFootholdHeightBias( footholds, b )        ( a copy )
+//     plane     = computeTerrainPlaneFromFootPositions( buildTerrainSupportPoints( p_sup, footholds, flags ), r_foot )
+//
+// foothold_height_source stance_feet ( no bias ):
+//     plane     = computeTerrainPlaneFromFootPositions( p_sup, r_foot )                       ( T1 )
+//     footholds = projectFootholdsOntoTerrainPlane( footholds, plane, r_foot )               ( plan xy, z = h_plane( xy ) + r_foot )
+//
+// the same footholds go to buildMpcReferences and referenceManager.setTerrainReferences
+```
 
 ## `terrain_aware_legged_mpc::selectJointStateAtOrBefore()`
 

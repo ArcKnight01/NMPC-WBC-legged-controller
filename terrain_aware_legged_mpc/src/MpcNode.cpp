@@ -56,6 +56,12 @@ namespace
     constexpr char   DEFAULT_ODOM_FRAME[]                 = "odom";    // state_estimation.yaml odom_frame
     constexpr char   DEFAULT_BASE_FRAME[]                 = "base";    // state_estimation.yaml base_frame
     constexpr double DEFAULT_FOOT_RADIUS                  = 0.02;      // m: the Go2 foot frame is the centre of its 0.02 m foot sphere (foothold height test)
+    constexpr char   DEFAULT_FOOTHOLD_HEIGHT_SOURCE[]     = "map";     // map: plan heights (with the bias correction) | stance_feet: T1 plane under the plan's xy
+    constexpr bool   DEFAULT_FOOTHOLD_BIAS_CORRECTION     = true;      // on: the estimator's z drifts against the map (no absolute height), seen 5-7 cm in sim
+    constexpr double DEFAULT_FOOTHOLD_BIAS_TIME_CONSTANT  = 0.5;       // s: below a step's few touchdowns, far above the 3.3 Hz step rate
+    constexpr double DEFAULT_FOOTHOLD_BIAS_LIMIT          = 0.15;      // m: larger offsets point at a broken map or estimator, not drift
+    constexpr double FOOTHOLD_BIAS_LOG_CHANGE             = 0.01;      // m: INFO line when the bias moved this far since the last line
+    constexpr double FOOTHOLD_BIAS_LOG_PERIOD             = 2.0;       // s: at most one INFO line per period
     constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]  = "go2_description";                       // holds the URDF and the OCS2 task and reference files
     constexpr char   DEFAULT_MODEL_FOLDER_CPP_AD[]        = "ocs2_cpp_ad/terrain_aware_legged_mpc";  // relative to $HOME: our own CppAD libraries, separate from legubiao's
 
@@ -225,6 +231,31 @@ namespace terrain_aware_legged_mpc{
         terrainTimeout = declare_parameter( "terrain_timeout", DEFAULT_TERRAIN_TIMEOUT, describeParameter( "Largest age of the map behind the foothold plan, s." ) );
         odomFrame      = declare_parameter<std::string>( "odom_frame", DEFAULT_ODOM_FRAME, describeParameter( "Frame of the odometry and foothold plan." ) );
         baseFrame      = declare_parameter<std::string>( "base_frame", DEFAULT_BASE_FRAME, describeParameter( "Child frame of the odometry." ) );
+
+
+        // foothold heights (T2): the plan always gives where to step; its heights come from the map, or from the T1 plane
+        // through the measured stance feet (stance_feet: the map has holes and disagrees with the estimator's height)
+        const std::string footholdHeightSource = declare_parameter<std::string>( "foothold_height_source", DEFAULT_FOOTHOLD_HEIGHT_SOURCE,
+                                                                                  describeParameter( "map (plan heights, bias-corrected, T2 plane) or stance_feet (plan xy only; heights and plane from the measured stance feet, T1)." ) );
+        if ( footholdHeightSource != "map" && footholdHeightSource != "stance_feet" )
+        {
+            throw std::invalid_argument( "foothold_height_source must be map or stance_feet" );
+        }
+        isFootholdHeightFromStanceFeet = footholdHeightSource == "stance_feet";
+
+
+        // foothold height bias (T2, map heights): the estimator's height drifts against the map, so foothold heights are shifted by the
+        // low-passed mean of ( estimated stance-foot height - planned map height ) of the legs standing on a planned touchdown
+        isFootholdBiasCorrected  = declare_parameter( "foothold_height_bias_correction", DEFAULT_FOOTHOLD_BIAS_CORRECTION,
+                                                      describeParameter( "Shift valid foothold heights by the estimator-minus-map height bias (terrain_source foothold_plan)." ) );
+        footholdBiasTimeConstant = declare_parameter( "foothold_height_bias_time_constant", DEFAULT_FOOTHOLD_BIAS_TIME_CONSTANT,
+                                                      describeParameter( "First-order low-pass time constant of the foothold height bias, s." ) );
+        footholdBiasLimit        = declare_parameter( "foothold_height_bias_limit", DEFAULT_FOOTHOLD_BIAS_LIMIT,
+                                                      describeParameter( "Largest magnitude of the foothold height bias, m." ) );
+        if ( !( footholdBiasTimeConstant > 0 ) || !( footholdBiasLimit >= 0 ) || !std::isfinite( footholdBiasTimeConstant + footholdBiasLimit ) )
+        {
+            throw std::invalid_argument( "foothold_height_bias_time_constant must be positive and foothold_height_bias_limit non-negative, both finite" );
+        }
 
 
         const bool isGo2Order     = jointNames == DEFAULT_JOINT_NAMES && footNames == DEFAULT_FOOT_NAMES;
@@ -432,6 +463,9 @@ namespace terrain_aware_legged_mpc{
             latestPolicy.reset();
             previousYaw.reset();
             supportPositions.reset();
+            touchdownHeights = TouchdownHeightRecord();
+            footholdBias     = 0.0;
+            footholdBiasTime.reset();
             isMpcInitialized = false;
             ++resetEpoch;
             policySequence = 0;
@@ -509,8 +543,25 @@ namespace terrain_aware_legged_mpc{
         // Companion: ../pseudocode/mpc_pseudo.md#ocs2-gait-schedule-pseudocode
         //
         // p_sup        = updateFootSupportPositions( p_sup, computeFootPositions( model, q( x_est ) ), planned flags at t )
+        //
+        // footholds ( T2 only; never skips the solve ):
+        //     plan rejected ( frame, age, map age, gait session or revision ):  footholds = none, plane as T1
+        //     otherwise footholds = convertFootholdPlanMessageToFootholds( plan ), and for each leg i:
+        //         planned stance and no touchdown:  foothold_i invalid
+        //         touchdown not matched ( no touchdown | planner fallback | nonfinite | phase not in schedule |
+        //                                 not swing-to-stance | time mismatch | already passed ):
+        //                                           foothold_i invalid, throttled warning          ( only that leg )
+        //         otherwise:                        foothold_i.touchdownTime = touchdown time
+        //
+        // foothold height bias ( T2, foothold_height_bias_correction; reset with a new gait session ):
+        //     record    = updateTouchdownHeightRecord( record, footholds ( raw map z ), flags, t )
+        //     b         = updateFootholdHeightBias( b, computeFootholdHeightResidual( p_sup, record, flags ), t - t_prev, tau, b_max )
+        //     footholds = applyFootholdHeightBias( footholds, b )        ( a copy: the record keeps raw map heights )
+        // foothold_height_source stance_feet ( T2 ): no bias; plane as T1, then
+        //     footholds = projectFootholdsOntoTerrainPlane( footholds, plane, r_foot )   ( plan xy, z = h_plane( xy ) + r_foot )
+        //
         // plane        = ( 0, 0, 0 )                                                                         (FlatGround)
-        //              = computeTerrainPlaneFromFootPositions( p_sup, r_foot )                              (T1, measured stance feet)
+        //              = computeTerrainPlaneFromFootPositions( p_sup, r_foot )                              (T1, measured stance feet; T2 with the plan rejected or stance_feet heights)
         //              = computeTerrainPlaneFromFootPositions( buildTerrainSupportPoints( p_sup, footholds, flags ), r_foot )   (T2)
         //
         // references  = buildMpcReferences( base estimate, convertTwistMessageToVelocityCommand( cmd_vel ), modeSchedule,
@@ -635,26 +686,32 @@ namespace terrain_aware_legged_mpc{
         supportPositions = supportPositions.has_value() ? updateFootSupportPositions( *supportPositions, footPositions, plannedContactFlags )
                                                         : footPositions;        // first tick: all four feet assumed on the ground
 
-        // Foothold acceptance (foothold_plan only). The plan must be odom-frame, fresh, from a fresh odom-frame map
-        // and of the schedule's gait session and revision. A planned-stance leg without a touchdown is marked invalid;
-        // every other leg's touchdown phase id and time must match a swing-to-stance event after the observation.
-        // Any other failure skips this MPC update (the previous policy stays in force).
+        // Foothold acceptance (foothold_plan only). Never skips the solve: a skipped solve lets the WBC's policy expire.
+        // The plan must be odom-frame, fresh, from a fresh odom-frame map and of the schedule's gait session and
+        // revision; otherwise this tick has no footholds and takes the measured-stance-feet plane (T1). A planned-stance
+        // leg without a touchdown is marked invalid; every other leg's touchdown must come from the terrain map and its
+        // phase id and time must match a swing-to-stance event after the observation, otherwise only that leg is marked
+        // invalid (its swing ends at its last support height and its support point stays p_sup).
+        bool isFootholdPlanAccepted = false;
         if ( terrainSource == TerrainSource::FootholdPlan )
         {
-            const bool isPlanAccepted = footholdRecord && footholdRecord->header.frame_id == odomFrame &&
-                                        footholdRecord->terrain_header.frame_id == odomFrame &&
-                                        isFresh( convertTimeToSeconds( footholdRecord->header.stamp ), inputTimeout ) &&
-                                        isFresh( convertTimeToSeconds( footholdRecord->terrain_header.stamp ), terrainTimeout ) &&
-                                        footholdRecord->gait_session == gaitRecord->gait_session &&
-                                        footholdRecord->gait_revision == gaitRecord->gait_revision;
-            if ( !isPlanAccepted )
+            isFootholdPlanAccepted = footholdRecord && footholdRecord->header.frame_id == odomFrame &&
+                                     footholdRecord->terrain_header.frame_id == odomFrame &&
+                                     isFresh( convertTimeToSeconds( footholdRecord->header.stamp ), inputTimeout ) &&
+                                     isFresh( convertTimeToSeconds( footholdRecord->terrain_header.stamp ), terrainTimeout ) &&
+                                     footholdRecord->gait_session == gaitRecord->gait_session &&
+                                     footholdRecord->gait_revision == gaitRecord->gait_revision;
+            if ( !isFootholdPlanAccepted )
             {
-                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected foothold plan provenance or age" );
-                return;
+                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000,
+                                      "Foothold plan missing or rejected (provenance or age): measured-stance-feet plane, no footholds this tick" );
+                latestFootholds.clear();
             }
-
-
+        }
+        if ( isFootholdPlanAccepted )
+        {
             latestFootholds = convertFootholdPlanMessageToFootholds( *footholdRecord );
+            std::string unusableLegs;
             for ( size_t leg = 0; leg < 4; ++leg )
             {
                 const traversability_aware_legged_interfaces::msg::Foothold & foot   = footholdRecord->footholds[ leg ];
@@ -666,31 +723,72 @@ namespace terrain_aware_legged_mpc{
                 }
 
 
+                // the first failed condition names the reason; none: the touchdown is matched
                 const auto     phase  = std::find( gaitRecord->phase_ids.begin(), gaitRecord->phase_ids.end(), foot.touchdown_phase_id );
                 const size_t   k      = phase - gaitRecord->phase_ids.begin();
                 const unsigned legBit = 1U << ( 3 - leg );
-                const bool     isTouchdownMatched = foot.has_touchdown && foot.is_valid && target.position.allFinite() &&
-                                                    phase != gaitRecord->phase_ids.end() && k > 0 &&
-                                                    !( gaitRecord->contacts[ k - 1 ] & legBit ) && ( gaitRecord->contacts[ k ] & legBit ) &&
-                                                    gaitRecord->event_times[ k ] == foot.touchdown_time && foot.touchdown_time > time;
-                if ( !isTouchdownMatched )
+                const char *   reason = !foot.has_touchdown                                         ? "no touchdown"
+                                      : !foot.is_valid                                              ? "planner fallback"
+                                      : !target.position.allFinite()                                ? "nonfinite position"
+                                      : phase == gaitRecord->phase_ids.end()                        ? "phase not in schedule"
+                                      : k == 0 || ( gaitRecord->contacts[ k - 1 ] & legBit ) ||
+                                        !( gaitRecord->contacts[ k ] & legBit )                     ? "not swing-to-stance"
+                                      : gaitRecord->event_times[ k ] != foot.touchdown_time         ? "time mismatch"
+                                      : foot.touchdown_time <= time                                 ? "already passed"
+                                                                                                    : nullptr;
+                if ( reason != nullptr )
                 {
-                    RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected touchdown for leg %zu", leg );
-                    return;
+                    target.isValid = false;
+                    unusableLegs  += ( unusableLegs.empty() ? "leg " : ", leg " ) + std::to_string( leg ) + " (" + reason + ")";
+                    continue;
                 }
                 target.touchdownTime = foot.touchdown_time;
             }
-        }
-        const std::vector<Foothold> footholds = ( terrainSource == TerrainSource::FootholdPlan ) ? latestFootholds : std::vector<Foothold>();
 
-        TerrainPlane terrainPlane = { 0.0, 0.0, 0.0 };                                                                                              // FlatGround
-        if ( terrainSource == TerrainSource::MeasuredStanceFeet )
+            // one throttled line per tick lists every unusable leg, so the throttle hides no leg
+            if ( !unusableLegs.empty() )
+            {
+                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Foothold unusable for %s: flat-ground fallback for that leg", unusableLegs.c_str() );
+            }
+        }
+
+        // Foothold height bias (T2). The estimator has no absolute height and drifts against the map; mixing its stance
+        // heights with map footholds would flip the plane and swing heights every step. b is the low-passed mean of
+        // ( p_sup,i,z - planned map height ) over the legs standing on a planned touchdown, added to a copy of the valid
+        // footholds, so the record keeps raw map heights.
+        if ( terrainSource == TerrainSource::FootholdPlan && !isFootholdHeightFromStanceFeet && isFootholdBiasCorrected )
         {
-            terrainPlane = computeTerrainPlaneFromFootPositions( *supportPositions, footRadius );                                                    // T1
+            touchdownHeights = updateTouchdownHeightRecord( touchdownHeights, isFootholdPlanAccepted ? latestFootholds : std::vector<Foothold>(),
+                                                            plannedContactFlags, time );
+            const std::optional<double> heightResidual = computeFootholdHeightResidual( *supportPositions, touchdownHeights, plannedContactFlags );
+            const double                timeStep       = footholdBiasTime.has_value() ? time - *footholdBiasTime : 0.0;
+            footholdBias     = updateFootholdHeightBias( footholdBias, heightResidual, timeStep, footholdBiasTimeConstant, footholdBiasLimit );
+            footholdBiasTime = time;
+            if ( std::abs( footholdBias - loggedFootholdBias ) > FOOTHOLD_BIAS_LOG_CHANGE && currentTime - footholdBiasLogTime >= FOOTHOLD_BIAS_LOG_PERIOD )
+            {
+                RCLCPP_INFO( get_logger(), "Foothold height bias (estimator - map): %.3f m", footholdBias );
+                loggedFootholdBias  = footholdBias;
+                footholdBiasLogTime = currentTime;
+            }
+        }
+        std::vector<Foothold> footholds = isFootholdPlanAccepted ? applyFootholdHeightBias( latestFootholds, footholdBias ) : std::vector<Foothold>();   // b = 0 with stance_feet
+
+        const bool   isStanceFeetPlane = terrainSource == TerrainSource::MeasuredStanceFeet ||
+                                         ( terrainSource == TerrainSource::FootholdPlan && ( !isFootholdPlanAccepted || isFootholdHeightFromStanceFeet ) );
+        TerrainPlane terrainPlane      = { 0.0, 0.0, 0.0 };                                                                                         // FlatGround
+        if ( isStanceFeetPlane )
+        {
+            terrainPlane = computeTerrainPlaneFromFootPositions( *supportPositions, footRadius );                                                    // T1 ( or T2 without a plan or with stance_feet heights )
         }
         else if ( terrainSource == TerrainSource::FootholdPlan )
         {
             terrainPlane = computeTerrainPlaneFromFootPositions( buildTerrainSupportPoints( *supportPositions, footholds, plannedContactFlags ), footRadius );   // T2
+        }
+
+        // foothold_height_source stance_feet: the plan's xy (and normals, touchdown times) on the T1 plane, foot-centre heights
+        if ( isFootholdPlanAccepted && isFootholdHeightFromStanceFeet )
+        {
+            footholds = projectFootholdsOntoTerrainPlane( footholds, terrainPlane, footRadius );
         }
 
 

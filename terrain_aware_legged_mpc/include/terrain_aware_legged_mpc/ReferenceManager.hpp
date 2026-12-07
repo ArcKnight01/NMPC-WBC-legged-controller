@@ -399,6 +399,103 @@ namespace terrain_aware_legged_mpc{
                                                               const std::vector<Foothold> &          footholds,
                                                               const ContactFlags &                   contactFlags );
 
+
+    /** The raw map height of one leg's planned touchdown (terrain source T2), kept to measure the estimator-map height bias. */
+    struct PlannedTouchdown{
+        double time;      // s, touchdown event time
+        double height;    // m, W, foothold z from the plan: map elevation + foot height offset (foot-frame height), no bias
+    };
+
+
+    /** Each leg's next planned touchdown and the touchdown it currently stands on, raw map heights. */
+    struct TouchdownHeightRecord{
+        std::array<std::optional<PlannedTouchdown>, 4> pending;    // next accepted touchdown, still ahead
+        std::array<std::optional<PlannedTouchdown>, 4> landed;     // touchdown of the current stance; none in swing
+    };
+
+    /**
+     * Advance each leg's planned-touchdown record by one tick (terrain source T2).
+     *
+     * pseudo-code:
+     *     for each leg i:
+     *         c_i = 0:                                      landed_i = none                (the leg lifted off)
+     *         c_i = 1 and pending_i and pending_i.t <= t:   landed_i = pending_i, pending_i = none
+     *
+     *         foothold_i valid with a touchdown time t_td > t:   pending_i = ( t_td, foothold_i.position.z )
+     *         foothold_i given, not usable, c_i = 0, pending_i.t > t:   pending_i = none   (no map height for this swing)
+     *
+     * @param record        The record of the previous tick.
+     * @param footholds     Accepted footholds now, raw map heights, order FL, FR, RL, RR; empty means none (record kept).
+     * @param contactFlags  Planned contact flags now.
+     * @param time          s, observation time t.
+     * @return              The updated record.
+     */
+    TouchdownHeightRecord updateTouchdownHeightRecord( const TouchdownHeightRecord & record,
+                                                       const std::vector<Foothold> & footholds,
+                                                       const ContactFlags &          contactFlags,
+                                                       double                        time );
+
+    /**
+     * Measure the estimator-map height residual: the mean, over stance legs standing on a planned touchdown, of the
+     * estimated foot height minus the planned (map) foothold height.
+     *
+     * pseudo-code:
+     *     r_i = p_sup,i,z - landed_i.height        for every leg i with c_i = 1 and landed_i
+     *     r   = mean( r_i ),  none if there is no such leg
+     *
+     * @param supportPositions  m, p_sup,i, W, foot-frame heights from the state estimator.
+     * @param record            Planned touchdowns, raw map heights.
+     * @param contactFlags      Planned contact flags now.
+     * @return                  m, r (estimator minus map), or none.
+     */
+    std::optional<double> computeFootholdHeightResidual( const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                                         const TouchdownHeightRecord &          record,
+                                                         const ContactFlags &                   contactFlags );
+
+    /**
+     * Low-pass the estimator-map height bias toward a new residual (first order) and clamp it.
+     *
+     * pseudo-code:
+     *     no residual or dt <= 0:   b' = b
+     *     otherwise:                b' = b + ( 1 - exp( -dt / tau ) ) * ( r - b )
+     *     b' = clamp( b', -b_max, b_max )
+     *
+     * @param bias          m, b of the previous tick.
+     * @param residual      m, r of this tick, or none.
+     * @param timeStep      s, dt, observation time since the previous tick.
+     * @param timeConstant  s, tau > 0.
+     * @param limit         m, b_max >= 0.
+     * @return              m, b'.
+     */
+    double updateFootholdHeightBias( double bias, const std::optional<double> & residual, double timeStep, double timeConstant, double limit );
+
+    /**
+     * Shift every valid foothold by the estimator-map height bias, so foothold heights share the estimator's height reference.
+     *
+     * pseudo-code:
+     *     foothold'_i = foothold_i,  foothold'_i.position.z += b   if foothold_i is valid
+     *
+     * @param footholds  Footholds, raw map heights, W.
+     * @param bias       m, b (estimator minus map).
+     * @return           The shifted copy.
+     */
+    std::vector<Foothold> applyFootholdHeightBias( const std::vector<Foothold> & footholds, double bias );
+
+    /**
+     * Put every valid foothold on the terrain plane at its planar position (foothold_height_source stance_feet): the plan
+     * gives where to step, the plane through the measured stance feet gives the height.
+     *
+     * pseudo-code:
+     *     foothold'_i = foothold_i,  foothold'_i.position.z = h( foothold_i.position.xy ) + r_foot   if foothold_i is valid
+     *     ( normal and touchdown time unchanged )
+     *
+     * @param footholds     Footholds, W.
+     * @param terrainPlane  The terrain plane (T1: computeTerrainPlaneFromFootPositions( p_sup, r_foot )).
+     * @param footRadius    m, r_foot: foot-centre heights, as the planner's ( ground + foot height offset ).
+     * @return              The projected copy.
+     */
+    std::vector<Foothold> projectFootholdsOntoTerrainPlane( const std::vector<Foothold> & footholds, const TerrainPlane & terrainPlane, double footRadius );
+
     /**
      * Compute the terrain plane through the support points of the four feet (least squares).
      *
