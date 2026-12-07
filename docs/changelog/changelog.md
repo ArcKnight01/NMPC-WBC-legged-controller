@@ -2,6 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 7th, 2026 (commit: b32c8c5, "README package overview"): README documentation pointer reworded, a high-level diagram heading and a "ROS2 Packages in this Repository" section added.
 - Dec 7th, 2026 (commit: ace75a8, "Go2 max forward speed"): `state_estimation/gait_commands.py` `MAX_FORWARD_SPEED` 0.4 -> 2.0 m/s at full stick, to match go2_description `reference.info` `targetDisplacementVelocity` 2.0 (traversability repo). Not tested in sim.
 - Dec 7th, 2026 (commit: 6cd5a04, "mpc_handoff status banner"): `docs/handoffs/mpc_handoff.md` gains a dated banner pointing to the convex_region and swing collision options (c80fa4a, 2ef9c92), the review and the Grandia footholds handoff.
 - Dec 7th, 2026 (commit: ad9f746, "Grandia plane footholds and collisions review"): new `docs/handoffs/grandia_plane_footholds_review_2026-12-07.md`, indexed in `docs/handoffs/README.md`, for review after the mapper test matrix. It compares the intended foothold height (a flat plane tilted by the surface normal) with grandia2023perceptive: covariance plane fit (eq. 1), steppability (eq. 2), plane segmentation (eq. 3), foothold projection (eq. 13), convex regions (eq. 21) and SDF collision spheres (eq. 23) for the knees and feet. Today the foothold planner reads `elevation_mapping_node/elevation_map_raw` and falls back to a flat plane at base_z - 0.35 m when there is no data; body collisions are not handled by inflating lethal cells. No code change.
