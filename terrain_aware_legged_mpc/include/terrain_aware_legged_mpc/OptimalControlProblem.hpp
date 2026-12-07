@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <Eigen/Dense>
 
@@ -39,6 +40,16 @@ namespace terrain_aware_legged_mpc{
         bool                 isTerrainClearanceUsed = false;        // add the swing-foot terrain clearance soft constraint
         double               terrainClearance       = 0;            // m, d, foot-centre height above the terrain plane
         PenaltyParameters    terrainClearancePenalty = { 0, 0 };    // relaxed-barrier weight and threshold (m)
+        bool                 isRegionConstraintUsed = false;        // foothold_mode convex_region: pre-jump foot-placement constraint in the planner's convex region
+        double               regionFootprintRadius  = 0;            // m, r_patch, eq:perceptive-region-constraint-value
+        double               regionEdgeMargin       = 0;            // m, m_edge
+        PenaltyParameters    regionPenalty          = { 0, 0 };     // relaxed-barrier weight and threshold (m)
+        bool                 isSwingCollisionUsed   = false;        // SDF collision constraint on the foot and knee spheres of each swing leg
+        std::vector<std::string> kneeFrameNames;                    // knee sphere frames, order FL, FR, RL, RR (e.g. FL_calf)
+        double               footSphereRadius       = 0;            // m, r_l of the foot sphere
+        double               kneeSphereRadius       = 0;            // m, r_l of the knee sphere
+        double               collisionClearance     = 0;            // m, m_clr, eq:perceptive-link-sdf-clearance
+        PenaltyParameters    collisionPenalty       = { 0, 0 };     // relaxed-barrier weight and threshold (m)
     };
 
 
@@ -266,6 +277,16 @@ namespace terrain_aware_legged_mpc{
      *         if isTerrainClearanceUsed:
      *             problem.stateSoftConstraint += RelaxedBarrier( w, delta ) on TerrainClearanceConstraint( referenceManager, footKinematics, i, d )
      *                                            ( p_i,z - h_plane( p_i,xy ) - d >= 0 in the middle 60 % of each planned swing of leg i )
+     *         if isRegionConstraintUsed:        (foothold_mode convex_region; the selected-point cost is then off)
+     *             problem.preJumpSoftConstraint += RelaxedBarrier( w, delta ) on RegionPlacementConstraint( referenceManager, footKinematics, i,
+     *                                                                                                        r_patch, m_edge )
+     *                                            ( h_i,j( x ) >= 0 of eq:perceptive-region-constraint-value at the touchdown event )
+     *         if isSwingCollisionUsed:
+     *             for ( frame, r ) in ( foot_i, r_foot ), ( knee_i, r_knee ):
+     *                 sphereKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo, modelSettings, frame )
+     *                 problem.stateSoftConstraint += RelaxedBarrier( w, delta ) on SphereCollisionConstraint( referenceManager,
+     *                                                                                  sphereKinematics, i, r, m_clr )
+     *                                            ( eq:perceptive-sdf-clearance-jacobian in the middle 60 % of each planned swing of leg i )
      *         setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, foot_i, implementation.frictionCone )
      *         setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics,
      *                                positionErrorGain, i, foot_i, implementation.contactConstraints )

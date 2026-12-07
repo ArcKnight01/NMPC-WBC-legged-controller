@@ -26,6 +26,7 @@ Frames: W is the world frame (z up, gravity-aligned); its ROS TF2 frame ID is `o
 - The gait schedule is merged with one horizon of history and prefixed with a stance phase, because each message starts mid-phase and OCS2's swing planner needs every lift-off time.
 - One SQP iteration takes about 27 ms on the development laptop (LQ about 24 ms), so `mpc_rate: 100` gives about 37 Hz; the same path measured 11 ms (LQ 8 ms) earlier on December 5 and the cause of the slowdown is not found. All building blocks: LQ about 73 ms, about 13 Hz.
 - No self-collision constraint (legubiao's controller has one).
+- Foothold options, against the paper (Grandia et al., [arXiv:2208.08373](https://arxiv.org/abs/2208.08373)), which gives the MPC convex regions in which to choose the landing point plus a signed distance field (SDF) for collision avoidance. `foothold_mode` selects between: `selected_point` (default), where the foothold planner gives the MPC one selected point and the optional XY touchdown cost (`touchdown_xy_tracking`) tracks it; and `convex_region`, where a pre-jump soft constraint keeps the touchdown inside the planner's convex region (`Foothold.support_region`), eq:perceptive-region-constraint-value. `swing_collision_avoidance` adds the paper's SDF constraint on the foot and knee spheres of each swing leg, eq:perceptive-sdf-clearance-jacobian. Both options are off by default and have no commissioned values; neither is fed yet: the foothold planner does not fill `support_region`, and no node input sets the SDF, so both constraints stay inactive until those producers exist. Remaining differences: one region per touchdown chosen by the planner (the MPC does not choose among regions), no terrain-height equality at touchdown, and knee spheres active only during swing. Companions: `pseudocode/OptimalControlProblem.md` 7b–7c, `pseudocode/ConstraintsManager.md` 14–23.
 
 **Implementation differences in the Go2 Gazebo launch** (checked against the code on Dec 3rd, 2026). What runs in `launch/go2_planner.launch.py` (traversability) is not this package:
 
@@ -63,6 +64,13 @@ A wall timer at `mpc_rate` waits until odometry, joint states, the command and a
 | `friction_cone_regularization` | 25.0 | N², ε² of the smoothed cone |
 | `mpc_rate` | 100.0 | Hz |
 | `foot_radius` | 0.02 | m, foot-sphere radius: foot-frame heights minus this are terrain heights |
+| `foothold_mode` | `selected_point` | `selected_point` (XY touchdown cost toward one point) or `convex_region` (touchdown inside the planner's convex region; needs `terrain_source: foothold_plan` and `touchdown_xy_tracking: false`) |
+| `foothold_region_footprint_radius`, `foothold_region_edge_margin` | .nan | m, r_patch and m_edge of the region constraint; required by `convex_region` |
+| `foothold_region_barrier_weight`, `foothold_region_barrier_relaxation` | .nan | relaxed barrier w and delta (m) of the region constraint; required by `convex_region` |
+| `swing_collision_avoidance` | false | SDF collision constraint on the foot and knee spheres of swing legs (inactive until an SDF input exists) |
+| `swing_collision_knee_frames` | `FL_calf`, `FR_calf`, `RL_calf`, `RR_calf` | knee sphere frames, order FL, FR, RL, RR |
+| `swing_collision_foot_radius`, `swing_collision_knee_radius`, `swing_collision_clearance` | .nan | m, r_l of each sphere and m_clr; required by `swing_collision_avoidance` |
+| `swing_collision_barrier_weight`, `swing_collision_barrier_relaxation` | .nan | relaxed barrier w and delta (m) of the collision constraint; required by `swing_collision_avoidance` |
 
 Weights, solver and MPC settings come from the task file; R is built from `R_f`, `R_v` and the foot Jacobian at the nominal posture.
 

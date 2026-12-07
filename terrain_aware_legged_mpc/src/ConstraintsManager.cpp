@@ -5,6 +5,7 @@ terrain-aware foothold and clearance terms
 
 #include "terrain_aware_legged_mpc/ConstraintsManager.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 
@@ -268,6 +269,317 @@ namespace terrain_aware_legged_mpc
 
 
         return footPosition( 2 ) - terrainHeight - clearance;
+    }
+
+
+    // 6. Convex foothold regions
+
+    Eigen::Vector2d computePlaneChartCoordinates( const Eigen::Vector3d &             point,
+                                                  const Eigen::Vector3d &             origin,
+                                                  const Eigen::Matrix<double, 3, 2> & tangentBasis )
+    {
+
+
+        // Reference: eq:perceptive-plane-chart
+        // Companion: ../pseudocode/ConstraintsManager.md#computeplanechartcoordinates-pseudocode
+        // pseudo-code:
+        // u = U^T ( p - o )
+
+
+        return tangentBasis.transpose() * ( point - origin );
+    }
+
+
+    Eigen::Vector2d computePolygonEdgeNormal( const Eigen::Vector2d & vertex,
+                                              const Eigen::Vector2d & nextVertex )
+    {
+
+
+        // Reference: eq:perceptive-polygon-edge-normal
+        // Companion: ../pseudocode/ConstraintsManager.md#computepolygonedgenormal-pseudocode
+        // pseudo-code:
+        // delta = u_{j+1} - u_j
+        // a_j   = ( delta_2, -delta_1 ) / || delta ||
+
+
+        const Eigen::Vector2d delta = nextVertex - vertex;
+
+
+        return Eigen::Vector2d( delta( 1 ), -delta( 0 ) ) / delta.norm();
+    }
+
+
+    std::optional<FootholdRegion> buildFootholdRegion( const std::vector<Eigen::Vector3d> & polygonVertices,
+                                                       const Eigen::Vector3d &              origin,
+                                                       const Eigen::Vector3d &              normal )
+    {
+
+
+        // Reference: eq:perceptive-polygon-edge-normal
+        // Companion: ../pseudocode/ConstraintsManager.md#buildfootholdregion-pseudocode
+        // pseudo-code:
+        // none if N < 3
+        // t_1 = computeFirstContactFrameTangent( e_x, n ),  t_2 = computeSecondContactFrameTangent( n, t_1 ),  U = [ t_1  t_2 ]
+        // for j = 1, ..., N:  u_j = computePlaneChartCoordinates( v_j, o, U )
+        // for j = 1, ..., N:  none if u_{j+1} = u_j;  a_j = computePolygonEdgeNormal( u_j, u_{j+1} )        (j + 1 modulo N)
+        // return { o, U, u, a }
+
+
+        const std::size_t N = polygonVertices.size();
+        if ( N < 3 )
+        {
+            return std::nullopt;
+        }
+
+
+        const Eigen::Vector3d firstTangent  = computeFirstContactFrameTangent( Eigen::Vector3d::UnitX(), normal );
+        const Eigen::Vector3d secondTangent = computeSecondContactFrameTangent( normal, firstTangent );
+
+        FootholdRegion region;
+        region.origin = origin;
+        region.tangentBasis << firstTangent, secondTangent;
+
+        for ( std::size_t j = 0; j < N; j++ )
+        {
+            region.vertices.push_back( computePlaneChartCoordinates( polygonVertices[ j ], origin, region.tangentBasis ) );
+        }
+        for ( std::size_t j = 0; j < N; j++ )
+        {
+            const Eigen::Vector2d & vertex     = region.vertices[ j ];
+            const Eigen::Vector2d & nextVertex = region.vertices[ ( j + 1 ) % N ];
+            if ( nextVertex == vertex )
+            {
+                return std::nullopt;
+            }
+            region.edgeNormals.push_back( computePolygonEdgeNormal( vertex, nextVertex ) );
+        }
+
+
+        return region;
+    }
+
+
+    Eigen::VectorXd computeRegionConstraintValues( const Eigen::Vector2d & chartPosition,
+                                                   const FootholdRegion &  region,
+                                                   double                  footprintRadius,
+                                                   double                  edgeMargin )
+    {
+
+
+        // Reference: eq:perceptive-region-constraint-value
+        // Companion: ../pseudocode/ConstraintsManager.md#computeregionconstraintvalues-pseudocode
+        // pseudo-code:
+        // h_j = -( a_j^T ( u - u_j ) + r_patch + m_edge ),   j = 1, ..., N
+
+
+        const std::size_t N = region.vertices.size();
+        Eigen::VectorXd   h( N );
+        for ( std::size_t j = 0; j < N; j++ )
+        {
+            h( j ) = -( region.edgeNormals[ j ].dot( chartPosition - region.vertices[ j ] ) + footprintRadius + edgeMargin );
+        }
+
+
+        return h;
+    }
+
+
+    Eigen::MatrixXd computeRegionConstraintJacobian( const FootholdRegion &  region,
+                                                     const Eigen::MatrixXd & footPositionJacobian )
+    {
+
+
+        // Reference: eq:perceptive-region-constraint-jacobian
+        // Companion: ../pseudocode/ConstraintsManager.md#computeregionconstraintjacobian-pseudocode
+        // pseudo-code:
+        // A = [ a_1 ... a_N ]^T
+        // dh/dx = -A U^T J_i( x )
+
+
+        const std::size_t N = region.edgeNormals.size();
+        Eigen::MatrixXd   A( N, 2 );
+        for ( std::size_t j = 0; j < N; j++ )
+        {
+            A.row( j ) = region.edgeNormals[ j ].transpose();
+        }
+
+
+        return -A * region.tangentBasis.transpose() * footPositionJacobian;
+    }
+
+
+    // 7. Signed distance field collision avoidance
+
+    std::optional<double> computeSignedDistance( const SignedDistanceField & field,
+                                                 const Eigen::Vector3d &     point )
+    {
+
+
+        // Reference: eq:perceptive-sdf-trilinear
+        // Companion: ../pseudocode/ConstraintsManager.md#computesigneddistance-pseudocode
+        // pseudo-code:
+        // xi = ( c - g_0 ) / Delta;   none unless 0 <= xi_k <= size_k - 1 for k = x, y, z
+        // ( a, b, c ) = min( floor( xi ), size - 2 ),   ( alpha, beta, gamma ) = xi - ( a, b, c )
+        // d = sum over ( i, k, v ) in { 0, 1 }^3 of w_i( alpha ) w_k( beta ) w_v( gamma ) d_{a+i, b+k, c+v},
+        //     w_0( s ) = 1 - s,  w_1( s ) = s
+
+
+        const Eigen::Vector3d xi = ( point - field.origin ) / field.spacing;
+        for ( int k = 0; k < 3; k++ )
+        {
+            if ( !( xi( k ) >= 0.0 && xi( k ) <= field.size( k ) - 1 ) )
+            {
+                return std::nullopt;
+            }
+        }
+        Eigen::Vector3i corner;
+        for ( int k = 0; k < 3; k++ )
+        {
+            corner( k ) = std::min( static_cast<int>( std::floor( xi( k ) ) ), field.size( k ) - 2 );
+        }
+        const Eigen::Vector3d fraction = xi - corner.cast<double>();
+        const auto            w        = []( int index, double s ){ return index == 0 ? 1.0 - s : s; };
+
+        double d = 0.0;
+        for ( int i = 0; i < 2; i++ )
+        {
+            for ( int k = 0; k < 2; k++ )
+            {
+                for ( int v = 0; v < 2; v++ )
+                {
+                    const int sample = ( corner( 0 ) + i ) + field.size( 0 ) * ( ( corner( 1 ) + k ) + field.size( 1 ) * ( corner( 2 ) + v ) );
+                    d += w( i, fraction( 0 ) ) * w( k, fraction( 1 ) ) * w( v, fraction( 2 ) ) * field.values[ sample ];
+                }
+            }
+        }
+
+
+        return d;
+    }
+
+
+    std::optional<Eigen::Vector3d> computeSignedDistanceGradient( const SignedDistanceField & field,
+                                                                  const Eigen::Vector3d &     point )
+    {
+
+
+        // Reference: eq:perceptive-sdf-trilinear-gradient
+        // Companion: ../pseudocode/ConstraintsManager.md#computesigneddistancegradient-pseudocode
+        // pseudo-code:
+        // xi, ( a, b, c ), ( alpha, beta, gamma ) as in computeSignedDistance;  none outside the grid
+        // grad d = ( 1 / Delta ) sum over ( i, k, v ) of d_{a+i, b+k, c+v}
+        //          ( w'_i w_k w_v,  w_i w'_k w_v,  w_i w_k w'_v ),   w'_0 = -1,  w'_1 = 1
+
+
+        const Eigen::Vector3d xi = ( point - field.origin ) / field.spacing;
+        for ( int k = 0; k < 3; k++ )
+        {
+            if ( !( xi( k ) >= 0.0 && xi( k ) <= field.size( k ) - 1 ) )
+            {
+                return std::nullopt;
+            }
+        }
+        Eigen::Vector3i corner;
+        for ( int k = 0; k < 3; k++ )
+        {
+            corner( k ) = std::min( static_cast<int>( std::floor( xi( k ) ) ), field.size( k ) - 2 );
+        }
+        const Eigen::Vector3d fraction   = xi - corner.cast<double>();
+        const auto            w          = []( int index, double s ){ return index == 0 ? 1.0 - s : s; };
+        const auto            derivative = []( int index ){ return index == 0 ? -1.0 : 1.0; };
+
+        Eigen::Vector3d gradient = Eigen::Vector3d::Zero();
+        for ( int i = 0; i < 2; i++ )
+        {
+            for ( int k = 0; k < 2; k++ )
+            {
+                for ( int v = 0; v < 2; v++ )
+                {
+                    const int    sample = ( corner( 0 ) + i ) + field.size( 0 ) * ( ( corner( 1 ) + k ) + field.size( 1 ) * ( corner( 2 ) + v ) );
+                    const double value  = field.values[ sample ];
+                    gradient( 0 ) += value * derivative( i ) * w( k, fraction( 1 ) ) * w( v, fraction( 2 ) );
+                    gradient( 1 ) += value * w( i, fraction( 0 ) ) * derivative( k ) * w( v, fraction( 2 ) );
+                    gradient( 2 ) += value * w( i, fraction( 0 ) ) * w( k, fraction( 1 ) ) * derivative( v );
+                }
+            }
+        }
+
+
+        return gradient / field.spacing;
+    }
+
+
+    double computeSphereCollisionValue( double signedDistance,
+                                        double sphereRadius,
+                                        double clearance )
+    {
+
+
+        // Reference: eq:perceptive-link-sdf-clearance
+        // Companion: ../pseudocode/ConstraintsManager.md#computespherecollisionvalue-pseudocode
+        // pseudo-code:
+        // h_l = d( c_l ) - r_l - m_clr
+
+
+        return signedDistance - sphereRadius - clearance;
+    }
+
+
+    Eigen::RowVectorXd computeSphereCollisionJacobian( const Eigen::Vector3d & distanceGradient,
+                                                       const Eigen::MatrixXd & spherePositionJacobian )
+    {
+
+
+        // Reference: eq:perceptive-sdf-clearance-jacobian
+        // Companion: ../pseudocode/ConstraintsManager.md#computespherecollisionjacobian-pseudocode
+        // pseudo-code:
+        // dh_l/dx = grad d( c_l )^T J_l( x )
+
+
+        return distanceGradient.transpose() * spherePositionJacobian;
+    }
+
+
+    std::optional<double> computeSwingPhase( const ocs2::ModeSchedule & modeSchedule,
+                                             std::size_t                leg,
+                                             double                     time )
+    {
+
+
+        // Reference: contract:mpc-swing-clearance
+        // Companion: ../pseudocode/ConstraintsManager.md#computeswingphase-pseudocode
+        // pseudo-code:
+        // none if leg is planned in stance at t
+        // t_lo, t_td = the mode-schedule switches around t where leg changes to swing and back to stance
+        // none if either switch is outside the schedule
+        // s = ( t - t_lo ) / ( t_td - t_lo )
+
+
+        if ( isFootInStance( modeSchedule, leg, time ) )
+        {
+            return std::nullopt;
+        }
+        const std::vector<double> & events  = modeSchedule.eventTimes;
+        const auto isSwing = [ & ]( std::size_t phase ){ return !computeContactFlagsFromMode( modeSchedule.modeSequence[ phase ] )[ leg ]; };
+        const std::size_t phase = static_cast<std::size_t>( std::upper_bound( events.begin(), events.end(), time ) - events.begin() );
+        std::size_t first = phase, last = phase;
+        while ( first > 0 && isSwing( first - 1 ) )
+        {
+            --first;
+        }
+        while ( last + 1 < modeSchedule.modeSequence.size() && isSwing( last + 1 ) )
+        {
+            ++last;
+        }
+        if ( first == 0 || last + 1 >= modeSchedule.modeSequence.size() )
+        {
+            return std::nullopt;
+        }
+        const double liftOff   = events[ first - 1 ];
+        const double touchdown = events[ last ];
+
+
+        return ( time - liftOff ) / ( touchdown - liftOff );
     }
 
 }  // namespace terrain_aware_legged_mpc

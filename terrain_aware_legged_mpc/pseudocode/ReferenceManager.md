@@ -1213,6 +1213,51 @@ Overrides OCS2's private virtual; the only difference from the base class is the
 
 The reference join has three parts. `buildBaseReferenceTrajectory` advances the planar command and yaw, adds the terrain height plus nominal clearance, and calls `computeTerrainAlignedPitchRoll` for the terrain-aligned orientation. A separate terrain-input branch selects flat, measured support, or foothold-plan geometry. The source default is foothold-plan terrain, and the swing-height default is terrain-aware. `buildTerrainSupportPoints` substitutes an in-range, `isValid` foothold position only for a planned swing leg; each other slot holds the current or last support position. `buildSwingHeightSequences` owns the phase-height branch independently and uses a valid foothold for the first eligible future swing, subtracting foot radius from the foot-frame height. `buildMpcReferences` assembles the target trajectories and schedule. The node separately passes support positions, footholds, plane and radius through `setTerrainReferences` for swing-height adaptation and the terrain normal. This geometry is distinct from a WBC contact frame at touchdown.
 
+## 19f. Get the convex region of a touchdown (foothold_mode convex_region)
+
+<a id="gettouchdownregion-pseudocode"></a>
+
+[eq:perceptive-region-constraint-value](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-value) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::getTouchdownRegion()`](../src/ReferenceManager.cpp#L1235) · Exact · selectable MPC option.
+
+- Inputs: leg $i$; event time $t$ (s, compared exactly).
+- Outputs: the region of the accepted foothold of leg $i$ at its touchdown event, or none.
+
+```cpp
+std::optional<FootholdRegion> getTouchdownRegion( size_t leg, double time ) const
+{
+
+
+    // pseudo-code:
+    // none unless getTouchdownTarget( leg, t ) is not none        (same event and validity checks)
+    // return footholds[ leg ].region                              (none when the planner sent no region)
+}
+```
+
+## 19g. Store and read the signed distance field (swing_collision_avoidance)
+
+<a id="setsigneddistancefield-pseudocode"></a>
+<a id="getsigneddistancefield-pseudocode"></a>
+
+[eq:perceptive-sdf-trilinear](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-trilinear) · no diagram box yet (Gap row in the lookup) · [`setSignedDistanceField()`](../src/ReferenceManager.cpp#L1263), [`getSignedDistanceField()`](../src/ReferenceManager.cpp#L1278) · Exact · no node input sets the field yet, so the collision term stays inactive.
+
+```cpp
+void setSignedDistanceField( std::shared_ptr<const SignedDistanceField> field )
+{
+
+
+    // pseudo-code:
+    // signedDistanceField = field        (replaces the previous field; read by the next solve)
+}
+
+std::shared_ptr<const SignedDistanceField> getSignedDistanceField() const
+{
+
+
+    // pseudo-code:
+    // return signedDistanceField,   null before the first setSignedDistanceField
+}
+```
+
 ## Sources
 
 - J.-P. Sleiman, F. Farshidian, M. V. Minniti, M. Hutter, "A Unified MPC Framework for Whole-Body Dynamic Locomotion and Manipulation," IEEE RA-L, 6(3), 2021. doi:10.1109/LRA.2021.3068908

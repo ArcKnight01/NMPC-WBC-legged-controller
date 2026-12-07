@@ -13,3 +13,6 @@ uint8 normal_source
 bool has_touchdown
 float64 touchdown_time
 uint64 touchdown_phase_id
+geometry_msgs/Point[] support_region  # Convex support region (Grandia et al., Sec. IV-C), odom frame, m: vertices counter-clockwise about
+                                      # normal, on the landing plane. Empty: no region (the MPC's foothold_mode convex_region then has
+                                      # no placement constraint for this foot). The foothold planner does not fill it yet.

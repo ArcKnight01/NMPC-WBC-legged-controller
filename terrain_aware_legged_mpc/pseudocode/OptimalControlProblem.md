@@ -258,7 +258,7 @@ It also rebuilds the normal-velocity constraint configuration from the swing spl
 
 <a id="buildoptimalcontrolproblem-pseudocode"></a>
 
-[contract:mpc-problem-assembly](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-problem-assembly) · [`mpc_ocp` / `ocpa`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildoptimalcontrolproblem) · [`terrain_aware_legged_mpc::buildOptimalControlProblem()`](../src/OptimalControlProblem.cpp#L487) · Exact · live assembly.
+[contract:mpc-problem-assembly](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-problem-assembly) · [`mpc_ocp` / `ocpa`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildoptimalcontrolproblem) · [`terrain_aware_legged_mpc::buildOptimalControlProblem()`](../src/OptimalControlProblem.cpp#L717) · Exact · live assembly.
 
 
 **Analytical (continuous).**
@@ -300,6 +300,15 @@ ocs2::OptimalControlProblem buildOptimalControlProblem( const ocs2::PinocchioInt
     //
     // for i = 0, ..., 3 ( FL, FR, RL, RR ):
     //     footKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo, modelSettings, foot_i )
+    //     if touchdownWeight > 0:  problem.preJumpCost += TouchdownPositionCost( referenceManager, footKinematics, i, w_td )
+    //     if isTerrainClearanceUsed:
+    //         problem.stateSoftConstraint += RelaxedBarrier( w, delta ) on TerrainClearanceConstraint( referenceManager, footKinematics, i, d )
+    //     if isRegionConstraintUsed:
+    //         problem.preJumpSoftConstraint += RelaxedBarrier( w, delta ) on RegionPlacementConstraint( referenceManager, footKinematics, i, r_patch, m_edge )
+    //     if isSwingCollisionUsed:
+    //         for ( frame, r ) in ( foot_i, r_foot ), ( knee_i, r_knee ):
+    //             problem.stateSoftConstraint += RelaxedBarrier( w, delta ) on SphereCollisionConstraint( referenceManager,
+    //                 buildFootKinematics( ..., frame ), i, r, m_clr )
     //     setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, foot_i, implementation.frictionCone )
     //     setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics,
     //                            positionErrorGain, i, foot_i, implementation.contactConstraints )
@@ -327,6 +336,38 @@ $$
 - $p_{i,xy}$ is the foot-centre XY from the OCS2 end-effector kinematics (odom, m); $w_{td}$ is cost per m²; Gauss-Newton Hessian.
 - `MpcNode::mpcUpdate` sets `touchdownTime` only after matching the foothold's `touchdown_phase_id` and `touchdown_time` against the same gait session and revision; a mismatch rejects the tick.
 - A soft cost: it pulls the touchdown toward the plan, it does not make them equal. Vertical swing behaviour is unchanged. Off in `config/mpc.yaml`; the overlay `config/mpc_touchdown_xy.yaml` turns it on with a `.nan` weight to be filled in commissioning.
+
+## 7b. Choose the landing point inside a convex region (optional, foothold_mode convex_region)
+
+<a id="regionplacementconstraint-pseudocode"></a>
+
+The paper's foot-placement formulation (Grandia et al., Sec. IV-C), the alternative to the selected-point cost of 7a. With `foothold_mode: convex_region` (default `selected_point`), `buildOptimalControlProblem` adds one `RegionPlacementConstraint` per foot to `problem.preJumpSoftConstraintPtr` as `<foot>_foothold_region`, through a relaxed barrier. It requires `terrain_source: foothold_plan`, `touchdown_xy_tracking: false`, and finite `foothold_region_footprint_radius`, `foothold_region_edge_margin`, `foothold_region_barrier_weight` and `foothold_region_barrier_relaxation` (no defaults).
+
+$$
+h_{i,j}(\mathbf x)=-\Big[\mathbf a_j^\top\big(\mathbf U^\top(FK_i(\mathbf x)-\mathbf o)-\mathbf u_j\big)+r_{\rm patch}+m_{\rm edge}\Big]\ge0,\qquad
+\partial\mathbf h_i/\partial\mathbf x=-\mathbf A\mathbf U^\top\mathbf J_i
+$$
+
+[eq:perceptive-region-constraint-value](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-value), [eq:perceptive-region-constraint-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-jacobian). Blocks: `ConstraintsManager.md` 14, 17 and 18.
+
+- Active only when `getTouchdownRegion(leg, t)` returns a region: the same event checks as 7a, and the planner sent a `support_region` of at least three distinct vertices in `FootholdPlan`. The foothold planner does not fill `support_region` yet, so the constraint is inactive until it does.
+- Tangent placement only; touchdown height stays with the swing-height references (the paper's terrain-height equality is not added).
+
+## 7c. Keep swing feet and knees out of the signed distance field (optional, swing_collision_avoidance)
+
+<a id="spherecollisionconstraint-pseudocode"></a>
+
+The paper's collision-avoidance formulation (Grandia et al., Sec. IV-D). With `swing_collision_avoidance: true`, two `SphereCollisionConstraint`s per leg (the foot frame and `swing_collision_knee_frames[i]`) go to `problem.stateSoftConstraintPtr` as `<frame>_sdf_collision`, through a relaxed barrier; radii, clearance and barrier parameters have no defaults.
+
+$$
+h_\ell(\mathbf x)=d(\mathbf c_\ell(\mathbf x))-r_\ell-m_{\rm clr}\ge0,\qquad \partial h_\ell/\partial\mathbf x=\nabla d(\mathbf c_\ell)^\top\mathbf J_\ell
+$$
+
+[eq:perceptive-sdf-clearance-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-clearance-jacobian). Blocks: `ConstraintsManager.md` 19–23.
+
+- Active in the middle 60 % of each planned swing of leg $i$ (`computeSwingPhase`), and only while the reference manager holds an SDF. Rows are dropped where a sphere centre is outside the field.
+- No node input sets the SDF yet (`TerrainAwareReferenceManager::setSignedDistanceField`); MpcNode warns at startup and the constraint stays inactive.
+- Each knee frame compiles its own CppAD kinematics library on the first start.
 
 ## Sources
 

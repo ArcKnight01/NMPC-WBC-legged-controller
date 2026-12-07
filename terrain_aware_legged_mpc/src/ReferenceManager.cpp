@@ -1232,6 +1232,66 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    std::optional<FootholdRegion> TerrainAwareReferenceManager::getTouchdownRegion( size_t leg, double time ) const
+    {
+
+
+        // Reference: eq:perceptive-region-constraint-value
+        // Companion: ../pseudocode/ReferenceManager.md#gettouchdownregion-pseudocode
+        // pseudo-code:
+        // none unless getTouchdownTarget( leg, t ) is not none        (same event and validity checks)
+        // return footholds[ leg ].region                              (none when the planner sent no region)
+
+
+        if ( !getTouchdownTarget( leg, time ) )
+        {
+            return std::nullopt;
+        }
+
+
+        std::lock_guard<std::mutex> lock( terrainReferencesMutex );
+        if ( leg >= footholds.size() )
+        {
+            return std::nullopt;    // the footholds were replaced between the two locks
+        }
+
+
+        return footholds[ leg ].region;
+    }
+
+
+    void TerrainAwareReferenceManager::setSignedDistanceField( std::shared_ptr<const SignedDistanceField> field )
+    {
+
+
+        // Reference: eq:perceptive-sdf-trilinear
+        // Companion: ../pseudocode/ReferenceManager.md#setsigneddistancefield-pseudocode
+        // pseudo-code:
+        // signedDistanceField = field        (replaces the previous field; read by the next solve)
+
+
+        std::lock_guard<std::mutex> lock( terrainReferencesMutex );
+        signedDistanceField = std::move( field );
+    }
+
+
+    std::shared_ptr<const SignedDistanceField> TerrainAwareReferenceManager::getSignedDistanceField() const
+    {
+
+
+        // Reference: eq:perceptive-sdf-trilinear
+        // Companion: ../pseudocode/ReferenceManager.md#getsigneddistancefield-pseudocode
+        // pseudo-code:
+        // return signedDistanceField,   null before the first setSignedDistanceField
+
+
+        std::lock_guard<std::mutex> lock( terrainReferencesMutex );
+
+
+        return signedDistanceField;
+    }
+
+
     void TerrainAwareReferenceManager::setModeSchedule( const ocs2::ModeSchedule & modeSchedule )
     {
 

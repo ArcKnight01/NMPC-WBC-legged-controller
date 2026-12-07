@@ -88,6 +88,33 @@ TEST( MessageConversions, FootholdPlanKeepsPositionNormalAndValidity )
     EXPECT_NEAR( ( footholds[ 1 ].normal - Eigen::Vector3d::UnitZ() ).norm(), 0.0, 1e-12 );
     EXPECT_FALSE( footholds[ 2 ].isValid );
     EXPECT_TRUE( footholds[ 0 ].isValid );
+    EXPECT_FALSE( footholds[ 0 ].region.has_value() );    // no support_region: no region
+}
+
+
+TEST( MessageConversions, FootholdPlanBuildsTheSupportRegion )
+{
+    traversability_aware_legged_interfaces::msg::FootholdPlan message;
+    message.header.frame_id = "odom";
+    for ( std::size_t i = 0; i < 4; i++ )
+    {
+        message.footholds[ i ].normal.z = 1.0;
+    }
+    const double corners[ 4 ][ 2 ] = { { -0.1, -0.1 }, { 0.1, -0.1 }, { 0.1, 0.1 }, { -0.1, 0.1 } };    // counter-clockwise
+    for ( const auto & corner : corners )
+    {
+        geometry_msgs::msg::Point vertex;
+        vertex.x = corner[ 0 ];
+        vertex.y = corner[ 1 ];
+        message.footholds[ 0 ].support_region.push_back( vertex );
+    }
+
+    const std::vector<terrain_aware_legged_mpc::Foothold> footholds = terrain_aware_legged_mpc::convertFootholdPlanMessageToFootholds( message );
+
+    ASSERT_TRUE( footholds[ 0 ].region.has_value() );
+    EXPECT_EQ( footholds[ 0 ].region->vertices.size(), 4u );
+    EXPECT_NEAR( ( footholds[ 0 ].region->edgeNormals[ 0 ] - Eigen::Vector2d( 0.0, -1.0 ) ).norm(), 0.0, 1e-12 );
+    EXPECT_FALSE( footholds[ 1 ].region.has_value() );
 }
 
 
