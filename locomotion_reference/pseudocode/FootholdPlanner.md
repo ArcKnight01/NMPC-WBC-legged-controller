@@ -333,7 +333,8 @@ void FootholdPlanner::planningTimerCallback()
 
 
     // pseudo-code:
-    // wait for the schedule and the odometry; stop when either is older than input_timeout
+    // wait for the schedule and the odometry; stop unless -clock_skew_tolerance <= age <= input_timeout for both
+    //     (contract:locomotion-source-stamp-freshness; a stamp up to clock_skew_tolerance after the node clock is fresh)
     // terrain       = the map, or no map when it is older than terrain_timeout
     // v_f           = computeFilteredBaseVelocity( v_f, v, dt, tau )
     // v_cmd         = the commanded twist, or zero when older than cmd_vel_timeout
@@ -357,7 +358,9 @@ void FootholdPlanner::planningTimerCallback()
     // downstream nodes stop too once the footholds go stale
     const double gaitScheduleAge = computeAge( gaitScheduleTime );
     const double odometryAge     = computeAge( odometryTime );
-    if ( gaitScheduleAge > inputTimeout || odometryAge > inputTimeout )
+    const bool isInputFresh = !odometryFrameId.empty() && gaitScheduleAge >= -clockSkewTolerance && odometryAge >= -clockSkewTolerance &&
+                              gaitScheduleAge <= inputTimeout && odometryAge <= inputTimeout;
+    if ( !isInputFresh )
     {
         RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Input lost, not publishing footholds: gait schedule %.3f s old, "
                               "odometry %.3f s old (input_timeout %.3f s)", gaitScheduleAge, odometryAge, inputTimeout );

@@ -44,6 +44,8 @@ mpc_node:
     # terrain_clearance_barrier_relaxation: m, commissioning value, no default (tests use 0.005)
 
     # input acceptance (sources: locomotion_reference footholds.yaml and state_estimation.yaml)
+    clock_skew_tolerance: 0.02         # s; source stamps up to this far after the node clock count as fresh. Gazebo odometry led the
+                                       # bridged /clock by 1-10 ms and the strict check skipped most MPC updates (2026-12-06). 0 = strict.
     input_timeout: 0.1                 # s; odometry, joint states, gait schedule and foothold plan source age (footholds.yaml input_timeout)
     observation_matching: latest       # latest: newest odometry with the newest joint state | stamp_matched: joint state at or before the odometry stamp
     cmd_vel_timeout: 0.5               # s; receipt age of the Twist command (footholds.yaml cmd_vel_timeout)
