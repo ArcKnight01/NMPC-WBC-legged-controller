@@ -300,7 +300,7 @@ def compute_base_pose_from_odometry_body( body_position : np.ndarray, body_rotat
 [alg:se-select-external-odometry-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-select-external-odometry-covariance) · [`state_estimation.odometry_fusion.select_external_odometry_covariance()`](../state_estimation/odometry_fusion.py) · Exact · wired 2026-12-06 (external_odometry_topic).
 
 $$
-\boldsymbol\Sigma_{\mathrm{odo}} = \begin{cases} \boldsymbol\Sigma_{\mathrm{msg}}, & \boldsymbol\Sigma_{\mathrm{msg}} \succ 0 \\ \operatorname{diag}\big(\sigma_p^2\mathbf I_3,\ \sigma_\theta^2\mathbf I_3\big), & \text{otherwise} \end{cases}
+\boldsymbol\Sigma_{\mathrm{odo}} = \begin{cases} \boldsymbol\Sigma_{\mathrm{msg}} + \operatorname{diag}\big(\sigma_p^2\mathbf I_3,\ \sigma_\theta^2\mathbf I_3\big), & \boldsymbol\Sigma_{\mathrm{msg}} \succ 0 \\ \operatorname{diag}\big(\sigma_p^2\mathbf I_3,\ \sigma_\theta^2\mathbf I_3\big), & \text{otherwise} \end{cases}
 $$
 
 - Inputs: $\boldsymbol\Sigma_{\mathrm{msg}}$, (6, 6); $\sigma_p$, m; $\sigma_\theta$, rad.
@@ -311,16 +311,16 @@ $$
 ```python
 def select_external_odometry_covariance( message_covariance : np.ndarray, position_std : float, rotation_std : float ) -> np.ndarray:
     """
-    Select the external odometry's pose covariance: the message's when positive definite, else the configured default.
+    Select the external odometry's pose covariance: the message's plus the configured floor when positive definite, else the floor alone.
 
     Parameters
     ----------
     message_covariance : array_like, shape (6, 6)
         Sigma_msg, position then rotation, from the odometry message.
     position_std : float
-        sigma_p, default position standard deviation, m.
+        sigma_p, floor/default position standard deviation, m.
     rotation_std : float
-        sigma_theta, default rotation standard deviation, rad.
+        sigma_theta, floor/default rotation standard deviation, rad.
 
     Returns
     -------
@@ -332,12 +332,12 @@ def select_external_odometry_covariance( message_covariance : np.ndarray, positi
     # Reference: alg:se-select-external-odometry-covariance
     # Companion: ../pseudocode/odometry_fusion.md#select-external-odometry-covariance-pseudocode
     # pseudo-code:
-    # Sigma_odo = Sigma_msg                                  if Sigma_msg is positive definite
+    # Sigma_odo = Sigma_msg + diag( sigma_p^2 I3, sigma_theta^2 I3 )   if Sigma_msg is positive definite
     # Sigma_odo = diag( sigma_p^2 I3, sigma_theta^2 I3 )     otherwise
 
 
     if np.all( np.isfinite( message_covariance ) ) and np.all( np.linalg.eigvalsh( 0.5 * ( message_covariance + message_covariance.T ) ) > 0.0 ):
-        return message_covariance
+        return message_covariance + np.diag( [ position_std ** 2 ] * 3 + [ rotation_std ** 2 ] * 3 )
 
 
     return np.diag( [ position_std ** 2 ] * 3 + [ rotation_std ** 2 ] * 3 )
