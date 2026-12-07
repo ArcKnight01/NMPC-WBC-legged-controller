@@ -35,7 +35,7 @@ import numpy as np
 
 
 COMMAND_HOLD_S    = 0.3    # s; how long a transition command is held before resetting to 0 (drive_robot's command_hold_s default)
-MAX_FORWARD_SPEED = 0.4    # m/s at ly = 1
+MAX_FORWARD_SPEED = 2.0    # m/s at ly = 1: go2_description reference.info targetDisplacementVelocity (was 0.4; Go2 hardware spec 2.5 m/s)
 MAX_YAW_RATE      = 0.5    # rad/s at |rx| = 1
 MAX_LATERAL_SPEED = 0.3    # m/s at |lx| = 1
 SLOW_SPEED        = 0.05   # m/s; above the 0.03 m/s stepping threshold
