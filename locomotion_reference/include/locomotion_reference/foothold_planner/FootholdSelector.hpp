@@ -32,6 +32,7 @@ namespace locomotion_reference
     {
         Eigen::Vector3d position;   // world x, y, z, m
         Eigen::Vector3d normal;     // unit terrain surface normal at the touchdown point, world frame, +z up; +z when not from the map or unknown
+        bool            isUnknown;  // true when no candidate had a known height (no map data); false when known candidates were rejected
         bool            isFromMap;  // false when the map had no data and the fallback height was used
         double          cost;       // score of the chosen candidate; 0 when not from the map
     };

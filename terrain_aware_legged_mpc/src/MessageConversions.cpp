@@ -354,6 +354,7 @@ namespace terrain_aware_legged_mpc
         //     p_i     = message.footholds[ i ].position        (W, m, foot-frame height: the centre of the foot sphere)
         //     n_i     = message.footholds[ i ].normal / | normal |
         //     valid_i = message.footholds[ i ].is_valid        (false: flat-ground fallback, not from the terrain map)
+        //     unknown_i = message.footholds[ i ].is_unknown    (true: the map had no data there; p_i holds the nominal x, y)
         //
         // the caller checks message.header.frame_id against the odometry frame and keeps message.header.stamp
 
@@ -364,7 +365,9 @@ namespace terrain_aware_legged_mpc
             const Eigen::Vector3d position( foothold.position.x, foothold.position.y, foothold.position.z );
             const Eigen::Vector3d normal( foothold.normal.x, foothold.normal.y, foothold.normal.z );
 
-            footholds.push_back( { position, normal.normalized(), foothold.is_valid } );
+            Foothold converted{ position, normal.normalized(), foothold.is_valid };
+            converted.isUnknown = foothold.is_unknown;
+            footholds.push_back( converted );
         }
 
 
