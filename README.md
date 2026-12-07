@@ -9,20 +9,13 @@
 
 A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) in ROS 2 for the Unitree Go2, tracking waypoints from the companion EECE5554 planner, [traversability](https://gitlab.com/eece5554_rsn_project/traversability), over rough and loose terrain. Created for the EECE5550 Mobile Robotics course final project at Northeastern University.
 
+
 **Key Dependencies:** [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/), [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html)
 
-**Documentation:** [docs/](docs/)
+**Documentation:** The documentation for this collection of packages is located here in the [docs/](docs/) folder. Additional documentation is contained within those folders. The code in this repository aligns with a specific code format. Python methods and classes follow NumPy docstring convention, and C++ functions and classes have Doxygen code comments, which is for intellisense.
 
+**High Level Diagram**
 <p align="center"><img src="docs/diagrams/high_level/go2_highlevel_grouped.svg" width="100%" alt="High-level dataflow of the Go2 stack: sensors, state estimation, elevation mapping, path planning, trajectory following, locomotion reference, MPC, WBC and execution" /></p>
-
-**Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in [traversability](https://gitlab.com/eece5554_rsn_project/traversability)) differs:
-
-- **Locomotion:** legubiao's `ocs2_quadruped_controller` runs the MPC (OCS2 SQP + HPIPM), the WBC (`WeightedWbc`, qpOASES) and the joint command packing. Our own MPC (`terrain_aware_legged_mpc`, OCS2 SQP problem with solver tests) and WBC (`terrain_aware_legged_wbc`, qpOASES QP assembly, cost and constraints) are implemented and run through `legged_controller_bringup/launch/controller_stack.launch.py`, but the Go2 planner launch does not use them. Perceptive mode is off, so no terrain data reaches the controller.
-- **State estimation:** OCS2's linear Kalman filter publishes `/odom` and, through its `QuadrupedVisualizer`, the odom → base TF. The error-state EKF is not merged, and no visual-inertial odometry runs.
-- **odom_to_tf_ros2:** only `path_planner.launch.py use_odom_to_tf:=true` starts it; the Go2 planner launch does not.
-- **Elevation mapping:** elevation_mapping_cupy runs (the `elevation_mapping_cupy` alternative diagram), and the planner reads the `traversability` layer of its raw map. `traversability_costmap` is not in the launch.
-- **Trajectory Follower:** the Go2 default is `controller: pd`; curvature feedforward and predictive braking run only with `feedforward_pd`.
-- **Locomotion Reference:** gait and swing come from OCS2's `GaitManager` and `SwingTrajectoryPlanner`, and `/cmd_vel` goes straight to OCS2's `TargetManager`. [`locomotion_reference`](locomotion_reference/) has its own gait scheduler, terrain-aware foothold planner and swing-leg controller, but no Go2 launch starts them. Terrain Processing and the granular contact model are not implemented.
 
 ## Table of Contents
 
@@ -39,7 +32,9 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 - [Notes](#notes)
 - [Related Repositories](#related-repositories)
 
-## Nodes
+## ROS2 Packages in this Repository
+
+Packages in this repository are [Python C++ combined](https://roboticsbackend.com/ros2-package-for-both-python-and-cpp-nodes/)packages, meaning that they can contain both Python nodes or C++ nodes.
 
 - [`state_estimation`](state_estimation/README.md#nodes): `state_estimation` (contact-aided EKF for the floating base; publishes `nav_msgs/Odometry` on `/odom` for the OCS2 controller's `FromOdomTopic`), `ground_truth` (Gazebo base pose as `/ground_truth/odom`), and the test drivers `drive_robot` and `waypoint_follower`.
 - [`locomotion_reference`](locomotion_reference/): three composable nodes with standalone executables, each with its own launch file and YAML in `config/`; no Go2 launch starts them yet. See its [README](locomotion_reference/README.md).
@@ -191,9 +186,10 @@ NMPC-WBC-legged-controller/
 
 - [legged_control](https://github.com/qiayuanl/legged_control): NMPC, WBC, state estimation and sim2real framework for legged robots based on OCS2 and ros-controls; the architecture this project follows.
 - [Walking in Narrow Spaces: Safety-Critical Locomotion Control for Quadrupedal Robots with Duality-Based Optimization — Liao et al. (2023)](https://doi.org/10.1109/IROS55552.2023.10341896)
-- [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control): ROS 2 control framework for quadruped robots, including the Unitree Go2; used for comparison.
+- [quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control): ROS 2 control framework for quadruped robots, including the Unitree Go2; used as a baseline comparison.
 - [OCS2](https://github.com/leggedrobotics/ocs2): Optimal control for switched systems.
 - [Pinocchio](https://github.com/stack-of-tasks/pinocchio): Rigid-body dynamics and their analytical derivatives.
+  - [Coal]()
 - [qpOASES](https://github.com/coin-or/qpOASES): Parametric active-set quadratic programming.
 
 The diagrams, format guides, bibliographies and shared documents in `docs/` are copies; their maintained versions are in [traversability](https://gitlab.com/eece5554_rsn_project/traversability) `docs/`, [EECE555x_Project_Diagrams](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams) and [coding-standards](https://github.com/ArcKnight01/coding-standards).
@@ -207,6 +203,17 @@ The diagrams, format guides, bibliographies and shared documents in `docs/` are 
 ## License
 
 This repository is licensed under the [MIT License](LICENSE).
+
+
+**Implementation differences** (checked against the code on Dec 3rd, 2026). The diagram shows the target design; what runs in the Go2 Gazebo launch (`launch/go2_planner.launch.py` in [traversability](https://gitlab.com/eece5554_rsn_project/traversability)) differs:
+
+- **Locomotion:** legubiao's `ocs2_quadruped_controller` runs the MPC (OCS2 SQP + HPIPM), the WBC (`WeightedWbc`, qpOASES) and the joint command packing. Our own MPC (`terrain_aware_legged_mpc`, OCS2 SQP problem with solver tests) and WBC (`terrain_aware_legged_wbc`, qpOASES QP assembly, cost and constraints) are implemented and run through `legged_controller_bringup/launch/controller_stack.launch.py`, but the Go2 planner launch does not use them. Perceptive mode is off, so no terrain data reaches the controller.
+- **State estimation:** OCS2's linear Kalman filter publishes `/odom` and, through its `QuadrupedVisualizer`, the odom → base TF. The error-state EKF is not merged, and no visual-inertial odometry runs.
+- **odom_to_tf_ros2:** only `path_planner.launch.py use_odom_to_tf:=true` starts it; the Go2 planner launch does not.
+- **Elevation mapping:** elevation_mapping_cupy runs (the `elevation_mapping_cupy` alternative diagram), and the planner reads the `traversability` layer of its raw map. `traversability_costmap` is not in the launch.
+- **Trajectory Follower:** the Go2 default is `controller: pd`; curvature feedforward and predictive braking run only with `feedforward_pd`.
+- **Locomotion Reference:** gait and swing come from OCS2's `GaitManager` and `SwingTrajectoryPlanner`, and `/cmd_vel` goes straight to OCS2's `TargetManager`. [`locomotion_reference`](locomotion_reference/) has its own gait scheduler, terrain-aware foothold planner and swing-leg controller, but no Go2 launch starts them. Terrain Processing and the granular contact model are not implemented.
+
 
 ## Notes
 
