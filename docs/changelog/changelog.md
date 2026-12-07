@@ -2,6 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 7th, 2026 (commit: 35b3a12, "FAST-LIO unfused loop figures"): `analysis/figures/loop_fastlio_unfused_20261206_214036/` (attitude/height, tracking error, xy trajectory, velocity tracking, summary.csv) for the unfused baseline of the FAST-LIO fusion study (b1fe87a).
 - Dec 7th, 2026 (commit: b32c8c5, "README package overview"): README documentation pointer reworded, a high-level diagram heading and a "ROS2 Packages in this Repository" section added.
 - Dec 7th, 2026 (commit: ace75a8, "Go2 max forward speed"): `state_estimation/gait_commands.py` `MAX_FORWARD_SPEED` 0.4 -> 2.0 m/s at full stick, to match go2_description `reference.info` `targetDisplacementVelocity` 2.0 (traversability repo). Not tested in sim.
 - Dec 7th, 2026 (commit: 6cd5a04, "mpc_handoff status banner"): `docs/handoffs/mpc_handoff.md` gains a dated banner pointing to the convex_region and swing collision options (c80fa4a, 2ef9c92), the review and the Grandia footholds handoff.
