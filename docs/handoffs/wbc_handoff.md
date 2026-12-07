@@ -1,5 +1,7 @@
 # WBC Handoff: `terrain_aware_legged_wbc` (Unitree Go2)
 
+> **Status (2026-12-07):** resolved — historical teaching handoff; terrain_aware_legged_wbc implemented.
+
 This document is a self-contained briefing for a ChatGPT voice agent ("Jarvis") who will talk the WBC through with the project owner, Aidan. Aidan is strong on MPC and weaker on whole-body control, in particular on where the constraints come from and how the rigid-body dynamics enter the QP. The goals of the conversation are, in order:
 
 1. Aidan understands the WBC mathematically well enough to write it himself.

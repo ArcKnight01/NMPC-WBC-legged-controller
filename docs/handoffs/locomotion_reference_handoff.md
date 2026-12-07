@@ -1,5 +1,7 @@
 # Handoff: `locomotion_reference` (gait schedule, footholds, swing references)
 
+> **Status (2026-12-07):** resolved — historical teaching handoff; locomotion_reference implemented and tested.
+
 Prepared 2026-12-05 for Aidan Carrier, to be read by ChatGPT ("Jarvis") and talked through by voice. ChatGPT cannot open the repository: everything needed is in this file. Source paths, repositories and branches are listed in the metadata section at the very bottom.
 
 How to use this document:

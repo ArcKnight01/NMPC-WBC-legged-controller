@@ -1,5 +1,7 @@
 # Go2 MPC design review
 
+> **Status (2026-12-07):** resolved — answered item by item in Go2_MPC_Design_Review_Claude_Response.md.
+
 ## Claude handoff \| December 5, 2026
 
 # Scope and instructions

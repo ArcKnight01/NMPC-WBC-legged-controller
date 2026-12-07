@@ -1,5 +1,7 @@
 # MPC Handoff: `terrain_aware_legged_mpc`
 
+> **Status (2026-12-07):** resolved — historical teaching handoff; terrain_aware_legged_mpc implemented.
+
 Self-contained briefing on the Go2 MPC package for a ChatGPT session. The reader cannot open the repository, so every equation, name and contract needed is written out here. Repository paths are collected in Section 10.
 
 Status labels used throughout:

@@ -918,6 +918,181 @@ def update_state_with_odometry( state               : EkfState,
 
 The reference marks this form as a local linearized adaptation that must be validated before it is implemented. Implemented as written: gate, $\omega^*$, $\boldsymbol\Lambda$, $\delta\mathbf x$, inject with $\mathbf P^+ = \boldsymbol\Lambda^{-1}$, then the error reset $\mathbf G\mathbf P^+\mathbf G^\top$.
 
+## 12a. Fuse one odometry pose by a sequential EKF update
+
+<a id="update-state-with-odometry-sequential-pseudocode"></a>
+
+[alg:se-update-state-with-odometry-sequential](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-update-state-with-odometry-sequential) · [`state_estimation.odometry_fusion.update_state_with_odometry_sequential()`](../state_estimation/odometry_fusion.py) · Exact · wired 2026-12-07 (`external_odometry_update: sequential`, the default), applied when block 12c accepts the sample.
+
+$$
+X^+ = X' \boxplus \mathbf K\mathbf r_{\mathrm{odo}},\quad \mathbf P^+ = (\mathbf I - \mathbf K\mathbf H)\mathbf P(\mathbf I - \mathbf K\mathbf H)^\top + \mathbf K\mathbf R_{\mathrm{odo}}\mathbf K^\top,\qquad \mathbf K = \mathbf P\mathbf H^\top\big(\mathbf H\mathbf P\mathbf H^\top + \mathbf R_{\mathrm{odo}}\big)^{-1}
+$$
+
+- Inputs: $X'$, $\mathbf P'$; $\mathbf p_{\mathrm{odo}}$, $\mathbf R_{\mathrm{odo}}$ in $W$; $\mathbf R_{\mathrm{odo}}$ covariance, (6, 6), from block 4.
+- Outputs: $X^+$, $\mathbf P^+$.
+
+<!-- CODE state_estimation/odometry_fusion.py update_state_with_odometry_sequential -->
+
+```python
+def update_state_with_odometry_sequential( state               : EkfState,
+                                           odometry_position   : np.ndarray,
+                                           odometry_rotation   : np.ndarray,
+                                           odometry_covariance : np.ndarray ) -> EkfState:
+    """
+    Fuse one time-aligned, world-frame odometry pose into the state by a sequential EKF update.
+
+    The filter's pose covariance is overconfident (position and yaw are unobservable from the IMU and the
+    legs), so covariance intersection chose omega = 1 and gave the odometry no weight, and a chi-square gate
+    on the same covariance rejected the odometry once the filter had drifted. The ordinary Kalman update
+    weighs the odometry by R_odo, whose configured floor stands in for the shared-IMU correlation; the
+    caller gates the sample with is_odometry_increment_consistent.
+
+    Parameters
+    ----------
+    state : EkfState
+        Corrected state X'.
+    odometry_position : array_like, shape (3,)
+        p_odo, world frame, m.
+    odometry_rotation : array_like, shape (3, 3)
+        R_odo, world <- base.
+    odometry_covariance : array_like, shape (6, 6)
+        R_odo, in the residual's coordinates.
+
+    Returns
+    -------
+    EkfState
+        X+.
+
+    Notes
+    -----
+    r = r_odo ; H ; K = P H^T ( H P H^T + R_odo )^-1 ; dx = K r ;
+    P+ = ( I - K H ) P ( I - K H )^T + K R_odo K^T ; inject dx.
+    """
+
+
+    # pseudo-code:
+    # r = compute_odometry_residual( x, p_odo, R_odo ) ; H = compute_odometry_jacobian()
+    # x = update_state_with_measurement( x, r, H, R_odo )      K = P H^T ( H P H^T + R_odo )^-1 ; dx = K r ; Joseph P ; inject dx
+
+
+    residual = compute_odometry_residual( state, odometry_position, odometry_rotation )
+    jac      = compute_odometry_jacobian()
+
+
+    return update_state_with_measurement( state, residual, jac, odometry_covariance )
+```
+
+Why it replaces block 12 as the default: in the offline replay of a FAST-LIO trot loop (equation reference, "Validation on FAST-LIO (2026-12-07)") block 12 chose $\omega^* = 1$ on every accepted sample, because the filter's pose covariance is smaller than the odometry's floor, and its $\chi^2$ gate then rejected 552 of 643 samples as the filter drifted; with the message covariance alone the 6 accepted samples snapped the pose and inflated the 21 unobserved coordinates by $1/\omega$. Check against the equation: residual and Jacobian as in blocks 5 and 6; $\mathbf K$, $\delta\mathbf x$ and the Joseph covariance are the body of `update_state_with_measurement` (ekf_core: `compute_kalman_gain`, `compute_joseph_covariance`, `update_state_with_error`).
+
+## 12b. Compute the odometry increment residual
+
+<a id="compute-odometry-increment-residual-pseudocode"></a>
+
+[alg:se-compute-odometry-increment-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-increment-residual) · [`state_estimation.odometry_fusion.compute_odometry_increment_residual()`](../state_estimation/odometry_fusion.py) · Exact · wired 2026-12-07.
+
+$$
+\mathbf r_\Delta = \begin{bmatrix} \mathbf R_{\mathrm{odo},k-1}^\top(\mathbf p_{\mathrm{odo},k} - \mathbf p_{\mathrm{odo},k-1}) - \hat{\mathbf R}_{k-1}^\top(\hat{\mathbf p}_k - \hat{\mathbf p}_{k-1}) \\ \mathrm{Log}\big((\hat{\mathbf R}_{k-1}^\top\hat{\mathbf R}_k)^\top\,\mathbf R_{\mathrm{odo},k-1}^\top\mathbf R_{\mathrm{odo},k}\big) \end{bmatrix}
+$$
+
+- Inputs: odometry base pose (in $W$) at samples $k-1$ and $k$; filter pose after the fusion at $k-1$ and before the fusion at $k$.
+- Outputs: $\mathbf r_\Delta$, (6,), m and rad.
+
+<!-- CODE state_estimation/odometry_fusion.py compute_odometry_increment_residual -->
+
+```python
+def compute_odometry_increment_residual( previous_odometry_position : np.ndarray,
+                                         previous_odometry_rotation : np.ndarray,
+                                         odometry_position          : np.ndarray,
+                                         odometry_rotation          : np.ndarray,
+                                         previous_position          : np.ndarray,
+                                         previous_rotation          : np.ndarray,
+                                         position                   : np.ndarray,
+                                         rotation                   : np.ndarray ) -> np.ndarray:
+    """
+    Compute the difference between the odometry's and the filter's pose increments over one odometry period.
+
+    Each increment is the motion between two samples seen from the earlier pose, so it does not depend on the
+    anchor or on the filter's accumulated drift in position and yaw; a jump or divergence of the odometry shows
+    as a large difference, the filter's slow drift does not.
+
+    Parameters
+    ----------
+    previous_odometry_position, odometry_position : array_like, shape (3,)
+        Odometry base position at the previous and the current sample, W, m.
+    previous_odometry_rotation, odometry_rotation : array_like, shape (3, 3)
+        Odometry base rotation at the previous and the current sample, W <- base.
+    previous_position, position : array_like, shape (3,)
+        Filter base position after the previous sample's fusion and now (before this one's), W, m.
+    previous_rotation, rotation : array_like, shape (3, 3)
+        Filter base rotation at the same two instants, W <- base.
+
+    Returns
+    -------
+    np.ndarray, shape (6,)
+        r_Delta = [ dp_odo - dp_hat ; Log( dR_hat^T dR_odo ) ], m and rad.
+    """
+
+
+    # pseudo-code:
+    # dp_odo = R_odo,k-1^T ( p_odo,k - p_odo,k-1 ) ; dR_odo = R_odo,k-1^T R_odo,k
+    # dp_hat = R_hat,k-1^T ( p_hat,k - p_hat,k-1 ) ; dR_hat = R_hat,k-1^T R_hat,k
+    # r_Delta = [ dp_odo - dp_hat ; Log( dR_hat^T dR_odo ) ]
+
+
+    odometry_increment_position = previous_odometry_rotation.T @ ( odometry_position - previous_odometry_position )
+    odometry_increment_rotation = previous_odometry_rotation.T @ odometry_rotation
+    filter_increment_position   = previous_rotation.T @ ( position - previous_position )
+    filter_increment_rotation   = previous_rotation.T @ rotation
+
+
+    return np.concatenate( [ odometry_increment_position - filter_increment_position,
+                             compute_so3_log( filter_increment_rotation.T @ odometry_increment_rotation ) ] )
+```
+
+Check against the equation: one line per increment ($\Delta\mathbf p_{\mathrm{odo}}$, $\Delta\mathbf R_{\mathrm{odo}}$, $\Delta\hat{\mathbf p}$, $\Delta\hat{\mathbf R}$), then the stacked difference; exact.
+
+## 12c. Gate the odometry on its increment
+
+<a id="is-odometry-increment-consistent-pseudocode"></a>
+
+[alg:se-is-odometry-increment-consistent](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-is-odometry-increment-consistent) · [`state_estimation.odometry_fusion.is_odometry_increment_consistent()`](../state_estimation/odometry_fusion.py) · Exact · wired 2026-12-07 (`external_odometry_increment_position_max` 0.05 m, `external_odometry_increment_rotation_max` 0.05 rad).
+
+$$
+\text{consistent} = \|\mathbf r_{\Delta,p}\| \le \delta_p \ \wedge\ \|\mathbf r_{\Delta,\theta}\| \le \delta_\theta
+$$
+
+<!-- CODE state_estimation/odometry_fusion.py is_odometry_increment_consistent -->
+
+```python
+def is_odometry_increment_consistent( increment_residual : np.ndarray, position_max : float, rotation_max : float ) -> bool:
+    """
+    Determine whether the odometry moved as the filter did over one odometry period.
+
+    Parameters
+    ----------
+    increment_residual : array_like, shape (6,)
+        r_Delta from compute_odometry_increment_residual.
+    position_max : float
+        delta_p, largest accepted position difference, m.
+    rotation_max : float
+        delta_theta, largest accepted rotation difference, rad.
+
+    Returns
+    -------
+    bool
+        || r_Delta,p || <= delta_p and || r_Delta,theta || <= delta_theta.
+    """
+
+
+    # pseudo-code:
+    # consistent = || r_Delta[ 0:3 ] || <= delta_p  and  || r_Delta[ 3:6 ] || <= delta_theta
+
+
+    return bool( np.linalg.norm( increment_residual[ 0 : 3 ] ) <= position_max and np.linalg.norm( increment_residual[ 3 : 6 ] ) <= rotation_max )
+```
+
+Replaces the $\chi^2$ gate (blocks 10 and 11) for the sequential update: that gate uses the filter's overconfident pose covariance and, in the replay of the closed-loop bag of 2026-12-07, rejected 880 of 977 samples once the filter had drifted. The increment is anchor- and drift-free, so only a jump or divergence of the odometry fails it; then the unfused estimate is kept. Check: exact.
+
 ## Sources
 
 - S. J. Julier and J. K. Uhlmann, "A non-divergent estimation algorithm in the presence of unknown correlations", Proc. American Control Conference, 1997, pp. 2369-2373.
@@ -930,4 +1105,5 @@ The reference marks this form as a local linearized adaptation that must be vali
 
 - All blocks are proposed (implemented, not wired), needs review; the open questions (time offset, $\mathbf T_{W\leftarrow\mathrm{odom}}$, gate level, $\omega$ criterion, the gate covariance under covariance intersection) are listed in [proposed_stubs.md](../docs/proposed_stubs.md).
 - `IntersectionCriterion` (`DETERMINANT`, `TRACE`) selects the criterion of [block 9](#9-choose-the-weight-omega).
+- `OdometryUpdate` (`SEQUENTIAL`, the default, or `COVARIANCE_INTERSECTION`; node parameter `external_odometry_update`) selects [block 12a](#12a-fuse-one-odometry-pose-by-a-sequential-ekf-update) (gated by blocks 12b and 12c) or [block 12](#12-fuse-one-odometry-pose-by-covariance-intersection).
 - Blocks 2, 3, 4 and 6 (interpolation, frame transform, covariance rotation, and the blocks of $\mathbf H$) are proposed forms derived here; the reference gives only the residual, the fusion and the criteria.

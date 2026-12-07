@@ -1,5 +1,7 @@
 # Go2 MPC design review: response
 
+> **Status (2026-12-07):** partly resolved — open: unexplained LQ time regression (8.3 ms to 24 ms), per-foot friction normals, implementation constants not ROS parameters.
+
 Response to [`Go2_MPC_Design_Review_Claude_Handoff.md`](Go2_MPC_Design_Review_Claude_Handoff.md) (December 5, 2026). The three parts are kept separate: renames, requested stubs and documentation, and review items (now integrated). Anything not marked for review in the package was implemented: `terrain_aware_legged_mpc` now builds its OCS2 problem, solves and publishes a policy. In a second round every review item was integrated (section 3). Not committed.
 
 ## 1. Renames (applied, no change to math or behavior)

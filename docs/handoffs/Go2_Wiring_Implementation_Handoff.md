@@ -1,4 +1,6 @@
 # Go2 controller wiring: implementation handoff
+
+> **Status (2026-12-07):** partly resolved — open: runtime verification of the completion pass.
 Date: 2026-12-06
 
 ## Task and source precedence

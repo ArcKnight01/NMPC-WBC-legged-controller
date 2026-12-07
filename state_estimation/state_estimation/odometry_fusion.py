@@ -26,7 +26,8 @@ from enum import StrEnum
 
 import numpy as np
 
-from state_estimation.ekf_core import ERROR_DIM, IDX_P, IDX_TH, EkfState, apply_error_reset, compute_so3_exp, compute_so3_log, update_state_with_error
+from state_estimation.ekf_core import (ERROR_DIM, IDX_P, IDX_TH, EkfState, apply_error_reset, compute_so3_exp, compute_so3_log, update_state_with_error,
+                                       update_state_with_measurement)
 
 
 # PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/03_odometry_fusion_and_output.md, "Choosing omega" (determinant and trace criteria)
@@ -35,6 +36,14 @@ class IntersectionCriterion( StrEnum ):
 
     DETERMINANT = "determinant"   # minimize -log det Lambda( omega ): the volume of the fused ellipsoid
     TRACE       = "trace"         # minimize tr( Lambda( omega )^-1 ): the sum of the fused variances
+
+
+# 03_state_estimation/03_odometry_fusion_and_output.md, "Validation on FAST-LIO (2026-12-07): the sequential pose update"
+class OdometryUpdate( StrEnum ):
+    """How a gated external odometry pose enters the filter."""
+
+    SEQUENTIAL              = "sequential"                # ordinary EKF update with R_odo (alg:se-update-state-with-odometry-sequential); default
+    COVARIANCE_INTERSECTION = "covariance_intersection"   # omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H (alg:se-update-state-with-odometry)
 
 
 # PROPOSED (implemented 2026-12-06, not wired; review): odometry-fusion diagram block "Align Timestamps" (no equation in the reference; proposed form)
@@ -680,3 +689,136 @@ def update_state_with_odometry( state               : EkfState,
 
 
     return apply_error_reset( fused, error )
+
+
+# 03_state_estimation/03_odometry_fusion_and_output.md (alg:se-compute-odometry-increment-residual), added 2026-12-07: anchor-free consistency check of the odometry
+def compute_odometry_increment_residual( previous_odometry_position : np.ndarray,
+                                         previous_odometry_rotation : np.ndarray,
+                                         odometry_position          : np.ndarray,
+                                         odometry_rotation          : np.ndarray,
+                                         previous_position          : np.ndarray,
+                                         previous_rotation          : np.ndarray,
+                                         position                   : np.ndarray,
+                                         rotation                   : np.ndarray ) -> np.ndarray:
+    """
+    Compute the difference between the odometry's and the filter's pose increments over one odometry period.
+
+    Each increment is the motion between two samples seen from the earlier pose, so it does not depend on the
+    anchor or on the filter's accumulated drift in position and yaw; a jump or divergence of the odometry shows
+    as a large difference, the filter's slow drift does not.
+
+    Parameters
+    ----------
+    previous_odometry_position, odometry_position : array_like, shape (3,)
+        Odometry base position at the previous and the current sample, W, m.
+    previous_odometry_rotation, odometry_rotation : array_like, shape (3, 3)
+        Odometry base rotation at the previous and the current sample, W <- base.
+    previous_position, position : array_like, shape (3,)
+        Filter base position after the previous sample's fusion and now (before this one's), W, m.
+    previous_rotation, rotation : array_like, shape (3, 3)
+        Filter base rotation at the same two instants, W <- base.
+
+    Returns
+    -------
+    np.ndarray, shape (6,)
+        r_Delta = [ dp_odo - dp_hat ; Log( dR_hat^T dR_odo ) ], m and rad.
+    """
+
+
+    # Reference: alg:se-compute-odometry-increment-residual
+    # Companion: ../pseudocode/odometry_fusion.md#compute-odometry-increment-residual-pseudocode
+    # pseudo-code:
+    # dp_odo = R_odo,k-1^T ( p_odo,k - p_odo,k-1 ) ; dR_odo = R_odo,k-1^T R_odo,k
+    # dp_hat = R_hat,k-1^T ( p_hat,k - p_hat,k-1 ) ; dR_hat = R_hat,k-1^T R_hat,k
+    # r_Delta = [ dp_odo - dp_hat ; Log( dR_hat^T dR_odo ) ]
+
+
+    odometry_increment_position = previous_odometry_rotation.T @ ( odometry_position - previous_odometry_position )
+    odometry_increment_rotation = previous_odometry_rotation.T @ odometry_rotation
+    filter_increment_position   = previous_rotation.T @ ( position - previous_position )
+    filter_increment_rotation   = previous_rotation.T @ rotation
+
+
+    return np.concatenate( [ odometry_increment_position - filter_increment_position,
+                             compute_so3_log( filter_increment_rotation.T @ odometry_increment_rotation ) ] )
+
+
+# 03_state_estimation/03_odometry_fusion_and_output.md (alg:se-is-odometry-increment-consistent), added 2026-12-07
+def is_odometry_increment_consistent( increment_residual : np.ndarray, position_max : float, rotation_max : float ) -> bool:
+    """
+    Determine whether the odometry moved as the filter did over one odometry period.
+
+    Parameters
+    ----------
+    increment_residual : array_like, shape (6,)
+        r_Delta from compute_odometry_increment_residual.
+    position_max : float
+        delta_p, largest accepted position difference, m.
+    rotation_max : float
+        delta_theta, largest accepted rotation difference, rad.
+
+    Returns
+    -------
+    bool
+        || r_Delta,p || <= delta_p and || r_Delta,theta || <= delta_theta.
+    """
+
+
+    # Reference: alg:se-is-odometry-increment-consistent
+    # Companion: ../pseudocode/odometry_fusion.md#is-odometry-increment-consistent-pseudocode
+    # pseudo-code:
+    # consistent = || r_Delta[ 0:3 ] || <= delta_p  and  || r_Delta[ 3:6 ] || <= delta_theta
+
+
+    return bool( np.linalg.norm( increment_residual[ 0 : 3 ] ) <= position_max and np.linalg.norm( increment_residual[ 3 : 6 ] ) <= rotation_max )
+
+
+# 03_state_estimation/03_odometry_fusion_and_output.md (alg:se-update-state-with-odometry-sequential), added 2026-12-07: covariance intersection gave the odometry zero weight
+def update_state_with_odometry_sequential( state               : EkfState,
+                                           odometry_position   : np.ndarray,
+                                           odometry_rotation   : np.ndarray,
+                                           odometry_covariance : np.ndarray ) -> EkfState:
+    """
+    Fuse one time-aligned, world-frame odometry pose into the state by a sequential EKF update.
+
+    The filter's pose covariance is overconfident (position and yaw are unobservable from the IMU and the
+    legs), so covariance intersection chose omega = 1 and gave the odometry no weight, and a chi-square gate
+    on the same covariance rejected the odometry once the filter had drifted. The ordinary Kalman update
+    weighs the odometry by R_odo, whose configured floor stands in for the shared-IMU correlation; the
+    caller gates the sample with is_odometry_increment_consistent.
+
+    Parameters
+    ----------
+    state : EkfState
+        Corrected state X'.
+    odometry_position : array_like, shape (3,)
+        p_odo, world frame, m.
+    odometry_rotation : array_like, shape (3, 3)
+        R_odo, world <- base.
+    odometry_covariance : array_like, shape (6, 6)
+        R_odo, in the residual's coordinates.
+
+    Returns
+    -------
+    EkfState
+        X+.
+
+    Notes
+    -----
+    r = r_odo ; H ; K = P H^T ( H P H^T + R_odo )^-1 ; dx = K r ;
+    P+ = ( I - K H ) P ( I - K H )^T + K R_odo K^T ; inject dx.
+    """
+
+
+    # Reference: alg:se-update-state-with-odometry-sequential
+    # Companion: ../pseudocode/odometry_fusion.md#update-state-with-odometry-sequential-pseudocode
+    # pseudo-code:
+    # r = compute_odometry_residual( x, p_odo, R_odo ) ; H = compute_odometry_jacobian()
+    # x = update_state_with_measurement( x, r, H, R_odo )      K = P H^T ( H P H^T + R_odo )^-1 ; dx = K r ; Joseph P ; inject dx
+
+
+    residual = compute_odometry_residual( state, odometry_position, odometry_rotation )
+    jac      = compute_odometry_jacobian()
+
+
+    return update_state_with_measurement( state, residual, jac, odometry_covariance )
