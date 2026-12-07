@@ -170,6 +170,31 @@ namespace locomotion_reference
     }
 
 
+    std::optional<double> TerrainMap::getRawElevation( const Eigen::Vector2d & position ) const
+    {
+
+
+        // Companion: ../../pseudocode/TerrainMap.md#getrawelevation-pseudocode
+        // pseudo-code:
+        // ( i, j ) = round( ( position - origin ) / resolution ), clamped to the map
+        // return elevation_ij if position is inside the map and elevation_ij is finite
+
+
+        if ( !isInside( position ) )
+        {
+            return std::nullopt;
+        }
+
+
+        const int    containingRow = std::clamp( static_cast<int>( std::lround( ( position.x() - origin.x() ) / resolution ) ), 0, getRows() - 1 );
+        const int    containingCol = std::clamp( static_cast<int>( std::lround( ( position.y() - origin.y() ) / resolution ) ), 0, getColumns() - 1 );
+        const double value         = elevation( containingRow, containingCol );
+
+
+        return std::isfinite( value ) ? std::optional<double>( value ) : std::nullopt;
+    }
+
+
     std::optional<double> TerrainMap::getVariance( const Eigen::Vector2d & position ) const
     {
 

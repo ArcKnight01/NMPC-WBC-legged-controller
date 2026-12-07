@@ -327,7 +327,7 @@ traversability_aware_legged_interfaces::msg::FootholdPlan convertFootholdsToFoot
 
     // pseudo-code:
     // header           = ( stamp, frameId )
-    // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg ),  leg = FL FR RL RR
+    // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg, is_unknown = isUnknown_leg ),  leg = FL FR RL RR
 
 
     traversability_aware_legged_interfaces::msg::FootholdPlan footholdPlanMessage;

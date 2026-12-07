@@ -526,6 +526,58 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    Eigen::Vector3d computeFallbackFootholdPosition( const TerrainPlane &    terrainPlane,
+                                                     const Eigen::Vector2d & touchdownPosition,
+                                                     double                  footRadius )
+    {
+
+
+        // Companion: ../pseudocode/ReferenceManager.md#computefallbackfootholdposition-pseudocode
+        // pseudo-code:
+        // p_fh = ( x_td, y_td, h( x_td, y_td ) + r_foot )        h from computeTerrainHeightAtPosition on the T1 plane
+
+
+        const double surfaceHeight = computeTerrainHeightAtPosition( terrainPlane, touchdownPosition );
+
+
+        return Eigen::Vector3d( touchdownPosition.x(), touchdownPosition.y(), surfaceHeight + footRadius );
+    }
+
+
+    std::vector<Foothold> fillUnknownFootholds( const std::vector<Foothold> &          footholds,
+                                                const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                                double                                 footRadius )
+    {
+
+
+        // Companion: ../pseudocode/ReferenceManager.md#fillunknownfootholds-pseudocode
+        // pseudo-code:
+        // plane_T1 = computeTerrainPlaneFromFootPositions( supportPositions, footRadius )         (T1)
+        // for each foothold i:
+        //     position = computeFallbackFootholdPosition( plane_T1, position.xy, footRadius ),
+        //     normal = +z, isValid = true, isFallback = true,                                     isUnknown
+        //     unchanged,                                                                          otherwise
+
+
+        const TerrainPlane stanceFeetPlane = computeTerrainPlaneFromFootPositions( supportPositions, footRadius );
+
+        std::vector<Foothold> filledFootholds = footholds;
+        for ( Foothold & foothold : filledFootholds )
+        {
+            if ( foothold.isUnknown )
+            {
+                foothold.position   = computeFallbackFootholdPosition( stanceFeetPlane, foothold.position.head<2>(), footRadius );
+                foothold.normal     = Eigen::Vector3d::UnitZ();
+                foothold.isValid    = true;
+                foothold.isFallback = true;
+            }
+        }
+
+
+        return filledFootholds;
+    }
+
+
     Eigen::Vector2d computeTerrainAlignedPitchRoll( const TerrainPlane & terrainPlane, double yaw )
     {
 

@@ -1,0 +1,6 @@
+foothold_planner:
+  ros__parameters:
+    terrain_topic: elevation_mapping_node/elevation_map_terrain
+    traversability_layer: geometric_traversability
+    selector:
+      require_traversability: true

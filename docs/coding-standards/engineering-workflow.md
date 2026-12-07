@@ -136,6 +136,16 @@ The sequence is:
 7. Add the applicable documentation and navigation links.
 8. Verify a hand-checkable example, then make separate, approved numerical robustness and performance improvements with regression tests.
 
+**Agent passes (owner, 2026-12-06).** A coding agent carries a change through to code without stopping for approval between passes, but always in this order, each a separate pass, with [code_format.md](code_format.md) and [companion-doc-format.md](companion-doc-format.md) read first:
+
+1. **Equations:** the companion-doc block (objective, equation, symbols with units and frames, assumptions).
+2. **Pseudocode:** the stub under the equation and the matching empty code stub, written as a direct reading of the equation.
+3. **Check pseudocode against equations:** every term, case and symbol of the equation appears in the pseudocode and nothing extra; fix before continuing.
+4. **Code:** the implementation under the pseudocode, wiring included.
+5. **Check code against pseudocode:** line by line, the code does what the pseudocode says and no more (no extra helpers, branches or tuning); fix before reporting.
+
+The agent reports which passes ran and what each check found. Open questions in the math still go to the owner (section 13); the agent picks the most conservative option meanwhile and says so.
+
 ### Example: simplified Raibert-style foothold displacement
 
 ![Foothold displacement computational graph](engineering-workflow-figures/12-foothold-algorithm.svg)

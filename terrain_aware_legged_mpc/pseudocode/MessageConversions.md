@@ -398,6 +398,7 @@ std::vector<Foothold> convertFootholdPlanMessageToFootholds( const traversabilit
     //     p_i     = message.footholds[ i ].position        (W, m, foot-frame height: the centre of the foot sphere)
     //     n_i     = message.footholds[ i ].normal / | normal |
     //     valid_i = message.footholds[ i ].is_valid        (false: flat-ground fallback, not from the terrain map)
+//     unknown_i = message.footholds[ i ].is_unknown    (true: the map had no data there; p_i holds the nominal x, y)
     //
     // the caller checks message.header.frame_id against the odometry frame and keeps message.header.stamp
 }

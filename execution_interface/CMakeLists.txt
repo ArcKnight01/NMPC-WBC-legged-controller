@@ -10,6 +10,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(traversability_aware_legged_interfaces REQUIRED)
 
 add_executable(execution_interface src/execution_interface.cpp)
 target_compile_features(execution_interface PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
@@ -18,6 +19,7 @@ ament_target_dependencies(
   "rclcpp"
   "sensor_msgs"
   "std_msgs"
+  "traversability_aware_legged_interfaces"
 )
 
 install(TARGETS execution_interface

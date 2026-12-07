@@ -103,6 +103,12 @@ namespace locomotion_reference
         descriptor.description = "Input topic of the elevation map (elevation, variance and traversability layers).";
         const std::string terrainTopic = declare_parameter( "terrain_topic", std::string( DEFAULT_TERRAIN_TOPIC ), descriptor );
 
+        traversabilityLayer = declare_parameter( "traversability_layer", std::string( "traversability" ) );
+        if ( traversabilityLayer.empty() || traversabilityLayer == "elevation" || traversabilityLayer == "variance" )
+        {
+            throw std::invalid_argument( "traversability_layer must name a distinct score layer" );
+        }
+
         descriptor.description = "Output topic of the footholds: [ x, y, z ] per leg, FL FR RL RR, odom frame.";
         const std::string footholdsTopic = declare_parameter( "footholds_topic", std::string( DEFAULT_FOOTHOLDS_TOPIC ), descriptor );
 
@@ -152,6 +158,7 @@ namespace locomotion_reference
         selectorParameters.edgeWeight = declare_parameter( "selector.edge_weight", DEFAULT_SELECTOR_EDGE_WEIGHT, descriptor );
 
         descriptor.description = "Cost per unit of ( 1 - traversability ).";
+        selectorParameters.requireTraversability = declare_parameter( "selector.require_traversability", false );
         selectorParameters.traversabilityWeight = declare_parameter( "selector.traversability_weight", DEFAULT_SELECTOR_TRAVERSABILITY_WEIGHT, descriptor );
 
         descriptor.description = "Cost per m^2 of height variance.";
@@ -264,7 +271,7 @@ namespace locomotion_reference
         // only the layers the selector uses; fromMessage also undoes the message's circular buffer offset
         terrain = emptyTerrain;
         grid_map::GridMap gridMap;
-        if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { "elevation", "variance", "traversability" }, false, false ) )
+        if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { "elevation", "variance", traversabilityLayer }, false, false ) )
         {
             RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "Could not convert the terrain GridMap message" );
             return;
@@ -277,12 +284,18 @@ namespace locomotion_reference
         }
 
 
+        if ( traversabilityLayer != "traversability" && !gridMap.exists( traversabilityLayer ) )
+        {
+            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "Missing configured terrain score layer: %s", traversabilityLayer.c_str() );
+            return;
+        }
+
         // The footholds are placed on the map in the odometry's frame, so the two must be the same frame. The names
         // agreeing is necessary, not sufficient: elevation mapping's odom -> base TF must also come from the same source
         // as the odometry topic (ground truth vs the state estimator), or footholds land on the wrong part of the map.
         terrainHeader = message->header;
         terrainTime = message->header.stamp;
-        terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap ) );
+        terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap, traversabilityLayer ) );
     }
 
 

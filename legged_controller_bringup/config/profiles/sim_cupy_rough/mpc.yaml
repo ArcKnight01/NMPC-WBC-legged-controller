@@ -1,0 +1,7 @@
+mpc_node:
+  ros__parameters:
+    contact_schedule_source: gait_scheduler
+    terrain_source: foothold_plan
+    terrain_swing_heights: true
+    stale_cmd_vel_response: zero_command
+    sqp_threads: 4

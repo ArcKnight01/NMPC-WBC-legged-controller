@@ -303,6 +303,7 @@ namespace terrain_aware_legged_mpc{
         gaitSchedule = std::make_shared<ocs2::legged_robot::GaitSchedule>( ocs2::legged_robot::loadModeSchedule( referencePath, "initialModeSchedule", false ),
                                                                                 ocs2::legged_robot::loadModeSequenceTemplate( referencePath, "defaultModeSequenceTemplate", false ),
                                                                                 modelSettings.phaseTransitionStanceTime );
+        initialGaitSchedule = *gaitSchedule;
         auto swingTrajectoryPlanner = std::make_shared<ocs2::legged_robot::SwingTrajectoryPlanner>( ocs2::legged_robot::loadSwingTrajectorySettings( taskPath, "swing_trajectory_config", false ),
                                                                                                     footNames.size() );
         referenceManager = std::make_shared<TerrainAwareReferenceManager>( gaitSchedule, swingTrajectoryPlanner );
@@ -574,6 +575,28 @@ namespace terrain_aware_legged_mpc{
         //     publish convertMpcPolicyToFlattenedControllerMessage( policy, resetEpoch, ++policySequence ) on mpc_policy
 
 
+        const double currentTime = now().seconds();
+        if ( currentTime < lastClockTime )
+        {
+            latestOdometry.reset();
+            latestJointStates.reset();
+            jointStateHistory.clear();
+            latestVelocityCommand.reset();
+            latestPlannedContactSchedule.reset();
+            gaitRecord.reset();
+            footholdRecord.reset();
+            latestPolicy.reset();
+            previousYaw.reset();
+            supportPositions.reset();
+            *gaitSchedule = *initialGaitSchedule;
+            isOcs2GaitInserted = false;
+            isMpcInitialized = false;
+            ++resetEpoch;
+            policySequence = 0;
+            lastSolveTime = 0.0;
+        }
+        lastClockTime = currentTime;
+
         if ( !hasReceivedInputs() )
         {
             RCLCPP_INFO_THROTTLE( get_logger(), *get_clock(), 5000, "Waiting for odom, joint_states, cmd_vel and the contact schedule" );
@@ -583,7 +606,6 @@ namespace terrain_aware_legged_mpc{
 
         // observation: what is happening now
         const double         time           = convertTimeToSeconds( latestOdometry->header.stamp );
-        const double currentTime = now().seconds();
         const auto   isFresh     = [ currentTime ]( double stamp, double maxAge ){ return stamp > 0.0 && stamp <= currentTime && currentTime - stamp <= maxAge; };
 
 
@@ -718,17 +740,20 @@ namespace terrain_aware_legged_mpc{
                 Foothold &                                                     target = latestFootholds[ leg ];
                 if ( !foot.has_touchdown && plannedContactFlags[ leg ] )
                 {
-                    target.isValid = false;
+                    target.isValid   = false;
+                    target.isUnknown = false;        // no touchdown to fill
                     continue;
                 }
 
 
-                // the first failed condition names the reason; none: the touchdown is matched
+                // the first failed condition names the reason; none: the touchdown is matched. Every failure only marks this
+                // leg invalid ( never skips the solve ). No map data ( is_unknown ) is not a failure: fillUnknownFootholds puts
+                // that foothold on the stance-feet plane below. Rejected on known terrain ( !is_valid, !is_unknown ): invalid.
                 const auto     phase  = std::find( gaitRecord->phase_ids.begin(), gaitRecord->phase_ids.end(), foot.touchdown_phase_id );
                 const size_t   k      = phase - gaitRecord->phase_ids.begin();
                 const unsigned legBit = 1U << ( 3 - leg );
                 const char *   reason = !foot.has_touchdown                                         ? "no touchdown"
-                                      : !foot.is_valid                                              ? "planner fallback"
+                                      : !foot.is_valid && !foot.is_unknown                          ? "no admissible foothold"
                                       : !target.position.allFinite()                                ? "nonfinite position"
                                       : phase == gaitRecord->phase_ids.end()                        ? "phase not in schedule"
                                       : k == 0 || ( gaitRecord->contacts[ k - 1 ] & legBit ) ||
@@ -738,12 +763,14 @@ namespace terrain_aware_legged_mpc{
                                                                                                     : nullptr;
                 if ( reason != nullptr )
                 {
-                    target.isValid = false;
+                    target.isValid   = false;
+                    target.isUnknown = false;        // an invalid leg is not filled from the stance-feet plane
                     unusableLegs  += ( unusableLegs.empty() ? "leg " : ", leg " ) + std::to_string( leg ) + " (" + reason + ")";
                     continue;
                 }
                 target.touchdownTime = foot.touchdown_time;
             }
+            latestFootholds = fillUnknownFootholds( latestFootholds, *supportPositions, footRadius );   // no map data: on the stance-feet plane ( isFallback )
 
             // one throttled line per tick lists every unusable leg, so the throttle hides no leg
             if ( !unusableLegs.empty() )
@@ -758,8 +785,13 @@ namespace terrain_aware_legged_mpc{
         // footholds, so the record keeps raw map heights.
         if ( terrainSource == TerrainSource::FootholdPlan && !isFootholdHeightFromStanceFeet && isFootholdBiasCorrected )
         {
-            touchdownHeights = updateTouchdownHeightRecord( touchdownHeights, isFootholdPlanAccepted ? latestFootholds : std::vector<Foothold>(),
-                                                            plannedContactFlags, time );
+            // only map footholds measure the bias: a stance-feet-plane fill ( isFallback ) is already in estimator heights
+            std::vector<Foothold> mapFootholds = isFootholdPlanAccepted ? latestFootholds : std::vector<Foothold>();
+            for ( Foothold & foothold : mapFootholds )
+            {
+                foothold.isValid = foothold.isValid && !foothold.isFallback;
+            }
+            touchdownHeights = updateTouchdownHeightRecord( touchdownHeights, mapFootholds, plannedContactFlags, time );
             const std::optional<double> heightResidual = computeFootholdHeightResidual( *supportPositions, touchdownHeights, plannedContactFlags );
             const double                timeStep       = footholdBiasTime.has_value() ? time - *footholdBiasTime : 0.0;
             footholdBias     = updateFootholdHeightBias( footholdBias, heightResidual, timeStep, footholdBiasTimeConstant, footholdBiasLimit );
@@ -772,6 +804,13 @@ namespace terrain_aware_legged_mpc{
             }
         }
         std::vector<Foothold> footholds = isFootholdPlanAccepted ? applyFootholdHeightBias( latestFootholds, footholdBias ) : std::vector<Foothold>();   // b = 0 with stance_feet
+        for ( size_t leg = 0; leg < footholds.size(); ++leg )
+        {
+            if ( footholds[ leg ].isFallback )
+            {
+                footholds[ leg ].position.z() = latestFootholds[ leg ].position.z();     // a stance-feet-plane fill gets no map bias
+            }
+        }
 
         const bool   isStanceFeetPlane = terrainSource == TerrainSource::MeasuredStanceFeet ||
                                          ( terrainSource == TerrainSource::FootholdPlan && ( !isFootholdPlanAccepted || isFootholdHeightFromStanceFeet ) );

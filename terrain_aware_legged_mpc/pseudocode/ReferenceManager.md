@@ -221,6 +221,73 @@ std::array<Eigen::Vector3d, 4> buildTerrainSupportPoints( const std::array<Eigen
 
 **Flat ground, `TerrainSource::FlatGround`**: the plane is $(0, 0, 0)$ and blocks 4b and 4c are skipped. The source is set in the implementation-choices block of `MpcNode`'s constructor; T1 lags a step on stairs (the plane sees a new step only after a foot stands on it), T2 sees it as soon as the foothold is planned but depends on the planner's map.
 
+## 4b'. Fill an unknown foothold from the stance-feet plane
+
+When the elevation map has no data around a swing foot's nominal touchdown point (sensors cannot see there, for example beneath or behind the robot), the planner marks the foothold `is_valid = false`, `is_unknown = true` and sends the nominal $x, y$. The MPC then uses the measured ground: the plane through where the feet stand (T1, blocks 4a and 4c), whose foot positions are FK on the estimated state, so state estimation supplies the height. A foothold the planner rejected on known terrain ($\text{is\_valid} = 0$, $\text{is\_unknown} = 0$) is not filled: the MPC update is skipped as before, so the robot never steps where the planner said not to. Grandia et al. 2023 (Sec. III-A) instead fill empty map cells before segmentation; this block is the MPC-side fallback when the map still has no data. The swing apex is not changed for a filled foothold (open question for review).
+
+### 4b'.1 Compute the fallback foothold position
+
+<a id="computefallbackfootholdposition-pseudocode"></a>
+
+No contract yet · no diagram trace · [`terrain_aware_legged_mpc::computeFallbackFootholdPosition()`](../src/ReferenceManager.cpp) · Proposed · terrain reference.
+
+
+$$
+\tilde{\mathbf p}^{\mathrm{fh}}_i = \big(x^{\mathrm{td}}_i,\; y^{\mathrm{td}}_i,\; h^{\mathrm{T1}}(x^{\mathrm{td}}_i, y^{\mathrm{td}}_i) + r_{\mathrm{foot}}\big), \qquad h^{\mathrm{T1}}(x, y) = a_1 + b_1 x + c_1 y
+$$
+
+- Inputs: $\Pi^{\mathrm{T1}} = (a_1, b_1, c_1)$, the stance-feet terrain plane (block 4c with $\mathbf s_i = \mathbf p^{\mathrm{sup}}_i$), the terrain surface; $(x^{\mathrm{td}}_i, y^{\mathrm{td}}_i)$ (m, W), the nominal touchdown point the planner sent; $r_{\mathrm{foot}}$ (m).
+- Outputs: $\tilde{\mathbf p}^{\mathrm{fh}}_i$ (m, W), a foot-frame height (the foot frame is the centre of the foot sphere, $r_{\mathrm{foot}}$ above the surface).
+
+```cpp
+Eigen::Vector3d computeFallbackFootholdPosition( const TerrainPlane &    terrainPlane,
+                                                 const Eigen::Vector2d & touchdownPosition,
+                                                 double                  footRadius )
+{
+
+
+    // pseudo-code:
+    // p_fh = ( x_td, y_td, h( x_td, y_td ) + r_foot )        h from computeTerrainHeightAtPosition (block 4d) on the T1 plane
+}
+```
+
+### 4b'.2 Fill the unknown footholds
+
+<a id="fillunknownfootholds-pseudocode"></a>
+
+No contract yet · no diagram trace · [`terrain_aware_legged_mpc::fillUnknownFootholds()`](../src/ReferenceManager.cpp) · Proposed · terrain reference.
+
+
+$$
+\Pi^{\mathrm{T1}} = \mathrm{fit}\big(\mathbf p^{\mathrm{sup}}_{1..4}\big), \qquad
+\mathbf f_i \leftarrow \begin{cases} \big(\tilde{\mathbf p}^{\mathrm{fh}}_i(\Pi^{\mathrm{T1}}, x_i, y_i),\ \mathbf e_z,\ \text{valid},\ \text{fallback}\big), & \text{foothold } i \text{ unknown} \\ \mathbf f_i, & \text{otherwise} \end{cases}
+$$
+
+- Inputs: the footholds $\mathbf f_i$ (order FL, FR, RL, RR, W), with $x_i, y_i$ the nominal touchdown point of an unknown one; $\mathbf p^{\mathrm{sup}}_i$ (m, W, block 4a); $r_{\mathrm{foot}}$ (m).
+- Outputs: the footholds with every unknown one filled: position from block 4b'.1, normal $\mathbf e_z$ (the plane's tilt is not used for the normal, as the planner's own fallback), `isValid = true`, `isFallback = true`.
+
+```cpp
+std::vector<Foothold> fillUnknownFootholds( const std::vector<Foothold> &          footholds,
+                                            const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                            double                                 footRadius )
+{
+
+
+    // pseudo-code:
+    // plane_T1 = computeTerrainPlaneFromFootPositions( supportPositions, footRadius )         (block 4c, T1)
+    // for each foothold i:
+    //     foothold_i.position   = computeFallbackFootholdPosition( plane_T1, foothold_i.position.xy, footRadius ),
+    //     foothold_i.normal     = +z,
+    //     foothold_i.isValid    = true,
+    //     foothold_i.isFallback = true,                                                         foothold_i.isUnknown
+    //     keep foothold_i,                                                                      otherwise
+}
+```
+
+- Called by `MpcNode` after the foothold plan is accepted. In the acceptance loop, a touchdown with `is_valid = 0` skips the update only when `is_unknown = 0` (rejected); an unknown one goes on to the touchdown checks and is filled here. A planned-stance leg without a touchdown stays invalid and is not filled. Block 4b then uses the filled footholds as usual.
+- With every swing foothold unknown this is T1, the stance-feet plane, so the robot walks as in the no-height-map tests, blind for that step.
+- Open question for review: raise the swing apex for a fallback foothold, since the ground there is a guess (Grandia's minimum-height fill points the conservative way)?
+
 ## 4c. Fit the terrain plane to the support points
 
 <a id="computeterrainplanefromfootpositions-pseudocode"></a>

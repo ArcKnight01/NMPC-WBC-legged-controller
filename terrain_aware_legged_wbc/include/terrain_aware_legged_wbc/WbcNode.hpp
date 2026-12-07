@@ -8,6 +8,7 @@
 #ifndef TERRAIN_AWARE_LEGGED_WBC__WBC_NODE_HPP_
 #define TERRAIN_AWARE_LEGGED_WBC__WBC_NODE_HPP_
 
+#include <traversability_aware_legged_interfaces/msg/joint_effort_command.hpp>
 #include <array>
 #include <deque>
 #include <memory>
@@ -119,8 +120,8 @@ namespace terrain_aware_legged_wbc{
             /** The last dispatched joint-rate reference and torque, for rejected_tick_response resend_last. */
             struct DispatchedCommand{
                 double                           time;                  // s, sample time
-                std_msgs::msg::Float64MultiArray jointRateReference;    // rad/s
-                std_msgs::msg::Float64MultiArray torque;                // N m
+                uint64_t policySequence;
+                traversability_aware_legged_interfaces::msg::JointEffortCommand command;
             };
             std::optional<DispatchedCommand> lastDispatch;
             bool                     isFeedbackDiagnosticEnabled;
@@ -154,8 +155,7 @@ namespace terrain_aware_legged_wbc{
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr                             jointStatesSubscription;
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::MeasuredFootContact>::SharedPtr measuredContactSubscription;
             rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr                              elevationMapSubscription;
-            rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            torquePublisher;
-            rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            jointVelocityReferencePublisher;   // qdot_j*( t ) of each dispatched torque, rad/s
+            rclcpp::Publisher<traversability_aware_legged_interfaces::msg::JointEffortCommand>::SharedPtr commandPublisher;
             rclcpp::Publisher<std_msgs::msg::String>::SharedPtr                                       statusPublisher;
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            evaluatedPolicyInputPublisher;
             rclcpp::TimerBase::SharedPtr                                                              controlTimer;
