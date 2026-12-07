@@ -1,0 +1,116 @@
+launch: go2_rough_trot
+params_file: /tmp/claude-1000/-home-mgeisel-traversability-src-NMPC-WBC-legged-controller-locomotion-reference/e0617f0f-cbc1-4ca4-8b4a-faa612117e58/scratchpad/loop_legubiao.yaml
+started: '2026-12-06 19:03:23'
+git:
+  traversability: '2459949'
+  NMPC-WBC-legged-controller: f7fb6ca
+stack: legubiao
+height_source: none
+odometry_source: legubiao
+profile: ''
+world: /home/mgeisel/traversability/worlds/go2_terrain_course.sdf
+world_name: go2_terrain_course
+spawn:
+- 0.0
+- 0.0
+- 0.55
+- 0.0
+route_start_frame:
+- 1.1481
+- 0.2284
+- 2.1213
+- 0.8787
+- 2.7716
+- 1.8519
+- 3.0
+- 3.0
+- 2.7716
+- 4.1481
+- 2.1213
+- 5.1213
+- 1.1481
+- 5.7716
+- 0.0
+- 6.0
+- -1.1481
+- 5.7716
+- -2.1213
+- 5.1213
+- -2.7716
+- 4.1481
+- -3.0
+- 3.0
+- -2.7716
+- 1.8519
+- -2.1213
+- 0.8787
+- -1.1481
+- 0.2284
+- 0.0
+- 0.0
+feedback_odometry: /odom
+path_frame: odom
+bag: /home/mgeisel/traversability/src/NMPC-WBC-legged-controller/analysis/data/loop_legubiao_legubiao_20261206_190323
+termination:
+  result: COMPLETED
+  line: 'RESULT COMPLETED: 16/16 waypoints in 76.3 s after the path'
+  waypoints_reached:
+  - - 0
+    - 8.0
+    - 0.104
+  - - 1
+    - 13.6
+    - 0.516
+  - - 2
+    - 17.9
+    - 0.657
+  - - 3
+    - 22.3
+    - 0.936
+  - - 4
+    - 26.9
+    - 1.084
+  - - 5
+    - 31.3
+    - 1.339
+  - - 6
+    - 35.9
+    - 1.425
+  - - 7
+    - 40.7
+    - 1.503
+  - - 8
+    - 45.1
+    - 1.527
+  - - 9
+    - 49.3
+    - 1.447
+  - - 10
+    - 53.7
+    - 1.368
+  - - 11
+    - 57.9
+    - 1.172
+  - - 12
+    - 62.8
+    - 0.893
+  - - 13
+    - 67.6
+    - 0.628
+  - - 14
+    - 71.7
+    - 0.284
+  - - 15
+    - 76.3
+    - 0.421
+  waypoints_total: 16
+  last_riser_passed: null
+  checks:
+    ownership_started: true
+    active_controllers:
+    - ocs2_quadruped_controller
+    - imu_sensor_broadcaster
+    - joint_state_broadcaster
+    effort_owner_ok: true
+    tf_parents_of_base:
+    - odom

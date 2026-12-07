@@ -13,7 +13,8 @@ Per bag, in the odometry frame (spawn at the origin facing +x):
     waypoints    /path (last message), from the spawn ( 0, 0 ): the commanded path
     commanded    /trajectory/commanded, cmd_vel integrated open loop (--show-commanded only: it diverges with any speed or
                  heading error, so velocity tracking is compared in velocity_tracking instead)
-    estimate     /odom: the controller's odometry, what the follower steered by
+    estimate     the odometry the follower steered by: feedback_odometry from the bag's <bag>.run.yaml (fixed-route
+                 tests: /state_estimation/odom for our estimator, /ground_truth/odom for gt odometry), else /odom
     ground truth /ground_truth/odom minus its first sample (the spawn): EVALUATION ONLY
 
 Metrics (ground truth based): cross-track error to the waypoint polyline (RMS, max), odometry drift |estimate - truth|
@@ -30,12 +31,30 @@ import pathlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import yaml
 
 from plotting import get_plot_subplots, plot_time_series, plot_xy
 from read_bags import ANALYSIS_ROOT, read_bag
 
 
-TOPICS = [ "/ground_truth/odom", "/odom", "/cmd_vel", "/path", "/trajectory/commanded" ]   # only these are deserialized
+TOPICS = [ "/ground_truth/odom", "/cmd_vel", "/path", "/trajectory/commanded" ]   # deserialized, plus the estimate topic
+DEFAULT_ESTIMATE_TOPIC = "/odom"   # Legubiao's odometry; with our controller it stops at the hand-off, so the run's own is used
+
+
+def get_estimate_topic( bag : pathlib.Path ) -> str:
+    """The odometry the follower steered by: feedback_odometry in the bag's sibling <bag>.run.yaml, else /odom."""
+
+
+    # pseudo-code:
+    # return run.yaml[ feedback_odometry ] if <bag>.run.yaml exists and has it, else /odom
+
+
+    run_file = bag.parent / f"{bag.name}.run.yaml"
+    if run_file.is_file():
+        topic = ( yaml.safe_load( run_file.read_text() ) or {} ).get( "feedback_odometry" )
+        if topic:
+            return topic
+    return DEFAULT_ESTIMATE_TOPIC
 
 
 def get_polyline_distance( points : np.ndarray, polyline : np.ndarray ) -> np.ndarray:
@@ -59,12 +78,13 @@ def get_run( bag : str, label : str ) -> dict:
     """The series and metrics of one run."""
 
 
-    data = read_bag( bag, topics = TOPICS )
-    run = { "label" : label, "bag" : data.uri.name }
-    truth, estimate, command = data.get( "/ground_truth/odom" ), data.get( "/odom" ), data.get( "/cmd_vel" )
+    data           = read_bag( bag, topics = TOPICS + [ DEFAULT_ESTIMATE_TOPIC, "/state_estimation/odom" ] )
+    estimate_topic = get_estimate_topic( data.uri )
+    run = { "label" : label, "bag" : data.uri.name, "estimate_topic" : estimate_topic }
+    truth, estimate, command = data.get( "/ground_truth/odom" ), data.get( estimate_topic ), data.get( "/cmd_vel" )
     waypoints = data.paths.get( "/path" )
     if truth is None or estimate is None:
-        raise SystemExit( f"{data.uri}: needs /ground_truth/odom and /odom" )
+        raise SystemExit( f"{data.uri}: needs /ground_truth/odom and {estimate_topic}" )
 
     truth = truth.copy()
     truth[ "x" ] -= truth[ "x" ].iloc[ 0 ]                     # ground truth into the odom frame (spawned facing +x)
@@ -120,7 +140,7 @@ def plot_runs( runs : list[ dict ], show_commanded : bool = False ) -> dict:
             plot_xy( run[ "commanded" ][ :, 0 ], run[ "commanded" ][ :, 1 ], "Trajectories", "x", "y", "m", "m",
                      legend_label = f"{label} commanded (cmd_vel integrated)", axes = ax, color = c, linestyle = "--", alpha = 0.6 )
         plot_xy( run[ "estimate" ][ "x" ], run[ "estimate" ][ "y" ], "Trajectories", "x", "y", "m", "m",
-                 legend_label = f"{label} estimate (/odom)", axes = ax, color = c, linestyle = "-.", alpha = 0.8 )
+                 legend_label = f"{label} estimate ({run[ 'estimate_topic' ]})", axes = ax, color = c, linestyle = "-.", alpha = 0.8 )
         plot_xy( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], "Trajectories", "x", "y", "m", "m",
                  legend_label = f"{label} ground truth", axes = ax, color = c, linewidth = 2.0 )
     figures[ "trajectory_xy" ] = figure
