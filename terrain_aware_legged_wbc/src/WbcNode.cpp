@@ -720,7 +720,7 @@ namespace terrain_aware_legged_wbc{
         // feedback diagnostic: u = controller( t, x_est ), published, never dispatched
         // result = runWbc( { t, s, sample, qddot_j*, R_WC }, parameters, models )
         // require: accepted, policy and state still fresh at dispatch, same contact phase, deadline met
-        // publish qdot_j*( t ) on ctrl_msgs/joint_velocity_reference, then tau on ctrl_msgs/torque_output, remember them and
+        // publish tau and qdot_j*( t ) together on ctrl_msgs/joint_effort_command, remember them and
         // return true; otherwise publish the reason, no torque, and return false
 
 
