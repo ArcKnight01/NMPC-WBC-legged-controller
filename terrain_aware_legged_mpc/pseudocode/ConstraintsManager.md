@@ -370,6 +370,276 @@ double computeSwingClearanceValue( const Eigen::Vector3d & footPosition,
 
 A target-design addition; as an inequality it would be softened with the relaxed barrier in `CostManager.hpp`.
 
+## 14. Express a point in the region's plane chart (convex_region)
+
+<a id="computeplanechartcoordinates-pseudocode"></a>
+
+[eq:perceptive-plane-chart](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-plane-chart) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computePlaneChartCoordinates()`](../src/ConstraintsManager.cpp#L277) · Exact · selectable MPC option, off by default.
+
+
+$$
+\mathbf u = \mathbf U^\top(\mathbf p - \mathbf o)
+$$
+
+- Inputs: $\mathbf p$, $\mathbf o$ (m, W); $\mathbf U=[\mathbf t_1\ \mathbf t_2]$.
+- Outputs: $\mathbf u$ (m), chart coordinates; $r_n=0$ because only the tangent position is used.
+
+```cpp
+Eigen::Vector2d computePlaneChartCoordinates( const Eigen::Vector3d &             point,
+                                              const Eigen::Vector3d &             origin,
+                                              const Eigen::Matrix<double, 3, 2> & tangentBasis )
+{
+
+
+    // pseudo-code:
+    // u = U^T ( p - o )
+}
+```
+
+## 15. Outward normal of a region edge (convex_region)
+
+<a id="computepolygonedgenormal-pseudocode"></a>
+
+[eq:perceptive-polygon-edge-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-polygon-edge-normal) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computePolygonEdgeNormal()`](../src/ConstraintsManager.cpp#L293) · Exact · selectable MPC option, off by default.
+
+
+$$
+\boldsymbol\delta_j=\mathbf u_{j+1}-\mathbf u_j,\qquad \mathbf a_j=\frac{(\delta_{j,2},\,-\delta_{j,1})}{\|\boldsymbol\delta_j\|_2}
+$$
+
+- Inputs: $\mathbf u_j$, $\mathbf u_{j+1}$ (m), consecutive counter-clockwise chart vertices.
+- Outputs: $\mathbf a_j$, unit outward normal.
+
+```cpp
+Eigen::Vector2d computePolygonEdgeNormal( const Eigen::Vector2d & vertex,
+                                          const Eigen::Vector2d & nextVertex )
+{
+
+
+    // pseudo-code:
+    // delta = u_{j+1} - u_j
+    // a_j   = ( delta_2, -delta_1 ) / || delta ||
+}
+```
+
+## 16. Build a foothold's convex region (convex_region)
+
+<a id="buildfootholdregion-pseudocode"></a>
+
+[eq:perceptive-polygon-edge-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-polygon-edge-normal) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::buildFootholdRegion()`](../src/ConstraintsManager.cpp#L312) · Exact · selectable MPC option, off by default.
+
+
+$$
+\mathbf U=[\mathbf t_1\ \mathbf t_2],\quad \mathbf u_j=\mathbf U^\top(\mathbf v_j-\mathbf o),\quad \mathbf a_j \text{ from } (\mathbf u_j,\mathbf u_{j+1})
+$$
+
+- Inputs: $\mathbf v_j$ (m, W), counter-clockwise about $\mathbf n$; $\mathbf o$, the planned foothold; $\mathbf n$, unit normal not parallel to $\mathbf e_x$.
+- Outputs: The region $\{\mathbf o,\mathbf U,\mathbf u_j,\mathbf a_j\}$, or none for $N<3$ or a zero-length edge. A higher-level function made of blocks 4, 5, 14 and 15.
+
+```cpp
+std::optional<FootholdRegion> buildFootholdRegion( const std::vector<Eigen::Vector3d> & polygonVertices,
+                                                   const Eigen::Vector3d &              origin,
+                                                   const Eigen::Vector3d &              normal )
+{
+
+
+    // pseudo-code:
+    // none if N < 3
+    // t_1 = computeFirstContactFrameTangent( e_x, n ),  t_2 = computeSecondContactFrameTangent( n, t_1 ),  U = [ t_1  t_2 ]
+    // for j = 1, ..., N:  u_j = computePlaneChartCoordinates( v_j, o, U )
+    // for j = 1, ..., N:  none if u_{j+1} = u_j;  a_j = computePolygonEdgeNormal( u_j, u_{j+1} )        (j + 1 modulo N)
+    // return { o, U, u, a }
+}
+```
+
+## 17. Foot-placement constraint values (convex_region)
+
+<a id="computeregionconstraintvalues-pseudocode"></a>
+
+[eq:perceptive-region-constraint-value](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-value) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeRegionConstraintValues()`](../src/ConstraintsManager.cpp#L362) · Exact · selectable MPC option, off by default.
+
+
+$$
+h_{i,j}=-\big[\mathbf a_j^\top(\mathbf u-\mathbf u_j)+r_{\rm patch}+m_{\rm edge}\big]\ \ge 0
+$$
+
+- Inputs: $\mathbf u$ (m), the foot centre in the chart; the region; $r_{\rm patch}$, $m_{\rm edge}$ (m).
+- Outputs: $\mathbf h_i$ (m), $N$ rows, feasible when every row is $\ge0$.
+
+```cpp
+Eigen::VectorXd computeRegionConstraintValues( const Eigen::Vector2d & chartPosition,
+                                               const FootholdRegion &  region,
+                                               double                  footprintRadius,
+                                               double                  edgeMargin )
+{
+
+
+    // pseudo-code:
+    // h_j = -( a_j^T ( u - u_j ) + r_patch + m_edge ),   j = 1, ..., N
+}
+```
+
+## 18. Foot-placement constraint Jacobian (convex_region)
+
+<a id="computeregionconstraintjacobian-pseudocode"></a>
+
+[eq:perceptive-region-constraint-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-jacobian) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeRegionConstraintJacobian()`](../src/ConstraintsManager.cpp#L387) · Exact · selectable MPC option, off by default.
+
+
+$$
+\partial\mathbf h_i/\partial\mathbf x=-\mathbf A\,\mathbf U^\top\mathbf J_i(\mathbf x)
+$$
+
+- Inputs: The region; $\mathbf J_i$, the foot-position Jacobian ($3\times n_x$).
+- Outputs: $N\times n_x$; exact, the values are affine in the foot position.
+
+```cpp
+Eigen::MatrixXd computeRegionConstraintJacobian( const FootholdRegion &  region,
+                                                 const Eigen::MatrixXd & footPositionJacobian )
+{
+
+
+    // pseudo-code:
+    // A = [ a_1 ... a_N ]^T
+    // dh/dx = -A U^T J_i( x )
+}
+```
+
+## 19. Trilinear signed distance (swing_collision_avoidance)
+
+<a id="computesigneddistance-pseudocode"></a>
+
+[eq:perceptive-sdf-trilinear](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-trilinear) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSignedDistance()`](../src/ConstraintsManager.cpp#L413) · Exact · selectable MPC option, off by default.
+
+
+$$
+d(\mathbf c)=\sum_{(\iota,\kappa,\nu)\in\{0,1\}^3}w_\iota(\alpha)w_\kappa(\beta)w_\nu(\gamma)\,d_{a+\iota,b+\kappa,c+\nu}
+$$
+
+- Inputs: The SDF grid ($\mathbf g_0$, $\Delta$, size, $d_{abc}$); $\mathbf c$ (m, W).
+- Outputs: $d$ (m), or none outside the grid (unknown is not clear).
+
+```cpp
+std::optional<double> computeSignedDistance( const SignedDistanceField & field,
+                                             const Eigen::Vector3d &     point )
+{
+
+
+    // pseudo-code:
+    // xi = ( c - g_0 ) / Delta;   none unless 0 <= xi_k <= size_k - 1 for k = x, y, z
+    // ( a, b, c ) = min( floor( xi ), size - 2 ),   ( alpha, beta, gamma ) = xi - ( a, b, c )
+    // d = sum over ( i, k, v ) in { 0, 1 }^3 of w_i( alpha ) w_k( beta ) w_v( gamma ) d_{a+i, b+k, c+v},
+    //     w_0( s ) = 1 - s,  w_1( s ) = s
+}
+```
+
+## 20. Trilinear signed distance gradient (swing_collision_avoidance)
+
+<a id="computesigneddistancegradient-pseudocode"></a>
+
+[eq:perceptive-sdf-trilinear-gradient](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-trilinear-gradient) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSignedDistanceGradient()`](../src/ConstraintsManager.cpp#L461) · Exact · selectable MPC option, off by default.
+
+
+$$
+\nabla d=\tfrac1\Delta\sum d_{a+\iota,b+\kappa,c+\nu}\,(w'_\iota w_\kappa w_\nu,\ w_\iota w'_\kappa w_\nu,\ w_\iota w_\kappa w'_\nu)
+$$
+
+- Inputs: As block 19.
+- Outputs: $\nabla d$ (dimensionless, W), or none outside the grid.
+
+```cpp
+std::optional<Eigen::Vector3d> computeSignedDistanceGradient( const SignedDistanceField & field,
+                                                              const Eigen::Vector3d &     point )
+{
+
+
+    // pseudo-code:
+    // xi, ( a, b, c ), ( alpha, beta, gamma ) as in computeSignedDistance;  none outside the grid
+    // grad d = ( 1 / Delta ) sum over ( i, k, v ) of d_{a+i, b+k, c+v}
+    //          ( w'_i w_k w_v,  w_i w'_k w_v,  w_i w_k w'_v ),   w'_0 = -1,  w'_1 = 1
+}
+```
+
+## 21. Sphere collision value (swing_collision_avoidance)
+
+<a id="computespherecollisionvalue-pseudocode"></a>
+
+[eq:perceptive-link-sdf-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-link-sdf-clearance) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSphereCollisionValue()`](../src/ConstraintsManager.cpp#L512) · Exact · selectable MPC option, off by default.
+
+
+$$
+h_\ell=d(\mathbf c_\ell)-r_\ell-m_{\rm clr}\ \ge0
+$$
+
+- Inputs: $d(\mathbf c_\ell)$, $r_\ell$, $m_{\rm clr}$ (m).
+- Outputs: $h_\ell$ (m), feasible when $\ge0$.
+
+```cpp
+double computeSphereCollisionValue( double signedDistance,
+                                    double sphereRadius,
+                                    double clearance )
+{
+
+
+    // pseudo-code:
+    // h_l = d( c_l ) - r_l - m_clr
+}
+```
+
+## 22. Sphere collision Jacobian (swing_collision_avoidance)
+
+<a id="computespherecollisionjacobian-pseudocode"></a>
+
+[eq:perceptive-sdf-clearance-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-clearance-jacobian) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSphereCollisionJacobian()`](../src/ConstraintsManager.cpp#L528) · Exact · selectable MPC option, off by default.
+
+
+$$
+\partial h_\ell/\partial\mathbf x=\nabla d(\mathbf c_\ell)^\top\mathbf J_\ell(\mathbf x)
+$$
+
+- Inputs: $\nabla d(\mathbf c_\ell)$; $\mathbf J_\ell$ ($3\times n_x$).
+- Outputs: $1\times n_x$, Gauss-Newton (the SDF Hessian is dropped).
+
+```cpp
+Eigen::RowVectorXd computeSphereCollisionJacobian( const Eigen::Vector3d & distanceGradient,
+                                                   const Eigen::MatrixXd & spherePositionJacobian )
+{
+
+
+    // pseudo-code:
+    // dh_l/dx = grad d( c_l )^T J_l( x )
+}
+```
+
+## 23. Swing phase of a leg (swing_collision_avoidance activation)
+
+<a id="computeswingphase-pseudocode"></a>
+
+[contract:mpc-swing-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-clearance) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSwingPhase()`](../src/ConstraintsManager.cpp#L543) · Exact · selectable MPC option, off by default.
+
+
+$$
+s=\frac{t-t_{\rm lo}}{t_{\rm td}-t_{\rm lo}}
+$$
+
+- Inputs: The mode schedule; leg $i$; $t$ (s).
+- Outputs: $s\in[0,1]$, or none in stance or when a switch is outside the schedule. The collision term is active for $s\in[0.2,0.8]$.
+
+```cpp
+std::optional<double> computeSwingPhase( const ocs2::ModeSchedule & modeSchedule,
+                                         std::size_t                leg,
+                                         double                     time )
+{
+
+
+    // pseudo-code:
+    // none if leg is planned in stance at t
+    // t_lo, t_td = the mode-schedule switches around t where leg changes to swing and back to stance
+    // none if either switch is outside the schedule
+    // s = ( t - t_lo ) / ( t_td - t_lo )
+}
+```
+
 ## Sources
 
 - R. Grandia, F. Jenelten, S. Yang, F. Farshidian, M. Hutter, "Perceptive Locomotion Through Nonlinear Model-Predictive Control," IEEE T-RO, 39(5), 2023. doi:10.1109/TRO.2023.3275384

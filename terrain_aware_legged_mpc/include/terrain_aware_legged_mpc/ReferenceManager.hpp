@@ -12,6 +12,7 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -135,6 +136,30 @@ namespace terrain_aware_legged_mpc{
     };
 
 
+    /**
+     * Convex support region of one foothold in its plane chart (Grandia et al., Sec. IV-C): the planner's polygon,
+     * expressed through eq:perceptive-plane-chart and eq:perceptive-polygon-edge-normal.
+     */
+    struct FootholdRegion{
+        Eigen::Vector3d              origin;          // m, o, W, the plane origin (the planned foothold)
+        Eigen::Matrix<double, 3, 2>  tangentBasis;    // U = [ t_1  t_2 ], W, orthonormal, U^T n = 0
+        std::vector<Eigen::Vector2d> vertices;        // m, u_j, chart, counter-clockwise, N >= 3
+        std::vector<Eigen::Vector2d> edgeNormals;     // a_j, unit outward normal of the edge u_j -> u_{j+1}
+    };
+
+
+    /**
+     * Signed distance field sampled on a regular grid (eq:perceptive-sdf-trilinear): positive outside obstacles.
+     * Sample ( a, b, c ) lies at origin + spacing ( a, b, c ) and is stored at values[ a + size_x ( b + size_y c ) ].
+     */
+    struct SignedDistanceField{
+        Eigen::Vector3d     origin;     // m, g_0, W, centre of voxel ( 0, 0, 0 )
+        double              spacing;    // m, Delta
+        Eigen::Vector3i     size;       // number of samples along x, y, z
+        std::vector<double> values;     // m, d_abc
+    };
+
+
     /** One planned foothold from the foothold planner, expressed in W. */
     struct Foothold{
         Eigen::Vector3d position;    // m, W
@@ -143,6 +168,7 @@ namespace terrain_aware_legged_mpc{
         std::optional<double> touchdownTime = std::nullopt;    // s, the accepted touchdown event of this foothold; none: no XY touchdown cost
         bool            isUnknown  = false;  // the planner had no map data here; position holds the nominal x, y
         bool            isFallback = false;  // position filled from the stance-feet plane (fillUnknownFootholds), not the map
+        std::optional<FootholdRegion> region = std::nullopt;   // convex support region; none: no region constraint for this foothold
     };
 
 
@@ -1076,6 +1102,40 @@ namespace terrain_aware_legged_mpc{
             std::optional<Eigen::Vector2d> getTouchdownTarget( size_t leg, double time ) const;
 
             /**
+             * Get the convex support region of one leg at an exact touchdown event time (thread-safe; read during
+             * the solve by the pre-jump foot-placement constraint, foothold_mode convex_region).
+             *
+             * pseudo-code:
+             *     none unless getTouchdownTarget( leg, t ) is not none        (same event and validity checks)
+             *     return footholds[ leg ].region                              (none when the planner sent no region)
+             *
+             * @param leg   Leg index, FL, FR, RL, RR.
+             * @param time  s, the event time (compared exactly).
+             * @return      The region of eq:perceptive-region-constraint-value; or none (the constraint is inactive).
+             */
+            std::optional<FootholdRegion> getTouchdownRegion( size_t leg, double time ) const;
+
+            /**
+             * Store the signed distance field used by the swing collision constraint (thread-safe).
+             *
+             * pseudo-code:
+             *     signedDistanceField = field        (replaces the previous field; read by the next solve)
+             *
+             * @param field  The SDF, W.
+             */
+            void setSignedDistanceField( std::shared_ptr<const SignedDistanceField> field );
+
+            /**
+             * Get the signed distance field (thread-safe; read during the solve).
+             *
+             * pseudo-code:
+             *     return signedDistanceField,   null before the first setSignedDistanceField
+             *
+             * @return  The SDF, or null (the collision constraint is inactive: unknown is not clear).
+             */
+            std::shared_ptr<const SignedDistanceField> getSignedDistanceField() const;
+
+            /**
              * Buffer the planned mode schedule for the next solve, and mark that a planned schedule exists.
              *
              * pseudo-code:
@@ -1115,6 +1175,7 @@ namespace terrain_aware_legged_mpc{
             TerrainPlane                   terrainPlane          = { 0.0, 0.0, 0.0 };
             double                         footRadius            = 0.0;
             bool                           hasTerrainReferences  = false;
+            std::shared_ptr<const SignedDistanceField> signedDistanceField;    // null until setSignedDistanceField
             SwingHeightSource              swingHeightSource     = SwingHeightSource::TerrainAware;
             std::atomic<bool>              hasPlannedModeSchedule{ false };    // set by the node thread, read by the solver
     };

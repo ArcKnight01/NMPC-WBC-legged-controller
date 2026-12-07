@@ -213,6 +213,72 @@ namespace terrain_aware_legged_mpc{
         }
 
 
+        // foothold mode (Grandia et al., Sec. IV-C): selected_point keeps the XY touchdown cost toward one planned point;
+        // convex_region instead lets the MPC choose the touchdown inside the planner's convex region (FootholdPlan
+        // support_region), eq:perceptive-region-constraint-value, as a relaxed barrier at each touchdown event. Its
+        // margins and barrier have no verified values: enabling it requires all four, finite.
+        const std::string footholdMode = declare_parameter<std::string>( "foothold_mode", "selected_point",
+                                                                         describeParameter( "selected_point (XY touchdown cost, touchdown_xy_tracking) or convex_region (touchdown inside the planner's convex region)." ) );
+        if ( footholdMode != "selected_point" && footholdMode != "convex_region" )
+        {
+            throw std::invalid_argument( "foothold_mode must be selected_point or convex_region" );
+        }
+        const bool   isRegionConstraintUsed = footholdMode == "convex_region";
+        const double regionFootprintRadius  = declare_parameter( "foothold_region_footprint_radius", std::numeric_limits<double>::quiet_NaN(),
+                                                                 describeParameter( "r_patch, footprint radius kept inside the region, m; commissioning value, no default." ) );
+        const double regionEdgeMargin       = declare_parameter( "foothold_region_edge_margin", std::numeric_limits<double>::quiet_NaN(),
+                                                                 describeParameter( "m_edge, extra margin from the region edges, m; commissioning value, no default." ) );
+        const double regionBarrierWeight    = declare_parameter( "foothold_region_barrier_weight", std::numeric_limits<double>::quiet_NaN(),
+                                                                 describeParameter( "Relaxed-barrier weight of the region constraint; commissioning value, no default." ) );
+        const double regionRelaxation       = declare_parameter( "foothold_region_barrier_relaxation", std::numeric_limits<double>::quiet_NaN(),
+                                                                 describeParameter( "Relaxed-barrier threshold of the region constraint, m; commissioning value, no default." ) );
+        const bool   isRegionSettingUsable  = std::isfinite( regionFootprintRadius ) && regionFootprintRadius >= 0 &&
+                                              std::isfinite( regionEdgeMargin ) && regionEdgeMargin >= 0 &&
+                                              std::isfinite( regionBarrierWeight ) && regionBarrierWeight > 0 &&
+                                              std::isfinite( regionRelaxation ) && regionRelaxation > 0;
+        if ( isRegionConstraintUsed && ( terrainSource != TerrainSource::FootholdPlan || touchdownTracking || !isRegionSettingUsable ) )
+        {
+            throw std::invalid_argument( "foothold_mode convex_region requires terrain_source foothold_plan, touchdown_xy_tracking false, non-negative finite "
+                                         "foothold_region_footprint_radius and foothold_region_edge_margin (m), and positive finite foothold_region_barrier_weight "
+                                         "and foothold_region_barrier_relaxation (m)" );
+        }
+
+
+        // swing collision avoidance (Grandia et al., Sec. IV-D): foot and knee spheres of each swing leg kept out of the
+        // signed distance field, eq:perceptive-sdf-clearance-jacobian. No node input sets the SDF yet
+        // (TerrainAwareReferenceManager::setSignedDistanceField), so the constraint stays inactive: unknown is not clear.
+        const bool isSwingCollisionUsed = declare_parameter( "swing_collision_avoidance", false,
+                                                             describeParameter( "Add the SDF collision constraint on the foot and knee spheres of swing legs (soft)." ) );
+        const std::vector<std::string> kneeFrameNames = declare_parameter( "swing_collision_knee_frames", std::vector<std::string>{ "FL_calf", "FR_calf", "RL_calf", "RR_calf" },
+                                                                           describeParameter( "Knee sphere frames, order FL, FR, RL, RR." ) );
+        const double footSphereRadius   = declare_parameter( "swing_collision_foot_radius", std::numeric_limits<double>::quiet_NaN(),
+                                                             describeParameter( "Foot collision sphere radius, m; commissioning value, no default." ) );
+        const double kneeSphereRadius   = declare_parameter( "swing_collision_knee_radius", std::numeric_limits<double>::quiet_NaN(),
+                                                             describeParameter( "Knee collision sphere radius, m; commissioning value, no default." ) );
+        const double collisionClearance = declare_parameter( "swing_collision_clearance", std::numeric_limits<double>::quiet_NaN(),
+                                                             describeParameter( "m_clr, required distance beyond the sphere radius, m; commissioning value, no default." ) );
+        const double collisionBarrierWeight = declare_parameter( "swing_collision_barrier_weight", std::numeric_limits<double>::quiet_NaN(),
+                                                                 describeParameter( "Relaxed-barrier weight of the collision constraint; commissioning value, no default." ) );
+        const double collisionRelaxation    = declare_parameter( "swing_collision_barrier_relaxation", std::numeric_limits<double>::quiet_NaN(),
+                                                                 describeParameter( "Relaxed-barrier threshold of the collision constraint, m; commissioning value, no default." ) );
+        const bool   isCollisionSettingUsable = kneeFrameNames.size() == 4 &&
+                                                std::isfinite( footSphereRadius ) && footSphereRadius > 0 &&
+                                                std::isfinite( kneeSphereRadius ) && kneeSphereRadius > 0 &&
+                                                std::isfinite( collisionClearance ) && collisionClearance >= 0 &&
+                                                std::isfinite( collisionBarrierWeight ) && collisionBarrierWeight > 0 &&
+                                                std::isfinite( collisionRelaxation ) && collisionRelaxation > 0;
+        if ( isSwingCollisionUsed && !isCollisionSettingUsable )
+        {
+            throw std::invalid_argument( "swing_collision_avoidance requires 4 swing_collision_knee_frames, positive finite swing_collision_foot_radius and "
+                                         "swing_collision_knee_radius (m), non-negative finite swing_collision_clearance (m), and positive finite "
+                                         "swing_collision_barrier_weight and swing_collision_barrier_relaxation (m)" );
+        }
+        if ( isSwingCollisionUsed )
+        {
+            RCLCPP_WARN( get_logger(), "swing_collision_avoidance is on, but no input supplies the signed distance field yet: the constraint stays inactive" );
+        }
+
+
         commandTimeout = declare_parameter( "cmd_vel_timeout", DEFAULT_CMD_VEL_TIMEOUT, describeParameter( "Largest receipt age of the Twist command, s." ) );
         const std::string staleCommandResponse = declare_parameter<std::string>( "stale_cmd_vel_response", DEFAULT_STALE_CMD_VEL_RESPONSE,
                                                                                   describeParameter( "reject (no new policy) or zero_command (stand still, as the foothold planner does)." ) );
@@ -333,9 +399,19 @@ namespace terrain_aware_legged_mpc{
         ocs2::loadData::loadCppDataType( taskPath, "frictionConeSoftConstraint.mu", barrierWeight );
         ocs2::loadData::loadCppDataType( taskPath, "frictionConeSoftConstraint.delta", barrierRelaxation );
 
-        const OptimalControlProblemParameters problemParameters{ stateWeight, inputWeight, { frictionCoefficient, coneRegularization },
-                                                                 { barrierWeight, barrierRelaxation }, Eigen::Vector3d( 0.0, 0.0, GRAVITY ), touchdownTracking ? touchdownWeight : 0.0,
-                                                                 isTerrainClearanceUsed, footRadius, { clearanceBarrierWeight, clearanceRelaxation } };
+        OptimalControlProblemParameters problemParameters{ stateWeight, inputWeight, { frictionCoefficient, coneRegularization },
+                                                           { barrierWeight, barrierRelaxation }, Eigen::Vector3d( 0.0, 0.0, GRAVITY ), touchdownTracking ? touchdownWeight : 0.0,
+                                                           isTerrainClearanceUsed, footRadius, { clearanceBarrierWeight, clearanceRelaxation } };
+        problemParameters.isRegionConstraintUsed = isRegionConstraintUsed;
+        problemParameters.regionFootprintRadius  = regionFootprintRadius;
+        problemParameters.regionEdgeMargin       = regionEdgeMargin;
+        problemParameters.regionPenalty          = { regionBarrierWeight, regionRelaxation };
+        problemParameters.isSwingCollisionUsed   = isSwingCollisionUsed;
+        problemParameters.kneeFrameNames         = kneeFrameNames;
+        problemParameters.footSphereRadius       = footSphereRadius;
+        problemParameters.kneeSphereRadius       = kneeSphereRadius;
+        problemParameters.collisionClearance     = collisionClearance;
+        problemParameters.collisionPenalty       = { collisionBarrierWeight, collisionRelaxation };
 
 
         // --- optimal control problem and solver (the first start generates the CppAD libraries, which takes minutes)

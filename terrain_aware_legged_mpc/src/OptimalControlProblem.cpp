@@ -6,6 +6,8 @@ OCS2's class or the building-block class of BuildingBlockTerms.hpp, chosen by Pr
 #include "terrain_aware_legged_mpc/OptimalControlProblem.hpp"
 
 #include <algorithm>
+#include <array>
+#include <utility>
 
 #include <pinocchio/fwd.hpp>
 
@@ -242,6 +244,234 @@ namespace terrain_aware_legged_mpc
             std::unique_ptr<Kinematics>          kinematics;
             size_t                               leg;
             double                               minimumClearance;    // m, d
+    };
+
+
+    /**
+     * Foot-placement constraint of one foot in its convex support region (foothold_mode convex_region; Grandia et al.,
+     * Sec. IV-C). A pre-jump state constraint: active only at the leg's touchdown event with an accepted foothold that
+     * carries a region; soft, through a relaxed barrier.
+     */
+    class RegionPlacementConstraint final : public ocs2::StateConstraint
+    {
+        using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
+
+        public:
+            /**
+             * @param manager          Reference manager holding the accepted footholds and their regions (outlives the constraint).
+             * @param foot             Foot-centre kinematics; cloned.
+             * @param index            Leg index, FL, FR, RL, RR.
+             * @param footprintRadius  m, r_patch.
+             * @param edgeMargin       m, m_edge.
+             */
+            RegionPlacementConstraint( const TerrainAwareReferenceManager & manager, const Kinematics & foot, size_t index,
+                                       double footprintRadius, double edgeMargin )
+                : ocs2::StateConstraint( ocs2::ConstraintOrder::Linear ), references( manager ), kinematics( foot.clone() ), leg( index ),
+                  radius( footprintRadius ), margin( edgeMargin )
+            {
+            }
+
+            RegionPlacementConstraint * clone() const override
+            {
+                return new RegionPlacementConstraint( *this );
+            }
+
+            bool isActive( double time ) const override
+            {
+                return references.getTouchdownRegion( leg, time ).has_value();
+            }
+
+            size_t getNumConstraints( double time ) const override
+            {
+                const std::optional<FootholdRegion> region = references.getTouchdownRegion( leg, time );
+                return region ? region->vertices.size() : 0;
+            }
+
+            ocs2::vector_t getValue( double time, const ocs2::vector_t & state, const ocs2::PreComputation & ) const override
+            {
+
+
+                // Reference: eq:perceptive-region-constraint-value
+                // Companion: ../pseudocode/OptimalControlProblem.md#regionplacementconstraint-pseudocode
+                // pseudo-code:
+                // region = references.getTouchdownRegion( leg, t )        (none: no rows)
+                // u      = computePlaneChartCoordinates( FK_i( x ), o, U )
+                // h      = computeRegionConstraintValues( u, region, r_patch, m_edge )        (feasible when h >= 0)
+
+
+                const std::optional<FootholdRegion> region = references.getTouchdownRegion( leg, time );
+                if ( !region )
+                {
+                    return ocs2::vector_t( 0 );
+                }
+                const Eigen::Vector3d position = kinematics->getPosition( state ).front();
+                const Eigen::Vector2d chart    = computePlaneChartCoordinates( position, region->origin, region->tangentBasis );
+
+
+                return computeRegionConstraintValues( chart, *region, radius, margin );
+            }
+
+            ocs2::VectorFunctionLinearApproximation getLinearApproximation( double time, const ocs2::vector_t & state,
+                                                                            const ocs2::PreComputation & ) const override
+            {
+
+
+                // Reference: eq:perceptive-region-constraint-jacobian
+                // Companion: ../pseudocode/OptimalControlProblem.md#regionplacementconstraint-pseudocode
+                // pseudo-code:
+                // h     = computeRegionConstraintValues( computePlaneChartCoordinates( FK_i( x ), o, U ), region, r_patch, m_edge )
+                // dh/dx = computeRegionConstraintJacobian( region, J_i( x ) )        (exact: h is affine in the foot position)
+
+
+                const std::optional<FootholdRegion> region = references.getTouchdownRegion( leg, time );
+                if ( !region )
+                {
+                    return ocs2::VectorFunctionLinearApproximation( 0, state.size(), 0 );
+                }
+                const ocs2::VectorFunctionLinearApproximation position = kinematics->getPositionLinearApproximation( state ).front();
+                const Eigen::Vector2d chart = computePlaneChartCoordinates( position.f, region->origin, region->tangentBasis );
+
+                ocs2::VectorFunctionLinearApproximation values( region->vertices.size(), state.size(), 0 );
+                values.f    = computeRegionConstraintValues( chart, *region, radius, margin );
+                values.dfdx = computeRegionConstraintJacobian( *region, position.dfdx );
+
+
+                return values;
+            }
+
+        private:
+            RegionPlacementConstraint( const RegionPlacementConstraint & other )
+                : ocs2::StateConstraint( other ), references( other.references ), kinematics( other.kinematics->clone() ), leg( other.leg ),
+                  radius( other.radius ), margin( other.margin )
+            {
+            }
+
+            const TerrainAwareReferenceManager & references;
+            std::unique_ptr<Kinematics>          kinematics;
+            size_t                               leg;
+            double                               radius;    // m, r_patch
+            double                               margin;    // m, m_edge
+    };
+
+
+    /**
+     * Collision avoidance of one sphere (foot or knee) of a swing leg against the signed distance field (Grandia et
+     * al., Sec. IV-D). Active in the middle of each planned swing of the leg and only while an SDF is set; rows are
+     * dropped where the sphere centre is outside the field (unknown is not clear, and is not treated as free).
+     */
+    class SphereCollisionConstraint final : public ocs2::StateConstraint
+    {
+        using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
+
+        static constexpr double SWING_PHASE_MARGIN = 0.2;    // as TerrainClearanceConstraint: lift-off and touchdown are on the ground
+
+        public:
+            /**
+             * @param manager    Reference manager holding the mode schedule and the SDF (outlives the constraint).
+             * @param sphere     Kinematics of the sphere centre frame; cloned.
+             * @param index      Leg index, FL, FR, RL, RR.
+             * @param sphereRadius  m, r_l.
+             * @param clearance  m, m_clr.
+             */
+            SphereCollisionConstraint( const TerrainAwareReferenceManager & manager, const Kinematics & sphere, size_t index,
+                                       double sphereRadius, double clearance )
+                : ocs2::StateConstraint( ocs2::ConstraintOrder::Linear ), references( manager ), kinematics( sphere.clone() ), leg( index ),
+                  radius( sphereRadius ), minimumClearance( clearance )
+            {
+            }
+
+            SphereCollisionConstraint * clone() const override
+            {
+                return new SphereCollisionConstraint( *this );
+            }
+
+            bool isActive( double time ) const override
+            {
+
+
+                // pseudo-code:
+                // active when an SDF is set and s = computeSwingPhase( modeSchedule, leg, t ) lies in [ m, 1 - m ]
+
+
+                if ( !references.getSignedDistanceField() )
+                {
+                    return false;
+                }
+                const std::optional<double> swingPhase = computeSwingPhase( references.getModeSchedule(), leg, time );
+
+
+                return swingPhase && *swingPhase >= SWING_PHASE_MARGIN && *swingPhase <= 1.0 - SWING_PHASE_MARGIN;
+            }
+
+            size_t getNumConstraints( double ) const override
+            {
+                return 1;
+            }
+
+            ocs2::vector_t getValue( double, const ocs2::vector_t & state, const ocs2::PreComputation & ) const override
+            {
+
+
+                // Reference: eq:perceptive-link-sdf-clearance
+                // Companion: ../pseudocode/OptimalControlProblem.md#spherecollisionconstraint-pseudocode
+                // pseudo-code:
+                // c = FK_l( x );  d = computeSignedDistance( sdf, c )        (none: no row)
+                // h = computeSphereCollisionValue( d, r_l, m_clr )
+
+
+                const std::shared_ptr<const SignedDistanceField> field = references.getSignedDistanceField();
+                const Eigen::Vector3d       centre   = kinematics->getPosition( state ).front();
+                const std::optional<double> distance = field ? computeSignedDistance( *field, centre ) : std::nullopt;
+                if ( !distance )
+                {
+                    return ocs2::vector_t( 0 );
+                }
+
+
+                return ocs2::vector_t::Constant( 1, computeSphereCollisionValue( *distance, radius, minimumClearance ) );
+            }
+
+            ocs2::VectorFunctionLinearApproximation getLinearApproximation( double, const ocs2::vector_t & state,
+                                                                            const ocs2::PreComputation & ) const override
+            {
+
+
+                // Reference: eq:perceptive-sdf-clearance-jacobian
+                // Companion: ../pseudocode/OptimalControlProblem.md#spherecollisionconstraint-pseudocode
+                // pseudo-code:
+                // h     = computeSphereCollisionValue( computeSignedDistance( sdf, c_l ), r_l, m_clr )
+                // dh/dx = computeSphereCollisionJacobian( computeSignedDistanceGradient( sdf, c_l ), J_l( x ) )
+
+
+                const std::shared_ptr<const SignedDistanceField> field = references.getSignedDistanceField();
+                const ocs2::VectorFunctionLinearApproximation centre = kinematics->getPositionLinearApproximation( state ).front();
+                const std::optional<double>          distance = field ? computeSignedDistance( *field, centre.f ) : std::nullopt;
+                const std::optional<Eigen::Vector3d> gradient = field ? computeSignedDistanceGradient( *field, centre.f ) : std::nullopt;
+                if ( !distance || !gradient )
+                {
+                    return ocs2::VectorFunctionLinearApproximation( 0, state.size(), 0 );
+                }
+
+                ocs2::VectorFunctionLinearApproximation value( 1, state.size(), 0 );
+                value.f    = ocs2::vector_t::Constant( 1, computeSphereCollisionValue( *distance, radius, minimumClearance ) );
+                value.dfdx = computeSphereCollisionJacobian( *gradient, centre.dfdx );
+
+
+                return value;
+            }
+
+        private:
+            SphereCollisionConstraint( const SphereCollisionConstraint & other )
+                : ocs2::StateConstraint( other ), references( other.references ), kinematics( other.kinematics->clone() ), leg( other.leg ),
+                  radius( other.radius ), minimumClearance( other.minimumClearance )
+            {
+            }
+
+            const TerrainAwareReferenceManager & references;
+            std::unique_ptr<Kinematics>          kinematics;
+            size_t                               leg;
+            double                               radius;              // m, r_l
+            double                               minimumClearance;    // m, m_clr
     };
 
 
@@ -506,6 +736,12 @@ namespace terrain_aware_legged_mpc
         //     if touchdownWeight > 0:  problem.preJumpCost += TouchdownPositionCost( referenceManager, footKinematics, i, w_td )
         //     if isTerrainClearanceUsed:
         //         problem.stateSoftConstraint += RelaxedBarrier( w, delta ) on TerrainClearanceConstraint( referenceManager, footKinematics, i, d )
+        //     if isRegionConstraintUsed:
+        //         problem.preJumpSoftConstraint += RelaxedBarrier( w, delta ) on RegionPlacementConstraint( referenceManager, footKinematics, i, r_patch, m_edge )
+        //     if isSwingCollisionUsed:
+        //         for ( frame, r ) in ( foot_i, r_foot ), ( knee_i, r_knee ):
+        //             problem.stateSoftConstraint += RelaxedBarrier( w, delta ) on SphereCollisionConstraint( referenceManager,
+        //                 buildFootKinematics( ..., frame ), i, r, m_clr )
         //     setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, foot_i, implementation.frictionCone )
         //     setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics,
         //                            positionErrorGain, i, foot_i, implementation.contactConstraints )
@@ -538,6 +774,29 @@ namespace terrain_aware_legged_mpc
                                                                                                                   parameters.terrainClearancePenalty.barrierRelaxation ) );
                 problem.stateSoftConstraintPtr->add( footName + "_terrain_clearance", std::make_unique<ocs2::StateSoftConstraint>(
                     std::make_unique<TerrainClearanceConstraint>( referenceManager, *footKinematics, i, parameters.terrainClearance ), std::move( penalty ) ) );
+            }
+            if ( parameters.isRegionConstraintUsed )
+            {
+                auto penalty = std::make_unique<ocs2::RelaxedBarrierPenalty>( ocs2::RelaxedBarrierPenalty::Config( parameters.regionPenalty.barrierWeight,
+                                                                                                                  parameters.regionPenalty.barrierRelaxation ) );
+                problem.preJumpSoftConstraintPtr->add( footName + "_foothold_region", std::make_unique<ocs2::StateSoftConstraint>(
+                    std::make_unique<RegionPlacementConstraint>( referenceManager, *footKinematics, i, parameters.regionFootprintRadius,
+                                                                 parameters.regionEdgeMargin ), std::move( penalty ) ) );
+            }
+            if ( parameters.isSwingCollisionUsed )
+            {
+                const std::array<std::pair<std::string, double>, 2> spheres = { std::make_pair( footName, parameters.footSphereRadius ),
+                                                                                std::make_pair( parameters.kneeFrameNames.at( i ), parameters.kneeSphereRadius ) };
+                for ( const auto & [ frameName, sphereRadius ] : spheres )
+                {
+                    const std::unique_ptr<ocs2::EndEffectorKinematics<ocs2::scalar_t>> sphereKinematics = buildFootKinematics( pinocchioInterface, centroidalModelInfo,
+                                                                                                                              modelSettings, frameName );
+                    auto penalty = std::make_unique<ocs2::RelaxedBarrierPenalty>( ocs2::RelaxedBarrierPenalty::Config( parameters.collisionPenalty.barrierWeight,
+                                                                                                                      parameters.collisionPenalty.barrierRelaxation ) );
+                    problem.stateSoftConstraintPtr->add( frameName + "_sdf_collision", std::make_unique<ocs2::StateSoftConstraint>(
+                        std::make_unique<SphereCollisionConstraint>( referenceManager, *sphereKinematics, i, sphereRadius, parameters.collisionClearance ),
+                        std::move( penalty ) ) );
+                }
             }
             setFrictionConeConstraint( problem, referenceManager, centroidalModelInfo, parameters, i, footName, implementation.frictionCone );
             setContactConstraints( problem, referenceManager, centroidalModelInfo, pinocchioInterface, *footKinematics, modelSettings.positionErrorGain,
