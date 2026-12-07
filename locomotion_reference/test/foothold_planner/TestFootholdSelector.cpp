@@ -429,3 +429,53 @@ TEST( SwingApexHeight, TallObstacleClampsToTheMaximum )
     EXPECT_DOUBLE_EQ( locomotion_reference::computeSwingApexHeight( terrain, Eigen::Vector3d( 0.15, 0.0, 0.0 ), Eigen::Vector3d( 0.55, 0.0, 0.0 ),
                                                                      0.08, 0.25, 0.02, 0.0 ), 0.25 );
 }
+
+TEST( FootholdSelector, RequiredTerrainScoreRejectsUnknownAndLethalCells )
+{
+    const Eigen::MatrixXf elevation = Eigen::MatrixXf::Zero( 7, 7 );
+    Eigen::MatrixXf score = Eigen::MatrixXf::Constant( 7, 7, UNKNOWN );
+    score( 3, 3 ) = 0.0f;
+    score( 3, 4 ) = 0.8f;
+    const locomotion_reference::TerrainMap terrain( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, elevation, Eigen::MatrixXf(), score );
+    locomotion_reference::FootholdSelectorParameters parameters;
+    parameters.requireTraversability = true;
+    const Eigen::Vector2d nominal = FOOTHOLD_RESOLUTION * Eigen::Vector2d( 3.0, 3.0 );
+    const auto selected = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, terrain, std::nullopt, 0.0 );
+    ASSERT_TRUE( selected.isFromMap );
+    EXPECT_NEAR( selected.position.x(), nominal.x(), POSITION_TOLERANCE );
+    EXPECT_NEAR( selected.position.y(), 4.0 * FOOTHOLD_RESOLUTION, POSITION_TOLERANCE );
+}
+
+
+TEST( FootholdSelector, RequiredTerrainScoreCannotBorrowHeightFromNeighbor )
+{
+    Eigen::MatrixXf       elevation = Eigen::MatrixXf::Constant( 7, 7, 0.20f );
+    Eigen::MatrixXf       score     = Eigen::MatrixXf::Zero( 7, 7 );
+    const Eigen::Vector2d nominal   = FOOTHOLD_RESOLUTION * Eigen::Vector2d( 3.0, 3.0 );
+
+    elevation( 3, 3 ) = UNKNOWN;
+    score( 3, 3 )     = 0.8f;
+    const locomotion_reference::TerrainMap terrain( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, elevation, Eigen::MatrixXf(), score );
+    locomotion_reference::FootholdSelectorParameters parameters;
+    parameters.requireTraversability = true;
+
+    ASSERT_TRUE( terrain.computeElevation( nominal ).has_value() );
+    EXPECT_FALSE( locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, terrain, std::nullopt, 0.0 ).isFromMap );
+}
+
+
+TEST( FootholdSelector, GroundTruthMapUsesElevationAndFootOffset )
+{
+    constexpr float       boardHeight = 0.20f;
+    const Eigen::MatrixXf elevation   = Eigen::MatrixXf::Constant( 7, 7, boardHeight );
+    const Eigen::MatrixXf variance    = Eigen::MatrixXf::Zero( 7, 7 );
+    const Eigen::MatrixXf score       = Eigen::MatrixXf::Ones( 7, 7 );
+    const Eigen::Vector2d nominal     = FOOTHOLD_RESOLUTION * Eigen::Vector2d( 3.0, 3.0 );
+    const locomotion_reference::TerrainMap terrain( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, elevation, variance, score );
+    locomotion_reference::FootholdSelectorParameters parameters;
+    parameters.footHeightOffset = 0.02;
+
+    const auto selected = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, terrain, std::nullopt, 0.0 );
+    ASSERT_TRUE( selected.isFromMap );
+    EXPECT_NEAR( selected.position.z(), boardHeight + parameters.footHeightOffset, POSITION_TOLERANCE );
+}

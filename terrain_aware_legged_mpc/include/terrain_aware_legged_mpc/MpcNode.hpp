@@ -95,6 +95,8 @@ namespace terrain_aware_legged_mpc{
             double                                                    commandTimeout;         // s, largest receipt age of the Twist
             double                                                    inputTimeout;           // s, largest source age of odometry, joints, schedule, plan
             double                                                    terrainTimeout;         // s, largest age of the map behind the plan
+            std::optional<ocs2::legged_robot::GaitSchedule> initialGaitSchedule;
+            double lastClockTime = 0.0;
             double                                                    lastSolveTime  = 0.0;   // s, observation time of the last published policy
             std::string                                               odomFrame;              // frame of the odometry and foothold plan
             std::string                                               baseFrame;              // child frame of the odometry

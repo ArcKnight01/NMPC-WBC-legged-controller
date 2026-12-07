@@ -20,6 +20,7 @@ namespace locomotion_reference
         double edgeWeight            = 20.0;    // cost per m of spread above the threshold
         double traversabilityWeight  = 1.0;     // cost per unit of ( 1 - traversability )
         double varianceWeight        = 100.0;   // cost per m^2 of height variance
+        bool   requireTraversability = false;  // reject unknown or lethal score cells
         double footHeightOffset      = 0.0;     // m, added to the terrain height: the foot frame's height above the contact point (set in footholds.yaml)
     };
 

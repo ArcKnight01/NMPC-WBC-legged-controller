@@ -272,6 +272,7 @@ namespace terrain_aware_legged_mpc{
         gaitSchedule = std::make_shared<ocs2::legged_robot::GaitSchedule>( ocs2::legged_robot::loadModeSchedule( referencePath, "initialModeSchedule", false ),
                                                                                 ocs2::legged_robot::loadModeSequenceTemplate( referencePath, "defaultModeSequenceTemplate", false ),
                                                                                 modelSettings.phaseTransitionStanceTime );
+        initialGaitSchedule = *gaitSchedule;
         auto swingTrajectoryPlanner = std::make_shared<ocs2::legged_robot::SwingTrajectoryPlanner>( ocs2::legged_robot::loadSwingTrajectorySettings( taskPath, "swing_trajectory_config", false ),
                                                                                                     footNames.size() );
         referenceManager = std::make_shared<TerrainAwareReferenceManager>( gaitSchedule, swingTrajectoryPlanner );
@@ -523,6 +524,28 @@ namespace terrain_aware_legged_mpc{
         //     publish convertMpcPolicyToFlattenedControllerMessage( policy, resetEpoch, ++policySequence ) on mpc_policy
 
 
+        const double currentTime = now().seconds();
+        if ( currentTime < lastClockTime )
+        {
+            latestOdometry.reset();
+            latestJointStates.reset();
+            jointStateHistory.clear();
+            latestVelocityCommand.reset();
+            latestPlannedContactSchedule.reset();
+            gaitRecord.reset();
+            footholdRecord.reset();
+            latestPolicy.reset();
+            previousYaw.reset();
+            supportPositions.reset();
+            *gaitSchedule = *initialGaitSchedule;
+            isOcs2GaitInserted = false;
+            isMpcInitialized = false;
+            ++resetEpoch;
+            policySequence = 0;
+            lastSolveTime = 0.0;
+        }
+        lastClockTime = currentTime;
+
         if ( !hasReceivedInputs() )
         {
             RCLCPP_INFO_THROTTLE( get_logger(), *get_clock(), 5000, "Waiting for odom, joint_states, cmd_vel and the contact schedule" );
@@ -532,7 +555,6 @@ namespace terrain_aware_legged_mpc{
 
         // observation: what is happening now
         const double         time           = convertTimeToSeconds( latestOdometry->header.stamp );
-        const double currentTime = now().seconds();
         const auto   isFresh     = [ currentTime ]( double stamp, double maxAge ){ return stamp > 0.0 && stamp <= currentTime && currentTime - stamp <= maxAge; };
 
 
@@ -666,10 +688,18 @@ namespace terrain_aware_legged_mpc{
                 }
 
 
+                if ( foot.has_touchdown && !foot.is_valid )
+                {
+                    RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "No admissible foothold for leg %zu at touchdown %.9f s (phase %llu)",
+                                          leg, foot.touchdown_time, static_cast<unsigned long long>( foot.touchdown_phase_id ) );
+                    return;
+                }
+
+
                 const auto     phase  = std::find( gaitRecord->phase_ids.begin(), gaitRecord->phase_ids.end(), foot.touchdown_phase_id );
                 const size_t   k      = phase - gaitRecord->phase_ids.begin();
                 const unsigned legBit = 1U << ( 3 - leg );
-                const bool     isTouchdownMatched = foot.has_touchdown && foot.is_valid && target.position.allFinite() &&
+                const bool     isTouchdownMatched = foot.has_touchdown && target.position.allFinite() &&
                                                     phase != gaitRecord->phase_ids.end() && k > 0 &&
                                                     !( gaitRecord->contacts[ k - 1 ] & legBit ) && ( gaitRecord->contacts[ k ] & legBit ) &&
                                                     gaitRecord->event_times[ k ] == foot.touchdown_time && foot.touchdown_time > time;
