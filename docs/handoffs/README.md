@@ -5,8 +5,8 @@ Three self-contained documents for working through the controller stack with Cha
 | Document | Package | State |
 |---|---|---|
 | [locomotion_reference_handoff.md](locomotion_reference_handoff.md) | `locomotion_reference` | implemented and tested; names exist |
-| [mpc_handoff.md](mpc_handoff.md) | `terrain_aware_legged_mpc` | stubs and companion pseudocode; names proposed |
-| [wbc_handoff.md](wbc_handoff.md) | `terrain_aware_legged_wbc` | stubs and companion pseudocode; names proposed. Written to teach the dynamics and constraints step by step |
+| [mpc_handoff.md](mpc_handoff.md) | `terrain_aware_legged_mpc` | historical: written when the package was a stub; now implemented |
+| [wbc_handoff.md](wbc_handoff.md) | `terrain_aware_legged_wbc` | historical: written when the package was a stub; now implemented. Written to teach the dynamics and constraints step by step |
 
 ## How to Use Them
 
@@ -43,6 +43,8 @@ flowchart LR
     mpc -->|mpc_policy| wbc
     wbc -->|torques + joint PD targets| exec[execution interface / ros2_control]
 ```
+
+> **Historical (audit 2026-12-06):** this diagram dates from the stub phase. The MPC now subscribes (optionally) to `foothold_planner/foothold_plan` and the MPC and WBC callbacks are implemented; see the top-level README.
 
 Dashed links are planned: the MPC stub does not subscribe to the foothold plan yet, and nothing consumes the swing leg controller's joint positions. The other links are declared in the code (the MPC and WBC callbacks are still empty).
 
