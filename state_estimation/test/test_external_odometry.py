@@ -30,8 +30,8 @@ def test_base_pose_applies_body_to_base_offset():
     assert np.allclose( position, [ 0.0, 0.1, 0.0 ] ) and np.allclose( rotation, rotation_z( np.pi / 2 ) )
 
 
-def test_covariance_falls_back_when_not_positive_definite():
+def test_covariance_floor_and_fallback():
     message = np.diag( [ 1.0, 1.0, 1.0, 2.0, 2.0, 2.0 ] )
-    assert np.array_equal( select_external_odometry_covariance( message, 0.1, 0.2 ), message )
+    assert np.allclose( select_external_odometry_covariance( message, 0.1, 0.2 ), message + np.diag( [ 0.01 ] * 3 + [ 0.04 ] * 3 ) )
     fallback = select_external_odometry_covariance( np.zeros( ( 6, 6 ) ), 0.1, 0.2 )
     assert np.allclose( np.diag( fallback ), [ 0.01 ] * 3 + [ 0.04 ] * 3 )
