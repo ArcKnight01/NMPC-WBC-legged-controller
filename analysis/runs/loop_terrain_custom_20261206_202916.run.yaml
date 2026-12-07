@@ -1,0 +1,121 @@
+launch: go2_rough_trot_gt_height_estimated_odom
+params_file: /tmp/claude-1000/-home-mgeisel-traversability-src-NMPC-WBC-legged-controller-locomotion-reference/e0617f0f-cbc1-4ca4-8b4a-faa612117e58/scratchpad/loop_terrain.yaml
+started: '2026-12-06 20:29:16'
+git:
+  traversability: 9751445+dirty
+  NMPC-WBC-legged-controller: b978d2b+dirty
+stack: custom
+height_source: gt
+odometry_source: estimated
+profile: sim_terrain_robust
+world: /home/mgeisel/traversability/worlds/go2_terrain_course.sdf
+world_name: go2_terrain_course
+spawn:
+- 0.0
+- 0.0
+- 0.55
+- 0.0
+route_start_frame:
+- 1.1481
+- 0.2284
+- 2.1213
+- 0.8787
+- 2.7716
+- 1.8519
+- 3.0
+- 3.0
+- 2.7716
+- 4.1481
+- 2.1213
+- 5.1213
+- 1.1481
+- 5.7716
+- 0.0
+- 6.0
+- -1.1481
+- 5.7716
+- -2.1213
+- 5.1213
+- -2.7716
+- 4.1481
+- -3.0
+- 3.0
+- -2.7716
+- 1.8519
+- -2.1213
+- 0.8787
+- -1.1481
+- 0.2284
+- 0.0
+- 0.0
+feedback_odometry: /state_estimation/odom
+path_frame: odom
+bag: /home/mgeisel/traversability/src/NMPC-WBC-legged-controller/analysis/data/loop_terrain_custom_20261206_202916
+termination:
+  result: COMPLETED
+  line: 'RESULT COMPLETED: 16/16 waypoints in 73.6 s after the path'
+  waypoints_reached:
+  - - 0
+    - 7.8
+    - 0.119
+  - - 1
+    - 16.7
+    - 0.159
+  - - 2
+    - 21.7
+    - 0.137
+  - - 3
+    - 26.0
+    - 0.175
+  - - 4
+    - 30.2
+    - 0.227
+  - - 5
+    - 34.2
+    - 0.241
+  - - 6
+    - 38.2
+    - 0.266
+  - - 7
+    - 41.9
+    - 0.28
+  - - 8
+    - 45.8
+    - 0.246
+  - - 9
+    - 49.6
+    - 0.232
+  - - 10
+    - 53.6
+    - 0.178
+  - - 11
+    - 57.5
+    - 0.173
+  - - 12
+    - 61.6
+    - 0.135
+  - - 13
+    - 65.7
+    - 0.145
+  - - 14
+    - 69.6
+    - 0.067
+  - - 15
+    - 73.6
+    - 0.09
+  waypoints_total: 16
+  last_riser_passed: null
+  checks:
+    wbc_node_count: 1
+    switch_sim_time_s: 12.31
+    ownership_started: true
+    active_controllers:
+    - kd_controller
+    - kp_controller
+    - effort_controller
+    - imu_sensor_broadcaster
+    - velocity_controller
+    - joint_state_broadcaster
+    effort_owner_ok: true
+    tf_parents_of_base:
+    - odom
