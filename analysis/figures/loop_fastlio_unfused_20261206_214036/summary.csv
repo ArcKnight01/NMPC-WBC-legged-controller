@@ -1,0 +1,2 @@
+run,bag,duration_s,path_length_m,final_drift_m,max_drift_m,cross_track_rms_m,cross_track_max_m,vx_rms_error,wz_rms_error
+ours_fastlio_unfused,go2_rough_trot_terrain_aware_loop_custom_20261206_214036,42.20100000000001,7.57612387292685,5.014368313940183,5.014368313940183,1.9589934878403668,3.040295932930371,0.08606711239823094,0.22313662551832159
