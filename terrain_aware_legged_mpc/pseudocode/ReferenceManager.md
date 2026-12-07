@@ -221,6 +221,49 @@ std::array<Eigen::Vector3d, 4> buildTerrainSupportPoints( const std::array<Eigen
 
 **Flat ground, `TerrainSource::FlatGround`**: the plane is $(0, 0, 0)$ and blocks 4b and 4c are skipped. The source is set in the implementation-choices block of `MpcNode`'s constructor; T1 lags a step on stairs (the plane sees a new step only after a foot stands on it), T2 sees it as soon as the foothold is planned but depends on the planner's map.
 
+## 4b'. Fill an unknown foothold from the stance-feet plane (proposed, not implemented)
+
+<a id="fillunknownfootholds-pseudocode"></a>
+
+No contract yet · no diagram trace · `terrain_aware_legged_mpc::fillUnknownFootholds()` (proposed, no code) · Proposed · terrain reference.
+
+When the elevation map has no value where a swing foot is to land (the cell is unknown, for example beneath or behind the robot where the sensors cannot see), the foothold planner sends `has_touchdown = true`, `is_valid = false`. Today `MpcNode` returns without a policy for that tick. Proposed instead: use the measured ground, the plane through where the feet stand (T1), at the planned touchdown point. State estimation supplies it: $FK_i(\mathbf q)$ uses the estimated base pose.
+
+$$
+\Pi^{\mathrm{T1}} = \mathrm{fit}\big(\mathbf p^{\mathrm{sup}}_{1..4}\big) = (a_1, b_1, c_1) \quad \text{(block 4c with } \mathbf s_i = \mathbf p^{\mathrm{sup}}_i\text{)}
+$$
+
+$$
+\tilde{\mathbf p}^{\mathrm{fh}}_i = \begin{cases} \mathbf p^{\mathrm{fh}}_i, & \text{foothold } i \text{ valid} \\ \big(x^{\mathrm{td}}_i,\; y^{\mathrm{td}}_i,\; a_1 + b_1 x^{\mathrm{td}}_i + c_1 y^{\mathrm{td}}_i + r_{\mathrm{foot}}\big), & \text{has touchdown, not valid} \end{cases}
+$$
+
+- Inputs: $\mathbf p^{\mathrm{sup}}_i$ (m, W, block 4a), foot-frame heights from FK on the estimated state; the planned footholds with their nominal touchdown point $(x^{\mathrm{td}}_i, y^{\mathrm{td}}_i)$ (m, W), the Raibert point the planner searched around, which it must then send even when no cell is admissible; $r_{\mathrm{foot}}$ (m).
+- Outputs: $\tilde{\mathbf p}^{\mathrm{fh}}_i$ (m, W), foot-frame heights, all valid; filled entries are flagged `isFallback` so the swing heights and logs can tell them apart.
+
+```cpp
+std::vector<Foothold> fillUnknownFootholds( const std::vector<Foothold> &          footholds,
+                                            const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                            double                                 footRadius )
+{
+
+
+    // pseudo-code:
+    // (a1, b1, c1) = computeTerrainPlaneFromFootPositions( supportPositions, footRadius )      (T1 plane, block 4c)
+    // for each foot i:
+    //     keep foothold_i,                                                   foothold_i is valid
+    //     foothold_i.position = ( x_td,i, y_td,i, a1 + b1*x_td,i + c1*y_td,i + r_foot ),
+    //     foothold_i.isValid = true, foothold_i.isFallback = true,           has touchdown and not valid
+    //     keep foothold_i (invalid),                                         no touchdown in the horizon
+}
+```
+
+- Called in `MpcNode` where the footholds are read, in place of the early return; block 4b then uses $\tilde{\mathbf p}^{\mathrm{fh}}_i$ as usual.
+- With every foothold unknown this reduces to T1 (the stance-feet plane), so the robot keeps walking as in the no-height-map tests, just blind for that step.
+- Open questions for review:
+    1. Should the planner send the nominal touchdown point when no cell is admissible? Today it sends no position.
+    2. "Unknown" (no data) and "inadmissible" (data, but too steep or rough) both arrive as `is_valid = false`. Filling an inadmissible cell from the plane would step onto terrain the planner rejected. A separate flag (`is_unknown`) would keep the fallback to unknown cells only.
+    3. Should the swing apex be raised for a fallback foothold, since the ground there is guessed?
+
 ## 4c. Fit the terrain plane to the support points
 
 <a id="computeterrainplanefromfootpositions-pseudocode"></a>
