@@ -1,5 +1,7 @@
 # Legged-control review and Claude handoff — 2026-12-06
 
+> **Status (2026-12-07):** partly resolved — open: LC5 QRC gait alignment (GaitManager.cpp:27-49 still passes timeHorizon as the end time and aligns the insertion boundary only); LC1-LC4, LC6-LC8 implemented.
+
 Reviewed the high-risk runtime changes in `03aa1c0` and the estimator changes in `0553df4` on the legged-controller `devel` branch, plus `0a6699d` in traversability for the vendored `ocs2_quadruped_controller`. The review focused on time and command admission, dispatch and profile wiring. The traversability merge `7911a96` has no first-parent tree diff. Simulation worlds, unrelated working-tree edits, and a full mathematical audit of the inactive estimator experiments were outside this pass.
 
 ## High severity

@@ -1,5 +1,7 @@
 # Go2 whole-body control: engineering audit and decision register
 
+> **Status (2026-12-07):** partly resolved — open: register is stale (WBC is now implemented, see terrain_aware_legged_wbc/pseudocode/wbc_pseudo.md status table); R23 solver timing budget and the hierarchical/elimination alternatives (R27-R29) unselected.
+
 **Current scope: Phase 1 (design only).** This overrides any older wording that authorizes C++ edits. Keep the approval decisions and equations as design context. Claude implementation and runtime wiring require a later go-ahead.
 
 **Scope.** Static audit of the local controller at `82f3d92` (devel; ahead 1, behind 4 against its local tracking ref), and diagrams at `9a72510`. The audited working trees were clean. Read the controller's WBC, MPC and Locomotion Reference handoffs as design evidence, not as build evidence. No repo edits, controller launches, Gazebo, or robot tests. Fresh out-of-tree Release build of the custom WBC and its existing `wbc_mathematics` test passed (1/1). The initially tried older installed overlay had a missing-symbol error; it is not evidence of a failure in the fresh build. The passing test covers synthetic signs, all 16 contact patterns’ row counts, task weighting, momentum reconstruction, finite difference, and torque slicing. It does not test real-model kinematics, policy, the solver, or end-to-end commands.

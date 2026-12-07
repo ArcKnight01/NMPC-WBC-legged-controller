@@ -1,5 +1,7 @@
 # Go2 wiring plan — draft for design review
 
+> **Status (2026-12-07):** resolved — draft superseded by Go2_Wiring_Implementation_Handoff.md and the implemented MPC/WBC nodes.
+
 ## Evidence and scope
 
 Snapshot on 2026-12-06. Controller `82f3d92` and diagrams `9a72510`, both with pending local edits at the start of review. During review those edits landed in controller `6ded5ab` and diagrams `35b7bac`. The controller commit contains only handoff/companion Markdown. The diagrams commit includes the inspected diagram and equation bundles. Those were the closing revisions of the initial draft. The controller pending work is MPC/WBC companion Markdown plus the engineering-review handoff and model-evaluation companion. The diagrams pending work includes semantic definitions, annotation configuration, nested/projected views, drawing exports and both TeX/PDF sets. This plan uses the working-tree evidence and records the closing revisions for repeatability. It authorizes no implementation or activation.

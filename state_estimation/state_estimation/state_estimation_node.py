@@ -71,13 +71,17 @@ from state_estimation.ekf_core import (
 )
 from state_estimation.odometry_fusion import (
     IntersectionCriterion,
+    OdometryUpdate,
     compute_base_pose_from_odometry_body,
     compute_odometry_anchor_transform,
     compute_odometry_covariance_in_world,
+    compute_odometry_increment_residual,
     compute_odometry_pose_in_world,
+    is_odometry_increment_consistent,
     is_odometry_time_aligned,
     select_external_odometry_covariance,
     update_state_with_odometry,
+    update_state_with_odometry_sequential,
 )
 from state_estimation.odometry_output import TwistFrame
 from state_estimation.robot_model.forward_kinematics import compute_foot_angular_velocities_body, compute_foot_positions_body
@@ -202,7 +206,11 @@ class StateEstimationNode( Node ):
         external_odometry_topic                = self.declare_parameter( "external_odometry_topic", "",
                                                                          ParameterDescriptor( description = "nav_msgs/Odometry to fuse by covariance intersection (e.g. FAST-LIO /Odometry); empty = off." ) ).value
         self.__external_odometry_max_offset    = float( self.declare_parameter( "external_odometry_max_time_offset", 0.05 ).value )   # s
-        self.__external_odometry_gate          = float( self.declare_parameter( "external_odometry_gate", 22.46 ).value )             # chi^2_6, p = 0.001
+        self.__external_odometry_gate          = float( self.declare_parameter( "external_odometry_gate", 22.46 ).value )             # chi^2_6, p = 0.001 (covariance_intersection)
+        # sequential: ordinary EKF update (default, 2026-12-07); covariance_intersection gave FAST-LIO zero weight (omega = 1) in replay
+        self.__external_odometry_update        = OdometryUpdate( self.declare_parameter( "external_odometry_update", "sequential" ).value )
+        self.__external_odometry_increment_position_max = float( self.declare_parameter( "external_odometry_increment_position_max", 0.05 ).value )   # m per sample (sequential)
+        self.__external_odometry_increment_rotation_max = float( self.declare_parameter( "external_odometry_increment_rotation_max", 0.05 ).value )   # rad per sample
         self.__external_odometry_criterion     = IntersectionCriterion( self.declare_parameter( "external_odometry_criterion", "determinant" ).value )
         self.__external_odometry_position_std  = float( self.declare_parameter( "external_odometry_position_std", 0.05 ).value )      # m, used when the message covariance is not positive definite
         self.__external_odometry_rotation_std  = float( self.declare_parameter( "external_odometry_rotation_std", 0.02 ).value )      # rad
@@ -239,6 +247,7 @@ class StateEstimationNode( Node ):
         self.__last_contact_time = None
         self.__external_odometry_sample = None                             # latest ( t, p, R, Sigma ) not yet fused
         self.__transform_world_odom     = None                             # T_WO, anchored at the first aligned sample
+        self.__external_odometry_previous = None                           # ( p_odo, R_odo, p_hat, R_hat ) in W at the previous sample, after its fusion
 
 
         sensor_qos                       = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
@@ -500,7 +509,7 @@ class StateEstimationNode( Node ):
         """
 
 
-        # Companion: ../pseudocode/odometry_fusion.md (blocks 1, 2a, 2, 3a, 3b, 4, update)
+        # Companion: ../pseudocode/odometry_fusion.md (blocks 1, 2a, 2, 3a, 3b, 4, update: 12a sequential or 12 covariance intersection)
         if self.__external_odometry_sample is None:
             return
         odom_time, odom_position, odom_rotation, message_covariance = self.__external_odometry_sample
@@ -508,8 +517,9 @@ class StateEstimationNode( Node ):
             return
         self.__external_odometry_sample = None
         if self.__transform_world_odom is None:
-            self.__transform_world_odom = compute_odometry_anchor_transform( self.__state.position, self.__state.rotation,
-                                                                             self.__transform_body_base, odom_position, odom_rotation )
+            self.__transform_world_odom       = compute_odometry_anchor_transform( self.__state.position, self.__state.rotation,
+                                                                                   self.__transform_body_base, odom_position, odom_rotation )
+            self.__external_odometry_previous = ( self.__state.position, self.__state.rotation, self.__state.position, self.__state.rotation )
             return
 
 
@@ -518,8 +528,18 @@ class StateEstimationNode( Node ):
         covariance_odom              = select_external_odometry_covariance( message_covariance, self.__external_odometry_position_std,
                                                                             self.__external_odometry_rotation_std )
         covariance_world             = compute_odometry_covariance_in_world( self.__transform_world_odom[ :3, :3 ], odom_rotation, covariance_odom )
-        self.__state                 = update_state_with_odometry( self.__state, base_position, base_rotation, covariance_world,
-                                                                   self.__external_odometry_gate, self.__external_odometry_criterion )
+        match self.__external_odometry_update:
+            case OdometryUpdate.SEQUENTIAL:
+                # gate on the motion since the previous sample (anchor- and drift-free): a jump of the odometry keeps the unfused estimate
+                increment_residual = compute_odometry_increment_residual( *self.__external_odometry_previous[ :2 ], base_position, base_rotation,
+                                                                          *self.__external_odometry_previous[ 2: ], self.__state.position, self.__state.rotation )
+                if is_odometry_increment_consistent( increment_residual, self.__external_odometry_increment_position_max,
+                                                     self.__external_odometry_increment_rotation_max ):
+                    self.__state = update_state_with_odometry_sequential( self.__state, base_position, base_rotation, covariance_world )
+            case OdometryUpdate.COVARIANCE_INTERSECTION:
+                self.__state = update_state_with_odometry( self.__state, base_position, base_rotation, covariance_world,
+                                                           self.__external_odometry_gate, self.__external_odometry_criterion )
+        self.__external_odometry_previous = ( base_position, base_rotation, self.__state.position, self.__state.rotation )
 
 
     def publish_odometry( self, imu_message : Imu, gyro : np.ndarray ) -> None:
