@@ -123,6 +123,67 @@ def compute_interpolated_odometry_pose( times : np.ndarray, positions : np.ndarr
 
 Proposed form for \"Align Timestamps\". Implemented as written; $\alpha$ is not clipped, so a query outside $[t_a, t_b]$ extrapolates.
 
+## 2a. Anchor the odometry frame in the filter world frame
+
+<a id="compute-odometry-anchor-transform-pseudocode"></a>
+
+[alg:se-compute-odometry-anchor-transform](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-anchor-transform) · [`state_estimation.odometry_fusion.compute_odometry_anchor_transform()`](../state_estimation/odometry_fusion.py) · Exact · wired 2026-12-06 (external_odometry_topic).
+
+$$
+\mathbf T_{WO} = \hat{\mathbf T}_{WB}(t_0)\,\mathbf T_{\mathrm{body},B}^{-1}\,\mathbf T_{O,\mathrm{body}}(t_0)^{-1}
+$$
+
+- Inputs: $\hat{\mathbf p}, \hat{\mathbf R}$, the filter's base pose at $t_0$ (W); $\mathbf T_{\mathrm{body},B}$, (4, 4); $\mathbf p_{\mathrm{odo}}, \mathbf R_{\mathrm{odo}}$ at $t_0$ (O <- body).
+- Outputs: $\mathbf T_{WO}$, (4, 4), the `transform_world_odom` of block 3.
+
+<!-- CODE state_estimation/odometry_fusion.py compute_odometry_anchor_transform -->
+
+```python
+def compute_odometry_anchor_transform( base_position       : np.ndarray,
+                                       base_rotation       : np.ndarray,
+                                       transform_body_base : np.ndarray,
+                                       odometry_position   : np.ndarray,
+                                       odometry_rotation   : np.ndarray ) -> np.ndarray:
+    """
+    Fix the external odometry frame O in the filter's world frame W from one time-aligned sample.
+
+    Parameters
+    ----------
+    base_position : array_like, shape (3,)
+        p_hat, the filter's base position at t_0, W, m.
+    base_rotation : array_like, shape (3, 3)
+        R_hat, the filter's base rotation at t_0, W <- base.
+    transform_body_base : array_like, shape (4, 4)
+        T_body,B, the fixed transform from the odometry's body frame to our base.
+    odometry_position : array_like, shape (3,)
+        p_odo at t_0, the odometry body position in O, m.
+    odometry_rotation : array_like, shape (3, 3)
+        R_odo at t_0, O <- body.
+
+    Returns
+    -------
+    np.ndarray, shape (4, 4)
+        T_WO = T_WB_hat( t_0 ) inverse( T_body,B ) inverse( T_O,body( t_0 ) ).
+    """
+
+
+    # Reference: alg:se-compute-odometry-anchor-transform
+    # Companion: ../pseudocode/odometry_fusion.md#compute-odometry-anchor-transform-pseudocode
+    # pseudo-code:
+    # T_WO = T_WB_hat( t_0 ) inverse( T_body_B ) inverse( T_O_body( t_0 ) )        T = [ R, p ; 0, 1 ]
+
+
+    transform_world_base         = np.eye( 4 )
+    transform_world_base[ :3, :3 ] = base_rotation
+    transform_world_base[ :3, 3 ]  = base_position
+    transform_odom_body          = np.eye( 4 )
+    transform_odom_body[ :3, :3 ]  = odometry_rotation
+    transform_odom_body[ :3, 3 ]   = odometry_position
+
+
+    return transform_world_base @ np.linalg.inv( transform_body_base ) @ np.linalg.inv( transform_odom_body )
+```
+
 ## 3. Transform the odometry into the filter world frame
 
 <a id="compute-odometry-pose-in-world-pseudocode"></a>
@@ -180,7 +241,107 @@ def compute_odometry_pose_in_world( transform_world_odom : np.ndarray, odometry_
     return rotation_world_odom @ odometry_position + translation_world_odom, rotation_world_odom @ odometry_rotation
 ```
 
-How $\mathbf T_{W\leftarrow\mathrm{odom}}$ is obtained is open. Source: diagram block \"Transform Odometry Frame\". Implemented as written.
+$\mathbf T_{W\leftarrow\mathrm{odom}}$ comes from block 2a (the first time-aligned sample). Source: diagram block \"Transform Odometry Frame\". Implemented as written.
+
+## 3a. Convert the odometry body pose to the base pose
+
+<a id="compute-base-pose-from-odometry-body-pseudocode"></a>
+
+[alg:se-compute-base-pose-from-odometry-body](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-base-pose-from-odometry-body) · [`state_estimation.odometry_fusion.compute_base_pose_from_odometry_body()`](../state_estimation/odometry_fusion.py) · Exact · wired 2026-12-06 (external_odometry_topic).
+
+$$
+\mathbf p_B^W = \mathbf p_{\mathrm{body}}^W + \mathbf R_{\mathrm{body}}^W\,\mathbf t_{\mathrm{b}B},\qquad \mathbf R_B^W = \mathbf R_{\mathrm{body}}^W\,\mathbf R_{\mathrm{b}B}
+$$
+
+- Inputs: $\mathbf p_{\mathrm{body}}^W$, (3,), m; $\mathbf R_{\mathrm{body}}^W$, (3, 3); $\mathbf T_{\mathrm{body},B} = (\mathbf R_{\mathrm{b}B}, \mathbf t_{\mathrm{b}B})$, (4, 4).
+- Outputs: $\mathbf p_B^W$, (3,), m; $\mathbf R_B^W$, (3, 3). The covariance is carried over unchanged (small lever arm).
+
+<!-- CODE state_estimation/odometry_fusion.py compute_base_pose_from_odometry_body -->
+
+```python
+def compute_base_pose_from_odometry_body( body_position : np.ndarray, body_rotation : np.ndarray, transform_body_base : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
+    """
+    Compute the base pose from the external odometry's body pose, both in W.
+
+    Parameters
+    ----------
+    body_position : array_like, shape (3,)
+        p_body^W, m.
+    body_rotation : array_like, shape (3, 3)
+        R_body^W, W <- body.
+    transform_body_base : array_like, shape (4, 4)
+        T_body,B = [ R_bB, t_bB ; 0, 1 ].
+
+    Returns
+    -------
+    tuple[ np.ndarray, np.ndarray ]
+        p_B^W, shape (3,), and R_B^W, shape (3, 3).
+    """
+
+
+    # Reference: alg:se-compute-base-pose-from-odometry-body
+    # Companion: ../pseudocode/odometry_fusion.md#compute-base-pose-from-odometry-body-pseudocode
+    # pseudo-code:
+    # p_B = p_body + R_body t_bB
+    # R_B = R_body R_bB
+
+
+    rotation_body_base    = transform_body_base[ :3, :3 ]
+    translation_body_base = transform_body_base[ :3, 3 ]
+
+
+    return body_position + body_rotation @ translation_body_base, body_rotation @ rotation_body_base
+```
+
+## 3b. Select the odometry covariance
+
+<a id="select-external-odometry-covariance-pseudocode"></a>
+
+[alg:se-select-external-odometry-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-select-external-odometry-covariance) · [`state_estimation.odometry_fusion.select_external_odometry_covariance()`](../state_estimation/odometry_fusion.py) · Exact · wired 2026-12-06 (external_odometry_topic).
+
+$$
+\boldsymbol\Sigma_{\mathrm{odo}} = \begin{cases} \boldsymbol\Sigma_{\mathrm{msg}}, & \boldsymbol\Sigma_{\mathrm{msg}} \succ 0 \\ \operatorname{diag}\big(\sigma_p^2\mathbf I_3,\ \sigma_\theta^2\mathbf I_3\big), & \text{otherwise} \end{cases}
+$$
+
+- Inputs: $\boldsymbol\Sigma_{\mathrm{msg}}$, (6, 6); $\sigma_p$, m; $\sigma_\theta$, rad.
+- Outputs: $\boldsymbol\Sigma_{\mathrm{odo}}$, (6, 6), the input of block 4.
+
+<!-- CODE state_estimation/odometry_fusion.py select_external_odometry_covariance -->
+
+```python
+def select_external_odometry_covariance( message_covariance : np.ndarray, position_std : float, rotation_std : float ) -> np.ndarray:
+    """
+    Select the external odometry's pose covariance: the message's when positive definite, else the configured default.
+
+    Parameters
+    ----------
+    message_covariance : array_like, shape (6, 6)
+        Sigma_msg, position then rotation, from the odometry message.
+    position_std : float
+        sigma_p, default position standard deviation, m.
+    rotation_std : float
+        sigma_theta, default rotation standard deviation, rad.
+
+    Returns
+    -------
+    np.ndarray, shape (6, 6)
+        Sigma_odo.
+    """
+
+
+    # Reference: alg:se-select-external-odometry-covariance
+    # Companion: ../pseudocode/odometry_fusion.md#select-external-odometry-covariance-pseudocode
+    # pseudo-code:
+    # Sigma_odo = Sigma_msg                                  if Sigma_msg is positive definite
+    # Sigma_odo = diag( sigma_p^2 I3, sigma_theta^2 I3 )     otherwise
+
+
+    if np.all( np.isfinite( message_covariance ) ) and np.all( np.linalg.eigvalsh( 0.5 * ( message_covariance + message_covariance.T ) ) > 0.0 ):
+        return message_covariance
+
+
+    return np.diag( [ position_std ** 2 ] * 3 + [ rotation_std ** 2 ] * 3 )
+```
 
 ## 4. Rotate the odometry covariance into the residual coordinates
 
