@@ -6,6 +6,7 @@ foothold_planner:
     planning_period: 0.01
 
     # How old an input may be before it counts as lost (s)
+    clock_skew_tolerance: 0.02  # s; gait schedule and odometry stamps up to this far after the node clock count as fresh (mpc.yaml)
     input_timeout:   0.1      # gait schedule and odometry: stop publishing footholds
     cmd_vel_timeout: 0.5      # commanded twist: plan for standing still
     terrain_timeout: 2.0      # elevation map (5 Hz): plan on flat ground

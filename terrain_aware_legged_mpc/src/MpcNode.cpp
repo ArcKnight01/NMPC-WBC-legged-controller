@@ -52,6 +52,7 @@ namespace
     constexpr int    SOLVE_TIMING_REPORT_COUNT            = 200;       // solves per logged updateMpc timing (about 2 s at 100 Hz)
     constexpr double DEFAULT_CMD_VEL_TIMEOUT              = 0.5;       // s: footholds.yaml cmd_vel_timeout (receipt age of the Twist command)
     constexpr double DEFAULT_INPUT_TIMEOUT                = 0.1;       // s: footholds.yaml input_timeout (odometry, joint states, gait schedule, foothold plan)
+    constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE         = 0.02;      // s: wbc.yaml clock_skew_tolerance is 0.005; Gazebo odometry led the bridged /clock by 1-10 ms (2026-12-06)
     constexpr double DEFAULT_TERRAIN_TIMEOUT              = 2.0;       // s: footholds.yaml terrain_timeout (elevation map behind the foothold plan)
     constexpr char   DEFAULT_ODOM_FRAME[]                 = "odom";    // state_estimation.yaml odom_frame
     constexpr char   DEFAULT_BASE_FRAME[]                 = "base";    // state_estimation.yaml base_frame
@@ -228,6 +229,7 @@ namespace terrain_aware_legged_mpc{
         }
         isObservationStampMatched = observationMatching == "stamp_matched";
         inputTimeout   = declare_parameter( "input_timeout", DEFAULT_INPUT_TIMEOUT, describeParameter( "Largest source age of odometry, joint states, gait schedule and foothold plan, s." ) );
+        clockSkewTolerance = declare_parameter( "clock_skew_tolerance", DEFAULT_CLOCK_SKEW_TOLERANCE, describeParameter( "How far a source stamp may lie after the node clock and still count as fresh, s; 0 = strict." ) );
         terrainTimeout = declare_parameter( "terrain_timeout", DEFAULT_TERRAIN_TIMEOUT, describeParameter( "Largest age of the map behind the foothold plan, s." ) );
         odomFrame      = declare_parameter<std::string>( "odom_frame", DEFAULT_ODOM_FRAME, describeParameter( "Frame of the odometry and foothold plan." ) );
         baseFrame      = declare_parameter<std::string>( "base_frame", DEFAULT_BASE_FRAME, describeParameter( "Child frame of the odometry." ) );
@@ -606,7 +608,12 @@ namespace terrain_aware_legged_mpc{
 
         // observation: what is happening now
         const double         time           = convertTimeToSeconds( latestOdometry->header.stamp );
-        const auto   isFresh     = [ currentTime ]( double stamp, double maxAge ){ return stamp > 0.0 && stamp <= currentTime && currentTime - stamp <= maxAge; };
+        // Reference: contract:mpc-source-stamp-freshness
+        // Companion: ../pseudocode/mpc_pseudo.md#mpcupdate-pseudocode
+        // pseudo-code:
+        // isFresh( t_s, a_max ) = 0 < t_s  and  t_s <= t + clockSkewTolerance  and  t - t_s <= a_max        t = the node clock now
+        const double skewTolerance = clockSkewTolerance;
+        const auto   isFresh     = [ currentTime, skewTolerance ]( double stamp, double maxAge ){ return stamp > 0.0 && stamp <= currentTime + skewTolerance && currentTime - stamp <= maxAge; };
 
 
         // input acceptance: matching frames, unit quaternion, fresh source stamps, finite command, a newer observation

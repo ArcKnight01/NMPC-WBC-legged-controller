@@ -62,6 +62,7 @@ namespace locomotion_reference
             double velocityFilterTime;
             double nominalHeight;
             double inputTimeout;
+            double clockSkewTolerance;
             double cmdVelTimeout;
             double terrainTimeout;
 
