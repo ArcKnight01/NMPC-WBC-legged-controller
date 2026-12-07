@@ -2,6 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 6th, 2026 (commit: 281dc7d, "unknown-foothold fallback math"): `ReferenceManager.md` block 4b' (proposed, no code): when a touchdown has no admissible foothold, use the T1 stance-feet plane (FK on the estimated state) at the nominal touchdown point instead of `MpcNode` returning without a policy. Three open questions for review (planner must send the nominal point; unknown vs inadmissible; swing apex).
 - Dec 6th, 2026 (commit: 47917ec, "Profiles sim_flat_robust and sim_flat_gt_odom"): sim_blind_robust (robust WBC) with a flat-ground MPC (`terrain_source: flat_ground`, OCS2 swing heights), on state_estimation odometry; `sim_flat_gt_odom` is the same on ground-truth odometry (frame world). Used by the traversability flat square test: gt 4/4, estimated fell after 2/4.
 - Dec 6th, 2026 (commit: cf32555, "Bringup: diag profiles in source"): `diag_board_strict`, `diag_board_strict_ours`, `diag_gt_odom` and `diag_gt_map` copied unchanged from the install space; new `diag_cupy_rough_gt_odom` (sim_cupy_rough on ground-truth odometry, frame world). Plus the `code_format.md` §6.5.1 naming scheme.
 - Dec 6th, 2026 (commit: 9796d18, "analysis/: rosbag reader and trajectory analysis"):
