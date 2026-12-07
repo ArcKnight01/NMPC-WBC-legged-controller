@@ -141,6 +141,8 @@ namespace terrain_aware_legged_mpc{
         Eigen::Vector3d normal;      // unit surface normal, W
         bool            isValid;     // false when the planner fell back to flat ground (no terrain map under the foot)
         std::optional<double> touchdownTime = std::nullopt;    // s, the accepted touchdown event of this foothold; none: no XY touchdown cost
+        bool            isUnknown  = false;  // the planner had no map data here; position holds the nominal x, y
+        bool            isFallback = false;  // position filled from the stance-feet plane (fillUnknownFootholds), not the map
     };
 
 
@@ -398,6 +400,43 @@ namespace terrain_aware_legged_mpc{
     std::array<Eigen::Vector3d, 4> buildTerrainSupportPoints( const std::array<Eigen::Vector3d, 4> & supportPositions,
                                                               const std::vector<Foothold> &          footholds,
                                                               const ContactFlags &                   contactFlags );
+
+    /**
+     * Compute the fallback position of a foothold the map has no data for: the stance-feet terrain plane's height at the
+     * nominal touchdown point, raised by the foot radius to the foot frame.
+     *
+     * pseudo-code:
+     *     p_fh = ( x_td, y_td, h( x_td, y_td ) + r_foot )        h from computeTerrainHeightAtPosition on the T1 plane
+     *
+     * @param terrainPlane       The T1 terrain plane z = a + b x + c y, W, the terrain surface.
+     * @param touchdownPosition  m, the nominal touchdown point x, y the planner sent, W.
+     * @param footRadius         m, the foot-sphere radius.
+     * @return                   m, the fallback foothold, W, foot-frame height.
+     */
+    Eigen::Vector3d computeFallbackFootholdPosition( const TerrainPlane &    terrainPlane,
+                                                     const Eigen::Vector2d & touchdownPosition,
+                                                     double                  footRadius );
+
+    /**
+     * Fill every foothold the planner had no map data for from the plane through the stance feet (T1), so the MPC keeps
+     * planning over unseen ground. Footholds rejected on known terrain are not unknown and are left unchanged.
+     *
+     * pseudo-code:
+     *     plane_T1 = computeTerrainPlaneFromFootPositions( supportPositions, footRadius )
+     *     for each foothold i:
+     *         position = computeFallbackFootholdPosition( plane_T1, position.xy, footRadius ),
+     *         normal = +z, isValid = true, isFallback = true,                              isUnknown
+     *         unchanged,                                                                   otherwise
+     *
+     * @param footholds         Planned footholds, order FL, FR, RL, RR, W, foot-frame heights.
+     * @param supportPositions  m, p_sup,i, W, foot-frame heights.
+     * @param footRadius        m, the foot-sphere radius.
+     * @return                  The footholds with the unknown ones filled.
+     */
+    std::vector<Foothold> fillUnknownFootholds( const std::vector<Foothold> &          footholds,
+                                                const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                                double                                 footRadius );
+
 
     /**
      * Compute the terrain plane through the support points of the four feet (least squares).

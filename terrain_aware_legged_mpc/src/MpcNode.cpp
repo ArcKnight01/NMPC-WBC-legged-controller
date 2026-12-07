@@ -683,12 +683,14 @@ namespace terrain_aware_legged_mpc{
                 Foothold &                                                     target = latestFootholds[ leg ];
                 if ( !foot.has_touchdown && plannedContactFlags[ leg ] )
                 {
-                    target.isValid = false;
+                    target.isValid   = false;
+                    target.isUnknown = false;        // no touchdown to fill
                     continue;
                 }
 
 
-                if ( foot.has_touchdown && !foot.is_valid )
+                // rejected on known terrain: skip this update; no map data (is_unknown): filled from the stance-feet plane below
+                if ( foot.has_touchdown && !foot.is_valid && !foot.is_unknown )
                 {
                     RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "No admissible foothold for leg %zu at touchdown %.9f s (phase %llu)",
                                           leg, foot.touchdown_time, static_cast<unsigned long long>( foot.touchdown_phase_id ) );
@@ -710,6 +712,7 @@ namespace terrain_aware_legged_mpc{
                 }
                 target.touchdownTime = foot.touchdown_time;
             }
+            latestFootholds = fillUnknownFootholds( latestFootholds, *supportPositions, footRadius );
         }
         const std::vector<Foothold> footholds = ( terrainSource == TerrainSource::FootholdPlan ) ? latestFootholds : std::vector<Foothold>();
 

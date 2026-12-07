@@ -358,3 +358,36 @@ TEST( SwingHeights, FirstUpcomingTouchdownTakesTheFootholdLaterOnesHold )
         }
     }
 }
+
+
+TEST( ReferenceManager, FillUnknownFootholdsFromTheStanceFeetPlane )
+{
+    // stance feet on a plane z = 0.1 + 0.2 x (surface), foot frames r = 0.02 above it
+    const double                         footRadius = 0.02;
+    const std::array<Eigen::Vector3d, 4> support    = { Eigen::Vector3d( 0.2, 0.1, 0.14 + footRadius ), Eigen::Vector3d( 0.2, -0.1, 0.14 + footRadius ),
+                                                        Eigen::Vector3d( -0.2, 0.1, 0.06 + footRadius ), Eigen::Vector3d( -0.2, -0.1, 0.06 + footRadius ) };
+    const terrain_aware_legged_mpc::TerrainPlane plane = terrain_aware_legged_mpc::computeTerrainPlaneFromFootPositions( support, footRadius );
+
+    // the building block: the plane height at the touchdown point, plus the foot radius
+    const Eigen::Vector3d fallback = terrain_aware_legged_mpc::computeFallbackFootholdPosition( plane, Eigen::Vector2d( 0.5, 0.0 ), footRadius );
+    EXPECT_NEAR( fallback.x(), 0.5, 1e-12 );
+    EXPECT_NEAR( fallback.y(), 0.0, 1e-12 );
+    EXPECT_NEAR( fallback.z(), 0.1 + 0.2 * 0.5 + footRadius, 1e-12 );
+
+    // only the unknown foothold is filled; a rejected (invalid, known) one is left unchanged
+    std::vector<terrain_aware_legged_mpc::Foothold> footholds = { { Eigen::Vector3d( 0.5, 0.0, -9.0 ), Eigen::Vector3d( 0.6, 0.0, 0.8 ), false },
+                                                                  { Eigen::Vector3d( 0.4, 0.0, 0.3 ), Eigen::Vector3d::UnitZ(), true },
+                                                                  { Eigen::Vector3d( 0.1, 0.0, 0.3 ), Eigen::Vector3d::UnitZ(), false },
+                                                                  { Eigen::Vector3d( 0.0, 0.0, 0.3 ), Eigen::Vector3d::UnitZ(), true } };
+    footholds[ 0 ].isUnknown = true;
+    const std::vector<terrain_aware_legged_mpc::Foothold> filled = terrain_aware_legged_mpc::fillUnknownFootholds( footholds, support, footRadius );
+
+    EXPECT_TRUE( filled[ 0 ].isValid );
+    EXPECT_TRUE( filled[ 0 ].isFallback );
+    EXPECT_NEAR( filled[ 0 ].position.z(), fallback.z(), 1e-12 );
+    EXPECT_EQ( filled[ 0 ].normal, Eigen::Vector3d::UnitZ() );
+    EXPECT_FALSE( filled[ 2 ].isValid );
+    EXPECT_FALSE( filled[ 2 ].isFallback );
+    EXPECT_EQ( filled[ 2 ].position, footholds[ 2 ].position );
+    EXPECT_EQ( filled[ 1 ].position, footholds[ 1 ].position );
+}

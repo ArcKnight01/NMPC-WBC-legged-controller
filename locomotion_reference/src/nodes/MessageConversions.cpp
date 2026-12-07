@@ -220,7 +220,7 @@ namespace locomotion_reference
         // Companion: ../../pseudocode/MessageConversions.md#convertfootholdstofootholdplanmessage-pseudocode
         // pseudo-code:
         // header           = ( stamp, frameId )
-        // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg ),  leg = FL FR RL RR
+        // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg, is_unknown = isUnknown_leg ),  leg = FL FR RL RR
 
 
         traversability_aware_legged_interfaces::msg::FootholdPlan footholdPlanMessage;
@@ -238,6 +238,7 @@ namespace locomotion_reference
             foothold.normal.y   = footholds[ leg ].normal.y();
             foothold.normal.z   = footholds[ leg ].normal.z();
             foothold.is_valid   = footholds[ leg ].isFromMap;
+            foothold.is_unknown = footholds[ leg ].isUnknown;
         }
 
 
