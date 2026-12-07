@@ -69,6 +69,16 @@ from state_estimation.ekf_core import (
     get_reinitialized_state,
     update_state_estimate,
 )
+from state_estimation.odometry_fusion import (
+    IntersectionCriterion,
+    compute_base_pose_from_odometry_body,
+    compute_odometry_anchor_transform,
+    compute_odometry_covariance_in_world,
+    compute_odometry_pose_in_world,
+    is_odometry_time_aligned,
+    select_external_odometry_covariance,
+    update_state_with_odometry,
+)
 from state_estimation.odometry_output import TwistFrame
 from state_estimation.robot_model.forward_kinematics import compute_foot_angular_velocities_body, compute_foot_positions_body
 from state_estimation.robot_model.go2_constants import BASE_LINK, FOOT_NAMES
@@ -78,6 +88,7 @@ from state_estimation.ros_conversions import (
     convert_imu_message_to_arrays,
     convert_joint_state_message_to_positions,
     convert_joint_state_message_to_velocities,
+    convert_odometry_message_to_pose,
     convert_odometry_message_to_transform,
     convert_stamp_to_seconds,
     convert_state_to_odometry_message,
@@ -188,6 +199,17 @@ class StateEstimationNode( Node ):
                                                                             ParameterDescriptor( description = "Gravity magnitude used in the IMU prediction, m/s^2." ) ).value )
 
 
+        external_odometry_topic                = self.declare_parameter( "external_odometry_topic", "",
+                                                     ParameterDescriptor( description = "nav_msgs/Odometry to fuse by covariance intersection (e.g. FAST-LIO /Odometry); empty = off." ) ).value
+        self.__external_odometry_max_offset    = float( self.declare_parameter( "external_odometry_max_time_offset", 0.05 ).value )   # s
+        self.__external_odometry_gate          = float( self.declare_parameter( "external_odometry_gate", 22.46 ).value )             # chi^2_6, p = 0.001
+        self.__external_odometry_criterion     = IntersectionCriterion( self.declare_parameter( "external_odometry_criterion", "determinant" ).value )
+        self.__external_odometry_position_std  = float( self.declare_parameter( "external_odometry_position_std", 0.05 ).value )      # m, used when the message covariance is not positive definite
+        self.__external_odometry_rotation_std  = float( self.declare_parameter( "external_odometry_rotation_std", 0.02 ).value )      # rad
+        self.__transform_body_base             = np.array( self.declare_parameter( "external_odometry_body_to_base",
+                                                     np.eye( 4 ).flatten().tolist() ).value, dtype = float ).reshape( 4, 4 )   # T_body,B; identity for the Go2 (imu_link = trunk)
+
+
         defaults     = EkfNoise()
         self.__noise = EkfNoise( **{ name : self.declare_parameter( f"noise.{name}", getattr( defaults, name ),
                                                                      ParameterDescriptor( description = f"EKF noise parameter {name}." ) ).value
@@ -215,6 +237,8 @@ class StateEstimationNode( Node ):
         self.__imu_count         = 0
         self.__joint_state_history = []                                    # ( stamp, positions, velocities ), joint_state_matching at_or_before
         self.__last_contact_time = None
+        self.__external_odometry_sample = None                             # latest ( t, p, R, Sigma ) not yet fused
+        self.__transform_world_odom     = None                             # T_WO, anchored at the first aligned sample
 
 
         sensor_qos                       = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
@@ -227,6 +251,8 @@ class StateEstimationNode( Node ):
                                                                        lambda message, i = foot_index: self.foot_force_callback( message, i ),
                                                                        sensor_qos )
                                              for foot_index, topic in enumerate( force_topics ) ]
+        self.__external_odometry_subscription = ( self.create_subscription( Odometry, external_odometry_topic, self.external_odometry_callback, sensor_qos )
+                                                  if external_odometry_topic else None )
         self.__measured_contact_publisher = self.create_publisher( MeasuredFootContact, "state_estimation/measured_contact", 10 )   # reliable; read by the WBC
         self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, odometry_qos )
         self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
@@ -452,7 +478,48 @@ class StateEstimationNode( Node ):
         self.__state      = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
                                                    self.__orientation_source, self.__gravity,
                                                    0.0 if self.__is_foot_height_measured else None )    # h_0 = 0: the feet's mean height at initialization
+        self.fuse_external_odometry( stamp )
         self.publish_odometry( message, gyro )
+
+
+    def external_odometry_callback( self, message : Odometry ) -> None:
+        """Keep the latest external odometry sample; it is fused once, at the next aligned IMU step."""
+
+
+        self.__external_odometry_sample = convert_odometry_message_to_pose( message )
+
+
+    def fuse_external_odometry( self, stamp : float ) -> None:
+        """
+        Fuse the latest external odometry sample (odometry-fusion diagram: align, anchor, express in W, CI update).
+
+        Parameters
+        ----------
+        stamp : float
+            Time of the current estimate, s.
+        """
+
+
+        # Companion: ../pseudocode/odometry_fusion.md (blocks 1, 2a, 2, 3a, 3b, 4, update)
+        if self.__external_odometry_sample is None:
+            return
+        odom_time, odom_position, odom_rotation, message_covariance = self.__external_odometry_sample
+        if not is_odometry_time_aligned( odom_time, stamp, self.__external_odometry_max_offset ):
+            return
+        self.__external_odometry_sample = None
+        if self.__transform_world_odom is None:
+            self.__transform_world_odom = compute_odometry_anchor_transform( self.__state.position, self.__state.rotation,
+                                                                             self.__transform_body_base, odom_position, odom_rotation )
+            return
+
+
+        body_position, body_rotation = compute_odometry_pose_in_world( self.__transform_world_odom, odom_position, odom_rotation )
+        base_position, base_rotation = compute_base_pose_from_odometry_body( body_position, body_rotation, self.__transform_body_base )
+        covariance_odom              = select_external_odometry_covariance( message_covariance, self.__external_odometry_position_std,
+                                                                            self.__external_odometry_rotation_std )
+        covariance_world             = compute_odometry_covariance_in_world( self.__transform_world_odom[ :3, :3 ], odom_rotation, covariance_odom )
+        self.__state                 = update_state_with_odometry( self.__state, base_position, base_rotation, covariance_world,
+                                                                   self.__external_odometry_gate, self.__external_odometry_criterion )
 
 
     def publish_odometry( self, imu_message : Imu, gyro : np.ndarray ) -> None:
