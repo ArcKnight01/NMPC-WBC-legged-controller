@@ -49,6 +49,8 @@
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>go2_description</test_depend>   <!-- the model tests load its URDF and OCS2 files -->
 
+  <!-- MPC references: mpc_reference_node also needs swing_leg_controller (optional, not in this workspace; CMake skips the node without it) -->
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>

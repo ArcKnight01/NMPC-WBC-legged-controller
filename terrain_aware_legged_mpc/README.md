@@ -66,6 +66,27 @@ A wall timer at `mpc_rate` waits until odometry, joint states, the command and a
 
 Weights, solver and MPC settings come from the task file; R is built from `R_f`, `R_v` and the foot Jacobian at the nominal posture.
 
+### `mpc_reference` (reference generator, feat/mpc-references)
+
+Builds the MPC references each cycle: anchored at the estimated base pose, the commanded twist extrapolated over the 1 s horizon in the world frame, the standing joints, gravity-compensating stance forces and the contact modes. Composable node `terrain_aware_legged_mpc::MpcReferenceNode`; the design and its assumptions are in [`docs/mpc_references.md`](docs/mpc_references.md).
+
+**Executable:** `mpc_reference_node`
+
+**Publishers:**
+
+- `mpc_target_trajectories` (`ocs2_msgs/msg/MpcTargetTrajectories`): Knot times, $\mathbf{x}_{\mathrm{ref}} \in \mathbb{R}^{24}$ and $\mathbf{u}_{\mathrm{ref}} \in \mathbb{R}^{24}$ (OCS2 centroidal layout), 68 knots, 100 Hz; the launch file remaps it to `/mpc_reference/target_trajectories`.
+- `mpc_mode_schedule` (`ocs2_msgs/msg/ModeSchedule`): Contact switching times and modes over the horizon; remapped to `/mpc_reference/mode_schedule`.
+- `mpc_reference_path` (`nav_msgs/msg/Path`): Reference base poses, in the odometry frame, for RViz; remapped to `/mpc_reference/path`.
+
+**Subscribers:**
+
+- `odometry` (`nav_msgs/msg/Odometry`): Base estimate; only the pose and stamp are used; best effort. The launch file remaps it to `/state_estimation/odom` (`odometry_topic:=/odom` for the OCS2 controller's estimator).
+- `cmd_vel` (`geometry_msgs/msg/Twist`): Commanded $v_x$, $v_y$, $\omega_z$ in the base frame; zero after `command_timeout` (0.2 s) without a message; reliable. Remapped to `/cmd_vel`.
+
+Knot times are on the odometry stamp's clock (simulation time in Gazebo).
+
+The node builds only when `swing_leg_controller` is found (it is not in this workspace); the `mpc_reference` library and `test_motion_reference` always build.
+
 ## Build
 
 The OCS2 build has frozen the development laptop; build one package at a time with few jobs:
@@ -98,12 +119,21 @@ colcon test-result --verbose
 - `test_building_block_terms`: each building-block term against its OCS2 class (dynamics linearization 1e-5, tracking cost 1e-9, friction cone and zero force on flat ground, terrain-normal cone, zero velocity).
 - `test_message_conversions`: Euler, quaternion and matrix round trips, base/world rotations, joint-state reordering and errors, foothold plan.
 
+### Reference generator
+
+```bash
+ros2 launch terrain_aware_legged_mpc mpc_reference.launch.py
+```
+
+Arguments: `odometry_topic` (default `/state_estimation/odom`), `cmd_vel_topic` (`/cmd_vel`), `contact_schedule_source` (`stance` or `gait_scheduler`), `use_sim_time` (`true`), `config_file` ([`config/mpc_reference.yaml`](config/mpc_reference.yaml)). Tests: `test_motion_reference`, and `test_reference_generator` when `swing_leg_controller` is found.
+
 ## Dependencies
 
 - [ament_cmake](https://docs.ros.org/en/jazzy/How-To-Guides/Ament-CMake-Documentation.html) and [ament_cmake_python](https://github.com/ament/ament_cmake/tree/jazzy/ament_cmake_python): build system for the C++ and Python parts.
 - [rclcpp](https://github.com/ros2/rclcpp), `rclcpp_components`, [rclpy](https://github.com/ros2/rclpy): ROS 2 client libraries.
 - OCS2 (`ocs2_core`, `ocs2_sqp`, `ocs2_centroidal_model`, `ocs2_legged_robot`, `ocs2_ros_interfaces`, `ocs2_msgs`) and Pinocchio.
 - `traversability_aware_legged_interfaces` for the gait schedule, foothold plan and rigid-body state messages; `go2_description` (run time) for the task files and URDF.
+- Eigen for the reference core; [`swing_leg_controller`](../swing_leg_controller/) (optional, its `GaitScheduler`) for `mpc_reference_node`.
 
 ## File Structure
 
@@ -112,6 +142,8 @@ terrain_aware_legged_mpc/
 ├── CMakeLists.txt
 ├── package.xml
 ├── README.md
+├── docs/
+│   └── mpc_references.md         (design note: what the references are, interfaces, assumptions, comparison with OCS2)
 ├── terrain_aware_legged_mpc/     (Python core module, no ROS imports)
 │   └── __init__.py
 ├── scripts/                      (Python node scripts)
@@ -130,6 +162,7 @@ terrain_aware_legged_mpc/
 - [`src/MpcNode.cpp`](src/MpcNode.cpp): the node and its MPC loop.
 - [`docs/ocs2_equivalence_audit.md`](docs/ocs2_equivalence_audit.md): which building block has an OCS2 counterpart and how they compare.
 - [`config/mpc.yaml`](config/mpc.yaml), [`launch/mpc.launch.py`](launch/mpc.launch.py).
+- [`docs/mpc_references.md`](docs/mpc_references.md), [`src/design.md`](src/design.md): the MPC reference generator (`MotionReference`, `ReferenceGenerator`, `MpcReferenceNode`), [`config/mpc_reference.yaml`](config/mpc_reference.yaml), [`launch/mpc_reference.launch.py`](launch/mpc_reference.launch.py).
 
 ## References
 
@@ -138,6 +171,7 @@ terrain_aware_legged_mpc/
 ## Authors and Contributors
 
 - Aidan Carrier
+- Andrew Schwebel (MPC reference generator)
 
 ## License
 

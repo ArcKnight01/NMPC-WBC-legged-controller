@@ -66,6 +66,37 @@ install(TARGETS mpc_core mpc_node_component
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin)
+
+# --- MPC references (feat/mpc-references): ROS-free core library (Eigen only); the node and its generator test need
+# swing_leg_controller (gait scheduler), so they build only when that package is found
+add_library(mpc_reference STATIC
+  src/MotionReference.cpp
+  src/ReferenceGenerator.cpp)
+set_target_properties(mpc_reference PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(mpc_reference PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+target_link_libraries(mpc_reference PUBLIC Eigen3::Eigen)
+install(TARGETS mpc_reference
+  EXPORT export_mpc_node_component
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib)
+
+find_package(swing_leg_controller QUIET)
+if(swing_leg_controller_FOUND)
+  add_library(mpc_reference_node_component SHARED src/MpcReferenceNode.cpp)
+  target_link_libraries(mpc_reference_node_component mpc_reference swing_leg_controller::swing_leg_controller)
+  ament_target_dependencies(mpc_reference_node_component rclcpp rclcpp_components geometry_msgs nav_msgs ocs2_msgs)
+  rclcpp_components_register_node(mpc_reference_node_component
+    PLUGIN "terrain_aware_legged_mpc::MpcReferenceNode"
+    EXECUTABLE mpc_reference_node)
+  install(TARGETS mpc_reference_node_component
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION lib
+    RUNTIME DESTINATION bin)
+else()
+  message(STATUS "swing_leg_controller not found: mpc_reference_node is not built")
+endif()
 install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
 
@@ -98,6 +129,12 @@ if(BUILD_TESTING)
   ament_add_gtest(test_mpc_solve test/TestMpcSolve.cpp TIMEOUT 3600)
   target_link_libraries(test_mpc_solve mpc_core)
   ament_target_dependencies(test_mpc_solve ament_index_cpp)
+  ament_add_gtest(test_motion_reference test/test_motion_reference.cpp)
+  target_link_libraries(test_motion_reference mpc_reference)
+  if(swing_leg_controller_FOUND)
+    ament_add_gtest(test_reference_generator test/test_reference_generator.cpp)
+    target_link_libraries(test_reference_generator mpc_reference swing_leg_controller::swing_leg_controller)
+  endif()
 endif()
 # When the first Python test exists, add ament_cmake_pytest and python3-pytest to package.xml and:
 #   if(BUILD_TESTING)
