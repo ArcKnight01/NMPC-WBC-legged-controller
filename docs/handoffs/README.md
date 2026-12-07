@@ -7,6 +7,7 @@ Three self-contained documents for working through the controller stack with Cha
 | [locomotion_reference_handoff.md](locomotion_reference_handoff.md) | `locomotion_reference` | implemented and tested; names exist |
 | [mpc_handoff.md](mpc_handoff.md) | `terrain_aware_legged_mpc` | historical: written when the package was a stub; now implemented |
 | [wbc_handoff.md](wbc_handoff.md) | `terrain_aware_legged_wbc` | historical: written when the package was a stub; now implemented. Written to teach the dynamics and constraints step by step |
+| [grandia_plane_footholds_review_2026-12-07.md](grandia_plane_footholds_review_2026-12-07.md) | `locomotion_reference`, `terrain_aware_legged_mpc` | **for review, not started**: foothold contact planes by covariance fit and plane segmentation, after grandia2023perceptive; implement after the start-up and planner test matrix |
 
 ## How to Use Them
 
