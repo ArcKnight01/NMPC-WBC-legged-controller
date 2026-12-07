@@ -348,7 +348,7 @@ h_{i,j}(\mathbf x)=-\Big[\mathbf a_j^\top\big(\mathbf U^\top(FK_i(\mathbf x)-\ma
 \partial\mathbf h_i/\partial\mathbf x=-\mathbf A\mathbf U^\top\mathbf J_i
 $$
 
-[eq:perceptive-region-constraint-value](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-value), [eq:perceptive-region-constraint-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-jacobian). Blocks: `ConstraintsManager.md` 14, 17 and 18.
+[eq:perceptive-region-constraint-value](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-value), [eq:perceptive-region-constraint-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-jacobian). Blocks: `FootholdRegionConstraints.md` 1, 4 and 5.
 
 - Active only when `getTouchdownRegion(leg, t)` returns a region: the same event checks as 7a, and the planner sent a `support_region` of at least three distinct vertices in `FootholdPlan`. The foothold planner does not fill `support_region` yet, so the constraint is inactive until it does.
 - Tangent placement only; touchdown height stays with the swing-height references (the paper's terrain-height equality is not added).
@@ -363,7 +363,7 @@ $$
 h_\ell(\mathbf x)=d(\mathbf c_\ell(\mathbf x))-r_\ell-m_{\rm clr}\ge0,\qquad \partial h_\ell/\partial\mathbf x=\nabla d(\mathbf c_\ell)^\top\mathbf J_\ell
 $$
 
-[eq:perceptive-sdf-clearance-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-clearance-jacobian). Blocks: `ConstraintsManager.md` 19–23.
+[eq:perceptive-sdf-clearance-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-clearance-jacobian). Blocks: `SwingCollisionConstraints.md` 1–5.
 
 - Active in the middle 60 % of each planned swing of leg $i$ (`computeSwingPhase`), and only while the reference manager holds an SDF. Rows are dropped where a sphere centre is outside the field.
 - No node input sets the SDF yet (`TerrainAwareReferenceManager::setSignedDistanceField`); MpcNode warns at startup and the constraint stays inactive.

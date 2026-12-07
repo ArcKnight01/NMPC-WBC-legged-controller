@@ -76,168 +76,6 @@ JointVectors convertJointStateMessageToJointVectors( const sensor_msgs::msg::Joi
 
 The joint order of the message is not guaranteed, so joints are matched by name, never by position; a missing joint, position or velocity throws `std::runtime_error` instead of reading past the end.
 
-## 3. Compute ZYX Euler angles from a quaternion
-
-$$
-\psi = \operatorname{atan2}\big(2(wz + xy),\ 1 - 2(y^2 + z^2)\big), \qquad \theta = \arcsin\big(2(wy - zx)\big), \qquad \phi = \operatorname{atan2}\big(2(wx + yz),\ 1 - 2(x^2 + y^2)\big)
-$$
-
-- Inputs: the unit quaternion $(w, x, y, z)$ of the base in W.
-- Outputs: $\boldsymbol\theta_b = (\psi, \theta, \phi)$ (rad).
-
-```cpp
-Eigen::Vector3d convertQuaternionToZyxEulerAngles( const Eigen::Quaterniond & orientation )
-{
-
-
-    // pseudo-code:
-    // psi   = atan2( 2*( w*z + x*y ), 1 - 2*( y^2 + z^2 ) )
-    // theta = asin( clip( 2*( w*y - z*x ), -1, 1 ) )
-    // phi   = atan2( 2*( w*x + y*z ), 1 - 2*( x^2 + y^2 ) )
-}
-```
-
-**OCS2 equivalent** (not used; same angles away from $\theta = \pm\pi/2$):
-
-```cpp
-// pseudo-code:
-// theta_b = quaternion.toRotationMatrix().eulerAngles( 2, 1, 0 )
-// ocs2::makeEulerAnglesUnique( theta_b )        (ocs2_robotic_tools/common/RotationTransforms.h: theta in [ -pi/2, pi/2 ])
-```
-
-The $\arcsin$ argument is clipped to $[-1, 1]$ against rounding; the yaw is unwrapped later, in the observation.
-
-## 3a. Convert ZYX Euler angles to a quaternion
-
-$$
-q = q_z(\psi)\, q_y(\theta)\, q_x(\phi), \qquad \mathbf R_{WB} = \mathbf R_z(\psi)\mathbf R_y(\theta)\mathbf R_x(\phi)
-$$
-
-- Inputs: $\boldsymbol\theta_b = (\psi, \theta, \phi)$ (rad).
-- Outputs: the unit quaternion of the base in W.
-
-```cpp
-Eigen::Quaterniond convertZyxEulerAnglesToQuaternion( const Eigen::Vector3d & zyxEulerAngles )
-{
-
-
-    // pseudo-code:
-    // q = q_z( psi ) * q_y( theta ) * q_x( phi )        (R_WB = R_z( psi ) R_y( theta ) R_x( phi ))
-}
-```
-
-The inverse of block 3; OCS2's `getQuaternionFromEulerAnglesZyx` (`ocs2_robotic_tools/common/RotationTransforms.h`) computes the same quaternion.
-
-## 3b. Compute the rotation matrix from ZYX Euler angles
-
-$$
-\mathbf R_{WB} = \mathbf R_z(\psi)\,\mathbf R_y(\theta)\,\mathbf R_x(\phi)
-$$
-
-- Inputs: $\boldsymbol\theta_b$ (rad).
-- Outputs: $\mathbf R_{WB} \in SO(3)$.
-
-```cpp
-Eigen::Matrix3d computeRotationMatrixFromZyxEulerAngles( const Eigen::Vector3d & zyxEulerAngles )
-{
-
-
-    // pseudo-code:
-    // R_WB = R_z( psi ) * R_y( theta ) * R_x( phi )
-}
-```
-
-OCS2's `getRotationMatrixFromZyxEulerAngles` (same header) is the same matrix.
-
-## 3c. Convert a rotation matrix to ZYX Euler angles
-
-$$
-\psi = \operatorname{atan2}(R_{10}, R_{00}), \qquad \theta = \arcsin(-R_{20}), \qquad \phi = \operatorname{atan2}(R_{21}, R_{22})
-$$
-
-- Inputs: $\mathbf R_{WB}$.
-- Outputs: $\boldsymbol\theta_b$ (rad), $\theta \in [-\pi/2, \pi/2]$.
-
-```cpp
-Eigen::Vector3d convertRotationMatrixToZyxEulerAngles( const Eigen::Matrix3d & rotation )
-{
-
-
-    // pseudo-code:
-    // psi   = atan2( R( 1, 0 ), R( 0, 0 ) )
-    // theta = asin( clip( -R( 2, 0 ), -1, 1 ) )
-    // phi   = atan2( R( 2, 1 ), R( 2, 2 ) )
-}
-```
-
-The inverse of block 3b; blocks 3, 3a, 3b and 3c round-trip to 1e-12 (`TestMessageConversions`).
-
-## 4. Express a base-frame vector in the world frame W
-
-$$
-\mathbf v_W = \mathbf R_{WB}(w, x, y, z)\,\mathbf v_B
-$$
-
-- Inputs: the base orientation quaternion; $\mathbf v_B$, a vector in the base frame.
-- Outputs: $\mathbf v_W$, the same vector in W.
-
-```cpp
-Eigen::Vector3d rotateBaseVectorToWorld( const Eigen::Quaterniond & orientation,
-                                         const Eigen::Vector3d &    vector )
-{
-
-
-    // pseudo-code:
-    // v_W = R_WB( quaternion ) * v_B
-}
-```
-
-`nav_msgs/Odometry` gives its twist in `child_frame_id` (the base), while the rigid-body state needs $\boldsymbol\omega_W$ and $\dot{\mathbf p}_b$ in W.
-
-## 4a. Rotate a base-frame vector into W, rotation as a matrix
-
-$$
-\mathbf v_W = \mathbf R_{WB}\,\mathbf v_B
-$$
-
-- Inputs: $\mathbf R_{WB}$; $\mathbf v_B$.
-- Outputs: $\mathbf v_W$.
-
-```cpp
-Eigen::Vector3d rotateBaseVectorToWorld( const Eigen::Matrix3d & rotation,
-                                         const Eigen::Vector3d & vector )
-{
-
-
-    // pseudo-code:
-    // v_W = R_WB * v_B
-}
-```
-
-An overload of block 4 for callers that already hold $\mathbf R_{WB}$ (block 3b).
-
-## 4b. Rotate a W vector into the base frame
-
-$$
-\mathbf v_B = \mathbf R_{WB}^\top\,\mathbf v_W
-$$
-
-- Inputs: the base orientation quaternion; $\mathbf v_W$.
-- Outputs: $\mathbf v_B$.
-
-```cpp
-Eigen::Vector3d rotateWorldVectorToBase( const Eigen::Quaterniond & orientation,
-                                         const Eigen::Vector3d &    vector )
-{
-
-
-    // pseudo-code:
-    // v_B = R_WB( quaternion )^T * v_W
-}
-```
-
-The reverse of block 4; no caller in the node yet (a `twist_frame: world` estimator would need it).
-
 ## 5. Build the rigid-body state from odometry and joint states
 
 $$
@@ -434,7 +272,7 @@ Contact schedule option B, the alternative to block 8; [ReferenceManager block 4
 
 <a id="convertmpcpolicytoflattenedcontrollermessage-pseudocode"></a>
 
-[contract:mpc-policy-message](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-policy-message) · [`mpc_mrt` / `publish`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertmpcpolicytoflattenedcontrollermessage) · [`terrain_aware_legged_mpc::convertMpcPolicyToFlattenedControllerMessage()`](../src/MessageConversions.cpp#L396) · Exact · live policy transport.
+[contract:mpc-policy-message](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-policy-message) · [`mpc_mrt` / `publish`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertmpcpolicytoflattenedcontrollermessage) · [`terrain_aware_legged_mpc::convertMpcPolicyToFlattenedControllerMessage()`](../src/MessageConversions.cpp#L298) · Exact · live policy transport.
 
 
 $$
@@ -468,5 +306,7 @@ The WBC node checks the reset epoch and sequence to reject stale or out-of-order
 - EECE555x_Project_Diagrams, `equations_reference/09_mpc/01_references_and_observation.md` and `09_mpc/proposed/01_mpc_reference_generator.md`.
 
 ## Notes
+
+- Blocks 3 to 4b (ZYX Euler angles, quaternions, rotation matrices and base/world vector rotations) moved to `FrameRotations.md` on Dec 7th, 2026; the block numbers below keep their earlier values.
 
 - No message carries the measured contacts yet.

@@ -200,14 +200,14 @@ class StateEstimationNode( Node ):
 
 
         external_odometry_topic                = self.declare_parameter( "external_odometry_topic", "",
-                                                     ParameterDescriptor( description = "nav_msgs/Odometry to fuse by covariance intersection (e.g. FAST-LIO /Odometry); empty = off." ) ).value
+                                                                         ParameterDescriptor( description = "nav_msgs/Odometry to fuse by covariance intersection (e.g. FAST-LIO /Odometry); empty = off." ) ).value
         self.__external_odometry_max_offset    = float( self.declare_parameter( "external_odometry_max_time_offset", 0.05 ).value )   # s
         self.__external_odometry_gate          = float( self.declare_parameter( "external_odometry_gate", 22.46 ).value )             # chi^2_6, p = 0.001
         self.__external_odometry_criterion     = IntersectionCriterion( self.declare_parameter( "external_odometry_criterion", "determinant" ).value )
         self.__external_odometry_position_std  = float( self.declare_parameter( "external_odometry_position_std", 0.05 ).value )      # m, used when the message covariance is not positive definite
         self.__external_odometry_rotation_std  = float( self.declare_parameter( "external_odometry_rotation_std", 0.02 ).value )      # rad
         self.__transform_body_base             = np.array( self.declare_parameter( "external_odometry_body_to_base",
-                                                     np.eye( 4 ).flatten().tolist() ).value, dtype = float ).reshape( 4, 4 )   # T_body,B; identity for the Go2 (imu_link = trunk)
+                                                                                   np.eye( 4 ).flatten().tolist() ).value, dtype = float ).reshape( 4, 4 )   # T_body,B; identity for the Go2 (imu_link = trunk)
 
 
         defaults     = EkfNoise()

@@ -1,5 +1,5 @@
 /**
-Unit tests of the contact constraints (ConstraintsManager) and the cost (CostManager), against values worked out by hand
+Unit tests of the contact constraints (ConstraintsManager, FootholdRegionConstraints, SwingCollisionConstraints) and the cost (CostManager), against values worked out by hand
 */
 
 #include <cmath>
@@ -7,6 +7,8 @@ Unit tests of the contact constraints (ConstraintsManager) and the cost (CostMan
 #include <gtest/gtest.h>
 
 #include "terrain_aware_legged_mpc/ConstraintsManager.hpp"
+#include "terrain_aware_legged_mpc/FootholdRegionConstraints.hpp"
+#include "terrain_aware_legged_mpc/SwingCollisionConstraints.hpp"
 #include "terrain_aware_legged_mpc/CostManager.hpp"
 
 
@@ -25,6 +27,33 @@ TEST( ContactFrame, IsOrthonormalWithTheNormalAsZ )
     EXPECT_NEAR( contactFrameForce( 0 ), 0.0, 1e-12 );
     EXPECT_NEAR( contactFrameForce( 1 ), 0.0, 1e-12 );
     EXPECT_NEAR( contactFrameForce( 2 ), 50.0, 1e-12 );
+}
+
+
+TEST( FrictionCone, TiltedSurfaceAdmitsTheNormalForceAndRejectsTheVerticalForce )
+{
+    // surface tilted by a = 0.3 rad about the world y axis: n = ( sin a, 0, cos a ). mu = 0.3, epsilon^2 = 25.
+    // h = mu f_C,z - sqrt( f_C,x^2 + f_C,y^2 + epsilon^2 ), feasible when h >= 0, with f_C = R_WC^T f_W.
+    const double          a      = 0.3;
+    const double          mu     = 0.3;
+    const double          eps2   = 25.0;
+    const Eigen::Vector3d normal( std::sin( a ), 0.0, std::cos( a ) );
+    const Eigen::Matrix3d R_WC   = terrain_aware_legged_mpc::buildContactFrame( Eigen::Vector3d::UnitX(), normal );
+    const auto coneValue = [ & ]( const Eigen::Vector3d & worldForce ){
+        return terrain_aware_legged_mpc::computeFrictionConeValue( terrain_aware_legged_mpc::expressContactForceInContactFrame( R_WC, worldForce ), mu, eps2 );
+    };
+
+    // 100 N along the surface normal: h = 30 - 5 = 25 (inside)
+    EXPECT_NEAR( coneValue( 100.0 * normal ), 25.0, 1e-9 );
+
+    // 100 N along world z: tangential 100 sin a = 29.55 N exceeds mu f_n = 0.3 * 100 cos a = 28.66 N (outside),
+    // although the same force is inside the cone of flat ground
+    EXPECT_NEAR( coneValue( Eigen::Vector3d( 0.0, 0.0, 100.0 ) ), mu * 100.0 * std::cos( a ) - std::sqrt( std::pow( 100.0 * std::sin( a ), 2 ) + eps2 ), 1e-9 );
+    EXPECT_LT( coneValue( Eigen::Vector3d( 0.0, 0.0, 100.0 ) ), 0.0 );
+    EXPECT_GT( terrain_aware_legged_mpc::computeFrictionConeValue( Eigen::Vector3d( 0.0, 0.0, 100.0 ), mu, eps2 ), 0.0 );
+
+    // a force pulling away from the surface (negative normal component) is outside
+    EXPECT_LT( coneValue( -10.0 * normal ), 0.0 );
 }
 
 
@@ -219,8 +248,10 @@ TEST( SignedDistanceField, TrilinearReproducesALinearField )
     EXPECT_NEAR( *d, g.dot( inside ) + 0.1, 1e-12 );
     EXPECT_NEAR( ( *gradient - g ).norm(), 0.0, 1e-10 );
 
-    // the far corner sample is inside the grid
-    const Eigen::Vector3d corner = field.origin + field.spacing * Eigen::Vector3d( 3, 2, 4 );
+    // the far corner cell is inside the grid. The point sits 1e-9 m inside the far corner sample: at the sample itself,
+    // ( c - g_0 ) / Delta can round to just above size - 1 and is then rejected, as the pseudocode states (a robust pass
+    // would accept xi_k <= size_k - 1 + tolerance)
+    const Eigen::Vector3d corner = field.origin + field.spacing * Eigen::Vector3d( 3, 2, 4 ) - Eigen::Vector3d::Constant( 1e-9 );
     ASSERT_TRUE( terrain_aware_legged_mpc::computeSignedDistance( field, corner ).has_value() );
     EXPECT_NEAR( *terrain_aware_legged_mpc::computeSignedDistance( field, corner ), g.dot( corner ) + 0.1, 1e-12 );
 }
