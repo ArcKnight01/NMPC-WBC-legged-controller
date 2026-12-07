@@ -28,6 +28,7 @@ namespace locomotion_reference
 
     constexpr double DEFAULT_PLANNING_PERIOD              = 0.01;     // s: 100 Hz, faster than a swing changes
     constexpr double DEFAULT_RAIBERT_VELOCITY_FILTER_TIME = 0.5;      // s: velocityFilterTime in OCS2's task.info
+    constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE         = 0.02;     // s: mpc.yaml clock_skew_tolerance
     constexpr double DEFAULT_INPUT_TIMEOUT                = 0.1;      // s: ten planning steps without schedule or odometry
     constexpr double DEFAULT_CMD_VEL_TIMEOUT              = 0.5;      // s: an operator command older than this means stand still
     constexpr double DEFAULT_TERRAIN_TIMEOUT              = 2.0;      // s: ten updates of the 5 Hz elevation map
@@ -83,6 +84,9 @@ namespace locomotion_reference
         // How old an input may be before it counts as lost, s
         descriptor.description = "Age of the gait schedule or odometry after which no footholds are published, s.";
         inputTimeout = declare_parameter( "input_timeout", DEFAULT_INPUT_TIMEOUT, descriptor );     // gait schedule and odometry: stop publishing
+
+        descriptor.description = "How far a gait schedule or odometry stamp may lie after the node clock and still count as fresh, s; 0 = strict.";
+        clockSkewTolerance = declare_parameter( "clock_skew_tolerance", DEFAULT_CLOCK_SKEW_TOLERANCE, descriptor );
 
         descriptor.description = "Age of the commanded twist after which the plan is for standing still, s.";
         cmdVelTimeout = declare_parameter( "cmd_vel_timeout", DEFAULT_CMD_VEL_TIMEOUT, descriptor );   // commanded twist: fall back to standing still
@@ -318,7 +322,8 @@ namespace locomotion_reference
         // Reference: alg:locomotion-planning-timer-callback
         // Companion: ../../pseudocode/FootholdPlanner.md#planningtimercallback-pseudocode
         // pseudo-code:
-        // wait for the schedule and the odometry; stop when either is older than input_timeout
+        // wait for the schedule and the odometry; stop unless -clock_skew_tolerance <= age <= input_timeout for both
+        //     (contract:locomotion-source-stamp-freshness; a stamp up to clock_skew_tolerance after the node clock is fresh)
         // terrain       = the map, or no map when it is older than terrain_timeout
         // v_f           = computeFilteredBaseVelocity( v_f, v, dt, tau )
         // v_cmd         = the commanded twist, or zero when older than cmd_vel_timeout
@@ -342,7 +347,7 @@ namespace locomotion_reference
         // downstream nodes stop too once the footholds go stale
         const double gaitScheduleAge = computeAge( gaitScheduleTime );
         const double odometryAge     = computeAge( odometryTime );
-        const bool isInputFresh = !odometryFrameId.empty() && gaitScheduleAge >= 0 && odometryAge >= 0 &&    // ages from source stamps; negative = future
+        const bool isInputFresh = !odometryFrameId.empty() && gaitScheduleAge >= -clockSkewTolerance && odometryAge >= -clockSkewTolerance &&    // negative age = future stamp
                                   gaitScheduleAge <= inputTimeout && odometryAge <= inputTimeout;
         if ( !isInputFresh )
         {

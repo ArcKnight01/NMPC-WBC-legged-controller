@@ -79,6 +79,19 @@ With `stance_feet`, the plan gives only where to step: acceptance, the per-leg f
 // the same footholds go to buildMpcReferences and referenceManager.setTerrainReferences
 ```
 
+**Source stamp freshness** ([contract:mpc-source-stamp-freshness](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-source-stamp-freshness)), the `isFresh` check of every input:
+
+$$
+\mathrm{fresh}(t_s;\ t, a_{\max}, \varepsilon) = \big[\,0 < t_s\,\big] \wedge \big[\,t_s \le t + \varepsilon\,\big] \wedge \big[\,t - t_s \le a_{\max}\,\big]
+$$
+
+$t_s$ (s), the source stamp; $t$ (s), the receiving node's clock; $a_{\max}$ (s), the largest admissible age; $\varepsilon \ge 0$ (s), `clock_skew_tolerance`, how far a stamp may lie after the receiver's clock (in Gazebo the bridged `/clock` trails the sensor stamps by about 1-10 ms). $\varepsilon = 0$ is the strict check. The same rule as the WBC's source-stamp check.
+
+```cpp
+// pseudo-code:
+// isFresh( t_s, a_max ) = 0 < t_s  and  t_s <= t + clockSkewTolerance  and  t - t_s <= a_max        t = the node clock now
+```
+
 ## `terrain_aware_legged_mpc::selectJointStateAtOrBefore()`
 
 <a id="select-joint-state-at-or-before-pseudocode"></a>

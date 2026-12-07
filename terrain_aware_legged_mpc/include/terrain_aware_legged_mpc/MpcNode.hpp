@@ -94,6 +94,7 @@ namespace terrain_aware_legged_mpc{
             double                                                    commandReceipt = 0.0;   // s, node time the newest Twist arrived
             double                                                    commandTimeout;         // s, largest receipt age of the Twist
             double                                                    inputTimeout;           // s, largest source age of odometry, joints, schedule, plan
+            double                                                    clockSkewTolerance;     // s, how far a source stamp may lie after the node clock
             double                                                    terrainTimeout;         // s, largest age of the map behind the plan
             std::optional<ocs2::legged_robot::GaitSchedule> initialGaitSchedule;
             double lastClockTime = 0.0;
