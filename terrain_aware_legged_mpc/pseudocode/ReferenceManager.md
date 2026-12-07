@@ -337,6 +337,64 @@ Eigen::Vector3d computeTerrainNormal( const TerrainPlane & terrainPlane )
 
 Read by the building-block friction cone (`BuildingBlockTerms.md` block 4) through block 19d; OCS2's cone keeps z.
 
+## 4g. Correct the foothold heights for the estimator-map height bias (T2)
+
+<a id="footholdheightbias-pseudocode"></a>
+
+Reference: missing in the index (sim finding: trot-rate base bounce with `terrain_source: foothold_plan`) · [`terrain_aware_legged_mpc::updateTouchdownHeightRecord()`, `computeFootholdHeightResidual()`, `updateFootholdHeightBias()`, `applyFootholdHeightBias()`](../src/ReferenceManager.cpp#L342) · caller `MpcNode::mpcUpdate` under `foothold_height_bias_correction: true` (default).
+
+The state estimator has no absolute height reference, so its z drifts against the elevation map (5 to 7 cm in sim, growing). Block 4b mixes estimator stance heights $\mathbf p^{\mathrm{sup}}_i$ with map foothold heights $\mathbf p^{\mathrm{fh}}_i$, so the plane and the swing touchdown heights (block 19a) flip between the two references every time the diagonal pairs swap. The bias $b$ moves every valid foothold into the estimator's reference:
+
+$$
+r = \frac{1}{|S|} \sum_{i \in S} \left( p^{\mathrm{sup}}_{i,z} - z^{\mathrm{td}}_i \right), \qquad
+b \leftarrow \operatorname{clamp}\!\left( b + \left( 1 - e^{-\Delta t / \tau} \right) ( r - b ),\ -b_{\max},\ b_{\max} \right), \qquad
+p^{\mathrm{fh}}_{i,z} \leftarrow p^{\mathrm{fh}}_{i,z} + b
+$$
+
+- $S$: the stance legs standing on a planned touchdown whose raw map height $z^{\mathrm{td}}_i$ (foot-frame: elevation + foot height offset) was recorded while the touchdown was ahead. No such leg this tick: $b$ is kept.
+- $\Delta t$: observation time since the previous tick; $\tau$ = `foothold_height_bias_time_constant` (0.5 s), $b_{\max}$ = `foothold_height_bias_limit` (0.15 m). $b$ starts at 0 and is reset, with the record, on a new gait session.
+- The bias is added to a copy: the record keeps raw map heights, so $r$ is always measured against the map.
+
+```cpp
+// pseudo-code:
+// record:  for each leg i:
+//              c_i = 0:                                      landed_i = none
+//              c_i = 1 and pending_i and pending_i.t <= t:   landed_i = pending_i, pending_i = none
+//              foothold_i valid with a touchdown time t_td > t:   pending_i = ( t_td, foothold_i.position.z )   (raw map z)
+//              foothold_i given, not usable, c_i = 0, pending_i.t > t:   pending_i = none
+// r        = mean over legs with c_i = 1 and landed_i of ( p_sup,i,z - landed_i.height ),  none if no such leg
+// b        = clamp( b + ( 1 - exp( -dt / tau ) ) * ( r - b ), -b_max, b_max ),   b unchanged without r or dt
+// footholds' = footholds with position.z + b on every valid foothold     (to blocks 4b, 18 and 19b)
+```
+
+Used only with `foothold_height_source: map`.
+
+## 4h. Take the foothold heights from the stance-feet plane (T2, `foothold_height_source: stance_feet`)
+
+<a id="footholdheightsource-pseudocode"></a>
+
+Reference: missing in the index (sim finding: live elevation map with holes under the hind legs, bias saturated, T2 plane jumped) · [`terrain_aware_legged_mpc::projectFootholdsOntoTerrainPlane()`](../src/ReferenceManager.cpp) · caller `MpcNode::mpcUpdate` under `foothold_height_source: stance_feet` (default `map`).
+
+The plan gives only where to step. The plane is T1 (block 4b, $\mathbf s_i = \mathbf p^{\mathrm{sup}}_i$), and every valid foothold is put on it at its planar position, as a foot-centre height:
+
+$$
+p^{\mathrm{fh}}_{i,z} \leftarrow h\!\left( p^{\mathrm{fh}}_{i,x}, p^{\mathrm{fh}}_{i,y} \right) + r_{\mathrm{foot}} \qquad (h \text{ from block 4d})
+$$
+
+- Unchanged: foothold acceptance and the per-leg fallback, touchdown times, xy (XY touchdown target, `touchdown_xy_tracking`) and the plan's normals.
+- No height bias (block 4g) in this mode.
+
+```cpp
+std::vector<Foothold> projectFootholdsOntoTerrainPlane( const std::vector<Foothold> & footholds, const TerrainPlane & terrainPlane, double footRadius )
+{
+
+
+    // pseudo-code:
+    // foothold'_i = foothold_i,  foothold'_i.position.z = h( foothold_i.position.xy ) + r_foot   if foothold_i is valid
+    // ( normal and touchdown time unchanged )
+}
+```
+
 ## 5. Sample the horizon
 
 $$

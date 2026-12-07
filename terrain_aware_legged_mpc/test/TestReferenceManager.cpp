@@ -314,6 +314,70 @@ TEST( TerrainPlane, SupportPositionsKeepWhereEachFootLastStood )
 }
 
 
+TEST( FootholdHeightBias, MeasuredOnLandedTouchdownsAndAppliedToValidFootholds )
+{
+    namespace mpc = terrain_aware_legged_mpc;
+
+    // FL swings with a touchdown at 1.3 (map z 0.10); FR stands and has no usable foothold; RL swings without one
+    std::vector<mpc::Foothold> footholds = { { Eigen::Vector3d( 0.4, 0.15, 0.10 ), Eigen::Vector3d::UnitZ(), true, 1.3 },
+                                             { Eigen::Vector3d( 0.4, -0.15, 0.20 ), Eigen::Vector3d::UnitZ(), false },
+                                             { Eigen::Vector3d( 0.0, 0.15, 0.30 ), Eigen::Vector3d::UnitZ(), false },
+                                             { Eigen::Vector3d( 0.0, -0.15, 0.07 ), Eigen::Vector3d::UnitZ(), true, 1.6 } };
+    mpc::TouchdownHeightRecord record = mpc::updateTouchdownHeightRecord( {}, footholds, { false, true, false, true }, 1.1 );
+    ASSERT_TRUE( record.pending[ 0 ].has_value() );
+    EXPECT_DOUBLE_EQ( record.pending[ 0 ]->height, 0.10 );
+    EXPECT_FALSE( record.pending[ 1 ].has_value() );
+    EXPECT_FALSE( record.landed[ 0 ].has_value() );
+
+    // before the touchdown nothing has landed: no residual
+    std::array<Eigen::Vector3d, 4> support = { Eigen::Vector3d( 0.4, 0.15, 0.16 ), Eigen::Vector3d( 0.2, -0.15, 0.08 ),
+                                               Eigen::Vector3d( -0.2, 0.15, 0.08 ), Eigen::Vector3d( -0.2, -0.15, 0.08 ) };
+    EXPECT_FALSE( mpc::computeFootholdHeightResidual( support, record, { false, true, false, true } ).has_value() );
+
+    // after 1.3 FL stands on its planned touchdown: residual = 0.16 - 0.10 (estimator 6 cm above the map)
+    record = mpc::updateTouchdownHeightRecord( record, {}, { true, false, false, true }, 1.35 );
+    ASSERT_TRUE( record.landed[ 0 ].has_value() );
+    EXPECT_FALSE( record.pending[ 0 ].has_value() );
+    const std::optional<double> residual = mpc::computeFootholdHeightResidual( support, record, { true, false, false, true } );
+    ASSERT_TRUE( residual.has_value() );
+    EXPECT_NEAR( *residual, 0.06, 1e-12 );
+
+    // lifting off forgets the landed touchdown
+    EXPECT_FALSE( mpc::updateTouchdownHeightRecord( record, {}, { false, true, true, false }, 1.65 ).landed[ 0 ].has_value() );
+
+    // first-order low-pass: one time constant covers 1 - 1/e of the gap; no residual or no time step holds; the limit clamps
+    EXPECT_NEAR( mpc::updateFootholdHeightBias( 0.0, 0.06, 0.5, 0.5, 0.15 ), 0.06 * ( 1.0 - std::exp( -1.0 ) ), 1e-12 );
+    EXPECT_DOUBLE_EQ( mpc::updateFootholdHeightBias( 0.03, std::nullopt, 0.01, 0.5, 0.15 ), 0.03 );
+    EXPECT_DOUBLE_EQ( mpc::updateFootholdHeightBias( 0.03, 0.06, 0.0, 0.5, 0.15 ), 0.03 );
+    EXPECT_DOUBLE_EQ( mpc::updateFootholdHeightBias( 0.0, 1.0, 100.0, 0.5, 0.15 ), 0.15 );
+
+    // only valid footholds are shifted, on a copy
+    const std::vector<mpc::Foothold> shifted = mpc::applyFootholdHeightBias( footholds, 0.05 );
+    EXPECT_NEAR( shifted[ 0 ].position.z(), 0.15, 1e-12 );
+    EXPECT_DOUBLE_EQ( shifted[ 1 ].position.z(), 0.20 );
+    EXPECT_DOUBLE_EQ( footholds[ 0 ].position.z(), 0.10 );
+}
+
+
+TEST( FootholdHeightSource, StanceFeetPutsValidFootholdsOnThePlane )
+{
+    namespace mpc = terrain_aware_legged_mpc;
+
+    // plane z = 0.1 + 0.2 x - 0.1 y; foothold heights become h( x, y ) + r_foot, xy, normal and touchdown time kept
+    const mpc::TerrainPlane          plane     = { 0.1, 0.2, -0.1 };
+    const Eigen::Vector3d            tilted    = Eigen::Vector3d( 0.1, 0.0, 1.0 ).normalized();
+    const std::vector<mpc::Foothold> footholds = { { Eigen::Vector3d( 0.5, 0.2, 0.9 ), tilted, true, 1.3 },
+                                                   { Eigen::Vector3d( 0.5, -0.2, 0.9 ), Eigen::Vector3d::UnitZ(), false } };
+    const std::vector<mpc::Foothold> projected = mpc::projectFootholdsOntoTerrainPlane( footholds, plane, 0.02 );
+
+    EXPECT_NEAR( projected[ 0 ].position.z(), 0.1 + 0.2 * 0.5 - 0.1 * 0.2 + 0.02, 1e-12 );
+    EXPECT_EQ( projected[ 0 ].position.head<2>(), footholds[ 0 ].position.head<2>() );
+    EXPECT_EQ( projected[ 0 ].normal, tilted );
+    EXPECT_EQ( projected[ 0 ].touchdownTime, footholds[ 0 ].touchdownTime );
+    EXPECT_DOUBLE_EQ( projected[ 1 ].position.z(), 0.9 );
+}
+
+
 TEST( SwingHeights, FirstUpcomingTouchdownTakesTheFootholdLaterOnesHold )
 {
     // stance until 1.0, then trot phases 9, 6, 9, 6 switching at 1.3, 1.6, 1.9

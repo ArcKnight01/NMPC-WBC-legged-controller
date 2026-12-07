@@ -102,11 +102,20 @@ namespace terrain_aware_legged_mpc{
             bool                                                      isStaleCommandZeroed;   // stale Twist: stand still instead of rejecting
             bool                                                      isObservationStampMatched;   // observation_matching: stamp_matched | latest
             std::deque<sensor_msgs::msg::JointState::ConstSharedPtr>  jointStateHistory;      // the last input_timeout s, stamp_matched
-            std::vector<Foothold>                                    latestFootholds;                 // terrain source T2; empty until a plan arrives
+            std::vector<Foothold>                                    latestFootholds;                 // terrain source T2, raw map heights; empty until a plan arrives
+            bool                                                      isFootholdHeightFromStanceFeet;   // foothold_height_source: stance_feet (true) | map
+            bool                                                      isFootholdBiasCorrected;   // foothold_height_bias_correction (map heights only)
+            double                                                    footholdBiasTimeConstant;  // s, low-pass time constant of the bias
+            double                                                    footholdBiasLimit;         // m, largest |bias|
 
             // solve state
             std::optional<double>                          previousYaw;
             std::optional<std::array<Eigen::Vector3d, 4>>  supportPositions;    // p_sup,i: each foot's position at its last planned stance, W
+            TouchdownHeightRecord                          touchdownHeights;    // T2: raw map height of each leg's pending and landed touchdown
+            double                                         footholdBias        = 0.0;   // m, b: estimator minus map foot height, added to valid footholds
+            std::optional<double>                          footholdBiasTime;            // s, observation time of the last bias update
+            double                                         loggedFootholdBias  = 0.0;   // m, bias at the last INFO line
+            double                                         footholdBiasLogTime = 0.0;   // s, node time of the last INFO line
             std::optional<MpcPolicy> latestPolicy;
             bool                     isMpcInitialized = false;
             std::uint64_t            resetEpoch       = 1;

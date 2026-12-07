@@ -339,6 +339,150 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    TouchdownHeightRecord updateTouchdownHeightRecord( const TouchdownHeightRecord & record,
+                                                       const std::vector<Foothold> & footholds,
+                                                       const ContactFlags &          contactFlags,
+                                                       double                        time )
+    {
+
+
+        // Companion: ../pseudocode/ReferenceManager.md#footholdheightbias-pseudocode
+        // pseudo-code:
+        // for each leg i:
+        //     c_i = 0:                                      landed_i = none                (the leg lifted off)
+        //     c_i = 1 and pending_i and pending_i.t <= t:   landed_i = pending_i, pending_i = none
+        //
+        //     foothold_i valid with a touchdown time t_td > t:   pending_i = ( t_td, foothold_i.position.z )
+        //     foothold_i given, not usable, c_i = 0, pending_i.t > t:   pending_i = none   (no map height for this swing)
+
+
+        TouchdownHeightRecord updated = record;
+        for ( std::size_t i = 0; i < 4; i++ )
+        {
+            if ( !contactFlags[ i ] )
+            {
+                updated.landed[ i ].reset();
+            }
+            else if ( updated.pending[ i ] && updated.pending[ i ]->time <= time )
+            {
+                updated.landed[ i ] = updated.pending[ i ];
+                updated.pending[ i ].reset();
+            }
+
+            if ( i >= footholds.size() )
+            {
+                continue;
+            }
+            const Foothold & foothold = footholds[ i ];
+            if ( foothold.isValid && foothold.touchdownTime && *foothold.touchdownTime > time )
+            {
+                updated.pending[ i ] = PlannedTouchdown{ *foothold.touchdownTime, foothold.position.z() };
+            }
+            else if ( !contactFlags[ i ] && updated.pending[ i ] && updated.pending[ i ]->time > time )
+            {
+                updated.pending[ i ].reset();
+            }
+        }
+
+
+        return updated;
+    }
+
+
+    std::optional<double> computeFootholdHeightResidual( const std::array<Eigen::Vector3d, 4> & supportPositions,
+                                                         const TouchdownHeightRecord &          record,
+                                                         const ContactFlags &                   contactFlags )
+    {
+
+
+        // pseudo-code:
+        // r_i = p_sup,i,z - landed_i.height        for every leg i with c_i = 1 and landed_i
+        // r   = mean( r_i ),  none if there is no such leg
+
+
+        double      residualSum = 0.0;
+        std::size_t legCount    = 0;
+        for ( std::size_t i = 0; i < 4; i++ )
+        {
+            if ( contactFlags[ i ] && record.landed[ i ] )
+            {
+                residualSum += supportPositions[ i ].z() - record.landed[ i ]->height;
+                legCount++;
+            }
+        }
+
+
+        return legCount > 0 ? std::optional<double>( residualSum / legCount ) : std::nullopt;
+    }
+
+
+    double updateFootholdHeightBias( double bias, const std::optional<double> & residual, double timeStep, double timeConstant, double limit )
+    {
+
+
+        // pseudo-code:
+        // no residual or dt <= 0:   b' = b
+        // otherwise:                b' = b + ( 1 - exp( -dt / tau ) ) * ( r - b )
+        // b' = clamp( b', -b_max, b_max )
+
+
+        double updated = bias;
+        if ( residual && std::isfinite( *residual ) && timeStep > 0.0 )
+        {
+            updated += ( 1.0 - std::exp( -timeStep / timeConstant ) ) * ( *residual - bias );
+        }
+
+
+        return std::clamp( updated, -limit, limit );
+    }
+
+
+    std::vector<Foothold> applyFootholdHeightBias( const std::vector<Foothold> & footholds, double bias )
+    {
+
+
+        // pseudo-code:
+        // foothold'_i = foothold_i,  foothold'_i.position.z += b   if foothold_i is valid
+
+
+        std::vector<Foothold> shifted = footholds;
+        for ( Foothold & foothold : shifted )
+        {
+            if ( foothold.isValid )
+            {
+                foothold.position.z() += bias;
+            }
+        }
+
+
+        return shifted;
+    }
+
+
+    std::vector<Foothold> projectFootholdsOntoTerrainPlane( const std::vector<Foothold> & footholds, const TerrainPlane & terrainPlane, double footRadius )
+    {
+
+
+        // Companion: ../pseudocode/ReferenceManager.md#footholdheightsource-pseudocode
+        // pseudo-code:
+        // foothold'_i = foothold_i,  foothold'_i.position.z = h( foothold_i.position.xy ) + r_foot   if foothold_i is valid
+        // ( normal and touchdown time unchanged )
+
+
+        std::vector<Foothold> projected = footholds;
+        for ( Foothold & foothold : projected )
+        {
+            if ( foothold.isValid )
+            {
+                foothold.position.z() = computeTerrainHeightAtPosition( terrainPlane, foothold.position.head<2>() ) + footRadius;
+            }
+        }
+
+
+        return projected;
+    }
+
+
     TerrainPlane computeTerrainPlaneFromFootPositions( const std::array<Eigen::Vector3d, 4> & supportPoints,
                                                        double                                 footRadius )
     {
