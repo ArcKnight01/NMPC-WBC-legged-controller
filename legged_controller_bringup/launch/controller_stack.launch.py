@@ -149,7 +149,8 @@ def build_controller_stack( context : LaunchContext ) -> list:
                                            launch_arguments = { "use_sim_time"        : use_sim_time,
                                                                 "world_name"          : LaunchConfiguration( "world_name" ).perform( context ),
                                                                 "publish_tf"          : LaunchConfiguration( "publish_tf" ).perform( context ),
-                                                                "overlay_config_file" : estimation_overlay }.items() )
+                                                                "overlay_config_file" : estimation_overlay,
+                                                                "external_odometry_topic" : LaunchConfiguration( "external_odometry_topic" ).perform( context ) }.items() )
     gait       = IncludeLaunchDescription( launch_file( "locomotion_reference", "gait_scheduler.launch.py" ),
                                            launch_arguments = { "use_sim_time" : use_sim_time }.items() )
     mpc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_mpc", "mpc.launch.py" ),
@@ -200,6 +201,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "world_name",   default_value = "empty", description = "Gazebo world name whose pose topic the ground truth node reads." ),
         DeclareLaunchArgument( "odometry_topic", default_value = "state_estimation/odom", description = "Odometry the MPC and WBC read (our estimator's by default)." ),
         DeclareLaunchArgument( "publish_tf",   default_value = "false", description = "Broadcast odom -> base from the estimate." ),
+        DeclareLaunchArgument( "external_odometry_topic", default_value = "", description = "Odometry the estimator fuses (e.g. FAST-LIO /Odometry); empty: off." ),
 
 
         OpaqueFunction( function = build_controller_stack ),

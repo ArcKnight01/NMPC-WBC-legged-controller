@@ -22,6 +22,7 @@ Started by `ros2 launch state_estimation state_estimation.launch.py`.
 
 | Topic | Type | Publisher | Readers | Notes |
 |---|---|---|---|---|
+| `/Odometry` | `nav_msgs/Odometry` | `fast_lio` (`fastlio_mapping`, frame `camera_init`, child `body`) | `state_estimation_node` when `external_odometry_topic:=/Odometry` | Optional: started by the traversability fixed-route tests with `fast_lio:=true`. Fused by covariance intersection. |
 | `/foot_force/{FL,FR,RL,RR}` | `geometry_msgs/WrenchStamped` | `foot_force_bridge` (`ros_gz_bridge`) | `state_estimation_node` | Bridged from the Gazebo foot sensors `/<LEG>_foot_force`. Stance above 15 N. |
 | `/state_estimation/odom` (param `output_topic`) | `nav_msgs/Odometry` | `state_estimation_node` | `waypoint_follower`; the swing-leg / gait nodes once wired | EKF base estimate with covariances, one message per IMU sample (about 1 kHz). Reliable, depth 10. `frame_id: odom`, `child_frame_id: base`. Twist in the **base** frame by default (`twist_frame: base`), in the odom frame with `twist_frame: world`. |
 | `/tf` (`odom → base`) | `tf2_msgs/TFMessage` | `state_estimation_node` | | Only with `publish_tf: true` (default false). |
