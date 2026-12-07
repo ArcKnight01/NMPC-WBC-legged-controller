@@ -1,0 +1,4 @@
+run,walk_time_s,ground_truth_distance_m,final_ground_truth_offset_from_start_m
+baseline (Legubiao + its KF),79.4,24.94,0.81
+ours + our EKF,213.6,27.06,0.15
+ours + ground-truth odom,72.0,20.25,0.48
