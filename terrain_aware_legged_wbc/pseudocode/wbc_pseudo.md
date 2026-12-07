@@ -237,7 +237,7 @@ The tick is now wired in source and builds; it has not been run, replayed or tes
 
 `computeDesiredJointAcceleration` is now the pure contract (`const` previous rate) and rejects a nonpositive interval; [WbcCost](WbcCost.md) still documents the earlier mutating form.
 
-**Startup.** `launch/wbc.launch.py` loads `config/wbc.yaml` (values with a cited source: frames, joint order, 200 Hz rate, contact age 0.05 s, terrain timeout 2.0 s, nWSR 20; friction 0.3 and swing gains 350/37 default from `task.info`) and then `config/wbc_commissioning.yaml`. The commissioning file holds every value with no verified source (ages, skew, deadline, conditioning floor, reconstruction and QP residual tolerances, the three task weights) as `.nan`; the node lists every missing one and refuses to start. Nothing in the existing launch scripts starts the WBC. The only actuator path is `ctrl_msgs/torque_output` to `execution_interface`.
+**Startup.** `launch/wbc.launch.py` loads `config/wbc.yaml` (values with a cited source: frames, joint order, 200 Hz rate, contact age 0.05 s, terrain timeout 2.0 s, nWSR 20; friction 0.3 and swing gains 350/37 default from `task.info`) and then `config/wbc_commissioning.yaml`. The commissioning file holds every value with no verified source (ages, skew, deadline, conditioning floor, reconstruction and QP residual tolerances, the three task weights) as `.nan`; the node lists every missing one and refuses to start. Nothing in the existing launch scripts starts the WBC. The only actuator path is `ctrl_msgs/joint_effort_command` to `execution_interface`.
 
 ## `terrain_aware_legged_wbc::convertMeasuredBase()`
 
@@ -350,3 +350,10 @@ Evaluate measured and desired terms, assemble constraints and tasks, solve with 
 [contract:wbc-tick-dispatch](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-tick-dispatch) · [`wbc_system` / `dispatch`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-controltimercallback-wbcnode) · [`terrain_aware_legged_wbc::WbcNode::controlTimerCallback()`](../src/WbcNode.cpp#L613) · Exact · live custom path.
 
 Reset buffers on clock regression, admit a fresh policy and coherent measured state, select evaluation time and contact frames, and run the tick. Apply the time, phase and deadline dispatch gates before publishing effort. The optional feedback evaluation is diagnostic.
+
+
+## CuPy contact admission and paired dispatch
+
+For each fresh measured stance record, attempt to freeze terrain geometry even when the plan still marks that foot as swing. Use the newest causal raw map at the observed touchdown. For a foot already in measured stance with no observed touchdown, use causal map and kinematics at the evaluation time while keeping its unknown touchdown identity. Retire the cached frame on measured lift-off or a new touchdown identity. Collect failures across legs and reject the tick if any planned stance leg lacks valid support.
+
+Dispatch effort and the corresponding joint-rate reference in one JointEffortCommand. Retry only within the same policy sequence and contact interval, with fresh policy and a nonnegative, bounded age.

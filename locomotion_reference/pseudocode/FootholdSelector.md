@@ -36,6 +36,9 @@ The node fills them from the `selector.*` parameters.
 
 [alg:locomotion-solve-foothold](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-solve-foothold) · [`foothold_sel` / `arg`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-solvefoothold) · [`locomotion_reference::FootholdSelector::solveFoothold()`](../src/foothold_planner/FootholdSelector.cpp#L42) · Exact · terrain-aware foothold path.
 
+With `parameters.requireTraversability`, admit only candidates with finite raw elevation and a positive traversability score in the same containing cell. Use that raw height for touchdown. The permissive path uses interpolated elevation with its existing neighboring-cell fallback.
+
+
 
 $$
 J(\mathbf p) = w_d\|\mathbf p - \mathbf n\|^2 + w_s\|\mathbf p - \mathbf s\|^2 + w_e\max\big(0, \sigma(\mathbf p) - \sigma_0\big) + w_t\big(1 - \tau(\mathbf p)\big) + w_v\,\sigma_z^2(\mathbf p)
@@ -62,9 +65,12 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
 {
 
 
+    // Reference: alg:locomotion-solve-foothold
+    // Companion: ../../pseudocode/FootholdSelector.md#solvefoothold-pseudocode
     // pseudo-code:
     // candidates = { nominal }  plus every cell centre c with |c - nominal| <= searchRadius
     // for each candidate p with a known elevation z( p ):
+    //     if requireTraversability: use raw cell elevation and require a positive score in that cell
     //     cost( p ) = w_d |p - nominal|^2
     //               + w_s |p - previous|^2                                   when previous is given
     //               + w_e max( 0, spread( p, edgeRadius ) - threshold )      when the spread is known
@@ -75,10 +81,17 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
     // normal = computeSurfaceNormal( best ), or +z when it is unknown or no candidate is known
 
 
+    // In strict mode the score and the touchdown height describe the same raw cell.
+    const auto getCandidateElevation = [ & ]( const Eigen::Vector2d & candidate )
+    {
+        return parameters.requireTraversability ? terrain.getRawElevation( candidate ) : terrain.computeElevation( candidate );
+    };
+
+
     // score one candidate; nothing when its elevation is unknown
     auto computeCandidateCost = [ & ]( const Eigen::Vector2d & candidate ) -> std::optional<double>
     {
-        if ( !terrain.computeElevation( candidate ) )
+        if ( !getCandidateElevation( candidate ) )
         {
             return std::nullopt;
         }
@@ -99,6 +112,10 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
 
         const std::optional<double> traversability = terrain.getTraversability( candidate );
 
+        if ( parameters.requireTraversability && ( !traversability || *traversability <= 0.0 ) )
+        {
+            return std::nullopt;
+        }
         if ( traversability )
         {
             cost += parameters.traversabilityWeight * ( 1.0 - *traversability );
@@ -175,7 +192,7 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
 
     if ( hasBest )
     {
-        const double bestHeight = *terrain.computeElevation( bestPosition );
+        const double bestHeight = *getCandidateElevation( bestPosition );
 
         result.position  = Eigen::Vector3d( bestPosition.x(), bestPosition.y(), bestHeight + parameters.footHeightOffset );
         result.normal    = terrain.computeSurfaceNormal( bestPosition ).value_or( Eigen::Vector3d::UnitZ() );

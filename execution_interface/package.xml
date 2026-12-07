@@ -12,6 +12,7 @@
   <depend>rclcpp</depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
+  <depend>traversability_aware_legged_interfaces</depend>
 
   <!-- runtime of scripts/connect_controller.sh: ros2 control, the spawner and the effort controller it loads -->
   <exec_depend>controller_manager</exec_depend>

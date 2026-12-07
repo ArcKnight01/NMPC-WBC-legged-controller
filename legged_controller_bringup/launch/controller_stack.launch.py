@@ -62,8 +62,12 @@ def get_profile_chain( profile : str ) -> list:
 
 
     chain = []
+    visited = set()
     while profile:
-        folder = os.path.join( PROFILES_DIRECTORY, profile )
+        folder = os.path.realpath( os.path.join( PROFILES_DIRECTORY, profile ) )
+        if folder in visited:
+            raise RuntimeError( f"Cyclic controller profile inheritance: {profile}" )
+        visited.add( folder )
         if not os.path.isdir( folder ):
             raise RuntimeError( f"Unknown profile '{profile}'; available: {', '.join( sorted( os.listdir( PROFILES_DIRECTORY ) ) )}" )
         chain.append( folder )
@@ -163,7 +167,13 @@ def build_controller_stack( context : LaunchContext ) -> list:
                        output     = "screen",
                        parameters = [ relay_config ] + ( [ relay_overlay ] if relay_overlay else [] )
                                     + [ { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) } ] )
-    return [ GroupAction( actions = [ include ] ) for include in ( estimation, gait, mpc, wbc ) ] + [ relay ]
+    includes = [ estimation, gait ]
+    foothold_overlay = get_profile_file( chain, "footholds.yaml", "" )
+    if foothold_overlay:
+        includes.append( IncludeLaunchDescription( launch_file( "locomotion_reference", "foothold_planner.launch.py" ),
+            launch_arguments = { "use_sim_time" : use_sim_time, "overlay_parameters_file" : foothold_overlay }.items() ) )
+    includes.extend( [ mpc, wbc ] )
+    return [ GroupAction( actions = [ include ] ) for include in includes ] + [ relay ]
 
 
 def generate_launch_description() -> LaunchDescription:

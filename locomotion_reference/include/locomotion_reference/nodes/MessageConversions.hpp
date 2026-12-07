@@ -70,7 +70,7 @@ namespace locomotion_reference
      * @param gridMap  Grid map with an "elevation" layer and optional "variance" and "traversability" layers, odom frame.
      * @return         The same cells as a TerrainMap, odom frame.
      */
-    TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap );
+    TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer = "traversability" );
 
     /**
      * Convert the chosen footholds into the footholds message: a 4 x 3 table, row = leg (FL FR RL RR), column = x y z,

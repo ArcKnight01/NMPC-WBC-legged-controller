@@ -71,6 +71,15 @@ namespace locomotion_reference
 
 
             /**
+             * Get the raw height of the cell containing a position.
+             *
+             * @param position  World x, y, m.
+             * @return          Height, m, or std::nullopt when outside the map or the cell has no finite height.
+             */
+            std::optional<double> getRawElevation( const Eigen::Vector2d & position ) const;
+
+
+            /**
              * Get the height variance of the cell containing a position.
              *
              * @param position  World x, y, m.

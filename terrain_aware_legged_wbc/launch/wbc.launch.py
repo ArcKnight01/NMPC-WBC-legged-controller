@@ -1,6 +1,6 @@
 """
 Starts wbc_node, which samples the MPC policy, solves the weighted QP and publishes the accepted joint torques on
-ctrl_msgs/torque_output, in its own component container. legged_controller_bringup's controller_stack.launch.py
+ctrl_msgs/joint_effort_command, in its own component container. legged_controller_bringup's controller_stack.launch.py
 includes it with a profile's files.
 
 Usage: ros2 launch terrain_aware_legged_wbc wbc.launch.py commissioning_file:=<filled copy of wbc_commissioning.yaml>

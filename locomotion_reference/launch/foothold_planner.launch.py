@@ -14,7 +14,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer
 from launch_ros.descriptions import ComposableNode
@@ -41,33 +41,38 @@ def generate_launch_description() -> LaunchDescription:
     config_directory = os.path.join( get_package_share_directory( "locomotion_reference" ), "config" )
 
 
+    def build_container( context ):
+        overlay = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
+        overlays = [ overlay ] if overlay else []
+        return [
+            ComposableNodeContainer(
+                name                         = "foothold_planner_container",
+                namespace                    = LaunchConfiguration( "namespace" ),
+                package                      = "rclcpp_components",
+                executable                   = "component_container",
+                output                       = "screen",
+                composable_node_descriptions = [
+                    ComposableNode(
+                        package    = "locomotion_reference",
+                        plugin     = "locomotion_reference::FootholdPlanner",
+                        name       = "foothold_planner",
+                        namespace  = LaunchConfiguration( "namespace" ),
+                        parameters = [
+                            LaunchConfiguration( "geometry_file" ),
+                            LaunchConfiguration( "parameters_file" ),
+                            *overlays,
+                            { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) },
+                        ],
+                    ),
+                ],
+            ),
+        ]
+
     return LaunchDescription( [
         DeclareLaunchArgument( "use_sim_time",    default_value = "true",                                             description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "namespace",       default_value = "",                                                 description = "Namespace of the node and its relative topics." ),
         DeclareLaunchArgument( "geometry_file",   default_value = os.path.join( config_directory, "geometry.yaml" ),  description = "Robot geometry shared by every node (/** key)." ),
         DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "footholds.yaml" ), description = "Parameters of foothold_planner." ),
-
-
-        # The node is a composable component, loaded into its own container; the standalone executable
-        # ( ros2 run locomotion_reference foothold_planner ) runs the same class
-        ComposableNodeContainer(
-            name                         = "foothold_planner_container",
-            namespace                    = LaunchConfiguration( "namespace" ),
-            package                      = "rclcpp_components",
-            executable                   = "component_container",
-            output                       = "screen",
-            composable_node_descriptions = [
-                ComposableNode(
-                    package    = "locomotion_reference",
-                    plugin     = "locomotion_reference::FootholdPlanner",
-                    name       = "foothold_planner",
-                    namespace  = LaunchConfiguration( "namespace" ),
-                    parameters = [
-                        LaunchConfiguration( "geometry_file" ),
-                        LaunchConfiguration( "parameters_file" ),
-                        { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) },
-                    ],
-                ),
-            ],
-        ),
+        DeclareLaunchArgument( "overlay_parameters_file", default_value = "", description = "Optional foothold planner profile overlay." ),
+        OpaqueFunction( function = build_container ),
     ] )

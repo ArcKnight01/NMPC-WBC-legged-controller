@@ -10,14 +10,15 @@
  * The Go2 hardware (gz_quadruped_hardware, and the Unitree SDK hardware) applies, per joint,
  *     tau = tau_cmd + kp ( q_cmd - q ) + kd ( qdot_cmd - qdot )
  * so with each torque it also sends kp = 0, kd = joint_damping and qdot_cmd = the WBC's planned joint rate
- * (ctrl_msgs/joint_velocity_reference, published just before the torque) to the kp, kd and velocity forward
+ * (from the same ctrl_msgs/joint_effort_command sample) to the kp, kd and velocity forward
  * controllers. This is the joint damping of legubiao's StateOCS2 (kp 0, kd default_kd, vel_des). Sending kp = 0 also
  * clears the stand gains a previous controller left in the hardware (they otherwise keep pulling the legs to the stand
- * pose). joint_damping 0 is torque only. Without a fresh reference, qdot_cmd is 0; on the watchdog, the torque and
+ * pose). joint_damping 0 is torque only. On the watchdog, the torque and
  * qdot_cmd are zeroed and kd stays (damped limp).
  */
 
 #include <rclcpp/rclcpp.hpp>
+#include <traversability_aware_legged_interfaces/msg/joint_effort_command.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
 
@@ -50,6 +51,10 @@ public:
         // How long the WBC may be silent before the torques are zeroed (s)
         commandTimeout = declare_parameter( "command_timeout", 0.1 );
         // Joint damping kd of the hardware PD law, N m s/rad; 0 = torque only (kp is always sent as 0)
+        if ( !std::isfinite( commandTimeout ) || commandTimeout <= 0.0 )
+        {
+            throw std::invalid_argument( "command_timeout must be finite and positive" );
+        }
         jointDamping   = declare_parameter( "joint_damping", 0.0 );
         if ( !std::isfinite( jointDamping ) || jointDamping < 0.0 )
         {
@@ -78,17 +83,13 @@ public:
         velocityPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "/velocity_controller/commands", 10 );
         kpPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( "/kp_controller/commands", 10 );
         kdPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( "/kd_controller/commands", 10 );
-        // Planned joint rates of each WBC torque, published by the WBC just before the torque
-        referenceSubscriber = create_subscription<std_msgs::msg::Float64MultiArray>( "/ctrl_msgs/joint_velocity_reference", rclcpp::QoS( 1 ).best_effort(),
-                                                                                     [ this ]( const std_msgs::msg::Float64MultiArray::SharedPtr msg ) { onVelocityReference( msg ); } );
-
-        // Subscriber from WBC
-        wbcSubscriber       = create_subscription<std_msgs::msg::Float64MultiArray>( "/ctrl_msgs/torque_output", rclcpp::QoS( 1 ).best_effort(),
-                                                                                     [ this ]( const std_msgs::msg::Float64MultiArray::SharedPtr msg ) { onWBCCommand( msg ); } );
+        wbcSubscriber = create_subscription<traversability_aware_legged_interfaces::msg::JointEffortCommand>(
+            "ctrl_msgs/joint_effort_command", rclcpp::QoS( 1 ).best_effort(),
+            [ this ]( const traversability_aware_legged_interfaces::msg::JointEffortCommand::SharedPtr msg ) { onWBCCommand( msg ); } );
 
         // Watchdog every 20 ms, on the same clock it measures the silence with
-        watchdogTimer = ( clockName == "ros" ) ? rclcpp::create_timer( this, get_clock(), rclcpp::Duration( std::chrono::milliseconds( 20 ) ), [ this ]() { onWatchdog(); } )
-                                               : create_wall_timer( std::chrono::milliseconds( 20 ), [ this ]() { onWatchdog(); } );
+        watchdogTimer = ( clockName == "ros" ) ? rclcpp::create_timer( this, get_clock(), rclcpp::Duration( std::chrono::milliseconds( 20 ) ), [ this ]() { onWatchdog(); } ) :
+                        create_wall_timer( std::chrono::milliseconds( 20 ), [ this ]() { onWatchdog(); } );
     }
 
 private:
@@ -96,17 +97,15 @@ private:
 
     double              commandTimeout;
     double              jointDamping;
-    std::vector<double> velocityReference;   // planned joint rates since the last torque; empty = none
     rclcpp::Clock::SharedPtr watchdogClock;    // steady, or the node clock ( watchdog_clock )
     rclcpp::Time        lastCommandTime;
     bool                isZeroed = true;     // nothing has been forwarded yet
 
-    rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr wbcSubscriber;
+    rclcpp::Subscription<traversability_aware_legged_interfaces::msg::JointEffortCommand>::SharedPtr wbcSubscriber;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    torquePublisher;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    velocityPublisher;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    kpPublisher;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    kdPublisher;
-    rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr referenceSubscriber;
     rclcpp::TimerBase::SharedPtr                                      watchdogTimer;
 
     /**
@@ -150,74 +149,20 @@ private:
         kdPublisher->publish( makeArray( std::vector<double>( NUM_JOINTS, jointDamping ) ) );
     }
 
-    /**
-     * Keep the WBC's planned joint rates until the next torque pairs with them.
-     *
-     * @param msg  Planned joint rates, rad/s, 12 values in the controller's joint order.
-     */
-    void onVelocityReference( const std_msgs::msg::Float64MultiArray::SharedPtr msg )
+    /** Forward torque and damping reference from the same admitted WBC sample. */
+    void onWBCCommand( const traversability_aware_legged_interfaces::msg::JointEffortCommand::SharedPtr msg )
     {
-
-
-        // Reference: contract:execution-effort-relay
-        // Companion: ../pseudocode/execution_interface.md#onvelocityreference-pseudocode
-        // pseudo-code:
-        // keep a well-formed reference ( 12 finite values ) until the next torque pairs with it
-
-
-        if ( msg->data.size() != NUM_JOINTS )
+        for ( std::size_t joint = 0; joint < NUM_JOINTS; ++joint )
         {
-            return;
-        }
-        for ( const double rate : msg->data )
-        {
-            if ( !std::isfinite( rate ) )
+            if ( !std::isfinite( msg->torque[ joint ] ) || !std::isfinite( msg->joint_rate_reference[ joint ] ) )
             {
-                return;
-            }
-        }
-        velocityReference = msg->data;
-    }
-
-    /**
-     * Forward one WBC torque command, with its PD terms, to the effort controller.
-     *
-     * @param msg  Joint torques, N m, 12 values in the controller's joint order.
-     */
-    void onWBCCommand( const std_msgs::msg::Float64MultiArray::SharedPtr msg )
-    {
-
-
-        // Reference: contract:execution-effort-relay
-        // Companion: ../pseudocode/execution_interface.md#onwbccommand-pseudocode
-        // pseudo-code:
-        // forward only 12 finite torques: the effort controller maps data[ i ] to its i-th joint
-        // publish ( qdot_cmd = reference or 0, kp = 0, kd ), then the torque ; clear the reference
-        // remember when the last command was forwarded
-
-
-        if ( msg->data.size() != NUM_JOINTS )
-        {
-            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "WBC command has %zu torques, expected 12; ignored", msg->data.size() );
-            return;
-        }
-        for ( const double torque : msg->data )
-        {
-            if ( !std::isfinite( torque ) )
-            {
-                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "WBC command has a NaN or infinite torque; ignored" );
+                RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Nonfinite WBC command ignored" );
                 return;
             }
         }
 
-
-        // Generate the message to send to the torque publisher
-        std_msgs::msg::Float64MultiArray torqueMsg;
-        torqueMsg.data = msg->data;
-        publishJointGains( velocityReference.empty() ? std::vector<double>( NUM_JOINTS, 0.0 ) : velocityReference );
-        velocityReference.clear();
-        torquePublisher->publish( torqueMsg );
-
+        publishJointGains( std::vector<double>( msg->joint_rate_reference.begin(), msg->joint_rate_reference.end() ) );
+        torquePublisher->publish( makeArray( std::vector<double>( msg->torque.begin(), msg->torque.end() ) ) );
         lastCommandTime = watchdogClock->now();
         isZeroed        = false;
     }
@@ -240,7 +185,7 @@ private:
         // return now - lastCommandTime > commandTimeout        (both stamps from the same clock: steady or the node clock)
 
 
-        return ( now - lastCommandTime ).seconds() > commandTimeout;
+        return now < lastCommandTime || ( now - lastCommandTime ).seconds() > commandTimeout;
     }
 
     /**
