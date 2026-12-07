@@ -104,7 +104,7 @@ namespace locomotion_reference
     }
 
 
-    TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap )
+    TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer )
     {
 
 
@@ -125,7 +125,7 @@ namespace locomotion_reference
 
         constexpr float nan               = std::numeric_limits<float>::quiet_NaN();
         const bool      hasVariance       = gridMap.exists( "variance" );
-        const bool      hasTraversability = gridMap.exists( "traversability" );
+        const bool      hasTraversability = gridMap.exists( traversabilityLayer );
 
 
         Eigen::MatrixXf elevation = Eigen::MatrixXf::Constant( rows, cols, nan );
@@ -141,7 +141,7 @@ namespace locomotion_reference
 
         const grid_map::Matrix & elevationData      = gridMap.get( "elevation" );
         const grid_map::Matrix * varianceData       = hasVariance ? &gridMap.get( "variance" ) : nullptr;
-        const grid_map::Matrix * traversabilityData = hasTraversability ? &gridMap.get( "traversability" ) : nullptr;
+        const grid_map::Matrix * traversabilityData = hasTraversability ? &gridMap.get( traversabilityLayer ) : nullptr;
 
 
         for ( int r = 0; r < rows; ++r )
@@ -220,7 +220,7 @@ namespace locomotion_reference
         // Companion: ../../pseudocode/MessageConversions.md#convertfootholdstofootholdplanmessage-pseudocode
         // pseudo-code:
         // header           = ( stamp, frameId )
-        // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg ),  leg = FL FR RL RR
+        // footholds[ leg ] = ( position p_leg, normal n_leg, is_valid = isFromMap_leg, is_unknown = isUnknown_leg ),  leg = FL FR RL RR
 
 
         traversability_aware_legged_interfaces::msg::FootholdPlan footholdPlanMessage;
@@ -238,6 +238,7 @@ namespace locomotion_reference
             foothold.normal.y   = footholds[ leg ].normal.y();
             foothold.normal.z   = footholds[ leg ].normal.z();
             foothold.is_valid   = footholds[ leg ].isFromMap;
+            foothold.is_unknown = footholds[ leg ].isUnknown;
         }
 
 

@@ -55,6 +55,8 @@ namespace locomotion_reference
             explicit FootholdPlanner( const rclcpp::NodeOptions & options );
 
         private:
+        std::string traversabilityLayer;
+
             // parameters
             double planningPeriod;
             double velocityFilterTime;

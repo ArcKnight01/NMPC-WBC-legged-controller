@@ -169,7 +169,9 @@ $$
 ```python
 def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> None:
     """
-    Store one foot's force magnitude and stamp, and refresh the contact flags.
+    Store one foot's force magnitude and stamp and refresh the contact flags.
+
+    Publishes the foot's measured contact with the stamp of its last observed swing-to-stance edge.
 
     Parameters
     ----------
@@ -184,15 +186,58 @@ def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> No
     """
 
 
+    # Reference: contract:se-foot-force-message
+    # Companion: ../pseudocode/state_estimation_node.md#foot-force-callback-pseudocode
     # pseudo-code:
+    # if force is not finite, or stamp <= 0, or stamp <= last_force_time[i]: ignore the sample
     # force_magnitude[i] = norm(force)
     # last_force_time[i] = stamp
-    # contact_flags = force_magnitudes > threshold
+    # contact_flags = apply the threshold or configured hysteresis to the force magnitudes
+    # store the resulting ( stamp, contact flag ) in this foot's bounded history
+    # touchdown_time[i] = 0      if foot i is in swing, or the previous sample is missing or older than the timeout
+    #                   = stamp  if foot i just changed from swing to stance
+    #                   (kept)   otherwise
+    # publish MeasuredFootContact( header, i, touchdown_time[i], contact_flags[i] ) if the flag or touchdown changed,
+    #     or measured_contact_period has passed since foot i's last message (every sample when the period is 0)
 
 
-    self.__force_magnitudes[ foot_index ] = compute_force_magnitude( convert_wrench_message_to_force( message ) )
-    self.__last_force_times[ foot_index ] = convert_stamp_to_seconds( message )
-    self.__contact_flags                  = is_foot_in_stance( self.__force_magnitudes, self.__foot_force_threshold )
+    stamp            = convert_stamp_to_seconds( message )
+    previous_stamp   = self.__last_force_times[ foot_index ]
+    previous_contact = self.__contact_flags is not None and self.__contact_flags[ foot_index ]
+    magnitude        = compute_force_magnitude( convert_wrench_message_to_force( message ) )
+    if not np.isfinite( magnitude ) or stamp <= 0 or stamp <= previous_stamp:
+        return
+
+
+    self.__force_magnitudes[ foot_index ] = magnitude
+    self.__last_force_times[ foot_index ] = stamp
+    is_contact_continuous = np.isfinite( previous_stamp ) and stamp - previous_stamp <= self.__foot_force_timeout
+    if self.__foot_force_release_threshold < 0.0:
+        self.__contact_flags = is_foot_in_stance( self.__force_magnitudes, self.__foot_force_threshold )
+    else:
+        previous_flags = self.__contact_flags.copy() if self.__contact_flags is not None else np.zeros( len( FOOT_NAMES ), dtype = bool )
+        previous_flags[ foot_index ] = previous_contact and is_contact_continuous
+        self.__contact_flags = is_foot_in_stance_with_hysteresis(
+            self.__force_magnitudes, previous_flags, self.__foot_force_threshold, self.__foot_force_release_threshold )
+
+    if not self.__contact_flags[ foot_index ] or not is_contact_continuous:
+        self.__touchdown_times[ foot_index ] = 0.0
+    elif not previous_contact:
+        self.__touchdown_times[ foot_index ] = stamp
+
+
+    # each message costs the Python executor time that the IMU callback needs (four 1 kHz force topics)
+    in_contact = bool( self.__contact_flags[ foot_index ] )
+    self.__contact_history[ foot_index ].append( ( stamp, in_contact ) )
+    touchdown  = float( self.__touchdown_times[ foot_index ] )
+    last       = self.__last_contact_messages[ foot_index ]
+    if last is not None and last[ 1 ] == in_contact and last[ 2 ] == touchdown and stamp - last[ 0 ] < self.__measured_contact_period:
+        return
+    self.__last_contact_messages[ foot_index ] = ( stamp, in_contact, touchdown )
+    self.__measured_contact_publisher.publish( MeasuredFootContact( header         = message.header,
+                                                                    foot_index     = foot_index,
+                                                                    touchdown_time = touchdown,
+                                                                    in_contact     = in_contact ) )
 ```
 
 The 15 N default sits between the measured swing (0.5 to 8 N) and stance (33 to 100 N) forces in simulation ([contact](contact.md)).
@@ -443,6 +488,9 @@ The forward kinematics cannot run without joint angles, so IMU samples before th
 
 [contract:se-force-freshness-gate](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-force-freshness-gate) · [`se_corr` · proposed force freshness and fallback after `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-contact-flags) · [`state_estimation.state_estimation_node.StateEstimationNode.__get_contact_flags()`](../state_estimation/state_estimation_node.py#L461) · Exact · estimator function.
 
+The force callback records each accepted contact flag before publication throttling. For each foot, select the newest record at or before the IMU stamp and reject it if older than the force timeout. Apply the configured missing-force policy when any leg has no eligible record. Clear all histories on the existing node-clock rewind path.
+
+
 
 $$
 s_i = \mathbb 1\big[t_{f,i} \text{ unset} \ \vee\ t_k - t_{f,i} > \tau\big]
@@ -452,7 +500,7 @@ $$
 \mathbf c_k = \begin{cases} \mathbf c, & \text{no } s_i \\ \mathbf 1_4, & \text{some } s_i,\ \text{assume stance} \\ \varnothing, & \text{otherwise} \end{cases}
 $$
 
-- Inputs: $t_k$ (s), the IMU stamp; $t_{f,i}$ (s), the stored force stamps; $\tau$ (s), `foot_force_timeout`; $\mathbf c \in \{0, 1\}^4$, the latest flags; `assume_stance_without_force`.
+- Inputs: $t_k$ (s), the IMU stamp; $t_{f,i}$ (s), the latest force stamp per foot at or before the IMU stamp; $\tau$ (s), `foot_force_timeout`; $\mathbf c \in \{0, 1\}^4$, the flags paired with those stamps; `assume_stance_without_force`.
 - Outputs: $\mathbf c_k \in \{0, 1\}^4$, the flags to use, or none to skip the sample; a warning, throttled to one per 5 s, naming the stale feet.
 
 <!-- CODE state_estimation/state_estimation_node.py StateEstimationNode.__get_contact_flags -->
@@ -470,22 +518,33 @@ def __get_contact_flags( self, stamp : float ) -> np.ndarray | None:
     Returns
     -------
     ndarray of bool, shape (4,) | None
-        Latest flags if every foot's force is fresh; all True if forces are
-        missing and assume_stance_without_force; otherwise None (skip the sample).
+        Flags from the newest eligible samples at or before the IMU stamp;
+        all True if forces are missing and assume_stance_without_force;
+        otherwise None (skip the sample).
     """
 
 
+    # Reference: contract:se-force-freshness-gate
+    # Companion: ../pseudocode/state_estimation_node.md#get-contact-flags-pseudocode
     # pseudo-code:
-    # stale_i = stamp - last_force_time_i > timeout
-    # no stale foot: latest flags ; otherwise warn, then all True ( assume stance ) or None ( skip )
+    # select the newest flag for each foot with 0 <= stamp - force_stamp <= foot_force_timeout
+    # all feet matched: return the selected flags; otherwise apply the missing-force policy
 
 
-    stale = is_foot_force_stale( self.__last_force_times, stamp, self.__foot_force_timeout )
-    if not np.any( stale ):
-        return self.__contact_flags
+    contact      = np.zeros( len( FOOT_NAMES ), dtype = bool )
+    missing_feet = []
+    for foot_index, history in enumerate( self.__contact_history ):
+        record = next( ( record for record in reversed( history ) if record[ 0 ] <= stamp ), None )
+        if record is None or stamp - record[ 0 ] > self.__foot_force_timeout:
+            missing_feet.append( FOOT_NAMES[ foot_index ] )
+        else:
+            contact[ foot_index ] = record[ 1 ]
+
+    if not missing_feet:
+        return contact
 
 
-    missing  = ", ".join( name for name, s in zip( FOOT_NAMES, stale ) if s )
+    missing  = ", ".join( missing_feet )
     fallback = "assuming all feet in stance" if self.__assume_stance_without_force else "skipping IMU samples"
 
     self.get_logger().warning( f"Foot forces missing or stale for {missing}; {fallback}.", throttle_duration_sec = WARN_THROTTLE_S )

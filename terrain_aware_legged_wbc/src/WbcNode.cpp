@@ -14,6 +14,7 @@
 
 #include "terrain_aware_legged_wbc/WbcNode.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -313,8 +314,8 @@ namespace terrain_aware_legged_wbc{
         {
             evaluatedPolicyInputPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "~/evaluated_policy_input", stateQos );
         }
-        torquePublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "ctrl_msgs/torque_output", torqueQos );
-        jointVelocityReferencePublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "ctrl_msgs/joint_velocity_reference", torqueQos );
+        commandPublisher = create_publisher<traversability_aware_legged_interfaces::msg::JointEffortCommand>(
+            "ctrl_msgs/joint_effort_command", torqueQos );
 
 
         policySubscription      = create_subscription<ocs2_msgs::msg::MpcFlattenedController>( "mpc_policy", policyQos, std::bind( &WbcNode::policyCallback, this, std::placeholders::_1, std::placeholders::_2 ) );
@@ -381,6 +382,7 @@ namespace terrain_aware_legged_wbc{
                 retiredPolicyWriters.insert( policyWriter );
             }
             jointVelocityHistory = DesiredJointVelocityHistory();
+            lastDispatch.reset();
         }
         policy         = std::move( candidate );
         policyWriter   = writer;
@@ -459,7 +461,7 @@ namespace terrain_aware_legged_wbc{
         {
             const double stamp = terrain_aware_legged_mpc::convertTimeToSeconds( message->header.stamp );
             if ( message->foot_index >= 4 || !isSourceStampFresh( stamp, now().seconds(), contactMaxAge, clockSkewTolerance ) || message->header.frame_id.empty() ||
-                 message->touchdown_time < 0.0 || message->touchdown_time > stamp )
+                 !std::isfinite( message->touchdown_time ) || message->touchdown_time < 0.0 || message->touchdown_time > stamp )
             {
                 throw std::runtime_error( "Invalid leg, stamp, frame or touchdown provenance" );
             }
@@ -517,15 +519,19 @@ namespace terrain_aware_legged_wbc{
 
 
         std::array<Eigen::Matrix3d, 4> frames = buildFlatGroundContactFrames();
+        std::string rejection;
         for ( size_t i = 0; i < 4; ++i )
         {
             const std::deque<ContactRecord> & records = contactRecords[ i ];
             const auto newest = std::upper_bound( records.begin(), records.end(), time, []( double t, const ContactRecord & record ){ return t < record.stamp; } );
             if ( newest == records.begin() || !isSourceStampFresh( std::prev( newest )->stamp, time, contactMaxAge ) )
             {
-                throw std::runtime_error( "Missing or stale measured contact for leg " + std::to_string( i ) );
+                if ( flags[ i ] && rejection.empty() )
+                {
+                    rejection = "Missing or stale measured contact for leg " + std::to_string( i );
+                }
+                continue;
             }
-
 
             const ContactRecord & record = *std::prev( newest );
             if ( flags[ i ] != record.isInStance )
@@ -536,46 +542,61 @@ namespace terrain_aware_legged_wbc{
             {
                 frozenContacts[ i ].reset();
             }
-            if ( !flags[ i ] )
+            if ( !record.isInStance )
             {
+                if ( flags[ i ] && rejection.empty() )
+                {
+                    rejection = "No measured support for planned stance leg " + std::to_string( i );
+                }
                 continue;
             }
-            if ( !record.isInStance || record.touchdown <= 0.0 )
+
+            try
             {
-                throw std::runtime_error( "No observed touchdown for planned stance leg " + std::to_string( i ) );
+                if ( !frozenContacts[ i ] )
+                {
+                    // An already-loaded foot may predate the estimator. Use contemporaneous measured stance evidence
+                    // and a causal map, while keeping the unknown touchdown marker in the cached identity.
+                    const double geometryTime = record.touchdown > 0.0 ? record.touchdown : time;
+                    const auto newestMap = std::upper_bound( mapRecords.begin(), mapRecords.end(), geometryTime,
+                        []( double stamp, const MapRecord & map ){ return stamp < map.stamp; } );
+                    if ( newestMap == mapRecords.begin() || !isSourceStampFresh( std::prev( newestMap )->stamp, geometryTime, terrainTimeout ) )
+                    {
+                        throw std::runtime_error( "No causal fresh map for contact geometry" );
+                    }
+                    const MapRecord & map = *std::prev( newestMap );
+                    const auto stateAtContact = convertMeasuredState( baseRecords, jointRecords, geometryTime, stateMaxSkew, ocs2::ModeSchedule() );
+                    const auto footPositions = terrain_aware_legged_mpc::computeFootPositions( *measuredModel,
+                        terrain_aware_legged_mpc::getGeneralizedConfigurationFromRigidBodyState( stateAtContact ) );
+                    const auto normal = map.terrain.computeSurfaceNormal( footPositions[ i ].head<2>() );
+                    if ( !normal || !normal->allFinite() || normal->z() <= 0.0 )
+                    {
+                        throw std::runtime_error( "Unknown terrain normal for contact geometry" );
+                    }
+
+                    const Eigen::Vector3d unitNormal = normal->normalized();
+                    Eigen::Index axis;
+                    unitNormal.cwiseAbs().minCoeff( &axis );
+                    frozenContacts[ i ] = FrozenContact{ record.touchdown, map.stamp, footPositions[ i ],
+                        terrain_aware_legged_mpc::buildContactFrame( Eigen::Vector3d::Unit( axis ), unitNormal ) };
+                }
+                if ( flags[ i ] )
+                {
+                    frames[ i ] = frozenContacts[ i ]->frame;
+                }
             }
-
-
-            if ( !frozenContacts[ i ] )
+            catch ( const std::exception & error )
             {
-                const auto newestMap = std::upper_bound( mapRecords.begin(), mapRecords.end(), record.touchdown, []( double t, const MapRecord & map ){ return t < map.stamp; } );
-                if ( newestMap == mapRecords.begin() || !isSourceStampFresh( std::prev( newestMap )->stamp, record.touchdown, terrainTimeout ) )
+                if ( flags[ i ] && rejection.empty() )
                 {
-                    throw std::runtime_error( "No causal fresh map for the touchdown of leg " + std::to_string( i ) );
+                    rejection = "Leg " + std::to_string( i ) + ": " + error.what();
                 }
-                const MapRecord & map = *std::prev( newestMap );
-
-
-                const terrain_aware_legged_mpc::RigidBodyState stateAtTouchdown = convertMeasuredState( baseRecords, jointRecords, record.touchdown, stateMaxSkew, policy->modeSchedule_ );
-                const std::array<Eigen::Vector3d, 4>           footPositions    = terrain_aware_legged_mpc::computeFootPositions( *measuredModel,
-                                                                                    terrain_aware_legged_mpc::getGeneralizedConfigurationFromRigidBodyState( stateAtTouchdown ) );
-                const std::optional<Eigen::Vector3d>           normal           = map.terrain.computeSurfaceNormal( footPositions[ i ].head<2>() );
-                if ( !normal || !normal->allFinite() || normal->z() <= 0.0 || normal->norm() <= 0.0 )
-                {
-                    throw std::runtime_error( "Unknown terrain normal at the touchdown of leg " + std::to_string( i ) );
-                }
-
-
-                // reference axis: the world axis least aligned with the normal, so the tangent construction is well posed
-                const Eigen::Vector3d unitNormal = normal->normalized();
-                Eigen::Index          axis;
-                unitNormal.cwiseAbs().minCoeff( &axis );
-                frozenContacts[ i ] = FrozenContact{ record.touchdown, map.stamp, footPositions[ i ],
-                                                     terrain_aware_legged_mpc::buildContactFrame( Eigen::Vector3d::Unit( axis ), unitNormal ) };
             }
-            frames[ i ] = frozenContacts[ i ]->frame;
         }
-
+        if ( !rejection.empty() )
+        {
+            throw std::runtime_error( rejection );
+        }
 
         return frames;
     }
@@ -645,10 +666,18 @@ namespace terrain_aware_legged_wbc{
         {
             return;
         }
-        if ( isLastTorqueResendable( lastDispatch.has_value(), now().seconds(), lastDispatch ? lastDispatch->time : 0.0, stateMaxAge ) )
+        const double retryTime = now().seconds();
+        if ( lastDispatch && policy && lastDispatch->policySequence == policySequence &&
+             isLastTorqueResendable( true, retryTime, lastDispatch->time, stateMaxAge ) &&
+             isSourceStampFresh( policyOrigin, retryTime, policyMaxAge, clockSkewTolerance ) &&
+             retryTime <= policy->timeTrajectory_.back() )
         {
-            jointVelocityReferencePublisher->publish( lastDispatch->jointRateReference );
-            torquePublisher->publish( lastDispatch->torque );
+            const auto & events = policy->modeSchedule_.eventTimes;
+            if ( std::lower_bound( events.begin(), events.end(), lastDispatch->time ) ==
+                 std::lower_bound( events.begin(), events.end(), retryTime ) )
+            {
+                commandPublisher->publish( lastDispatch->command );
+            }
         }
     }
 
@@ -672,7 +701,7 @@ namespace terrain_aware_legged_wbc{
         // return hasLastTorque and now - lastTime <= maximumAge
 
 
-        return hasLastTorque && now - lastTime <= maximumAge;
+        return hasLastTorque && now >= lastTime && now - lastTime <= maximumAge;
     }
 
 
@@ -784,17 +813,12 @@ namespace terrain_aware_legged_wbc{
             }
 
 
-            // the planned joint rates of the same sample, first: execution_interface pairs each torque with the newest
-            // reference for the hardware joint damping kd ( qdot_j* - qdot_j ) (legubiao's StateOCS2 vel_des)
-            const Eigen::VectorXd            jointRateReference = sample.input.tail( result.torque.size() );
-            std_msgs::msg::Float64MultiArray reference;
-            reference.data.assign( jointRateReference.data(), jointRateReference.data() + jointRateReference.size() );
-            jointVelocityReferencePublisher->publish( reference );
-
-            std_msgs::msg::Float64MultiArray command;
-            command.data.assign( result.torque.data(), result.torque.data() + result.torque.size() );
-            torquePublisher->publish( command );
-            lastDispatch = DispatchedCommand{ time, reference, command };
+            const Eigen::VectorXd jointRateReference = sample.input.tail( result.torque.size() );
+            traversability_aware_legged_interfaces::msg::JointEffortCommand command;
+            std::copy_n( jointRateReference.data(), command.joint_rate_reference.size(), command.joint_rate_reference.begin() );
+            std::copy_n( result.torque.data(), command.torque.size(), command.torque.begin() );
+            commandPublisher->publish( command );
+            lastDispatch = DispatchedCommand{ time, policySequence, command };
             return true;
         }
         catch ( const std::exception & error )

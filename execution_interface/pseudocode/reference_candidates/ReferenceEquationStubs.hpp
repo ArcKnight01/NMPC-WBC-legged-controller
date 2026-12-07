@@ -23,7 +23,7 @@ namespace execution_interface::reference_candidates
     // separately report measured or simulated applied effort
 
 
-    EffortReserve computeFinalEffortReserve( const EffortCommand & command, const JointState & measured, double effortLimit );
+EffortReserve computeFinalEffortReserve( const EffortCommand & command, const JointState & measured, double effortLimit );
 
 
 }  // namespace execution_interface::reference_candidates

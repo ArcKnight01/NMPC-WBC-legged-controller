@@ -104,15 +104,14 @@ def is_foot_force_stale( last_force_times : np.ndarray, now : float, timeout : f
 
 
 # ---------------------------------------------------------------------------
-# Proposed (implemented 2026-12-06, not wired; review): hysteresis, slip test, contact confidence, contact mode.
-# None of these is called by the node or the replay.
+# Optional live-node hysteresis, followed by proposed slip, confidence and contact-mode functions.
 # ---------------------------------------------------------------------------
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 01_sensors/02_joint_encoders_and_foot_force.md, "Step 6: from force to contact, four ways" (B. Hysteresis)
+# Reference: 01_sensors/02_joint_encoders_and_foot_force.md, "Step 6: from force to contact, four ways" (B. Hysteresis)
 def is_foot_in_stance_with_hysteresis( force_magnitudes : np.ndarray, previous_contact_flags : np.ndarray, on_threshold : float, off_threshold : float ) -> np.ndarray:
     """
-    Proposed, not wired. Determine whether each foot is in stance with two thresholds (hysteresis).
+    Determine whether each foot is in stance with two thresholds (hysteresis).
 
     A swing foot enters stance only above the on threshold and a stance foot
     leaves stance only below the off threshold, so the flag does not chatter

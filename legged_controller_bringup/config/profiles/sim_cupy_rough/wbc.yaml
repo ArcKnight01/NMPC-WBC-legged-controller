@@ -1,0 +1,7 @@
+wbc_node:
+  ros__parameters:
+    contact_geometry: terrain
+    contact_max_age: 0.15
+    contact_switch_handling: continuous
+    control_clock: ros
+    friction_pyramid: inner

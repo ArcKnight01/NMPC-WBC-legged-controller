@@ -675,3 +675,15 @@ Read from the elevation layer.
 ## Notes
 
 - `TOLERANCE` ($10^{-9}$) is slack on distance and index comparisons, so cell centres exactly on a radius are kept.
+
+<a id="getrawelevation-pseudocode"></a>
+
+## Get raw elevation
+
+Use the same containing-cell convention as `getTraversability`.
+
+```text
+if position is outside the map: return no height
+( i, j ) = round( ( position - origin ) / resolution ), clamped to the map
+return elevation[ i, j ] if finite, otherwise return no height
+```

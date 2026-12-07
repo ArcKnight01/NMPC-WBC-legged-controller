@@ -18,6 +18,7 @@ set(interface_files
   "msg/MeasuredFootContact.msg"
   "msg/Foothold.msg"
   "msg/FootholdPlan.msg"
+  "msg/JointEffortCommand.msg"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}
