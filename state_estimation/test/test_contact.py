@@ -19,7 +19,17 @@ import numpy as np
 sys.path.insert( 0, os.path.join( os.path.dirname( __file__ ), ".." ) )
 
 from state_estimation.contact import compute_force_magnitude, is_foot_force_stale, is_foot_in_stance  # noqa: E402
-from state_estimation.gait_commands import build_schedule, compute_schedule_duration, get_command_at  # noqa: E402
+from state_estimation.gait_commands import build_schedule, compute_ly_for_speed, compute_schedule_duration, get_command_at  # noqa: E402
+
+
+def test_go2_forward_stick_scale() -> None:
+    """Check that 0.5 m/s is full stick on the Go2 OCS2 command path."""
+
+
+    assert compute_ly_for_speed( 0.25 ) == 0.5
+    assert compute_ly_for_speed( 0.5 ) == 1.0
+    assert compute_ly_for_speed( 0.75 ) == 1.0
+    assert compute_ly_for_speed( -0.75 ) == -1.0
 
 
 def test_force_magnitude_is_frame_independent() -> None:

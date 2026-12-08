@@ -12,9 +12,9 @@ ROS-independent. The controller reads ``control_input_msgs/Inputs`` on
   Passive --2--> FixedDown --2--> FixedStand --4--> Trotting --2--> FixedStand.
   FixedDown and FixedStand each take 1.8 s to finish before they accept the
   next command.
-* In Trotting, ``ly`` in [-1, 1] maps linearly to forward velocity
-  [-0.4, 0.4] m/s, ``lx`` to lateral velocity [0.3, -0.3] m/s (sign flipped),
-  and ``rx`` to yaw rate [0.5, -0.5] rad/s (sign flipped: rx = -1 turns left).
+* The Go2 OCS2 forward scale maps ``ly`` in [-1, 1] to [-0.5, 0.5] m/s.
+  The lateral and yaw scales used by these scripts follow ``unitree_guide_controller``:
+  ``lx`` maps to [0.3, -0.3] m/s and ``rx`` maps to [0.5, -0.5] rad/s.
 * The trot FSM only steps while |v_cmd| > 0.03 m/s, |yaw cmd| > 0.2 rad/s or
   its tracking errors exceed 0.05 m/s / 0.08 m (``checkStepOrNot``), with no
   hysteresis. A zero command right after walking makes it toggle between
@@ -35,7 +35,7 @@ import numpy as np
 
 
 COMMAND_HOLD_S    = 0.3    # s; how long a transition command is held before resetting to 0 (drive_robot's command_hold_s default)
-MAX_FORWARD_SPEED = 2.0    # m/s at ly = 1: go2_description reference.info targetDisplacementVelocity (was 0.4; Go2 hardware spec 2.5 m/s)
+MAX_FORWARD_SPEED = 0.5    # m/s at ly = 1: Go2 OCS2 targetDisplacementVelocity in reference.info
 MAX_YAW_RATE      = 0.5    # rad/s at |rx| = 1
 MAX_LATERAL_SPEED = 0.3    # m/s at |lx| = 1
 SLOW_SPEED        = 0.05   # m/s; above the 0.03 m/s stepping threshold
@@ -120,15 +120,17 @@ def compute_ly_for_speed( speed : float ) -> float:
     Parameters
     ----------
     speed : float
-        Desired forward speed, m/s, in [-0.4, 0.4].
+        Desired forward speed in m/s, saturated at ±0.5 m/s by the stick limits.
 
     Returns
     -------
     float
-        ly = speed / 0.4 (invNormalize is linear and symmetric about 0), clipped to [-1, 1].
+        ly = speed / MAX_FORWARD_SPEED, clipped to [-1, 1].
     """
 
 
+    # Reference: 08.I2 Command
+    # Companion: ../pseudocode/gait_commands.md#2-compute-the-forward-stick-for-a-speed
     # pseudo-code:
     # ly = clip( speed / v_max, -1, 1 )
 

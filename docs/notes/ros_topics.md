@@ -13,7 +13,7 @@ Started by `ros2 launch gz_quadruped_playground gazebo.launch.py`.
 | `/clock` | `rosgraph_msgs/Clock` | `ros_gz_bridge` | every node with `use_sim_time:=true` | Sim time. `now()` is 0 until the first message arrives. |
 | `/joint_states` | `sensor_msgs/JointState` | `joint_state_broadcaster` | `state_estimation_node`, `execution_interface`, `drive_robot` | About 1 kHz, reliable, depth 10. Joints in **alphabetical** order (`FL_calf, FL_hip, FL_thigh, FR_calf, ...`): always match by `name`, never by index. |
 | `/imu_sensor_broadcaster/imu` | `sensor_msgs/Imu` | `imu_sensor_broadcaster` | `state_estimation_node` | In Gazebo the orientation field is the true orientation. |
-| `/control_input` | `control_input_msgs/Inputs` | keyboard / joystick input, `drive_robot`, `waypoint_follower` | `unitree_guide_controller`, `ocs2_quadruped_controller` | `command` selects controller states or gaits (0 = no command); `lx`, `ly`, `rx`, `ry` are velocity sticks. |
+| `/control_input` | `control_input_msgs/Inputs` | keyboard / joystick input, `drive_robot`, `waypoint_follower` | `unitree_guide_controller`, `ocs2_quadruped_controller` | `command` selects controller states or gaits (0 = no command). `lx`, `ly`, `rx`, `ry` are velocity sticks. For Go2 OCS2, full stick on `ly` commands 0.5 m/s forward. |
 | `/effort_controller/commands` | `std_msgs/Float64MultiArray` | `execution_interface` | `effort_controller` (`effort_controllers/JointGroupEffortController`) | 12 joint torques, N·m, in the controller's YAML order (below). Exists only after `effort_controller` is spawned, which must be redone after every Gazebo restart (`execution_interface/scripts/`). |
 
 ## state_estimation

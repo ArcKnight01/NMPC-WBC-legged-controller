@@ -1,6 +1,8 @@
 # Log
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
+
+- Dec 7th, 2026 (no commit): restore `gait_commands.py` `MAX_FORWARD_SPEED` to 0.5 m/s, matching the Go2 OCS2 `targetDisplacementVelocity`. Update the gait companion and the `/control_input` interface note.
 - Dec 7th, 2026 (commit: addacf6, "reject malformed signed-distance grids"): from the Go2 navigation code review session (audit M2). `SwingCollisionConstraints.cpp` returns no distance or gradient for grids with fewer than two samples on an axis, nonpositive or nonfinite spacing, or storage that does not match the dimensions, with tests in `TestConstraintsAndCost.cpp`. Also `docs/notes/ros_topics.md` edits. Restore point for the Dec 7th Gazebo debugging.
 
 - Dec 7th, 2026 (commit: 35b3a12, "FAST-LIO unfused loop figures"): `analysis/figures/loop_fastlio_unfused_20261206_214036/` (attitude/height, tracking error, xy trajectory, velocity tracking, summary.csv) for the unfused baseline of the FAST-LIO fusion study (b1fe87a).

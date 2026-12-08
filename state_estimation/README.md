@@ -72,6 +72,8 @@ Test tool: walks the `unitree_guide_controller` state machine and plays a stand,
 
 **Executable:** `drive_robot`
 
+The Go2 OCS2 forward stick uses a full-stick scale of 0.5 m/s, matching `reference.info`.
+
 **Publishers:**
 
 - `/control_input` (`control_input_msgs/msg/Inputs`): Controller commands.
