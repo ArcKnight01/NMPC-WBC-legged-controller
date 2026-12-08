@@ -47,6 +47,9 @@ def build_mpc_container( context : LaunchContext ) -> list:
     parameters              = [ LaunchConfiguration( "parameters_file" ) ]
     if overlay_parameters_file:
         parameters.append( overlay_parameters_file )
+    gait_file = LaunchConfiguration( "gait_file" ).perform( context )
+    if gait_file:   # OCS2 gait templates (option C) in place of go2_description gait.info
+        parameters.append( { "gait_file" : gait_file } )
     parameters.append( { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) } )
 
 
@@ -95,6 +98,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "use_sim_time",    default_value = "true",                                       description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "namespace",       default_value = "",                                           description = "Namespace of the node and its relative topics." ),
         DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "mpc.yaml" ), description = "Parameters of mpc_node." ),
+        DeclareLaunchArgument( "gait_file",       default_value = "",                                           description = "OCS2 gait templates for option C; empty: mpc.yaml / the node default (go2_description gait.info)." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "",                                   description = "Optional parameter file loaded after parameters_file (for example mpc_touchdown_xy.yaml)." ),
         DeclareLaunchArgument( "odometry_topic",  default_value = "state_estimation/odom",                      description = "Odometry the node reads as odom." ),
 

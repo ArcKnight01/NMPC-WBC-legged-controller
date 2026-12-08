@@ -151,12 +151,15 @@ def build_controller_stack( context : LaunchContext ) -> list:
                                                                 "publish_tf"          : LaunchConfiguration( "publish_tf" ).perform( context ),
                                                                 "overlay_config_file" : estimation_overlay,
                                                                 "external_odometry_topic" : LaunchConfiguration( "external_odometry_topic" ).perform( context ) }.items() )
+    gait_parameters_file = LaunchConfiguration( "gait_parameters_file" ).perform( context )
     gait       = IncludeLaunchDescription( launch_file( "locomotion_reference", "gait_scheduler.launch.py" ),
-                                           launch_arguments = { "use_sim_time" : use_sim_time }.items() )
+                                           launch_arguments = { "use_sim_time" : use_sim_time,
+                                                                **( { "parameters_file" : gait_parameters_file } if gait_parameters_file else {} ) }.items() )
     mpc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_mpc", "mpc.launch.py" ),
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
-                                                                "overlay_parameters_file" : get_profile_file( chain, "mpc.yaml", "" ) }.items() )
+                                                                "overlay_parameters_file" : get_profile_file( chain, "mpc.yaml", "" ),
+                                                                "gait_file"               : LaunchConfiguration( "mpc_gait_file" ).perform( context ) }.items() )
     wbc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_wbc", "wbc.launch.py" ),
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
@@ -198,6 +201,8 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription( [
         DeclareLaunchArgument( "profile",      default_value = "",      description = "Parameter profile, a folder of config/profiles (sim_blind, sim_blind_threads8); empty: package configs only." ),
         DeclareLaunchArgument( "use_sim_time", default_value = "true",  description = "Follow the simulation clock." ),
+        DeclareLaunchArgument( "gait_parameters_file", default_value = "", description = "gait_scheduler parameters in place of locomotion_reference config/gait.yaml; empty: that file." ),
+        DeclareLaunchArgument( "mpc_gait_file", default_value = "", description = "OCS2 gait templates for mpc_node option C in place of go2_description gait.info; empty: that file." ),
         DeclareLaunchArgument( "world_name",   default_value = "empty", description = "Gazebo world name whose pose topic the ground truth node reads." ),
         DeclareLaunchArgument( "odometry_topic", default_value = "state_estimation/odom", description = "Odometry the MPC and WBC read (our estimator's by default)." ),
         DeclareLaunchArgument( "publish_tf",   default_value = "false", description = "Broadcast odom -> base from the estimate." ),
