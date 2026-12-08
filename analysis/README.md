@@ -76,6 +76,16 @@ python3 scripts/read_bags.py go2_terrain_course_loop_hybrid_<time>     # topics,
 python3 scripts/trajectory_analysis.py <hybrid bag> <legubiao bag> --labels hybrid legubiao
 ```
 
+`goal_trajectory_analysis.py` puts goal-pose runs side by side (one panel per bag, shared axes) and writes `figures/goals_<first bag>/`:
+- `goal_trajectories.png`: the exact ground truth height of the world as contours, the goal poses (`/goal_pose`, numbered arrows), the last planned path (`/path`), the estimate and the ground truth
+- `goals.csv`: per run and goal, the time sent, the pose, the closest ground-truth approach d_i = min over t_i <= t < t_(i+1) of |p(t) - g_i|, and whether d_i < `--tolerance` (0.5 m)
+
+```bash
+python3 scripts/goal_trajectory_analysis.py <baseline bag> <our bag> --labels "Legubiao baseline (CuPy)" "our MPC-WBC (CuPy)"
+```
+
+Goals come from traversability `launch/send_goal_poses.py` (typed, a list, or the `mound` circuit) or RViz's 2D Goal Pose. `/goal_pose` is in `config/bag_topics.yaml` from 2026-12-07; older bags plot without goals.
+
 `plotting.py` is eece5554 LAB4's plotting module, copied unchanged.
 
 ### Why a script, not a node
