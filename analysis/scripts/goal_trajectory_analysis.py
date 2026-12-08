@@ -69,12 +69,14 @@ def get_goal_distances( truth : pd.DataFrame, goals : pd.DataFrame ) -> np.ndarr
     return distances
 
 
-def get_run( bag : str, label : str, tolerance : float ) -> dict:
+def get_run( bag : str, label : str, tolerance : float, world : str = "" ) -> dict:
     """The series and the per-goal table of one run."""
 
 
     data           = read_bag( bag, topics = TOPICS )
     description    = get_run_description( data.uri )
+    if world and not description.get( "world" ):          # interactive runs write no <bag>.run.yaml: world from --world, spawn ( 0, 0 )
+        description = { "world" : world, "spawn" : [ 0.0, 0.0 ] }
     estimate_topic = get_estimate_topic( data.uri )
     truth, estimate, goals = data.get( "/ground_truth/odom" ), data.get( estimate_topic ), data.get( "/goal_pose" )
     if truth is None or estimate is None:
@@ -149,13 +151,14 @@ def main() -> None:
     parser.add_argument( "--labels", nargs = "+", help = "one label per bag (default: bag names)" )
     parser.add_argument( "--tolerance", type = float, default = 0.5, help = "m: a goal counts as reached within this (ground truth)" )
     parser.add_argument( "--output-dir", type = pathlib.Path, default = None, help = "default: analysis/figures/goals_<first bag>" )
+    parser.add_argument( "--world", default = "go2_terrain_course", help = "world for the terrain contours when a bag has no <bag>.run.yaml (spawn ( 0, 0 ))" )
     parser.add_argument( "--show", action = "store_true" )
     arguments = parser.parse_args()
 
     labels = arguments.labels or [ pathlib.Path( b ).name for b in arguments.bags ]
     if len( labels ) != len( arguments.bags ):
         raise SystemExit( "give one label per bag" )
-    runs = [ get_run( bag, label, arguments.tolerance ) for bag, label in zip( arguments.bags, labels ) ]
+    runs = [ get_run( bag, label, arguments.tolerance, arguments.world ) for bag, label in zip( arguments.bags, labels ) ]
 
     output = arguments.output_dir or ANALYSIS_ROOT / "figures" / f"goals_{runs[ 0 ][ 'bag' ]}"
     output.mkdir( parents = True, exist_ok = True )
