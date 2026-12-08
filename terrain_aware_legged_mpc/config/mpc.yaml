@@ -34,7 +34,7 @@ mpc_node:
     foothold_height_bias_time_constant: 0.5        # s, first-order low-pass of the bias
     foothold_height_bias_limit: 0.15               # m, largest |bias|
     contact_schedule_source: gait_scheduler        # gait_scheduler (option A) | ocs2_gait_schedule (option C: OCS2 GaitSchedule, ocs2_gait template of gait_file)
-    ocs2_gait: trot                                # option C template in go2_description config/ocs2/gait.info (same 0.6 s period and diagonal pairs as gait.yaml)
+    ocs2_gait: trot                                # option C template in go2_description config/ocs2/gait.info (same 0.5 s period and diagonal pairs as gait.yaml)
 
     # XY touchdown tracking (soft pre-jump cost at each in-horizon touchdown): off in this profile, because its
     # weight has no verified value. Enable it with the overlay config/mpc_touchdown_xy.yaml after filling its weight.

@@ -4,7 +4,7 @@ gait_scheduler:
     # Parameters for the Gait- defines how the robot will walk
     gait:
       # The period, or how long it takes to go one full gait cycle
-      period: 0.6
+      period: 0.5         # was 0.6 (2026-12-07): faster touchdowns, 4 Hz per diagonal pair
 
       # Fraction of the cycle each foot is on the ground; 0.5 is a trot (two feet down at all times)
       duty_factor: 0.5
