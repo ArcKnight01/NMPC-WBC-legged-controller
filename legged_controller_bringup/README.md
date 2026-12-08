@@ -53,6 +53,7 @@ A file the profile lacks comes from its base profile, then from the package's ow
 Profiles (simulation trial values from the 2026-12-06 runs; never on hardware):
 
 - [`sim_blind`](config/profiles/sim_blind/): Gazebo with no elevation map and no foothold plan; flat-ground MPC, 4 SQP threads, the trial WBC ages and weights. The custom stack trotted in place 5 of 5 runs and finished the 2 m waypoint square with it.
+- [`sim_terrain_robust_map`](config/profiles/sim_terrain_robust_map/): `sim_terrain_robust` (robust WBC, foothold_plan MPC, our estimator; terrain-course loop 16/16 on the exact ground truth height, 2026-12-06) plus a `footholds.yaml` on the mapper's `elevation_map_raw`, so it runs beside a mapper and path_planner. With traversability `foothold_height_source:=gt` the foothold planner reads `/ground_truth/elevation_map` instead.
 - [`sim_blind_threads8`](config/profiles/sim_blind_threads8/): `sim_blind` with 8 SQP threads: faster solves (21 against 36.5 ms), but the CPU reached 91 °C with Gazebo on a 50 s run.
 
 ## Launch Files

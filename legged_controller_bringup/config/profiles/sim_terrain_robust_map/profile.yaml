@@ -1,0 +1,5 @@
+# sim_terrain_robust_map: the proven sim_terrain_robust controller (robust WBC, foothold_plan MPC, state_estimation
+# odometry; terrain-course loop 16/16 on 2026-12-06) with a footholds.yaml, so it can run beside a mapper
+# (height_source cupy|custom) and path_planner. Only the foothold planner's terrain input is added; MPC and WBC are
+# sim_terrain_robust's unchanged.
+base: sim_terrain_robust
