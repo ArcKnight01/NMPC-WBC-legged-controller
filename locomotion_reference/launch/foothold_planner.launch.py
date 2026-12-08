@@ -34,7 +34,7 @@ def generate_launch_description() -> LaunchDescription:
 
 
     # pseudo-code:
-    # arguments: use_sim_time, namespace, geometry_file, parameters_file ( default config/footholds.yaml )
+    # arguments: use_sim_time, namespace, geometry_file, parameters_file ( default config/footholds.yaml ), overlay_parameters_file, extra_overlay_parameters_file
     # container foothold_planner_container ( rclcpp_components ) loading foothold_planner with those parameter files and use_sim_time
 
 
@@ -42,8 +42,9 @@ def generate_launch_description() -> LaunchDescription:
 
 
     def build_container( context ):
-        overlay = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
-        overlays = [ overlay ] if overlay else []
+        overlay       = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
+        extra_overlay = LaunchConfiguration( "extra_overlay_parameters_file" ).perform( context )
+        overlays = [ f for f in ( overlay, extra_overlay ) if f ]   # profile overlay, then the launch's ( e.g. a ground truth terrain topic )
         return [
             ComposableNodeContainer(
                 name                         = "foothold_planner_container",
@@ -74,5 +75,6 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "geometry_file",   default_value = os.path.join( config_directory, "geometry.yaml" ),  description = "Robot geometry shared by every node (/** key)." ),
         DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "footholds.yaml" ), description = "Parameters of foothold_planner." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "", description = "Optional foothold planner profile overlay." ),
+        DeclareLaunchArgument( "extra_overlay_parameters_file", default_value = "", description = "Optional second overlay, loaded after overlay_parameters_file (sim: ground truth terrain topic)." ),
         OpaqueFunction( function = build_container ),
     ] )
