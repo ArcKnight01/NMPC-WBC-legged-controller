@@ -2,6 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 7th, 2026 (commit: 7a4d7e2, "gait period launch arguments"): `controller_stack.launch.py` gains `gait_parameters_file` (gait_scheduler parameters in place of `config/gait.yaml`) and `mpc_gait_file`, forwarded to `mpc.launch.py`'s new `gait_file` (option C gait templates); empty keeps the package files. Used by traversability d026d2b `gait_period:=T`. Launch files parse and build; not run in sim.
 - Dec 7th, 2026 (commit: 4f44496, "Go2 gait: trot period 0.5 s"): `locomotion_reference/config/gait.yaml` `period` 0.6 -> 0.5 s for faster touchdowns (4 Hz per diagonal pair), matching the go2_description `trot` template (traversability a1c31d3); `mpc.yaml` comment. Config only; not tested in sim.
 - Dec 7th, 2026 (commit: 40baad9, "broken"): owner's snapshot, pushed with the traversability "partial-fix" (d8d6255).
 - Dec 7th, 2026 (no commit): restore `gait_commands.py` `MAX_FORWARD_SPEED` to 0.5 m/s, matching the Go2 OCS2 `targetDisplacementVelocity`. Update the gait companion and the `/control_input` interface note.
