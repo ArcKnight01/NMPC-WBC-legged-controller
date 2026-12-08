@@ -58,7 +58,7 @@ def flatten( message_type : str, m ) -> dict | None:
     Columns of one message of a known type; None for types kept only as paths or not flattened.
 
     Odometry: x y z roll pitch yaw (pose), vx vy vz wx wy wz (twist, in child_frame_id: the body for both /odom and
-    ground truth). Twist / TwistStamped: vx vy wz. JointState: <joint>_position/_velocity/_effort. Imu: wx wy wz ax ay az
+    ground truth). PoseStamped: x y z yaw. Twist / TwistStamped: vx vy wz. JointState: <joint>_position/_velocity/_effort. Imu: wx wy wz ax ay az
     roll pitch yaw. Inputs (control_input_msgs): command lx ly rx ry.
     """
 
@@ -72,6 +72,9 @@ def flatten( message_type : str, m ) -> dict | None:
     if message_type in ( "geometry_msgs/msg/Twist", "geometry_msgs/msg/TwistStamped" ):
         t = m.twist if message_type.endswith( "Stamped" ) else m
         return { "vx" : t.linear.x, "vy" : t.linear.y, "wz" : t.angular.z }
+    if message_type == "geometry_msgs/msg/PoseStamped":
+        p = m.pose.position
+        return { "x" : p.x, "y" : p.y, "z" : p.z, "yaw" : get_euler( m.pose.orientation )[ 2 ] }
     if message_type == "sensor_msgs/msg/JointState":
         row = {}
         for k, name in enumerate( m.name ):
