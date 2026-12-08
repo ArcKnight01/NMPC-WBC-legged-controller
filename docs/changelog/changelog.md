@@ -2,6 +2,8 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 7th, 2026 (commit: 4f44496, "Go2 gait: trot period 0.5 s"): `locomotion_reference/config/gait.yaml` `period` 0.6 -> 0.5 s for faster touchdowns (4 Hz per diagonal pair), matching the go2_description `trot` template (traversability a1c31d3); `mpc.yaml` comment. Config only; not tested in sim.
+- Dec 7th, 2026 (commit: 40baad9, "broken"): owner's snapshot, pushed with the traversability "partial-fix" (d8d6255).
 - Dec 7th, 2026 (no commit): restore `gait_commands.py` `MAX_FORWARD_SPEED` to 0.5 m/s, matching the Go2 OCS2 `targetDisplacementVelocity`. Update the gait companion and the `/control_input` interface note.
 - Dec 7th, 2026 (commit: addacf6, "reject malformed signed-distance grids"): from the Go2 navigation code review session (audit M2). `SwingCollisionConstraints.cpp` returns no distance or gradient for grids with fewer than two samples on an axis, nonpositive or nonfinite spacing, or storage that does not match the dimensions, with tests in `TestConstraintsAndCost.cpp`. Also `docs/notes/ros_topics.md` edits. Restore point for the Dec 7th Gazebo debugging.
 
