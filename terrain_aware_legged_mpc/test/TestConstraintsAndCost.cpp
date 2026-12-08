@@ -265,6 +265,25 @@ TEST( SignedDistanceField, OutsideTheGridIsUnknown )
 }
 
 
+TEST( SignedDistanceField, InvalidGridIsUnknown )
+{
+    const Eigen::Vector3d origin = Eigen::Vector3d::Zero();
+    const std::vector<terrain_aware_legged_mpc::SignedDistanceField> invalidFields = {
+        { origin, 0.05, Eigen::Vector3i( 1, 2, 2 ), std::vector<double>( 4, 0.0 ) },
+        { origin, 0.05, Eigen::Vector3i( 2, 2, 2 ), std::vector<double>( 7, 0.0 ) },
+        { origin, 0.05, Eigen::Vector3i( 2, 2, 2 ), std::vector<double>( 16, 0.0 ) },
+        { origin, -0.05, Eigen::Vector3i( 2, 2, 2 ), std::vector<double>( 8, 0.0 ) },
+        { origin, 0.0, Eigen::Vector3i( 2, 2, 2 ), std::vector<double>( 8, 0.0 ) },
+    };
+
+    for ( const auto & field : invalidFields )
+    {
+        EXPECT_FALSE( terrain_aware_legged_mpc::computeSignedDistance( field, origin ).has_value() );
+        EXPECT_FALSE( terrain_aware_legged_mpc::computeSignedDistanceGradient( field, origin ).has_value() );
+    }
+}
+
+
 TEST( SignedDistanceField, SphereCollisionValueAndJacobian )
 {
     EXPECT_NEAR( terrain_aware_legged_mpc::computeSphereCollisionValue( 0.10, 0.03, 0.02 ), 0.05, 1e-12 );

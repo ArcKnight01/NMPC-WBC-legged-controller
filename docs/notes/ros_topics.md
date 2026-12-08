@@ -30,6 +30,14 @@ Started by `ros2 launch state_estimation state_estimation.launch.py`.
 | `/drive_robot/segment` | `std_msgs/String` | `drive_robot` | logs | Name of the active scripted segment. |
 | `/waypoint_follower/events` | `std_msgs/String` | `waypoint_follower` | logs, evaluation | One JSON object per event: start, reached, dwell_done, timeout, done. |
 
+## Go2 path planning
+
+| Topic | Type | Publisher | Readers | Notes |
+|---|---|---|---|---|
+| `/elevation_mapping_node/elevation_map_terrain` | `grid_map_msgs/GridMap` | elevation mapper | `traversability_costmap` | Go2 planner launches use geometric traversability, elevation and variance. |
+| `/costmap` | `grid_map_msgs/GridMap` | `traversability_costmap` | `path_planner` | Preserves map source time; the planner uses the footprint traversability and four heading-cost layers. |
+| `/path` | `nav_msgs/Path` | `path_planner` | waypoint follower | Empty on arrival or planning failure, including stale map data or failed transforms. The Go2 source-age ceiling is 2 s. An empty path requests zero follower velocity through existing limits. |
+
 ## Locomotion reference and execution
 
 | Topic | Type | Publisher | Readers | Notes |

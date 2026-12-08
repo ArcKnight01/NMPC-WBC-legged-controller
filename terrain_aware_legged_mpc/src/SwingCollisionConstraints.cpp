@@ -25,19 +25,31 @@ namespace terrain_aware_legged_mpc
         // Reference: eq:perceptive-sdf-trilinear
         // Companion: ../pseudocode/SwingCollisionConstraints.md#computesigneddistance-pseudocode
         // pseudo-code:
+        // none unless Delta is finite and positive, every size_k >= 2, and there are size_x * size_y * size_z samples
         // xi = ( c - g_0 ) / Delta;   none unless 0 <= xi_k <= size_k - 1 for k = x, y, z
         // ( a, b, c ) = min( floor( xi ), size - 2 ),   ( alpha, beta, gamma ) = xi - ( a, b, c )
         // d = sum over ( i, k, v ) in { 0, 1 }^3 of w_i( alpha ) w_k( beta ) w_v( gamma ) d_{a+i, b+k, c+v},
         //     w_0( s ) = 1 - s,  w_1( s ) = s
 
 
+        if ( !std::isfinite( field.spacing ) || field.spacing <= 0.0 )
+        {
+            return std::nullopt;
+        }
         const Eigen::Vector3d xi = ( point - field.origin ) / field.spacing;
+        std::size_t remainingSamples = field.values.size();
         for ( int k = 0; k < 3; k++ )
         {
-            if ( !( xi( k ) >= 0.0 && xi( k ) <= field.size( k ) - 1 ) )
+            if ( field.size( k ) < 2 || remainingSamples % field.size( k ) != 0
+              || !( xi( k ) >= 0.0 && xi( k ) <= field.size( k ) - 1 ) )
             {
                 return std::nullopt;
             }
+            remainingSamples /= field.size( k );
+        }
+        if ( remainingSamples != 1 )
+        {
+            return std::nullopt;
         }
         Eigen::Vector3i corner;
         for ( int k = 0; k < 3; k++ )
@@ -54,7 +66,8 @@ namespace terrain_aware_legged_mpc
             {
                 for ( int v = 0; v < 2; v++ )
                 {
-                    const int sample = ( corner( 0 ) + i ) + field.size( 0 ) * ( ( corner( 1 ) + k ) + field.size( 1 ) * ( corner( 2 ) + v ) );
+                    const std::size_t sample = ( corner( 0 ) + i ) + static_cast<std::size_t>( field.size( 0 ) )
+                                             * ( ( corner( 1 ) + k ) + static_cast<std::size_t>( field.size( 1 ) ) * ( corner( 2 ) + v ) );
                     d += w( i, fraction( 0 ) ) * w( k, fraction( 1 ) ) * w( v, fraction( 2 ) ) * field.values[ sample ];
                 }
             }
@@ -73,18 +86,30 @@ namespace terrain_aware_legged_mpc
         // Reference: eq:perceptive-sdf-trilinear-gradient
         // Companion: ../pseudocode/SwingCollisionConstraints.md#computesigneddistancegradient-pseudocode
         // pseudo-code:
+        // reject invalid spacing, axis sizes and sample count as in computeSignedDistance
         // xi, ( a, b, c ), ( alpha, beta, gamma ) as in computeSignedDistance;  none outside the grid
         // grad d = ( 1 / Delta ) sum over ( i, k, v ) of d_{a+i, b+k, c+v}
         //          ( w'_i w_k w_v,  w_i w'_k w_v,  w_i w_k w'_v ),   w'_0 = -1,  w'_1 = 1
 
 
+        if ( !std::isfinite( field.spacing ) || field.spacing <= 0.0 )
+        {
+            return std::nullopt;
+        }
         const Eigen::Vector3d xi = ( point - field.origin ) / field.spacing;
+        std::size_t remainingSamples = field.values.size();
         for ( int k = 0; k < 3; k++ )
         {
-            if ( !( xi( k ) >= 0.0 && xi( k ) <= field.size( k ) - 1 ) )
+            if ( field.size( k ) < 2 || remainingSamples % field.size( k ) != 0
+              || !( xi( k ) >= 0.0 && xi( k ) <= field.size( k ) - 1 ) )
             {
                 return std::nullopt;
             }
+            remainingSamples /= field.size( k );
+        }
+        if ( remainingSamples != 1 )
+        {
+            return std::nullopt;
         }
         Eigen::Vector3i corner;
         for ( int k = 0; k < 3; k++ )
@@ -102,7 +127,8 @@ namespace terrain_aware_legged_mpc
             {
                 for ( int v = 0; v < 2; v++ )
                 {
-                    const int    sample = ( corner( 0 ) + i ) + field.size( 0 ) * ( ( corner( 1 ) + k ) + field.size( 1 ) * ( corner( 2 ) + v ) );
+                    const std::size_t sample = ( corner( 0 ) + i ) + static_cast<std::size_t>( field.size( 0 ) )
+                                             * ( ( corner( 1 ) + k ) + static_cast<std::size_t>( field.size( 1 ) ) * ( corner( 2 ) + v ) );
                     const double value  = field.values[ sample ];
                     gradient( 0 ) += value * derivative( i ) * w( k, fraction( 1 ) ) * w( v, fraction( 2 ) );
                     gradient( 1 ) += value * w( i, fraction( 0 ) ) * derivative( k ) * w( v, fraction( 2 ) );
