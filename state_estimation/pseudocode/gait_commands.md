@@ -49,7 +49,7 @@ $$
 l_y = \operatorname{clip}\big(v / v_{x,\max},\ -1,\ 1\big)
 $$
 
-- Inputs: $v$ (m/s), the desired forward speed; $v_{x,\max} = 0.4$ m/s, the controller's speed at $l_y = 1$.
+- Inputs: $v$ (m/s), the desired forward speed, and $v_{x,\max} = 0.5$ m/s, the Go2 OCS2 speed at $l_y = 1$ from §08.I2.
 - Outputs: $l_y \in [-1, 1]$, the left-stick forward value.
 
 <!-- CODE state_estimation/gait_commands.py compute_ly_for_speed -->
@@ -62,15 +62,17 @@ def compute_ly_for_speed( speed : float ) -> float:
     Parameters
     ----------
     speed : float
-        Desired forward speed, m/s, in [-0.4, 0.4].
+        Desired forward speed in m/s, saturated at ±0.5 m/s by the stick limits.
 
     Returns
     -------
     float
-        ly = speed / 0.4 (invNormalize is linear and symmetric about 0), clipped to [-1, 1].
+        ly = speed / MAX_FORWARD_SPEED, clipped to [-1, 1].
     """
 
 
+    # Reference: 08.I2 Command
+    # Companion: ../pseudocode/gait_commands.md#2-compute-the-forward-stick-for-a-speed
     # pseudo-code:
     # ly = clip( speed / v_max, -1, 1 )
 
@@ -78,7 +80,7 @@ def compute_ly_for_speed( speed : float ) -> float:
     return max( -1.0, min( 1.0, speed / MAX_FORWARD_SPEED ) )
 ```
 
-The controller's other maps are $v_y = -0.3\,l_x$ (m/s) and $\omega_z = -0.5\,r_x$ (rad/s), inverted in [waypoint_follower](waypoint_follower.md) blocks 6 and 7.
+The script's lateral and yaw conversions still use the `unitree_guide_controller` calibration, $v_y = -0.3\,l_x$ and $\omega_z = -0.5\,r_x$. See [waypoint_follower](waypoint_follower.md) blocks 6 and 7.
 
 ## 3. Build a named command schedule
 
