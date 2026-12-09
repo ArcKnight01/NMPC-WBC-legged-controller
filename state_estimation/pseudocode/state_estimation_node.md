@@ -106,7 +106,7 @@ def __init__( self ) -> None:
     self.get_logger().info( f"State estimation running; publishing {output_topic}" )
 ```
 
-The sensor subscriptions are best effort with depth 50 (50 ms at 1 kHz) because a late sample is useless to the filter, while the odometry publisher is reliable with depth 10.
+The sensor subscriptions are best effort with depth `sensor_qos_depth` (1 by default; 50 left the node 50 ms behind) because a late sample is useless to the filter, while the odometry publisher is reliable with depth 10.
 
 ## 2. Store the latest joint angles and rates
 
@@ -138,11 +138,23 @@ def joint_states_callback( self, message : JointState ) -> None:
     # pseudo-code:
     # joint_positions = positions indexed by joint name
     # joint_velocities = velocities indexed by joint name
+    # at_or_before: append ( stamp, positions, velocities ) to the history, drop entries older than its span,
+    #               then keep at most JOINT_STATE_HISTORY_CAPACITY newest entries (repeated or frozen stamps stop the span trim)
 
 
     self.__joint_positions  = convert_joint_state_message_to_positions( message )
     self.__joint_velocities = convert_joint_state_message_to_velocities( message )
+    if self.__is_joint_state_matched:
+        stamp = convert_stamp_to_seconds( message )
+        self.__joint_state_history.append( ( stamp, self.__joint_positions, self.__joint_velocities ) )
+        self.__joint_state_history.sort( key = lambda entry: entry[ 0 ] )
+        cutoff = self.__joint_state_history[ -1 ][ 0 ] - JOINT_STATE_HISTORY_SPAN
+        while len( self.__joint_state_history ) > 1 and self.__joint_state_history[ 1 ][ 0 ] < cutoff:
+            self.__joint_state_history.pop( 0 )
+        del self.__joint_state_history[ : -JOINT_STATE_HISTORY_CAPACITY ]
 ```
+
+With `joint_state_matching: at_or_before` the history is bounded twice: by time (the span $T_h$ = `JOINT_STATE_HISTORY_SPAN`, 0.1 s, measured from the newest source stamp) and by count ($N_h$ = `JOINT_STATE_HISTORY_CAPACITY`, 512 entries). The time bound alone fails when source stamps repeat or freeze while messages keep arriving: the cutoff then stops advancing. In both bounds the length is $|\mathcal H| \le N_h$.
 
 The filter uses the latest stored joints at each IMU sample, a zero-order hold with no time alignment between the two streams.
 
@@ -579,23 +591,27 @@ def main( args : list[ str ] | None = None ) -> None:
 
 
     # pseudo-code:
-    # initialize rclpy ; node = StateEstimationNode() ; spin until shutdown ; destroy the node
+    # initialize rclpy ; node = StateEstimationNode()
+    # executor = SingleThreadedExecutor if parameter executor is single_threaded, else EventsExecutor
+    # spin until shutdown ( Ctrl-C or an external shutdown ) ; destroy the node
 
 
     rclpy.init( args = args )
     node = StateEstimationNode()
+    executor = SingleThreadedExecutor() if node.get_parameter( "executor" ).value == "single_threaded" else EventsExecutor()
+    executor.add_node( node )
 
 
     try:
-        rclpy.spin( node )
-    except KeyboardInterrupt:
+        executor.spin()
+    except ( KeyboardInterrupt, ExternalShutdownException ):
         pass
     finally:
         node.destroy_node()
         rclpy.try_shutdown()
 ```
 
-A single-threaded executor serializes the callbacks, so the stored joints and flags never change during a filter step.
+A single-threaded executor serializes the callbacks, so the stored joints and flags never change during a filter step. The default `executor: single_threaded` keeps memory bounded: it takes at most `sensor_qos_depth` (1) waiting samples per topic from DDS, so samples it cannot serve in time are overwritten, not queued. `executor: events` (rclpy `EventsExecutor`) has about a third of the per-message overhead, but it queues one event per arriving message in an unbounded native queue. When the callbacks fall behind the ~10 kHz of sensor messages (in simulation the four foot-force topics arrive twice, 2 kHz each), that queue grows (42-57 MB/min on 2026-12-08; 5.7 MB/s on an 8x bag replay) and the samples it serves grow stale. On a 1x replay both give the same odometry rate (about 310 Hz).
 
 ## 10. Choose the IMU samples to process by stamp
 

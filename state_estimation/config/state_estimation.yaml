@@ -23,6 +23,10 @@ state_estimation:
     measured_contact_period: 0.005      # s; a foot's measured contact is published on a change, else at most every 5 ms. Publishing
                                         # every 1 kHz force sample (4 feet) starved the IMU callback: the processed IMU rate fell and z drifted
                                         # 13-21 cm up while trotting (2026-12-06). 0 = every sample.
+    # single_threaded: bounded memory, DDS keeps only the newest sample per topic (sensor_qos_depth 1) and samples the node
+    # cannot serve are dropped | events: rclpy EventsExecutor, faster per message but its event queue grows without bound
+    # while the node is CPU-bound (42-57 MB/min in sim, 2026-12-08). Same odometry rate on a 1x bag replay (about 310 Hz).
+    executor: single_threaded
     odometry_qos_depth: 10              # odometry publisher queue depth (reliable); consumers want the latest estimate
     publish_tf: false                   # true: broadcast odom_frame -> base_frame from the estimate
     twist_frame: base                   # base (REP 105) | world (for the OCS2 controller's FromOdomTopic)
