@@ -1,7 +1,9 @@
 # state_estimation: memory-growth code review checklist
 
-**Status (Dec 8th, 2026):** open. Observed, not fixed. Written for a reviewer who looks for the cause of the resident
-memory growth of `state_estimation_node` and for related correctness issues. Nothing in the package has been changed.
+**Status (Dec 9th, 2026): fixed.** Cause confirmed: the rclpy `EventsExecutor` event backlog (section 3). The node now
+spins on a `SingleThreadedExecutor` by default (parameter `executor: single_threaded`; `events` stays selectable), and the
+`at_or_before` joint-state history is capped at 512 entries (`JOINT_STATE_HISTORY_CAPACITY`). Evidence (section 7) and the
+regression tests in `test/test_memory_bounds.py`. The sections below are the Dec 8th review, kept as written.
 
 ## 1. What was observed
 
@@ -114,3 +116,28 @@ Read the files in this order: `state_estimation/state_estimation_node.py`, `stat
 Then rerun with `diagnostic_logger` watching `state_estimation` (its `resident_memory_slope_mb_per_min` and
 `cpu_usage_percent`), and repeat with `MALLOC_ARENA_MAX=2` and with `imu_decimation: 2` to separate the hypotheses of
 sections 3 and 4.
+
+## 7. Resolution (Dec 9th, 2026)
+
+**Mechanism confirmed without the simulator.**
+
+| Check | Result |
+|---|---|
+| Standalone rclpy flood, 4 topics, callbacks of 0.4 ms | `EventsExecutor` 70 → 383 MB in 21 s; `SingleThreadedExecutor` flat at 70.9 MB, same callback throughput (about 2.2k/s) |
+| Same, paced 6 kHz | `EventsExecutor` flat while it keeps up (72 % load), grows once overloaded (120 %); `SingleThreadedExecutor` flat in both |
+| Real node, bag replay at 1x (`go2_sim_test_hybrid_custom_planner_20261208_133600`) | both flat at about 117 MB, same odometry rate (about 310 Hz) |
+| Real node, replay at 8x (overloaded, DDS threads on free cores) | `events` 114 → 200 MB at 5.7 MB/s and never returned; `single_threaded` 117 MB flat, about 590 Hz of odometry from the newest samples |
+| Real node pinned to one core with competing load | flat with both: pinning also slows the DDS receive threads, so events never pile up. The growth needs a saturated Python thread and free cores for DDS, as in the simulation (107 % CPU) |
+| `test/test_memory_bounds.py`, foot-force flood | `single_threaded` 0.0 MB growth in 8 s; `events` 112.5 MB |
+
+**Input load.** The bag carries the four foot-force topics at 2 kHz each: every stamp arrives exactly twice (10,000
+unique stamps out of 20,000 messages on `/foot_force/FL`), so the node receives about 10 kHz (8 kHz forces, 1 kHz IMU, 1 kHz
+joints), not 6 kHz. The second copies are rejected by `foot_force_callback` (`stamp <= previous_stamp`), but each still
+costs an executor wake-up. One `foot_force_bridge` is launched (`state_estimation.launch.py`) and the sensor macro is
+instantiated once per foot at 1000 Hz, so the duplicate publisher is not yet identified (open; needs a simulation run:
+`ros2 topic info -v /foot_force/FL` for the publisher count).
+
+**Not fixed here (flagged).** A SIGINT during `executor.spin()` can still raise `RCLError: failed to initialize wait set`
+(shutdown race in rclpy, seen once in six replays); `ExternalShutdownException` is now caught. When the node is
+saturated, `single_threaded` serves about 15-20 % fewer samples than `events` (about 180 vs 215 Hz of odometry at 1x on a
+clocked-down CPU), but every sample it serves is current; the lasting remedy is less input (the duplicate foot forces).

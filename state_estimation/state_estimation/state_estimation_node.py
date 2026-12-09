@@ -46,6 +46,7 @@ from collections import deque
 
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.experimental import EventsExecutor
 from geometry_msgs.msg import WrenchStamped
 from nav_msgs.msg import Odometry
@@ -127,7 +128,9 @@ DEFAULT_IMU_DECIMATION_MODE         = "count"                         # count: e
 DEFAULT_IMU_PERIOD                  = 0.001                           # s: the 1 kHz Gazebo / Go2 IMU (imu_decimation_mode stamp)
 DEFAULT_JOINT_STATE_MATCHING        = "latest"                        # latest: newest received | at_or_before: newest at or before the IMU stamp
 JOINT_STATE_HISTORY_SPAN            = 0.1                             # s of joint states kept for at_or_before (= max_dt default)
+JOINT_STATE_HISTORY_CAPACITY        = 512                             # entries kept for at_or_before after the span trim; bounds the list when source stamps repeat or freeze
 CONTACT_HISTORY_CAPACITY            = 512                             # samples per foot, about 0.51 s at 1 kHz
+DEFAULT_EXECUTOR                    = "single_threaded"               # single_threaded: bounded memory (DDS keeps the newest sample) | events: rclpy EventsExecutor, whose event queue grows without bound while the node is CPU-bound
 DEFAULT_GRAVITY                     = GRAVITY                         # m/s^2: standard gravity, 9.81 (Gazebo's default is 9.8; the accelerometer bias absorbs the difference)
 
 
@@ -199,6 +202,10 @@ class StateEstimationNode( Node ):
             raise ValueError( "imu_decimation_mode must be count or stamp, joint_state_matching latest or at_or_before" )
         self.__is_stamp_decimated          = decimation_mode == "stamp"
         self.__is_joint_state_matched      = joint_matching == "at_or_before"
+        executor                           = self.declare_parameter( "executor", DEFAULT_EXECUTOR,
+                                                                     ParameterDescriptor( description = "single_threaded (bounded memory; samples the node cannot serve are dropped by DDS) or events (rclpy EventsExecutor; its event queue grows without bound while the node is CPU-bound)." ) ).value
+        if executor not in ( "single_threaded", "events" ):
+            raise ValueError( "executor must be single_threaded or events" )
         self.__gravity                     = float( self.declare_parameter( "gravity", DEFAULT_GRAVITY,
                                                                             ParameterDescriptor( description = "Gravity magnitude used in the IMU prediction, m/s^2." ) ).value )
 
@@ -288,7 +295,8 @@ class StateEstimationNode( Node ):
         # pseudo-code:
         # joint_positions = positions indexed by joint name
         # joint_velocities = velocities indexed by joint name
-        # at_or_before: append ( stamp, positions, velocities ) to the history, drop entries older than its span
+        # at_or_before: append ( stamp, positions, velocities ) to the history, drop entries older than its span,
+        #               then keep at most JOINT_STATE_HISTORY_CAPACITY newest entries (repeated or frozen stamps stop the span trim)
 
 
         self.__joint_positions  = convert_joint_state_message_to_positions( message )
@@ -300,6 +308,7 @@ class StateEstimationNode( Node ):
             cutoff = self.__joint_state_history[ -1 ][ 0 ] - JOINT_STATE_HISTORY_SPAN
             while len( self.__joint_state_history ) > 1 and self.__joint_state_history[ 1 ][ 0 ] < cutoff:
                 self.__joint_state_history.pop( 0 )
+            del self.__joint_state_history[ : -JOINT_STATE_HISTORY_CAPACITY ]
 
 
     def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> None:
@@ -736,19 +745,23 @@ def main( args : list[ str ] | None = None ) -> None:
 
     # pseudo-code:
     # initialize rclpy ; node = StateEstimationNode()
-    # spin until shutdown on the events executor (the default executor's per-message overhead at ~6 kHz of
-    # sensor messages left the node CPU-bound in simulation: 272 Hz of output for 500 Hz of IMU) ; destroy the node
+    # executor = SingleThreadedExecutor if parameter executor is single_threaded, else EventsExecutor
+    # spin until shutdown ; destroy the node
+    # single_threaded is the default: with sensor_qos_depth 1, DDS keeps only the newest sample per topic, so samples the
+    # node cannot serve are dropped and memory stays bounded. The EventsExecutor queues one event per arriving message;
+    # while the callbacks fall behind (~10 kHz of sensor messages, CPU-bound in simulation) the queue grows without bound
+    # (42-57 MB/min on 2026-12-08) and the samples it serves grow stale.
 
 
     rclpy.init( args = args )
     node = StateEstimationNode()
-    executor = EventsExecutor()
+    executor = SingleThreadedExecutor() if node.get_parameter( "executor" ).value == "single_threaded" else EventsExecutor()
     executor.add_node( node )
 
 
     try:
         executor.spin()
-    except KeyboardInterrupt:
+    except ( KeyboardInterrupt, ExternalShutdownException ):
         pass
     finally:
         node.destroy_node()
