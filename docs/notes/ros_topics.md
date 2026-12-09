@@ -22,9 +22,11 @@ Started by `ros2 launch state_estimation state_estimation.launch.py`.
 
 | Topic | Type | Publisher | Readers | Notes |
 |---|---|---|---|---|
-| `/Odometry` | `nav_msgs/Odometry` | `fast_lio` (`fastlio_mapping`, frame `camera_init`, child `body`) | `state_estimation_node` when `external_odometry_topic:=/Odometry` | Optional: started by the traversability fixed-route tests with `fast_lio:=true`. Fused by covariance intersection. |
+| `/Odometry` | `nav_msgs/Odometry` | `fast_lio` (`fastlio_mapping`, frame `camera_init`, child `body`) | `state_estimation_node` when `external_odometry_topic:=/Odometry` | Optional: started by the traversability fixed-route tests with `fast_lio:=true`. Fused by the delayed, DOF-selected sequential update (set `external_odometry_covariance_layout:=fast_lio` for this source; `external_odometry_dof: position_yaw` by default); any `nav_msgs/Odometry` source (VIO, localizer) works the same way. |
 | `/foot_force/{FL,FR,RL,RR}` | `geometry_msgs/WrenchStamped` | `foot_force_bridge` (`ros_gz_bridge`) | `state_estimation_node` | Bridged from the Gazebo foot sensors `/<LEG>_foot_force`. Stance above 15 N. |
 | `/state_estimation/odom` (param `output_topic`) | `nav_msgs/Odometry` | `state_estimation_node` | `waypoint_follower`; the swing-leg / gait nodes once wired | EKF base estimate with covariances, one message per IMU sample (about 1 kHz). Reliable, depth 10. `frame_id: odom`, `child_frame_id: base`. Twist in the **base** frame by default (`twist_frame: base`), in the odom frame with `twist_frame: world`. |
+| `/state_estimation/measured_contact` | `traversability_aware_legged_interfaces/MeasuredFootContact` | `state_estimation_node` | WBC | Per-foot measured contact and touchdown stamp; on a change, else at most every `measured_contact_period`; reliable, depth 10. |
+| `/state_estimation/innovation` | `std_msgs/Float64MultiArray` | `state_estimation_node` | analysis (consistency) | `[t, NIS_kin, dof_kin, NIS_odo, dof_odo]` per correction tick; `nan`, `0` when an update did not run. |
 | `/tf` (`odom → base`) | `tf2_msgs/TFMessage` | `state_estimation_node` | | Only with `publish_tf: true` (default false). |
 | `/ground_truth/odom` | `nav_msgs/Odometry` | `ground_truth_node` | evaluation, `waypoint_follower` (upper-bound runs) | True base state from Gazebo transport, about 60 Hz, reliable, depth 50. `frame_id: world`, twist in the base frame. Never published as TF. |
 | `/drive_robot/segment` | `std_msgs/String` | `drive_robot` | logs | Name of the active scripted segment. |

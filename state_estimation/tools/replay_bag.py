@@ -121,7 +121,8 @@ def get_replay_options( params : dict ) -> dict:
     -------
     dict
         foot_force_threshold (N), foot_force_timeout (s), assume_stance_without_force, imu_decimation,
-        rolling_foot_radius (m), no_contact_hold_time (s) and orientation_source, with the node's defaults.
+        rolling_foot_radius (m), no_contact_hold_time (s), orientation_source, imu_propagation, kinematic_update,
+        imu_decimation_mode, imu_period (s) and the slip-test and joint noise parameters, with the node's defaults.
     """
 
 
@@ -137,6 +138,14 @@ def get_replay_options( params : dict ) -> dict:
         "rolling_foot_radius"         : float( params.get( "rolling_foot_radius", 0.0 ) ),
         "no_contact_hold_time"        : float( params.get( "no_contact_hold_time", 0.5 ) ),   # the node's default
         "orientation_source"          : OrientationSource( params.get( "orientation_source", "filter" ) ),
+        "imu_propagation"             : str( params.get( "imu_propagation", "every_sample" ) ),     # the node's defaults since 2026-12-09
+        "kinematic_update"            : str( params.get( "kinematic_update", "all" ) ),
+        "imu_decimation_mode"         : str( params.get( "imu_decimation_mode", "stamp" ) ),
+        "imu_period"                  : float( params.get( "imu_period", 0.001 ) ),
+        "joint_position_noise"        : float( params.get( "joint_position_noise", 0.01 ) ),
+        "joint_velocity_noise"        : float( params.get( "joint_velocity_noise", 0.05 ) ),
+        "slip_velocity_noise"         : float( params.get( "slip_velocity_noise", 0.15 ) ),
+        "slip_gate"                   : float( params.get( "slip_gate", 7.81 ) ),
     }
 
 

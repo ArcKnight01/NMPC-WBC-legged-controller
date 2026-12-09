@@ -570,6 +570,50 @@ def get_evaluation_window( segments : list[ tuple[ str, float, float ] ], settle
 
 The stop and stand-down are excluded because they exercise the controller's stop behaviour, not the estimator, and the robot sometimes stumbles there.
 
+## Compute the normalized estimation error squared (NEES)
+
+<a id="compute-normalized-estimation-error-squared-pseudocode"></a>
+
+[eq:se-normalized-estimation-error](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/04_reference_diagnostics.md#eq:se-normalized-estimation-error) · [`state_estimation.evaluation.compute_normalized_estimation_error_squared()`](../state_estimation/evaluation.py) · Exact · wired 2026-12-09.
+
+$$
+\epsilon = \mathbf e^\top\mathbf P^{-1}\mathbf e,\qquad \mathbf e = (\mathbf p - \hat{\mathbf p},\ \mathrm{Log}(\hat{\mathbf R}^\top\mathbf R))
+$$
+
+- Inputs: $\mathbf e$ (n,), $\mathbf P$ (n, n).
+- Outputs: $\epsilon$ (evaluation only: needs ground truth).
+
+<!-- CODE state_estimation/evaluation.py compute_normalized_estimation_error_squared -->
+```python
+def compute_normalized_estimation_error_squared( error : np.ndarray, covariance : np.ndarray ) -> float:
+    """
+    Compute the NEES of an estimation error against the filter's covariance (evaluation only: the error needs ground truth).
+
+    Parameters
+    ----------
+    error : array_like, shape (n,)
+        e = x_true boxminus x_hat, e.g. ( p_true - p_hat, Log( R_hat^T R_true ) ).
+    covariance : array_like, shape (n, n)
+        P of the same components.
+
+    Returns
+    -------
+    float
+        epsilon = e^T P^-1 e; chi^2_n distributed for a consistent filter (mean n).
+    """
+
+
+    # Reference: eq:se-normalized-estimation-error
+    # Companion: ../pseudocode/evaluation.md#compute-normalized-estimation-error-squared-pseudocode
+    # pseudo-code:
+    # epsilon = e^T P^-1 e
+
+
+    return float( error @ np.linalg.solve( covariance, error ) )
+```
+
+Check (pass 3, pseudocode against eq:se-normalized-estimation-error; pass 5, code against the pseudocode): exact.
+
 ## Sources
 
 - Z. Zhang and D. Scaramuzza, A Tutorial on Quantitative Trajectory Evaluation for Visual(-Inertial) Odometry, Proc. IEEE/RSJ Int. Conf. Intelligent Robots and Systems (IROS), pp. 7244–7251, 2018.

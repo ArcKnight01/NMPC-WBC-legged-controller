@@ -278,6 +278,33 @@ def compute_error_series( estimate : Trajectory, truth : Trajectory, t_start : f
                         estimate            = est )
 
 
+def compute_normalized_estimation_error_squared( error : np.ndarray, covariance : np.ndarray ) -> float:
+    """
+    Compute the NEES of an estimation error against the filter's covariance (evaluation only: the error needs ground truth).
+
+    Parameters
+    ----------
+    error : array_like, shape (n,)
+        e = x_true boxminus x_hat, e.g. ( p_true - p_hat, Log( R_hat^T R_true ) ).
+    covariance : array_like, shape (n, n)
+        P of the same components.
+
+    Returns
+    -------
+    float
+        epsilon = e^T P^-1 e; chi^2_n distributed for a consistent filter (mean n).
+    """
+
+
+    # Reference: eq:se-normalized-estimation-error
+    # Companion: ../pseudocode/evaluation.md#compute-normalized-estimation-error-squared-pseudocode
+    # pseudo-code:
+    # epsilon = e^T P^-1 e
+
+
+    return float( error @ np.linalg.solve( covariance, error ) )
+
+
 def compute_path_length( times : np.ndarray, positions : np.ndarray, period : float = PATH_SAMPLE_PERIOD ) -> float:
     """
     Compute the horizontal path length, summed over samples spaced by `period`.

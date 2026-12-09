@@ -41,6 +41,8 @@ from enum import Enum
 
 import numpy as np
 
+from state_estimation.contact import ( compute_predicted_foot_velocities_world, compute_slip_covariances, compute_slip_statistics,
+                                       compute_valid_stance_flags, is_foot_slipping, is_foot_touching_down )
 from state_estimation.robot_model.go2_constants import NUM_FEET   # the foot count (and leg order) come from the robot model
 
 
@@ -1146,10 +1148,10 @@ def update_state_with_kinematics( state : EkfState, foot_positions_body_measured
     return update_state_with_error( state, error, covariance )
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/02_contact_and_kinematic_correction.md, "Kinematic measurement" (measurement noise R_KF,i)
+# 03_state_estimation/02_contact_and_kinematic_correction.md (eq:se-kinematic-measurement-noise); wired 2026-12-09 (kinematic_update stance)
 def compute_kinematics_measurement_noise( leg_jacobians : np.ndarray, kinematics_noise : float, joint_position_noise : float ) -> np.ndarray:
     """
-    Proposed, not wired. Compute the foot-position measurement noise from the kinematic model error and the encoder noise.
+    Compute the foot-position measurement noise from the kinematic model error and the encoder noise.
 
     Parameters
     ----------
@@ -1170,7 +1172,8 @@ def compute_kinematics_measurement_noise( leg_jacobians : np.ndarray, kinematics
     R_KF,i = R_s + J_j,i Sigma_q J_j,i^T.
     The current update uses sigma_s^2 I_12 only; in simulation the encoders
     are noise-free, so the two agree there.
-    Review: robot_model has no leg Jacobian yet; the hardware value of sigma_q.
+    The leg Jacobians come from robot_model.forward_kinematics.compute_leg_jacobians_body.
+    Review: the hardware value of sigma_q.
     """
 
 
@@ -1190,10 +1193,10 @@ def compute_kinematics_measurement_noise( leg_jacobians : np.ndarray, kinematics
     return measurement_noise
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/02_contact_and_kinematic_correction.md, "Kinematic measurement" (residual stacked over stance feet only)
+# 03_state_estimation/02_contact_and_kinematic_correction.md, "Kinematic measurement" (stance rows); wired 2026-12-09 (kinematic_update stance)
 def get_stance_measurement_indices( contact_flags : np.ndarray ) -> np.ndarray:
     """
-    Proposed, not wired. Get the rows of the stacked foot measurement that belong to stance feet.
+    Get the rows of the stacked foot measurement that belong to stance feet.
 
     Parameters
     ----------
@@ -1220,13 +1223,13 @@ def get_stance_measurement_indices( contact_flags : np.ndarray ) -> np.ndarray:
     return np.array( [ 3 * foot_index + axis for foot_index in range( NUM_FEET ) if contact_flags[ foot_index ] for axis in range( 3 ) ], dtype = int )
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/02_contact_and_kinematic_correction.md, "Kinematic measurement" and "Kalman correction" (stance feet only)
+# 03_state_estimation/02_contact_and_kinematic_correction.md, "Kinematic measurement" and "Kalman correction" (stance feet only); wired 2026-12-09 (kinematic_update stance)
 def update_state_with_stance_kinematics( state                        : EkfState,
                                          foot_positions_body_measured : np.ndarray,
                                          contact_flags                : np.ndarray,
                                          measurement_noise            : np.ndarray ) -> EkfState:
     """
-    Proposed, not wired. Correct the state with the forward-kinematics positions of the stance feet only.
+    Correct the state with the forward-kinematics positions of the stance feet only.
 
     The current update_state_with_kinematics measures all four feet and
     relies on the large swing-foot process noise to decouple swing feet.
@@ -1288,10 +1291,10 @@ def update_state_with_stance_kinematics( state                        : EkfState
     return apply_error_reset( corrected, error )
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 00_foundations/04_estimation_basics.md, "Reset Jacobian"; 03_state_estimation/02_contact_and_kinematic_correction.md, "Kalman correction" (error reset)
+# 00_foundations/04_estimation_basics.md, "Reset Jacobian"; 03_state_estimation/02, "Kalman correction" (error reset); wired 2026-12-09 (stance and odometry updates)
 def compute_reset_jacobian( error : np.ndarray ) -> np.ndarray:
     """
-    Proposed, not wired. Compute the error-reset Jacobian G after an injection.
+    Compute the error-reset Jacobian G after an injection.
 
     Parameters
     ----------
@@ -1322,10 +1325,10 @@ def compute_reset_jacobian( error : np.ndarray ) -> np.ndarray:
     return reset_jacobian
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/02_contact_and_kinematic_correction.md, "Kalman correction" (error reset)
+# 03_state_estimation/02_contact_and_kinematic_correction.md, "Kalman correction" (error reset); wired 2026-12-09
 def compute_reset_covariance( covariance : np.ndarray, reset_jacobian : np.ndarray ) -> np.ndarray:
     """
-    Proposed, not wired. Compute the covariance after the error reset.
+    Compute the covariance after the error reset.
 
     Parameters
     ----------
@@ -1354,10 +1357,10 @@ def compute_reset_covariance( covariance : np.ndarray, reset_jacobian : np.ndarr
     return reset_jacobian @ covariance @ reset_jacobian.T
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/02_contact_and_kinematic_correction.md, "Algorithmic Pseudocode" ("update P with the Joseph form, then apply the reset G")
+# 03_state_estimation/02_contact_and_kinematic_correction.md, "Algorithmic Pseudocode" ("update P with the Joseph form, then apply the reset G"); wired 2026-12-09
 def apply_error_reset( state : EkfState, error : np.ndarray ) -> EkfState:
     """
-    Proposed, not wired. Apply the error reset to the covariance of an injected state.
+    Apply the error reset to the covariance of an injected state.
 
     update_state_with_error injects dx but keeps P as is (G = I); this step
     would follow it in every measurement update.
@@ -1698,10 +1701,10 @@ def update_state_with_imu_orientation( state             : EkfState,
 # ---------------------------------------------------------------------------
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/02_contact_and_kinematic_correction.md, "Touchdown and flight handling" (anchor re-initialization at touchdown)
+# 03_state_estimation/02_contact_and_kinematic_correction.md, "Touchdown and flight handling" (anchor re-initialization); wired 2026-12-09
 def compute_touchdown_foot_position( state : EkfState, foot_position_body_measured : np.ndarray ) -> np.ndarray:
     """
-    Proposed, not wired. Compute the world anchor of a foot that has just touched down.
+    Compute the world anchor of a foot that has just touched down.
 
     Parameters
     ----------
@@ -1730,14 +1733,14 @@ def compute_touchdown_foot_position( state : EkfState, foot_position_body_measur
     return state.position + state.rotation @ foot_position_body_measured
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/02_contact_and_kinematic_correction.md, "Touchdown and flight handling" ("its covariance rows and columns are rebuilt from the state covariance")
+# 03_state_estimation/02_contact_and_kinematic_correction.md, "Touchdown and flight handling" (covariance rows rebuilt); wired 2026-12-09
 def compute_touchdown_covariance( covariance                  : np.ndarray,
                                   state                       : EkfState,
                                   foot_position_body_measured : np.ndarray,
                                   foot_index                  : int,
                                   foot_position_covariance    : np.ndarray ) -> np.ndarray:
     """
-    Proposed, not wired. Compute the covariance with one foot's rows and columns rebuilt at touchdown.
+    Compute the covariance with one foot's rows and columns rebuilt at touchdown.
 
     Parameters
     ----------
@@ -1793,13 +1796,13 @@ def compute_touchdown_covariance( covariance                  : np.ndarray,
     return rebuilt
 
 
-# PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/02_contact_and_kinematic_correction.md, "Algorithmic Pseudocode" ("if c_meas[i] and not c_prev[i] ... reinitialize anchor d_i from kinematics and rebuild its covariance")
+# 03_state_estimation/02_contact_and_kinematic_correction.md (eq:se-valid-touchdown); wired 2026-12-09 (kinematic_update stance)
 def update_state_at_touchdown( state                        : EkfState,
                                foot_positions_body_measured : np.ndarray,
                                touchdown_flags              : np.ndarray,
                                foot_position_covariances    : np.ndarray ) -> EkfState:
     """
-    Proposed, not wired. Re-anchor every foot that has just touched down.
+    Re-anchor every foot that has just touched down.
 
     Today the re-anchoring is implicit: the swing-foot process noise lets the
     four-foot kinematic update pull the anchor onto p + R z_i.
@@ -1953,6 +1956,225 @@ def update_state_estimate( state                        : EkfState,
 
 
     return update_state_with_imu_orientation( corrected, rotation_measured, orientation_source, noise )
+
+
+def compute_innovation_covariance( covariance : np.ndarray, jacobian : np.ndarray, measurement_noise : np.ndarray ) -> np.ndarray:
+    """
+    Compute the innovation covariance S = H P H^T + N.
+
+    Parameters
+    ----------
+    covariance : array_like, shape (27, 27)
+        P.
+    jacobian : array_like, shape (m, 27)
+        H.
+    measurement_noise : array_like, shape (m, m)
+        N.
+
+    Returns
+    -------
+    ndarray, shape (m, m)
+        S.
+    """
+
+
+    # Reference: eq:se-kalman-gain (S)
+    # Companion: ../pseudocode/ekf_core.md#compute-innovation-covariance-pseudocode
+    # pseudo-code:
+    # S = H P H^T + N
+
+
+    return jacobian @ covariance @ jacobian.T + measurement_noise
+
+
+def compute_normalized_innovation_squared( residual : np.ndarray, innovation_covariance : np.ndarray ) -> float:
+    """
+    Compute the normalized innovation squared eta = r^T S^-1 r.
+
+    Parameters
+    ----------
+    residual : array_like, shape (m,)
+        r, the innovation.
+    innovation_covariance : array_like, shape (m, m)
+        S.
+
+    Returns
+    -------
+    float
+        eta, dimensionless; chi^2_m distributed for a consistent filter.
+    """
+
+
+    # Reference: eq:se-normalized-innovation
+    # Companion: ../pseudocode/ekf_core.md#compute-normalized-innovation-squared-pseudocode
+    # pseudo-code:
+    # eta = r^T inverse( S ) r
+    #
+    # robust alternative: eta = r^T solve( S, r ) (Cholesky; report a failed factorization)
+
+
+    return float( residual @ np.linalg.inv( innovation_covariance ) @ residual )
+
+
+def compute_stance_kinematics_innovation( state                        : EkfState,
+                                          foot_positions_body_measured : np.ndarray,
+                                          contact_flags                : np.ndarray,
+                                          measurement_noise            : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
+    """
+    Compute the stance-foot kinematic innovation and its covariance (for the NIS).
+
+    Parameters
+    ----------
+    state : EkfState
+        Predicted state.
+    foot_positions_body_measured : array_like, shape (4, 3)
+        z_i, m.
+    contact_flags : array_like of bool, shape (4,)
+        Valid stance flags.
+    measurement_noise : array_like, shape (12, 12)
+        R_KF.
+
+    Returns
+    -------
+    ( ndarray, ndarray )
+        r, shape (3 n,), and S, shape (3 n, 3 n), over the n stance feet.
+    """
+
+
+    # Reference: eq:se-foot-measurement, eq:se-kalman-gain (S)
+    # Companion: ../pseudocode/ekf_core.md#compute-stance-kinematics-innovation-pseudocode
+    # pseudo-code:
+    # rows = get_stance_measurement_indices( c )
+    # r = compute_kinematics_residual( x, z )[ rows ] ; H = compute_measurement_jacobian( x )[ rows ]
+    # S = compute_innovation_covariance( P, H, R_KF[ rows, rows ] )
+
+
+    rows     = get_stance_measurement_indices( contact_flags )
+    residual = compute_kinematics_residual( state, foot_positions_body_measured )[ rows ]
+    jac      = compute_measurement_jacobian( state )[ rows ]
+
+
+    return residual, compute_innovation_covariance( state.covariance, jac, measurement_noise[ np.ix_( rows, rows ) ] )
+
+
+def get_valid_stance_flags( state                        : EkfState,
+                            gyro_measured                : np.ndarray,
+                            foot_positions_body_measured : np.ndarray,
+                            foot_velocities_body         : np.ndarray,
+                            leg_jacobians                : np.ndarray,
+                            contact_flags                : np.ndarray,
+                            joint_velocity_noise         : float,
+                            slip_velocity_noise          : float,
+                            slip_gate                    : float ) -> np.ndarray:
+    """
+    Get the valid stance flags: the measured contacts whose foot passes the slip test.
+
+    Parameters
+    ----------
+    state : EkfState
+        Predicted state (supplies v, R, b_g and P_vv).
+    gyro_measured : array_like, shape (3,)
+        w_m, base frame, rad/s.
+    foot_positions_body_measured : array_like, shape (4, 3)
+        r_i, m.
+    foot_velocities_body : array_like, shape (4, 3)
+        r_dot_i = J_j,i q_dot_i, m/s.
+    leg_jacobians : array_like, shape (4, 3, 3)
+        J_j,i, m/rad.
+    contact_flags : array_like of bool, shape (4,)
+        c_meas,i.
+    joint_velocity_noise, slip_velocity_noise : float
+        sigma_qdot (rad/s) and sigma_slip (m/s) of eq:se-slip-covariance.
+    slip_gate : float
+        chi^2_3 bound, e.g. 7.81.
+
+    Returns
+    -------
+    ndarray of bool, shape (4,)
+        c_valid,i.
+    """
+
+
+    # Reference: eq:se-slip-residual, eq:se-slip-covariance, eq:se-valid-stance
+    # Companion: ../pseudocode/ekf_core.md#get-valid-stance-flags-pseudocode
+    # pseudo-code:
+    # r_slip = compute_predicted_foot_velocities_world( v, R, w_m - b_g, r, r_dot )
+    # S      = compute_slip_covariances( P_vv, R, J, sigma_qdot, sigma_slip )
+    # D2     = compute_slip_statistics( r_slip, S )
+    # c_valid = compute_valid_stance_flags( c_meas, is_foot_slipping( c_meas, D2, gate ) )
+
+
+    slip_residuals   = compute_predicted_foot_velocities_world( state.velocity, state.rotation, gyro_measured - state.gyro_bias,
+                                                                foot_positions_body_measured, foot_velocities_body )
+    slip_covariances = compute_slip_covariances( state.covariance[ IDX_V, IDX_V ], state.rotation, leg_jacobians, joint_velocity_noise, slip_velocity_noise )
+    slip_statistics  = compute_slip_statistics( slip_residuals, slip_covariances )
+
+
+    return compute_valid_stance_flags( contact_flags, is_foot_slipping( contact_flags, slip_statistics, slip_gate ) )
+
+
+def correct_state_at_tick( state                        : EkfState,
+                           foot_positions_body_measured : np.ndarray,
+                           valid_flags                  : np.ndarray,
+                           previous_valid_flags         : np.ndarray,
+                           measurement_noise            : np.ndarray,
+                           noise                        : EkfNoise,
+                           rotation_measured            : np.ndarray | None = None,
+                           orientation_source           : OrientationSource = OrientationSource.FILTER,
+                           ground_height                : float | None      = None ) -> tuple[ EkfState, float, int ]:
+    """
+    Correct a propagated state at a correction tick with the stance-conditioned kinematic update.
+
+    Parameters
+    ----------
+    state : EkfState
+        State propagated to the tick by every IMU sample since the last tick.
+    foot_positions_body_measured : array_like, shape (4, 3)
+        z_i, m.
+    valid_flags, previous_valid_flags : array_like of bool, shape (4,)
+        c_valid at this tick and at the previous tick.
+    measurement_noise : array_like, shape (12, 12)
+        R_KF from compute_kinematics_measurement_noise.
+    noise : EkfNoise
+        Noise parameters (foot height and orientation updates).
+    rotation_measured : array_like, shape (3, 3), optional
+        R_m from the IMU's orientation output; used unless orientation_source is FILTER.
+    orientation_source : OrientationSource
+        FILTER (default), IMU_TILT or IMU_FULL.
+    ground_height : float, optional
+        h_0 for the stance-foot height measurement; None: no height measurement.
+
+    Returns
+    -------
+    ( EkfState, float, int )
+        Corrected state, the kinematic NIS eta and its dimension 3 n (nan and 0 without a stance foot).
+    """
+
+
+    # Reference: eq:se-valid-touchdown, eq:se-foot-measurement, eq:se-kinematic-measurement-noise, eq:se-normalized-innovation
+    # Companion: ../pseudocode/ekf_core.md#correct-state-at-tick-pseudocode
+    # pseudo-code:
+    # tau = is_foot_touching_down( c_valid, c_valid_prev )
+    # x   = update_state_at_touchdown( x, z, tau, diagonal 3 x 3 blocks of R_KF )
+    # r, S = compute_stance_kinematics_innovation( x, z, c_valid, R_KF ) ; eta = r^T S^-1 r ( nan without a stance foot )
+    # x   = update_state_with_stance_kinematics( x, z, c_valid, R_KF )         (Joseph update, then the error reset)
+    # if h_0 is given: x = update_state_with_foot_heights( x, c_valid, h_0 )
+    # if orientation_source is not FILTER: x = update_state_with_imu_orientation( x, R_m )
+
+
+    touchdown_flags        = is_foot_touching_down( valid_flags, previous_valid_flags )
+    foot_covariances       = np.array( [ measurement_noise[ 3 * i : 3 * i + 3, 3 * i : 3 * i + 3 ] for i in range( NUM_FEET ) ] )
+    corrected              = update_state_at_touchdown( state, foot_positions_body_measured, touchdown_flags, foot_covariances )
+    residual, innovation   = compute_stance_kinematics_innovation( corrected, foot_positions_body_measured, valid_flags, measurement_noise )
+    nis                    = compute_normalized_innovation_squared( residual, innovation ) if residual.size else float( "nan" )
+    corrected              = update_state_with_stance_kinematics( corrected, foot_positions_body_measured, valid_flags, measurement_noise )
+    if ground_height is not None:
+        corrected = update_state_with_foot_heights( corrected, valid_flags, ground_height, noise )
+    if orientation_source != OrientationSource.FILTER and rotation_measured is not None:
+        corrected = update_state_with_imu_orientation( corrected, rotation_measured, orientation_source, noise )
+
+
+    return corrected, nis, int( residual.size )
 
 
 def get_body_linear_velocity( state : EkfState ) -> np.ndarray:

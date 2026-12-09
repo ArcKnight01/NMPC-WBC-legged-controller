@@ -1,14 +1,18 @@
 """
 Created on Sat Dec 05 12:00:00 2026
 
-Proposed (implemented 2026-12-06, not wired; review): fusion of an external odometry source by covariance intersection.
+Fusion of an external odometry or localization source (FAST-LIO, a VIO, a map localizer): sequential EKF update
+(default) or covariance intersection.
 
 ROS-independent. Leg-inertial odometry drifts in position and yaw; an external
 visual- or lidar-inertial odometry can bound that drift. Both use the same
 IMU, so their errors are correlated by an unknown amount, and covariance
 intersection fuses them without knowing that correlation. Every function here
-is a proposal for review: implemented on 2026-12-06 as a direct transcription
-of its equation, but not wired; nothing in the node or the replay calls it.
+was implemented on 2026-12-06 as a direct transcription of its equation; the
+node wires the sequential path (2026-12-07) and, since 2026-12-09, the
+source-agnostic corrections of 03.03 "Source-agnostic external odometry":
+covariance layout, scale and fusion interval, delay against the filter's pose
+history, and the fused degrees of freedom (position and yaw by default).
 
 Order of one proposed fusion step: align timestamps, transform the odometry
 into the filter's world frame, compute the pose residual, gate it, choose the
@@ -26,8 +30,9 @@ from enum import StrEnum
 
 import numpy as np
 
-from state_estimation.ekf_core import (ERROR_DIM, IDX_P, IDX_TH, EkfState, apply_error_reset, compute_so3_exp, compute_so3_log, update_state_with_error,
-                                       update_state_with_measurement)
+from state_estimation.ekf_core import (ERROR_DIM, IDX_P, IDX_TH, EkfState, apply_error_reset, compute_innovation_covariance, compute_joseph_covariance,
+                                       compute_kalman_gain, compute_normalized_innovation_squared, compute_so3_exp, compute_so3_log,
+                                       update_state_with_error, update_state_with_measurement)
 
 
 # PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/03_odometry_fusion_and_output.md, "Choosing omega" (determinant and trace criteria)
@@ -44,6 +49,23 @@ class OdometryUpdate( StrEnum ):
 
     SEQUENTIAL              = "sequential"                # ordinary EKF update with R_odo (alg:se-update-state-with-odometry-sequential); default
     COVARIANCE_INTERSECTION = "covariance_intersection"   # omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H (alg:se-update-state-with-odometry)
+
+
+# 03_state_estimation/03_odometry_fusion_and_output.md, "Source-agnostic external odometry" (eq:se-odometry-covariance-layout)
+class OdometryCovarianceLayout( StrEnum ):
+    """Order and rotation convention of the source's pose covariance."""
+
+    NAV_MSGS = "nav_msgs"   # ( position, rotation ), rotation about the fixed parent axes (REP 103 / nav_msgs); VIO, localizers
+    FAST_LIO = "fast_lio"   # ( rotation, position ), rotation as a body-axis ( right ) perturbation; FAST-LIO /Odometry
+
+
+# 03_state_estimation/03_odometry_fusion_and_output.md, "Source-agnostic external odometry" (eq:se-odometry-selection)
+class OdometryDegreesOfFreedom( StrEnum ):
+    """Which pose components of the external odometry are fused."""
+
+    POSE          = "pose"            # all six ( position and rotation )
+    POSITION_YAW  = "position_yaw"    # position and world yaw; roll and pitch stay with gravity (default)
+    PLANAR_YAW    = "planar_yaw"      # horizontal position and world yaw
 
 
 # PROPOSED (implemented 2026-12-06, not wired; review): odometry-fusion diagram block "Align Timestamps" (no equation in the reference; proposed form)
@@ -822,3 +844,289 @@ def update_state_with_odometry_sequential( state               : EkfState,
 
 
     return update_state_with_measurement( state, residual, jac, odometry_covariance )
+
+
+def compute_odometry_covariance_layout( message_covariance : np.ndarray, layout : OdometryCovarianceLayout ) -> np.ndarray:
+    """
+    Reorder the message's pose covariance into ( position, rotation ).
+
+    Parameters
+    ----------
+    message_covariance : array_like, shape (6, 6)
+        Sigma_msg as published.
+    layout : OdometryCovarianceLayout
+        NAV_MSGS ( position, rotation ) or FAST_LIO ( rotation, position ).
+
+    Returns
+    -------
+    ndarray, shape (6, 6)
+        Sigma_o = Sigma_msg ( nav_msgs ) or Pi Sigma_msg Pi^T ( fast_lio ), Pi = [ 0 I ; I 0 ].
+    """
+
+
+    # Reference: eq:se-odometry-covariance-layout
+    # Companion: ../pseudocode/odometry_fusion.md#compute-odometry-covariance-layout-pseudocode
+    # pseudo-code:
+    # Sigma_o = Sigma_msg                    if nav_msgs
+    #         = Pi Sigma_msg Pi^T            if fast_lio, Pi = [ 0 I3 ; I3 0 ]
+
+
+    if layout == OdometryCovarianceLayout.NAV_MSGS:
+        return np.asarray( message_covariance, dtype = float )
+    permutation = np.block( [ [ np.zeros( ( 3, 3 ) ), np.eye( 3 ) ], [ np.eye( 3 ), np.zeros( ( 3, 3 ) ) ] ] )
+    return permutation @ message_covariance @ permutation.T
+
+
+def compute_odometry_covariance_rotation_map( rotation_world_odom : np.ndarray, odometry_rotation : np.ndarray, layout : OdometryCovarianceLayout ) -> np.ndarray:
+    """
+    Get the map A from the source's ( position, rotation ) error to the residual's ( world position, base-axis rotation ) error.
+
+    Parameters
+    ----------
+    rotation_world_odom : array_like, shape (3, 3)
+        R_WO.
+    odometry_rotation : array_like, shape (3, 3)
+        R_o, odometry frame <- body.
+    layout : OdometryCovarianceLayout
+        NAV_MSGS: fixed-axis rotation error; FAST_LIO: body-axis rotation error.
+
+    Returns
+    -------
+    ndarray, shape (6, 6)
+        A = blockdiag( R_WO, R_o^T ) ( nav_msgs ) or blockdiag( R_WO, I3 ) ( fast_lio ).
+    """
+
+
+    # Reference: eq:se-odometry-covariance-layout
+    # Companion: ../pseudocode/odometry_fusion.md#compute-odometry-covariance-rotation-map-pseudocode
+    # pseudo-code:
+    # A = blockdiag( R_WO, R_o^T )   if nav_msgs   ( a fixed-axis error phi equals the right error R_o^T phi )
+    #   = blockdiag( R_WO, I3 )      if fast_lio   ( already a right error )
+
+
+    rotation_map           = np.zeros( ( 6, 6 ) )
+    rotation_map[ :3, :3 ] = rotation_world_odom
+    rotation_map[ 3:, 3: ] = odometry_rotation.T if layout == OdometryCovarianceLayout.NAV_MSGS else np.eye( 3 )
+    return rotation_map
+
+
+def compute_scaled_odometry_covariance( rotation_map : np.ndarray, odometry_covariance : np.ndarray, covariance_scale : float ) -> np.ndarray:
+    """
+    Compute R_odo = kappa A Sigma_o A^T.
+
+    Parameters
+    ----------
+    rotation_map : array_like, shape (6, 6)
+        A from compute_odometry_covariance_rotation_map.
+    odometry_covariance : array_like, shape (6, 6)
+        Sigma_o with the floor ( select_external_odometry_covariance ).
+    covariance_scale : float
+        kappa >= 1, the owner-set allowance for the shared IMU and the time-correlated drift.
+
+    Returns
+    -------
+    ndarray, shape (6, 6)
+        R_odo.
+    """
+
+
+    # Reference: eq:se-odometry-covariance-scale
+    # Companion: ../pseudocode/odometry_fusion.md#compute-scaled-odometry-covariance-pseudocode
+    # pseudo-code:
+    # R_odo = kappa A Sigma_o A^T
+
+
+    return covariance_scale * rotation_map @ odometry_covariance @ rotation_map.T
+
+
+def is_odometry_fusion_due( odometry_time : float, last_fused_time : float | None, min_interval : float ) -> bool:
+    """
+    Decide whether an odometry sample is far enough after the last fused one.
+
+    Parameters
+    ----------
+    odometry_time : float
+        t_o, s.
+    last_fused_time : float | None
+        Stamp of the last fused sample, s; None before the first.
+    min_interval : float
+        Delta t_fuse, s; 0 fuses every sample.
+
+    Returns
+    -------
+    bool
+        last_fused_time is None or t_o - last_fused_time >= min_interval.
+    """
+
+
+    # Reference: eq:se-odometry-covariance-scale (fusion interval)
+    # Companion: ../pseudocode/odometry_fusion.md#is-odometry-fusion-due-pseudocode
+    # pseudo-code:
+    # due = no sample fused yet, or t_o - t_last_fused >= Delta t_fuse
+
+
+    return last_fused_time is None or odometry_time - last_fused_time >= min_interval
+
+
+def compute_estimate_pose_at( history_times : np.ndarray, history_positions : np.ndarray, history_rotations : np.ndarray,
+                              query_time : float ) -> tuple[ np.ndarray, np.ndarray ] | None:
+    """
+    Compute the filter's pose at a past time from its pose history.
+
+    Parameters
+    ----------
+    history_times : array_like, shape (n,)
+        t_m, increasing, s.
+    history_positions : array_like, shape (n, 3)
+        p_hat_m, W, m.
+    history_rotations : array_like, shape (n, 3, 3)
+        R_hat_m, W <- base.
+    query_time : float
+        t_o, s.
+
+    Returns
+    -------
+    ( ndarray, ndarray ) | None
+        p_hat( t_o ), R_hat( t_o ); None when t_o is outside [ t_0, t_n-1 ].
+    """
+
+
+    # Reference: eq:se-odometry-delayed-residual (pose at t_o)
+    # Companion: ../pseudocode/odometry_fusion.md#compute-estimate-pose-at-pseudocode
+    # pseudo-code:
+    # if t_o < t_0 or t_o > t_n-1: return None
+    # b = first index with t_b >= t_o ; a = max( b - 1, 0 )
+    # if t_a == t_b: return the pose at b
+    # return compute_interpolated_odometry_pose( ( t_a, t_b ), ( p_a, p_b ), ( R_a, R_b ), t_o )
+
+
+    times = np.asarray( history_times, dtype = float )
+    if times.size == 0 or query_time < times[ 0 ] or query_time > times[ -1 ]:
+        return None
+    after  = int( np.searchsorted( times, query_time, side = "left" ) )
+    before = max( after - 1, 0 )
+    if times[ after ] == times[ before ] or times[ after ] == query_time:
+        return np.asarray( history_positions[ after ], dtype = float ), np.asarray( history_rotations[ after ], dtype = float )
+    return compute_interpolated_odometry_pose( times[ [ before, after ] ], history_positions[ [ before, after ] ],
+                                               history_rotations[ [ before, after ] ], query_time )
+
+
+def compute_delayed_odometry_residual( estimate_position : np.ndarray, estimate_rotation : np.ndarray,
+                                       odometry_position : np.ndarray, odometry_rotation : np.ndarray ) -> np.ndarray:
+    """
+    Compute the pose residual between the odometry at t_o and the filter's pose at t_o.
+
+    Parameters
+    ----------
+    estimate_position : array_like, shape (3,)
+        p_hat( t_o ), W, m.
+    estimate_rotation : array_like, shape (3, 3)
+        R_hat( t_o ).
+    odometry_position : array_like, shape (3,)
+        p_B, the odometry's base position in W at t_o, m.
+    odometry_rotation : array_like, shape (3, 3)
+        R_B in W at t_o.
+
+    Returns
+    -------
+    ndarray, shape (6,)
+        r_odo = [ p_B - p_hat( t_o ) ; Log( R_hat( t_o )^T R_B ) ].
+    """
+
+
+    # Reference: eq:se-odometry-delayed-residual
+    # Companion: ../pseudocode/odometry_fusion.md#compute-delayed-odometry-residual-pseudocode
+    # pseudo-code:
+    # r = [ p_B - p_hat( t_o ) ; Log( R_hat( t_o )^T R_B ) ]
+
+
+    return np.concatenate( [ odometry_position - estimate_position, compute_so3_log( estimate_rotation.T @ odometry_rotation ) ] )
+
+
+def compute_odometry_selection( rotation : np.ndarray, degrees_of_freedom : OdometryDegreesOfFreedom ) -> np.ndarray:
+    """
+    Get the selection M( R ) of the fused pose components.
+
+    Parameters
+    ----------
+    rotation : array_like, shape (3, 3)
+        R_hat, W <- base, at which the base-axis rotation error is mapped to the world yaw error.
+    degrees_of_freedom : OdometryDegreesOfFreedom
+        POSE, POSITION_YAW or PLANAR_YAW.
+
+    Returns
+    -------
+    ndarray, shape (6, 6), (4, 6) or (3, 6)
+        I6 ; blockdiag( I3, e_z^T R ) ; blockdiag( [ I2 0 ], e_z^T R ).
+    """
+
+
+    # Reference: eq:se-odometry-selection
+    # Companion: ../pseudocode/odometry_fusion.md#compute-odometry-selection-pseudocode
+    # pseudo-code:
+    # M = I6                                    if pose
+    #   = blockdiag( I3, e_z^T R )              if position_yaw
+    #   = blockdiag( [ I2 0 ], e_z^T R )        if planar_yaw
+
+
+    if degrees_of_freedom == OdometryDegreesOfFreedom.POSE:
+        return np.eye( 6 )
+    position_rows = 3 if degrees_of_freedom == OdometryDegreesOfFreedom.POSITION_YAW else 2
+    selection     = np.zeros( ( position_rows + 1, 6 ) )
+    selection[ :position_rows, :position_rows ] = np.eye( position_rows )
+    selection[ position_rows, 3: ]              = np.asarray( rotation )[ 2, : ]   # e_z^T R
+    return selection
+
+
+def update_state_with_selected_odometry( state               : EkfState,
+                                         residual            : np.ndarray,
+                                         odometry_covariance : np.ndarray,
+                                         estimate_rotation   : np.ndarray,
+                                         degrees_of_freedom  : OdometryDegreesOfFreedom ) -> tuple[ EkfState, float, int ]:
+    """
+    Fuse the selected components of a (possibly delayed) odometry residual by a sequential EKF update with the error reset.
+
+    Parameters
+    ----------
+    state : EkfState
+        Current state X' at the filter time t.
+    residual : array_like, shape (6,)
+        r_odo from compute_delayed_odometry_residual.
+    odometry_covariance : array_like, shape (6, 6)
+        R_odo from compute_scaled_odometry_covariance.
+    estimate_rotation : array_like, shape (3, 3)
+        R_hat( t_o ), at which the residual was formed.
+    degrees_of_freedom : OdometryDegreesOfFreedom
+        Fused components.
+
+    Returns
+    -------
+    ( EkfState, float, int )
+        X+, the NIS eta of the selected residual, and its dimension.
+    """
+
+
+    # Reference: eq:se-odometry-selected-measurement, eq:se-normalized-innovation
+    # Companion: ../pseudocode/odometry_fusion.md#update-state-with-selected-odometry-pseudocode
+    # pseudo-code:
+    # M_o = compute_odometry_selection( R_hat( t_o ), dof ) ; M_t = compute_odometry_selection( R_hat( t ), dof )
+    # r_s = M_o r ; H_s = M_t compute_odometry_jacobian() ; R_s = M_o R_odo M_o^T
+    # eta = r_s^T ( H_s P H_s^T + R_s )^-1 r_s
+    # K = compute_kalman_gain( P, H_s, R_s ) ; dx = K r_s ; P = Joseph ; x = inject dx ; x = apply_error_reset( x, dx )
+
+
+    selection_odometry = compute_odometry_selection( estimate_rotation, degrees_of_freedom )
+    selection_current  = compute_odometry_selection( state.rotation, degrees_of_freedom )
+    selected_residual  = selection_odometry @ residual
+    jac                = selection_current @ compute_odometry_jacobian()
+    selected_noise     = selection_odometry @ odometry_covariance @ selection_odometry.T
+    nis                = compute_normalized_innovation_squared( selected_residual, compute_innovation_covariance( state.covariance, jac, selected_noise ) )
+
+
+    gain       = compute_kalman_gain( state.covariance, jac, selected_noise )
+    error      = gain @ selected_residual
+    covariance = compute_joseph_covariance( state.covariance, gain, jac, selected_noise )
+    corrected  = update_state_with_error( state, error, covariance )
+
+
+    return apply_error_reset( corrected, error ), nis, int( selected_residual.size )
