@@ -136,11 +136,16 @@ namespace terrain_aware_legged_mpc{
      *
      * pseudo-code:
      *     active when c_i = 1
-     *     n    = referenceManager.getTerrainNormal()                   (the terrain plane normal; z on flat ground)
-     *     R_WC = buildContactFrame( x axis of W, n )
+     *     n_i  = referenceManager.getContactNormal( i, t )             (eq:mpc-contact-normal: the planned foothold normal
+     *                                                                   after the foot's first planned touchdown, else the
+     *                                                                   support-plane normal; z on flat ground)
+     *     R_WC = buildContactFrame( x axis of W, n_i )                  (eq:mpc-contact-frame-force)
      *     h_i  = computeFrictionConeValue( expressContactForceInContactFrame( R_WC, f_i ), mu, epsilon^2 )
      *     dh/df_i   = R_WC computeFrictionConeGradient( f_C ),  dh/dx = 0          (analytic)
      *     d2h/df_i2 = R_WC computeFrictionConeHessian( f_C ) R_WC^T                 (quadratic order, as OCS2's)
+     *
+     *     Change (2026-12-09): n was one support-plane normal shared by all feet and all times (getTerrainNormal);
+     *     each foot now uses the normal of the surface it stands on at t.
      *
      *     Change (2026-12-06): it was linear order with finite-difference dh/du and no Hessian. Without the cone's
      *     curvature the relaxed-barrier penalty leaves the internal tangential forces undamped: in TestMpcSolve the

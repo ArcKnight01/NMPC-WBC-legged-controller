@@ -455,3 +455,62 @@ TEST( ReferenceManager, FillUnknownFootholdsFromTheStanceFeetPlane )
     EXPECT_EQ( filled[ 2 ].position, footholds[ 2 ].position );
     EXPECT_EQ( filled[ 1 ].position, footholds[ 1 ].position );
 }
+
+
+TEST( ContactNormal, FirstTouchdownTimeIsTheFirstSwingToStanceEventAfterTheStart )
+{
+    // stance until 1.0, then trot phases 9 (FL, RR stance), 6 (FR, RL stance), 9, 6 switching at 1.3, 1.6, 1.9
+    const ocs2::ModeSchedule modeSchedule( { 1.0, 1.3, 1.6, 1.9 }, { 15, 9, 6, 9, 6 } );
+
+    // FR swings in 9 ( 1.0 .. 1.3 ): touchdown 1.3; FL swings in 6 ( 1.3 .. 1.6 ): touchdown 1.6
+    EXPECT_NEAR( *terrain_aware_legged_mpc::computeFirstTouchdownTime( modeSchedule, 1, 1.1 ), 1.3, 1e-12 );
+    EXPECT_NEAR( *terrain_aware_legged_mpc::computeFirstTouchdownTime( modeSchedule, 0, 1.1 ), 1.6, 1e-12 );
+
+    // after FR's first touchdown the next one counts (strictly after t_0)
+    EXPECT_NEAR( *terrain_aware_legged_mpc::computeFirstTouchdownTime( modeSchedule, 1, 1.3 ), 1.9, 1e-12 );
+
+    // FL's swing in the last phase has no touchdown in the schedule
+    EXPECT_FALSE( terrain_aware_legged_mpc::computeFirstTouchdownTime( modeSchedule, 0, 1.7 ).has_value() );
+
+    // all stance: no touchdown
+    EXPECT_FALSE( terrain_aware_legged_mpc::computeFirstTouchdownTime( ocs2::ModeSchedule( {}, { 15 } ), 2, 0.0 ).has_value() );
+}
+
+
+TEST( ContactNormal, FootholdNormalUsableOnlyWhenMeasuredAndUpward )
+{
+    const Eigen::Vector3d tilted = Eigen::Vector3d( -0.3, 0.0, 1.0 ).normalized();
+
+    terrain_aware_legged_mpc::Foothold foothold{ Eigen::Vector3d( 0.4, 0.15, 0.1 ), tilted, true };
+    EXPECT_TRUE( terrain_aware_legged_mpc::isFootholdNormalUsable( foothold ) );
+
+    foothold.isValid = false;
+    EXPECT_FALSE( terrain_aware_legged_mpc::isFootholdNormalUsable( foothold ) );
+
+    foothold.isValid   = true;
+    foothold.isUnknown = true;
+    EXPECT_FALSE( terrain_aware_legged_mpc::isFootholdNormalUsable( foothold ) );
+
+    foothold.isUnknown  = false;
+    foothold.isFallback = true;
+    EXPECT_FALSE( terrain_aware_legged_mpc::isFootholdNormalUsable( foothold ) );
+
+    foothold.isFallback = false;
+    foothold.normal     = -tilted;      // downward
+    EXPECT_FALSE( terrain_aware_legged_mpc::isFootholdNormalUsable( foothold ) );
+}
+
+
+TEST( ContactNormal, FootholdNormalFromTheFirstTouchdownOnPlaneNormalBefore )
+{
+    const Eigen::Vector3d footholdNormal = Eigen::Vector3d( -0.3, 0.0, 1.0 ).normalized();
+    const Eigen::Vector3d planeNormal    = Eigen::Vector3d::UnitZ();
+
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::selectContactNormal( footholdNormal, true, 1.3, planeNormal, 1.2 ) - planeNormal ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::selectContactNormal( footholdNormal, true, 1.3, planeNormal, 1.3 ) - footholdNormal ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::selectContactNormal( footholdNormal, true, 1.3, planeNormal, 2.0 ) - footholdNormal ).norm(), 0.0, 1e-12 );
+
+    // not usable, or no touchdown: the plane normal
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::selectContactNormal( footholdNormal, false, 1.3, planeNormal, 2.0 ) - planeNormal ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( ( terrain_aware_legged_mpc::selectContactNormal( footholdNormal, true, std::nullopt, planeNormal, 2.0 ) - planeNormal ).norm(), 0.0, 1e-12 );
+}

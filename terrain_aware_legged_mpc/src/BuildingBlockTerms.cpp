@@ -218,18 +218,19 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::vector_t BuildingBlockFrictionConeConstraint::getValue( ocs2::scalar_t /*time*/, const ocs2::vector_t & /*state*/, const ocs2::vector_t & input,
+    ocs2::vector_t BuildingBlockFrictionConeConstraint::getValue( ocs2::scalar_t time, const ocs2::vector_t & /*state*/, const ocs2::vector_t & input,
                                                                   const ocs2::PreComputation & /*preComputation*/ ) const
     {
 
 
+        // Reference: eq:mpc-friction-cone, eq:mpc-contact-frame-force
         // pseudo-code:
-        // n    = referenceManager.getTerrainNormal()
-        // R_WC = buildContactFrame( x axis of W, n )
+        // n_i  = referenceManager.getContactNormal( i, t )               (eq:mpc-contact-normal)
+        // R_WC = buildContactFrame( x axis of W, n_i )                  (eq:mpc-contact-frame-force)
         // h_i  = computeFrictionConeValue( expressContactForceInContactFrame( R_WC, f_i ), mu, epsilon^2 )
 
 
-        const Eigen::Matrix3d contactFrame      = buildContactFrame( Eigen::Vector3d::UnitX(), referenceManager->getTerrainNormal() );
+        const Eigen::Matrix3d contactFrame      = buildContactFrame( Eigen::Vector3d::UnitX(), referenceManager->getContactNormal( contactIndex, time ) );
         const Eigen::Vector3d contactFrameForce = expressContactForceInContactFrame( contactFrame, input.segment<3>( 3 * contactIndex ) );
 
 
@@ -259,18 +260,18 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::VectorFunctionQuadraticApproximation BuildingBlockFrictionConeConstraint::getQuadraticApproximation( ocs2::scalar_t /*time*/, const ocs2::vector_t & state,
+    ocs2::VectorFunctionQuadraticApproximation BuildingBlockFrictionConeConstraint::getQuadraticApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                                                const ocs2::vector_t & input,
                                                                                                                const ocs2::PreComputation & /*preComputation*/ ) const
     {
 
 
         // pseudo-code:
-        // R_WC = buildContactFrame( x axis of W, n ),  f_C = R_WC^T f_i
+        // n_i = referenceManager.getContactNormal( i, t ),  R_WC = buildContactFrame( x axis of W, n_i ),  f_C = R_WC^T f_i
         // h = computeFrictionConeValue( f_C ),  dh/df_i = R_WC dh/df_C,  d2h/df_i2 = R_WC d2h/df_C2 R_WC^T,  x terms 0
 
 
-        const Eigen::Matrix3d contactFrame      = buildContactFrame( Eigen::Vector3d::UnitX(), referenceManager->getTerrainNormal() );
+        const Eigen::Matrix3d contactFrame      = buildContactFrame( Eigen::Vector3d::UnitX(), referenceManager->getContactNormal( contactIndex, time ) );
         const Eigen::Vector3d contactFrameForce = expressContactForceInContactFrame( contactFrame, input.segment<3>( 3 * contactIndex ) );
         const double          mu                = getFrictionCoefficient( parameters );
 

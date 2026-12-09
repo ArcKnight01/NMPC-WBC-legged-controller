@@ -113,7 +113,7 @@ namespace terrain_aware_legged_mpc{
         //   observation_implementation: building_blocks (buildCentroidalState) | ocs2 (convertRigidBodyStateToCentroidalState)
         //   prediction_model:           ocs2 (LeggedRobotDynamicsAD)              | building_blocks (BuildingBlockCentroidalDynamics)
         //   tracking_cost:              ocs2 (LeggedRobotStateInputQuadraticCost) | building_blocks (BuildingBlockTrackingCost)
-        //   friction_cone:              ocs2 (FrictionConeConstraint, normal z)   | building_blocks (terrain normal)
+        //   friction_cone:              ocs2 (FrictionConeConstraint, normal z)   | building_blocks (per-foot contact normal)
         //   contact_constraints:        ocs2 (CppAD contact constraints)          | building_blocks
         //   terrain_source:             foothold_plan (T2) | measured_stance_feet (T1) | flat_ground
         //   terrain_swing_heights:      true (TerrainAware) | false (Ocs2FlatGround)

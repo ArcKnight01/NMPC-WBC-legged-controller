@@ -198,6 +198,41 @@ TEST( BuildingBlockTerms, TerrainConeUsesTheTerrainNormal )
 }
 
 
+TEST( BuildingBlockTerms, ConeUsesEachFootsFootholdNormalAfterItsTouchdown )
+{
+    const Eigen::VectorXd x = buildExampleState();
+    auto referenceManager   = buildReferenceManager( x );
+
+    // flat support plane; FR's planned foothold lies on a 0.3 slope along x. Schedule { 0.2, 0.8 }, { 15, 9, 6 }:
+    // FR swings in 9 ( 0.2 .. 0.8 ) and touches down at 0.8; FL's swing in 6 has its touchdown at the appended stance
+    const Eigen::Vector3d tilted = Eigen::Vector3d( -0.3, 0.0, 1.0 ).normalized();
+    const std::vector<terrain_aware_legged_mpc::Foothold> footholds = { { Eigen::Vector3d( 0.4, 0.15, 0.0 ), tilted, true },
+                                                                        { Eigen::Vector3d( 0.4, -0.15, 0.1 ), tilted, true },
+                                                                        { Eigen::Vector3d( 0.0, 0.15, 0.0 ), tilted, false },
+                                                                        { Eigen::Vector3d( 0.0, -0.15, 0.0 ), tilted, true } };
+    referenceManager->setTerrainReferences( {}, footholds, { 0.0, 0.0, 0.0 }, 0.02 );
+    referenceManager->preSolverRun( 0.0, 1.0, x );
+
+    // FR: support plane before its touchdown, the foothold normal from it on
+    EXPECT_NEAR( ( referenceManager->getContactNormal( 1, 0.1 ) - Eigen::Vector3d::UnitZ() ).norm(), 0.0, 1e-12 );
+    EXPECT_NEAR( ( referenceManager->getContactNormal( 1, 0.9 ) - tilted ).norm(), 0.0, 1e-12 );
+    // RL's foothold is invalid: the support plane at every time
+    EXPECT_NEAR( ( referenceManager->getContactNormal( 2, 0.9 ) - Eigen::Vector3d::UnitZ() ).norm(), 0.0, 1e-12 );
+    // FL is still on its current stance at 0.5 (its touchdown comes after the horizon): the support plane
+    EXPECT_NEAR( ( referenceManager->getContactNormal( 0, 0.5 ) - Eigen::Vector3d::UnitZ() ).norm(), 0.0, 1e-12 );
+
+    // the cone follows: a force along the foothold normal sits at mu f_n - eps after FR's touchdown, inside less before
+    Eigen::VectorXd alongNormal = Eigen::VectorXd::Zero( 24 );
+    alongNormal.segment<3>( 3 ) = 100.0 * tilted;
+    const terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint cone( *referenceManager, { 0.3, 25.0 }, 1 );
+    EXPECT_NEAR( cone.getValue( 0.9, x, alongNormal, ocs2::PreComputation() )( 0 ), 0.3 * 100.0 - 5.0, 1e-9 );
+    EXPECT_LT( cone.getValue( 0.1, x, alongNormal, ocs2::PreComputation() )( 0 ), 0.3 * 100.0 - 5.0 );
+
+    // the quadratic approximation uses the same normal
+    EXPECT_NEAR( cone.getQuadraticApproximation( 0.9, x, alongNormal, ocs2::PreComputation() ).f( 0 ), 0.3 * 100.0 - 5.0, 1e-9 );
+}
+
+
 TEST( BuildingBlockTerms, ZeroVelocityIsTheFootVelocityFromOcs2sMapping )
 {
     terrain_aware_legged_mpc_test::Go2TestModel model = terrain_aware_legged_mpc_test::loadGo2TestModel( 0 );
