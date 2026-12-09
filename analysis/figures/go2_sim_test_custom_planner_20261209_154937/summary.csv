@@ -1,0 +1,2 @@
+run,bag,duration_s,path_length_m,final_drift_m,max_drift_m,cross_track_rms_m,cross_track_max_m,vx_rms_error,wz_rms_error
+go2_sim_test_custom_planner_20261209_154937,go2_sim_test_custom_planner_20261209_154937,103.80000000000003,11.062037671630485,4.314069981025374,4.430194139725649,2.0939611427283293,2.7711698725159395,0.0988935175631388,0.30915580287991695
