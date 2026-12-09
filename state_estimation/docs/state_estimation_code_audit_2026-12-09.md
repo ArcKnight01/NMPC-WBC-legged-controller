@@ -1,6 +1,6 @@
 # state_estimation: code audit against the equation reference and diagrams (2026-12-09)
 
-**Status (2026-12-09): audit only.** No code, parameter, diagram or equation was changed. Audited revision: `NMPC-WBC-legged-controller` branch `devel` at `e47ddec` (working tree clean). Line numbers refer to that revision; the later memory fix `91778f6` (executor parameter, joint-history cap) shifts `state_estimation_node.py` lines after about 130 by up to 13 and changes no filter step audited here. Effective parameters: [`config/state_estimation.yaml`](../config/state_estimation.yaml); the only bringup overlay is `sim_blind_robust_foot_height`, which sets `foot_height_measurement: true` ([profile](../../legged_controller_bringup/config/profiles/sim_blind_robust_foot_height/state_estimation.yaml)). A LaTeX/PDF version is Appendix A of [`latex/state_estimation_math.pdf`](latex/state_estimation_math.pdf).
+**Status (2026-12-09): audit only.** No code, parameter, diagram or equation was changed. Audited revision: `NMPC-WBC-legged-controller` branch `devel` at `e47ddec`, updated for the memory fix `91778f6` (executor `single_threaded` by default, `at_or_before` joint history capped at 512). That fix changes no equation; it changes which samples reach the filter under load (S1, finding L8). Line numbers refer to `state_estimation_node.py` after `91778f6`.py` lines after about 130 by up to 13 and changes no filter step audited here. Effective parameters: [`config/state_estimation.yaml`](../config/state_estimation.yaml); the only bringup overlay is `sim_blind_robust_foot_height`, which sets `foot_height_measurement: true` ([profile](../../legged_controller_bringup/config/profiles/sim_blind_robust_foot_height/state_estimation.yaml)). A LaTeX/PDF version is Appendix A of [`latex/state_estimation_math.pdf`](latex/state_estimation_math.pdf).
 
 Companion reading: the [mathematics and sensor-fusion review](../../docs/handoffs/state_estimation_math_and_sensor_fusion_review_2026-12-09.md), the [filter-restoration handoff](../../docs/handoffs/state_estimation_filter_restoration_2026-12-09.md), the earlier [code-versus-design review](code_vs_design_review.md) and the [reference mathematics](state_estimation_reference_math_2026-12-09.md) written alongside this audit.
 
@@ -62,7 +62,7 @@ flowchart LR
     REIN --> OUT
 ```
 
-Rates in the default profile: the IMU arrives at 1 kHz and every second message is processed (`imu_decimation: 2`, mode `count`), so the filter ticks at a nominal 500 Hz with $\Delta t \approx 2$ ms; joint states and foot forces arrive at about 1 kHz; FAST-LIO odometry at 10 Hz, 21 to 44 ms late (changelog `b1fe87a`). The odometry branch merges after the leg correction of the same tick; the measured-contact branch leaves the estimator directly for the WBC.
+Rates in the default profile: the IMU arrives at 1 kHz and every second **received** message is processed (`imu_decimation: 2`, mode `count`), so the filter ticks at a nominal 500 Hz with $\Delta t \approx 2$ ms; joint states arrive at about 1 kHz, and in simulation every foot-force message arrives twice (2 kHz per foot, duplicates rejected in S0), about 10 kHz of input in total. Since `91778f6` the node spins on a `SingleThreadedExecutor` with `sensor_qos_depth: 1`: when it cannot keep up, DDS overwrites the unserved samples, so the processed tick rate falls below 500 Hz and $\Delta t$ varies (bag replay: 180 to 310 Hz of output). Under the former `EventsExecutor` the same overload produced a growing queue of ever older samples and unbounded memory; FAST-LIO odometry at 10 Hz, 21 to 44 ms late (changelog `b1fe87a`). The odometry branch merges after the leg correction of the same tick; the measured-contact branch leaves the estimator directly for the WBC.
 
 ## 3. State, frames and units
 
@@ -87,7 +87,7 @@ Reference (03.01 "State"): same nominal state and right error, but the order is 
 
 ## 4. Step-by-step formulas in execution order
 
-### S0. Foot force to contact flag (foot-force callback, 4 x 1 kHz)
+### S0. Foot force to contact flag (foot-force callback, 4 x 1 kHz, each message duplicated in simulation)
 
 Per foot $i$, on each `WrenchStamped` with force $\tilde{\mathbf f}_i$ (N):
 
@@ -106,7 +106,7 @@ A touchdown time is stored when $c_i$ goes from 0 to 1 over a continuous stream 
 - Reference: 03.02 "Contact detection", $c_{\mathrm{meas},i} = \mathbb 1[\tilde F_i > F_{\mathrm{th}}]$ (unlabelled: **Gap** for the label); hysteresis: 01.02 "Step 6 B" (unlabelled: **Gap**).
 - IDs: `alg:se-compute-force-magnitude`, `alg:se-is-foot-in-stance`, `alg:se-is-foot-in-stance-with-hysteresis`, `contract:se-foot-force-message`.
 - Diagram: `se:cont`, `se_corr:ccl` (Classify Contacts), `se_corr:cmeas` (Measured Contacts).
-- Code: [`contact.py:21`](../state_estimation/contact.py#L21) `compute_force_magnitude`, [`contact.py:46`](../state_estimation/contact.py#L46) `is_foot_in_stance`, [`contact.py:112`](../state_estimation/contact.py#L112) `is_foot_in_stance_with_hysteresis`; caller [`state_estimation_node.py:305-375`](../state_estimation/state_estimation_node.py#L305) `foot_force_callback`.
+- Code: [`contact.py:21`](../state_estimation/contact.py#L21) `compute_force_magnitude`, [`contact.py:46`](../state_estimation/contact.py#L46) `is_foot_in_stance`, [`contact.py:112`](../state_estimation/contact.py#L112) `is_foot_in_stance_with_hysteresis`; caller [`state_estimation_node.py:314-384`](../state_estimation/state_estimation_node.py#L314) `foot_force_callback`.
 - **Verdict: match.** The reference's scalar $\tilde F_i$ is the magnitude the Gazebo hardware plugin reports; the code takes the norm of the bridged wrench, which is the same quantity. The 15 N value is a parameter (baseline uses 4 N); it is not a mathematical difference. The planned contact never gates the measured one, as 03.02 requires.
 
 ### S1. Tick gates (IMU callback)
@@ -120,8 +120,9 @@ On each IMU message with stamp $t$:
 
 - Reference: no equation. `contract:se-force-freshness-gate`, `contract:se-imu-tick`; the code comments for decimation and joint matching read "missing in the index".
 - Diagram: `se:imu`, `se:jm`, `se:ff` (inputs); no box for timing.
-- Code: [`state_estimation_node.py:410-445`](../state_estimation/state_estimation_node.py#L410) `imu_callback`; [`:618-662`](../state_estimation/state_estimation_node.py#L618) `__get_contact_flags`; [`:665`](../state_estimation/state_estimation_node.py#L665) `is_imu_sample_due`; [`:696`](../state_estimation/state_estimation_node.py#L696) `select_joint_state_at_or_before`.
-- **Verdict:** contact selection **match** (contract). Decimation and joint selection **undocumented**. In the default `latest` mode the tuple is `( stamp, positions, velocities )` with the IMU's own stamp ([`:441-444`](../state_estimation/state_estimation_node.py#L441)), so the age check `stamp - joints[0] > max_dt` is identically false: encoder data of any age is treated as simultaneous with the IMU sample (finding H3). Contacts are selected by source stamp while joints are selected by arrival order, so the two inputs of the same correction can come from different instants. Decimation discards the skipped sample rather than integrating it (finding L3).
+- Code: [`state_estimation_node.py:419-454`](../state_estimation/state_estimation_node.py#L419) `imu_callback`; [`:627-671`](../state_estimation/state_estimation_node.py#L627) `__get_contact_flags`; [`:674`](../state_estimation/state_estimation_node.py#L674) `is_imu_sample_due`; [`:705`](../state_estimation/state_estimation_node.py#L705) `select_joint_state_at_or_before`.
+- **Verdict:** contact selection **match** (contract). Decimation and joint selection **undocumented**. In the default `latest` mode the tuple is `( stamp, positions, velocities )` with the IMU's own stamp ([`:441-444`](../state_estimation/state_estimation_node.py#L450)), so the age check `stamp - joints[0] > max_dt` is identically false: encoder data of any age is treated as simultaneous with the IMU sample (finding H3). Contacts are selected by source stamp while joints are selected by arrival order, so the two inputs of the same correction can come from different instants. Decimation discards the skipped sample rather than integrating it (finding L3).
+- **Sample delivery (since `91778f6`):** with `executor: single_threaded` the callbacks see only the newest sample per topic when the node falls behind. The IMU counter $n$ then counts *received* messages, so the processed samples are no longer every second sensor sample and the tick spacing $\Delta t_k = t_k - t_{k-1}$ varies. The prediction (S4) is evaluated with the actual $\Delta t_k$: the Jacobian $\mathbf F(\Delta t_k)$ ([`ekf_core.py:552-558`](../state_estimation/ekf_core.py#L552)) and $\mathbf Q_k = \operatorname{diag}(\sigma^2)\,\Delta t_k$ ([`ekf_core.py:587-594`](../state_estimation/ekf_core.py#L587)) scale consistently, so the covariance stays correct to first order; only the zero-order-hold discretisation error (one IMU sample held over the longer step) grows. In `at_or_before` mode the joint history now holds at most $N_h = 512$ entries after the $T_h = 0.1$ s span trim, so with frozen stamps the selected joint state is among the 512 most recent. Verdict: **match** (no equation changed); the variable step is finding L8.
 
 ### S2. Forward kinematics
 
@@ -134,7 +135,7 @@ Pinocchio forward kinematics of the URDF, translation of frame `<leg>_foot` in $
 - Reference: 03.02 "Measured foot position" (unlabelled: **Gap**); the analytic leg model is `eq:leg-foot-position` (02.02), which this code does not use.
 - ID: `alg:se-compute-foot-positions-body` (02.01).
 - Diagram: `se:fk`, `se:pb` (Base-Relative Foot Positions).
-- Code: [`robot_model/forward_kinematics.py:21`](../state_estimation/robot_model/forward_kinematics.py#L21) `compute_foot_positions_body`; caller [`state_estimation_node.py:449`](../state_estimation/state_estimation_node.py#L449).
+- Code: [`robot_model/forward_kinematics.py:21`](../state_estimation/robot_model/forward_kinematics.py#L21) `compute_foot_positions_body`; caller [`state_estimation_node.py:458`](../state_estimation/state_estimation_node.py#L458).
 - **Verdict: match.** The point is the sphere centre, so $\mathbf d_i$ is the sphere centre too (see L5 for the datum consequence).
 
 ### S3. Initialization (first tick)
@@ -153,7 +154,7 @@ with the YAML values $\sigma_p = 0.01$ m, $\sigma_v = 0.1$ m/s, $\sigma_{rp} = 0
 
 - Reference: 03.01 has no initialization equation (**Gap**); `alg:se-get-initial-state`.
 - Diagram: `se_pred:init` (Initialize Filter), `se_pred:x0`, inputs `se_pred:ori` (Device Orientation) and `se_pred:pb`.
-- Code: [`ekf_core.py:406-455`](../state_estimation/ekf_core.py#L406) `get_initial_state`; caller [`state_estimation_node.py:452-457`](../state_estimation/state_estimation_node.py#L452).
+- Code: [`ekf_core.py:406-455`](../state_estimation/ekf_core.py#L406) `get_initial_state`; caller [`state_estimation_node.py:461-466`](../state_estimation/state_estimation_node.py#L461).
 - **Verdict: match** with the `alg:` block. The world origin is placed so that the mean foot-sphere centre is at $z = 0$; the ground is therefore at $z \approx -0.02$ m in $W$ (finding L5). Initial yaw is the device yaw (in simulation since 2026-12-07 this includes the VN-100-derived orientation noise; on hardware it is the onboard filter's yaw).
 
 ### S4. Time step and the no-contact branch
@@ -172,7 +173,7 @@ that is, S3 evaluated at the current horizontal position with zero velocity, fee
 
 - Reference: 03.02 "Flight: if no foot has been in contact for 0.5 s, position and anchors are held, and they are re-initialized at the next touchdown" (unlabelled: **Gap**). IDs: `contract:se-imu-tick`, `alg:se-get-reinitialized-state`; the reference's hold is `alg:se-apply-flight-hold` (implemented, not wired).
 - Diagram: `se_corr:rein` (Reinitialize Without Contact).
-- Code: [`state_estimation_node.py:460-474`](../state_estimation/state_estimation_node.py#L460); [`ekf_core.py:458-508`](../state_estimation/ekf_core.py#L458) `get_reinitialized_state`.
+- Code: [`state_estimation_node.py:469-483`](../state_estimation/state_estimation_node.py#L469); [`ekf_core.py:458-508`](../state_estimation/ekf_core.py#L458) `get_reinitialized_state`.
 - **Verdict: mismatch** with the 03.02 text (rebuild, not hold), **match** with the `alg:` block. Two consequences: the height datum is reset to "feet at $z = 0$" wherever the robot lies (on a step this is wrong by the step height), and $\mathbf P_{pp}$ is reset to $(0.01\ \mathrm m)^2$ although the horizontal position has drifted, so the covariance becomes overconfident after every no-contact interval (finding M6). The skipped tick on $\Delta t > 0.1$ s adds no process noise for the lost interval (finding L3).
 
 ### S5. Rolling-foot shift of stance anchors
@@ -185,7 +186,7 @@ $$
 
 - Reference: 03.01 "Foot anchors" states $\mathbf d_{i,k+1} = \mathbf d_{i,k}$ (unlabelled: **Gap**); the Diagram Description notes the optional rolling term. IDs: `contract:se-rolling-contact-centre`, `alg:se-compute-rolled-foot-positions`, `alg:se-apply-rolling-foot-motion`.
 - Diagram: `se_pred:anc` (Propagate Contact Anchors).
-- Code: [`robot_model/rolling_contact.py:21`](../state_estimation/robot_model/rolling_contact.py#L21); [`ekf_core.py:828-906`](../state_estimation/ekf_core.py#L828); caller [`state_estimation_node.py:477-481`](../state_estimation/state_estimation_node.py#L477).
+- Code: [`robot_model/rolling_contact.py:21`](../state_estimation/robot_model/rolling_contact.py#L21); [`ekf_core.py:828-906`](../state_estimation/ekf_core.py#L828); caller [`state_estimation_node.py:486-490`](../state_estimation/state_estimation_node.py#L486).
 - **Verdict: match** with the `alg:` blocks; **undocumented** as an equation in 03.01 (the anchor equation there omits it). Pure rolling of a sphere about its contact point moves the centre by $\boldsymbol\omega \times (\text{centre} - \text{contact})$, which is the expression used. Only the nominal state moves; no Jacobian or covariance term is added, which is consistent with treating it as a known deterministic input.
 
 ### S6. Bias compensation and nominal propagation
@@ -323,7 +324,7 @@ followed by the generic update of S11 (without reset).
 
 - Reference: `eq:se-stance-height-residual`, `eq:se-stance-height-jacobian`, `contract:se-stance-height-update`.
 - Diagram: no dedicated box; the lookup marks it **Partial** under `se_corr` (**Gap** for a box).
-- Code: [`ekf_core.py:1547-1643`](../state_estimation/ekf_core.py#L1547); generic update [`:1511-1544`](../state_estimation/ekf_core.py#L1511) `update_state_with_measurement`; caller [`state_estimation_node.py:487-489`](../state_estimation/state_estimation_node.py#L487).
+- Code: [`ekf_core.py:1547-1643`](../state_estimation/ekf_core.py#L1547); generic update [`:1511-1544`](../state_estimation/ekf_core.py#L1511) `update_state_with_measurement`; caller [`state_estimation_node.py:496-498`](../state_estimation/state_estimation_node.py#L496).
 - **Verdict: match.** $h_0 = 0$ is the plane of the foot-sphere centres at start-up (S3), consistent with $\mathbf d_i$ being sphere centres. It assumes flat ground; on a slope or step the height is biased by the height climbed (documented in the YAML).
 
 ### S13. IMU device-orientation update (off by default)
@@ -342,7 +343,7 @@ followed by the generic update with $\sigma_o^2\mathbf I_3$ (without reset).
 
 - Reference: `eq:se-attitude-residual` (full form); the tilt form is `alg:se-compute-tilt-residual` and `alg:se-compute-tilt-jacobian` only (**Gap** for an equation label). IDs: `alg:se-update-state-with-imu-orientation`, `alg:se-compute-orientation-jacobian`.
 - Diagram: `se_corr:oru` (Update Orientation from IMU), input `se_corr:ori`.
-- Code: [`ekf_core.py:1403-1508, 1646-1692`](../state_estimation/ekf_core.py#L1403); caller [`state_estimation_node.py:485-489`](../state_estimation/state_estimation_node.py#L485).
+- Code: [`ekf_core.py:1403-1508, 1646-1692`](../state_estimation/ekf_core.py#L1403); caller [`state_estimation_node.py:494-498`](../state_estimation/state_estimation_node.py#L494).
 - **Verdict: match** (re-derived: $\mathbf R^\top\mathbf e_z \approx \hat{\mathbf u} + [\hat{\mathbf u}]_\times\delta\boldsymbol\theta$; $\mathrm{Log}(\hat{\mathbf R}^\top\mathbf R_m) \approx \delta\boldsymbol\theta$). Modelling note: the device orientation is produced by the IMU's own filter from the same gyro and accelerometer that drive S6, so its error is correlated with the prediction; treating it as an independent measurement with a fixed 0.01 rad is a double-counting assumption (Decision 5 in the reference document).
 
 ### S14. External odometry fusion (when `external_odometry_topic` is set)
@@ -378,7 +379,7 @@ $$
 
 - Reference: 03.03 "Odometry fusion (proposed)", "Covariance intersection from first principles", "Choosing ω" and "Validation on FAST-LIO (2026-12-07)" (all unlabelled: **Gap** for every equation label). IDs: `alg:se-is-odometry-time-aligned`, `alg:se-compute-odometry-anchor-transform`, `alg:se-compute-odometry-pose-in-world`, `alg:se-compute-base-pose-from-odometry-body`, `alg:se-select-external-odometry-covariance`, `alg:se-compute-odometry-covariance-in-world`, `alg:se-compute-odometry-residual`, `alg:se-compute-odometry-jacobian`, `alg:se-compute-odometry-increment-residual`, `alg:se-is-odometry-increment-consistent`, `alg:se-update-state-with-odometry-sequential`, `alg:se-compute-odometry-mahalanobis-distance`, `alg:se-is-odometry-accepted`, `alg:se-compute-covariance-intersection-weight`, `-information`, `-error`, `alg:se-update-state-with-odometry`; unwired `alg:se-compute-interpolated-odometry-pose`.
 - Diagram: `se_fuse:ts` (Align Timestamps), `se_fuse:ft` (Transform Odometry Frame), `se_fuse:res` (Compute Pose Residual), `se_fuse:ci` (Fuse by Covariance Intersection), `se_fuse:gate` (Gate & Fall Back), `se_fuse:xpost`; parent `se:fuse`. There is **no box** for the sequential update or the increment gate (**Gap**: the diagram still draws covariance intersection as the fusion method).
-- Code: [`state_estimation_node.py:494-542`](../state_estimation/state_estimation_node.py#L494) `external_odometry_callback`, `fuse_external_odometry`; [`odometry_fusion.py:50-824`](../state_estimation/odometry_fusion.py#L50).
+- Code: [`state_estimation_node.py:503-551`](../state_estimation/state_estimation_node.py#L503) `external_odometry_callback`, `fuse_external_odometry`; [`odometry_fusion.py:50-824`](../state_estimation/odometry_fusion.py#L50).
 - **Verdicts:**
   - Steps 2 to 5: **match** their `alg:` blocks. The orientation-covariance transform assumes the message's orientation covariance is about the fixed axes of the odometry frame (the `nav_msgs` convention); see L1 for the opposite convention on the output side. The pose covariance is carried from body to base without the lever-arm term (documented; exact for the identity default; L7).
   - Step 5 Jacobian: **match**. To first order $\mathrm{Log}(\hat{\mathbf R}^\top\mathbf R_B) \approx \delta\boldsymbol\theta + \mathbf n_\theta$ under the right error, so $\mathbf H_\theta = +\mathbf I$.
@@ -404,7 +405,7 @@ The message is stamped with the IMU stamp, frame `odom`, child `base`; TF `odom 
 
 - Reference: 03.03 "Output assembly": $\mathbf x_{\mathrm{rbd}} = (\boldsymbol\theta_b, \mathbf p_b, \mathbf q_j, \boldsymbol\omega_b, \mathbf v_b, \dot{\mathbf q}_j)$, $\boldsymbol\omega_b = \hat{\mathbf R}(\tilde{\boldsymbol\omega} - \hat{\mathbf b}_g)$, and `eq:se-measured-contact-mode` $\mathrm{mode} = 8c_1 + 4c_2 + 2c_3 + c_4$. IDs: `alg:se-compute-twist`, `alg:se-compute-linear-velocity-covariance`, `alg:se-compute-pose-covariance`, `alg:se-compute-twist-covariance`, `alg:se-publish-odometry`, `alg:se-publish-transform`, `contract:se-odometry-message`, `contract:se-odometry-transform`; unwired `alg:se-build-rigid-body-state`, `alg:se-compute-base-state-covariance`.
 - Diagram: `se_fuse:conv`, `se_fuse:base`, `se_fuse:pub`, `se_fuse:od`, `se_fuse:asm`, `se_fuse:xr`, `se_fuse:cexp`, `se_fuse:Pb`; parent `se:out`, `se:od`.
-- Code: [`odometry_output.py:31-147`](../state_estimation/odometry_output.py#L31); [`ros_conversions.py:268-325`](../state_estimation/ros_conversions.py#L268) `convert_state_to_odometry_message`; [`state_estimation_node.py:545-597`](../state_estimation/state_estimation_node.py#L545).
+- Code: [`odometry_output.py:31-147`](../state_estimation/odometry_output.py#L31); [`ros_conversions.py:268-325`](../state_estimation/ros_conversions.py#L268) `convert_state_to_odometry_message`; [`state_estimation_node.py:554-606`](../state_estimation/state_estimation_node.py#L554).
 - **Verdicts:**
   - Twist: **match** `alg:se-compute-twist`.
   - $\mathbf x_{\mathrm{rbd}}$ and contact mode: **gap** (not produced; the node publishes `nav_msgs/Odometry` and per-foot `MeasuredFootContact` instead; the MPC converts the odometry itself).
@@ -436,24 +437,25 @@ Severity reflects the effect on the published estimate in the default profile: *
 
 | ID | Severity | Step | Finding | Kind | Evidence |
 |---|---|---|---|---|---|
-| H1 | High | S14 | Increment gate stores a rejected sample as the next reference, so an odometry jump is admitted one sample later and its absolute residual pulls the filter; slow divergence below 0.05 m and 0.05 rad per 0.1 s also passes. | design defect (code matches 03.03 literally; 03.03 is under-specified) | `state_estimation_node.py:534-542`; Codex review F1 |
+| H1 | High | S14 | Increment gate stores a rejected sample as the next reference, so an odometry jump is admitted one sample later and its absolute residual pulls the filter; slow divergence below 0.05 m and 0.05 rad per 0.1 s also passes. | design defect (code matches 03.03 literally; 03.03 is under-specified) | `state_estimation_node.py:543-551`; Codex review F1 |
 | H2 | High | S7-S14 | Position and yaw covariance are overconfident (filter reports 0.6 to 2 degrees of yaw sigma against 15 to 45 degrees of error). Causes consistent with the code: yaw and position are unobservable, and a standard EKF linearized at changing estimates acquires spurious yaw information; the no-contact rebuild resets $\mathbf P_{pp}$; no reset $\mathbf G$. Every gate or weighting that trusts $\mathbf P$ (chi-square gate, covariance intersection) fails as a result. | consistency gap | changelog `b1fe87a`; 03.03 "Validation on FAST-LIO"; no NIS/NEES logging (03.04) |
-| H3 | High | S1 | In `joint_state_matching: latest` the joint sample is given the IMU stamp, so the `max_dt` age test cannot fail and stale encoder data is treated as current; contacts are stamp-matched while joints are arrival-matched. | undocumented timing contract | `state_estimation_node.py:441-444` |
-| M1 | Medium | S14 | No delay handling: a pose acquired at $t_o$ is compared with the state at $t$ ($\lvert t - t_o\rvert$ up to 50 ms; FAST-LIO is 21 to 44 ms late). At 0.5 m/s this biases the position residual by 1 to 2 cm and the yaw residual by $\dot\psi\,\Delta t$. | gap | `state_estimation_node.py:516`; `odometry_fusion.py:50`; interpolation stub unwired |
+| H3 | High | S1 | In `joint_state_matching: latest` the joint sample is given the IMU stamp, so the `max_dt` age test cannot fail and stale encoder data is treated as current; contacts are stamp-matched while joints are arrival-matched. | undocumented timing contract | `state_estimation_node.py:450-453` |
+| M1 | Medium | S14 | No delay handling: a pose acquired at $t_o$ is compared with the state at $t$ ($\lvert t - t_o\rvert$ up to 50 ms; FAST-LIO is 21 to 44 ms late). At 0.5 m/s this biases the position residual by 1 to 2 cm and the yaw residual by $\dot\psi\,\Delta t$. | gap | `state_estimation_node.py:525`; `odometry_fusion.py:50`; interpolation stub unwired |
 | M2 | Medium | S14 | Sequential update treats FAST-LIO as independent although it uses the same IMU topic; the covariance floor is a heuristic stand-in. | modelling assumption (open) | `go2_fast_lio.yaml:19`; 03.03 side-by-side |
 | M3 | Medium | S11-S14 | Error reset $\mathbf G$ applied in the covariance-intersection branch only; not in the kinematic, height, orientation or sequential-odometry updates. | gap vs 03.02 "Error reset" | `ekf_core.py:1146, 1544`; `odometry_fusion.py:691` |
 | M4 | Medium | S8 | Process-noise densities are not traceable to the sensor model ($\sigma_a$ about 70 x, $\sigma_g$ 4 to 6 x the VN-100 densities), were tuned against ground truth on the pre-2026-12-07 simulated IMU, and were not re-tuned after the simulated IMU changed; the filter's bias model is a random walk while the simulator's is Gauss-Markov. | mismatch (parameters) | `config/state_estimation.yaml` noise block; 01.01 Step 5 |
 | M5 | Medium | S10 | All four feet are measured; swing feet are decoupled only by $\sigma_{\mathrm{sw}}$, touchdown re-anchoring is implicit, and contacts come from the raw threshold without the slip test, confidence or validity of 03.02. | mismatch vs 03.02 | `ekf_core.py:1109-1146`; stubs unwired |
-| M6 | Medium | S4 | No-contact branch rebuilds the state with the initial covariance and feet at $z = 0$, instead of holding position and anchors. Height datum is reset on terrain; $\mathbf P_{pp}$ shrinks after drift. | mismatch vs 03.02 "Flight" | `state_estimation_node.py:470-474`; `ekf_core.py:458` |
+| M6 | Medium | S4 | No-contact branch rebuilds the state with the initial covariance and feet at $z = 0$, instead of holding position and anchors. Height datum is reset on terrain; $\mathbf P_{pp}$ shrinks after drift. | mismatch vs 03.02 "Flight" | `state_estimation_node.py:479-483`; `ekf_core.py:458` |
 | M7 | Medium | S14 | FAST-LIO's published pose covariance is block-swapped (position and rotation blocks exchanged) and one scan stale (first message zero); our step 4 adds the floor to it and rotates its rotation block under the fixed-axis convention, while FAST-LIO's is body-axis. Probably dominated by the floor; unmeasured. | third-party defect plus convention mismatch | `FAST_LIO/src/laserMapping.cpp:634-645`; `use-ikfom.hpp:12-21`; `odometry_fusion.py:239-243, 288-331` |
-| M8 | Medium | S14 | The odometry anchor $\mathbf T_{WO}$ freezes the filter's tilt at the first sample and all six degrees of freedom are fused; a tilt error $\varepsilon_0$ biases roll and pitch permanently and leaks travel into height ($\Delta z \approx \varepsilon_0 s$). | design gap (03.03 does not specify the anchor's degrees of freedom) | `state_estimation_node.py:519-523`; `odometry_fusion.py:131-174`; `FAST_LIO/src/IMU_Processing.hpp:193` |
+| M8 | Medium | S14 | The odometry anchor $\mathbf T_{WO}$ freezes the filter's tilt at the first sample and all six degrees of freedom are fused; a tilt error $\varepsilon_0$ biases roll and pitch permanently and leaks travel into height ($\Delta z \approx \varepsilon_0 s$). | design gap (03.03 does not specify the anchor's degrees of freedom) | `state_estimation_node.py:528-532`; `odometry_fusion.py:131-174`; `FAST_LIO/src/IMU_Processing.hpp:193` |
 | L1 | Low | S14, S15 | Orientation-covariance convention differs between input (fixed parent axes) and output (base-axis right error); output should be $\hat{\mathbf R}\mathbf P_{\theta\theta}\hat{\mathbf R}^\top$ under `nav_msgs`. | mismatch (convention) | `odometry_output.py:109-135`; `odometry_fusion.py:288-330` |
 | L2 | Low | S15 | Angular twist covariance uses the density $\sigma_g^2$ as a rate variance and omits $\mathbf P_{b_gb_g}$; linear twist covariance ignores the rotation-error coupling. | mismatch (units) | `odometry_output.py:139-147` |
-| L3 | Low | S1, S4 | Decimation discards every second IMU sample instead of integrating it; a gap above `max_dt` restarts time without inflating $\mathbf P$. | undocumented | `state_estimation_node.py:433-438, 460-463` |
+| L3 | Low | S1, S4 | Decimation discards every second IMU sample instead of integrating it; a gap above `max_dt` restarts time without inflating $\mathbf P$. | undocumented | `state_estimation_node.py:442-447, 460-463` |
 | L4 | Low | S6 | $g = 9.81$ against Gazebo's 9.80; the difference is left to the weakly observable $\hat b_{a,z}$. | documented choice | YAML `gravity` |
 | L5 | Low | S2, S3, S12 | World datum is the plane of the foot-sphere centres, about 0.02 m above the ground, whereas the baseline subtracts the foot radius; absolute heights differ by $r_f$ between estimators and against the map. | undocumented datum | `go2_constants.py:21`; `ekf_core.py:435-437` |
 | L6 | Low | S11, S14 | Gains and CI use explicit inverses of $\mathbf S$, $\mathbf P$ and $\boldsymbol\Lambda$; the robust `solve` is noted but not used. | deferred robustness (permitted) | `ekf_core.py:1036`; `odometry_fusion.py:438, 480` |
 | L7 | Low | S14 | Body-to-base transform not applied to the odometry covariance (rotation and lever arm) when $\mathbf T_{\mathrm{body},B} \ne \mathbf I$. | documented assumption | `odometry_fusion.py:177-208` |
+| L8 | Low | S1, S4 | Since `91778f6` (bounded executor) an overloaded node processes fewer IMU samples with a variable $\Delta t$ (bag replay 180-310 Hz of output instead of 500 Hz); $\mathbf F$ and $\mathbf Q$ use the actual step, so the propagation is consistent, but the zero-order-hold error grows with $\Delta t$, and the duplicated foot forces (2 kHz per foot) waste executor time. | undocumented | `state_estimation_node.py` `main`, `imu_callback`; [`memory_leak_code_review.md`](memory_leak_code_review.md) §7 |
 | T1 | Traceability | all | Most steps have no `eq:` label; the EQUATIONS TSV has no `eq:se-*` rows; no diagram box for the sequential update, increment gate, stance-height update or timing gates. | traceability gap | Section 6 |
 | T2 | Verification | S7, S10, S11 | No finite-difference test of the live $\mathbf F$, $\mathbf H$ or the reset; no static gravity-cancellation, covariance-symmetry or yaw-invariance test; no NIS logging. | verification gap | `test/test_ekf_core.py` |
 | T3 | Documentation | S14 | `odometry_fusion.py` header still says "not wired". | status-word mismatch | `odometry_fusion.py:4-11` |
