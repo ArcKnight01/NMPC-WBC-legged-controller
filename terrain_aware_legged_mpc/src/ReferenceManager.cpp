@@ -620,6 +620,72 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    std::optional<double> computeFirstTouchdownTime( const ocs2::ModeSchedule & modeSchedule, size_t leg, double initTime )
+    {
+
+
+        // Reference: eq:mpc-first-touchdown-time
+        // Companion: ../pseudocode/ReferenceManager.md#computefirsttouchdowntime-pseudocode
+        // pseudo-code:
+        // t_td = min{ t_k : t_k > t_0,  c_i( m_k ) = 0,  c_i( m_{k+1} ) = 1 }      (mode m_k holds on [ t_{k-1}, t_k ))
+        // none when no event is a touchdown of foot i after t_0
+
+
+        for ( size_t k = 0; k < modeSchedule.eventTimes.size(); ++k )      // event times ascend: the first match is the minimum
+        {
+            const double t_k         = modeSchedule.eventTimes[ k ];
+            const bool   isSwingBefore = !computeContactFlagsFromMode( modeSchedule.modeSequence[ k ] )[ leg ];
+            const bool   isStanceAfter = computeContactFlagsFromMode( modeSchedule.modeSequence[ k + 1 ] )[ leg ];
+            if ( t_k > initTime && isSwingBefore && isStanceAfter )
+            {
+                return t_k;
+            }
+        }
+
+
+        return std::nullopt;
+    }
+
+
+    bool isFootholdNormalUsable( const Foothold & foothold )
+    {
+
+
+        // Reference: eq:mpc-foothold-normal-usable
+        // Companion: ../pseudocode/ReferenceManager.md#isfootholdnormalusable-pseudocode
+        // pseudo-code:
+        // a_i = valid and not unknown and not fallback and e_z^T n_fh > 0
+
+
+        return foothold.isValid && !foothold.isUnknown && !foothold.isFallback && Eigen::Vector3d::UnitZ().dot( foothold.normal ) > 0.0;
+    }
+
+
+    Eigen::Vector3d selectContactNormal( const Eigen::Vector3d &      footholdNormal,
+                                         bool                         isUsable,
+                                         const std::optional<double> & touchdownTime,
+                                         const Eigen::Vector3d &      planeNormal,
+                                         double                       time )
+    {
+
+
+        // Reference: eq:mpc-contact-normal
+        // Companion: ../pseudocode/ReferenceManager.md#selectcontactnormal-pseudocode
+        // pseudo-code:
+        // n_i( t ) = n_fh      if a_i and t_td,i exists and t >= t_td,i
+        //          = n_plane   otherwise
+
+
+        if ( isUsable && touchdownTime && time >= *touchdownTime )
+        {
+            return footholdNormal;
+        }
+
+
+        return planeNormal;
+    }
+
+
     // 2. Desired base trajectory
 
     double sampleReferenceHorizonTime( double initialTime, double timeStep, int k )
@@ -1181,6 +1247,32 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    Eigen::Vector3d TerrainAwareReferenceManager::getContactNormal( size_t leg, double time ) const
+    {
+
+
+        // Reference: eq:mpc-contact-normal
+        // Companion: ../pseudocode/ReferenceManager.md#getcontactnormal-pseudocode
+        // pseudo-code:
+        // n_plane = getTerrainNormal()                                      ( 0, 0, 1 ) before the first setTerrainReferences
+        // n_plane                                                           if footholds[ leg ] does not exist
+        // a_i     = isFootholdNormalUsable( footholds[ leg ] )
+        // return selectContactNormal( footholds[ leg ].normal, a_i, touchdownTimes[ leg ], n_plane, t )
+
+
+        const Eigen::Vector3d planeNormal = getTerrainNormal();
+
+        std::lock_guard<std::mutex> lock( terrainReferencesMutex );
+        if ( leg >= footholds.size() )
+        {
+            return planeNormal;
+        }
+
+
+        return selectContactNormal( footholds[ leg ].normal, isFootholdNormalUsable( footholds[ leg ] ), touchdownTimes[ leg ], planeNormal, time );
+    }
+
+
     TerrainPlane TerrainAwareReferenceManager::getTerrainPlane() const
     {
 
@@ -1332,6 +1424,8 @@ namespace terrain_aware_legged_mpc
         //
         // TerrainAware:    swingPlanner.update( modeSchedule, buildSwingHeightSequences( modeSchedule, p_sup, footholds, t_0, r_foot ) )
         // Ocs2FlatGround:  swingPlanner.update( modeSchedule, 0 )        (also before the first setTerrainReferences)
+        //
+        // touchdownTimes[ i ] = computeFirstTouchdownTime( modeSchedule, i, t_0 )   for each foot (read by getContactNormal)
 
 
         const ocs2::scalar_t timeHorizon = finalTime - initTime;
@@ -1349,6 +1443,11 @@ namespace terrain_aware_legged_mpc
 
 
         std::lock_guard<std::mutex> lock( terrainReferencesMutex );
+        for ( size_t leg = 0; leg < touchdownTimes.size(); ++leg )
+        {
+            touchdownTimes[ leg ] = computeFirstTouchdownTime( modeSchedule, leg, initTime );
+        }
+
         if ( swingHeightSource == SwingHeightSource::Ocs2FlatGround || !hasTerrainReferences )
         {
             getSwingTrajectoryPlanner()->update( modeSchedule, 0.0 );

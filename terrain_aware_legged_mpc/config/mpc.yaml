@@ -20,7 +20,7 @@ mpc_node:
     observation_implementation: building_blocks   # building_blocks | ocs2
     prediction_model: ocs2                         # ocs2 | building_blocks
     tracking_cost: ocs2                            # ocs2 | building_blocks
-    friction_cone: ocs2                            # ocs2 (normal z) | building_blocks (terrain normal)
+    friction_cone: building_blocks                 # building_blocks (per-foot contact normal, eq:mpc-contact-normal) | ocs2 (normal z)
     contact_constraints: ocs2                      # ocs2 | building_blocks
     terrain_source: foothold_plan                  # foothold_plan (T2) | measured_stance_feet (T1) | flat_ground
     terrain_swing_heights: true                    # true: terrain-aware swing heights | false: OCS2 flat ground

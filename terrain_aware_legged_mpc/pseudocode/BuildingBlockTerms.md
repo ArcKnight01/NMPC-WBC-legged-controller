@@ -105,11 +105,13 @@ The residuals and the stage cost are CostManager blocks 1 to 4; both paths agree
 
 ## 4. Keep a stance force inside the friction cone
 
+[eq:mpc-friction-cone](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-friction-cone) · [eq:mpc-contact-frame-force](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-contact-frame-force) · [eq:mpc-contact-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-contact-normal)
+
 $$
-h_i = \mu f_{n,i} - \sqrt{f_{t1,i}^2 + f_{t2,i}^2 + \epsilon^2} \ge 0, \qquad (f_{t1,i}, f_{t2,i}, f_{n,i}) = \mathbf R_{WC}^\top \mathbf f_i, \qquad \mathbf R_{WC} = \mathrm{frame}(\mathbf e_x, \mathbf n)
+h_i = \mu f_{n,i} - \sqrt{f_{t1,i}^2 + f_{t2,i}^2 + \epsilon^2} \ge 0, \qquad (f_{t1,i}, f_{t2,i}, f_{n,i}) = \mathbf R_{WC}^\top \mathbf f_i, \qquad \mathbf R_{WC} = \mathrm{frame}(\mathbf e_x, \mathbf n_i(t))
 $$
 
-- Inputs: $\mathbf f_i \in \mathbb R^3$ (N, W), the force of foot $i$; $\mathbf n$, the unit terrain normal (W); $\mu$; $\epsilon$ (N), the regularization.
+- Inputs: $\mathbf f_i \in \mathbb R^3$ (N, W), the force of foot $i$; $\mathbf n_i(t)$, the unit contact normal of foot $i$ at $t$ (W; ReferenceManager 19d2: the planned foothold normal after the foot's first planned touchdown, else the support-plane normal); $\mu$; $\epsilon$ (N), the regularization.
 - Outputs: $h_i$, softened by the relaxed barrier of `StateInputSoftConstraint`.
 
 **Building blocks**:
@@ -121,14 +123,15 @@ class BuildingBlockFrictionConeConstraint final : public ocs2::StateInputConstra
 
     // pseudo-code:
     // active when c_i = 1
-    // n    = referenceManager.getTerrainNormal()                   (the terrain plane normal; z on flat ground)
-    // R_WC = buildContactFrame( x axis of W, n )
+    // n_i  = referenceManager.getContactNormal( i, t )             (eq:mpc-contact-normal; z on flat ground)
+    // R_WC = buildContactFrame( x axis of W, n_i )                  (eq:mpc-contact-frame-force)
     // h_i  = computeFrictionConeValue( expressContactForceInContactFrame( R_WC, f_i ), mu, epsilon^2 )
-    // linearized: dh/du by finite differences, dh/dx = 0        (linear order: no constraint Hessian, unlike OCS2's)
+    // dh/df_i   = R_WC computeFrictionConeGradient( f_C ),  dh/dx = 0          (analytic)
+    // d2h/df_i2 = R_WC computeFrictionConeHessian( f_C ) R_WC^T                 (quadratic order, as OCS2's)
 }
 ```
 
-**OCS2** (default):
+**OCS2** (`friction_cone: ocs2`; the Go2 `mpc.yaml` selects `building_blocks` since 2026-12-09):
 
 ```cpp
 // pseudo-code:
@@ -136,7 +139,7 @@ class BuildingBlockFrictionConeConstraint final : public ocs2::StateInputConstra
 //     n fixed to z (setSurfaceNormalInWorld is never called); quadratic approximation with the cone Hessian
 ```
 
-Building-block path: ConstraintsManager blocks 4 to 8 with the terrain normal (ReferenceManager 4f); on flat ground the two paths agree, and on a slope only the building-block cone tilts with the terrain.
+Building-block path: ConstraintsManager blocks 4 to 8 with each foot's contact normal (ReferenceManager 19d2); on flat ground the two paths agree, and on a slope only the building-block cone tilts, foot by foot, with the surface each foot stands on.
 
 ## 5. Zero force on a swing foot
 

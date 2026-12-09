@@ -402,7 +402,81 @@ Eigen::Vector3d computeTerrainNormal( const TerrainPlane & terrainPlane )
 }
 ```
 
-Read by the building-block friction cone (`BuildingBlockTerms.md` block 4) through block 19d; OCS2's cone keeps z.
+Read by `getContactNormal` (block 19d2) as $\mathbf n_{\mathrm{plane}}$, the contact normal of every foot on its current stance and of every foot without a usable planned foothold; OCS2's cone keeps z.
+
+## 4f2. Compute a foot's first planned touchdown time
+
+<a id="computefirsttouchdowntime-pseudocode"></a>
+
+[eq:mpc-first-touchdown-time](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-first-touchdown-time) · [`terrain_aware_legged_mpc::computeFirstTouchdownTime()`](../src/ReferenceManager.cpp#L623) · Exact · friction-cone contact normal.
+
+$$
+t_{\mathrm{td},i}=\min\{\,t_k : t_k>t_0,\ c_i(m_k)=0,\ c_i(m_{k+1})=1\,\}
+$$
+
+- Inputs: the mode schedule ($t_k$, $m_k$; mode $m_k$ holds on $[t_{k-1},t_k)$), foot $i$, $t_0$ (s).
+- Outputs: $t_{\mathrm{td},i}$ (s), or none.
+
+```cpp
+std::optional<double> computeFirstTouchdownTime( const ocs2::ModeSchedule & modeSchedule, size_t leg, double initTime )
+{
+
+
+    // pseudo-code:
+    // t_td = min{ t_k : t_k > t_0,  c_i( m_k ) = 0,  c_i( m_{k+1} ) = 1 }      (mode m_k holds on [ t_{k-1}, t_k ))
+    // none when no event is a touchdown of foot i after t_0
+}
+```
+
+The same touchdown that block 19a gives the planned foothold height, so the normal and the height switch together.
+
+## 4f3. Decide whether a foothold normal is usable
+
+<a id="isfootholdnormalusable-pseudocode"></a>
+
+[eq:mpc-foothold-normal-usable](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-foothold-normal-usable) · [`terrain_aware_legged_mpc::isFootholdNormalUsable()`](../src/ReferenceManager.cpp#L650) · Exact · friction-cone contact normal.
+
+$$
+a_i = v_i\,(1-u_i)\,(1-b_i)\,\big[\,\mathbf e_z^\top\mathbf n_i^{\mathrm{fh}}>0\,\big]
+$$
+
+- Inputs: the planned foothold (valid, unknown and fallback flags, normal $\mathbf n_i^{\mathrm{fh}}$, W).
+- Outputs: $a_i$.
+
+```cpp
+bool isFootholdNormalUsable( const Foothold & foothold )
+{
+
+
+    // pseudo-code:
+    // a_i = valid and not unknown and not fallback and e_z^T n_fh > 0
+}
+```
+
+## 4f4. Select a foot's contact normal
+
+<a id="selectcontactnormal-pseudocode"></a>
+
+[eq:mpc-contact-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-contact-normal) · [`terrain_aware_legged_mpc::selectContactNormal()`](../src/ReferenceManager.cpp#L664) · Exact · friction-cone contact normal.
+
+$$
+\mathbf n_i(t)=\begin{cases}\mathbf n_i^{\mathrm{fh}} & a_i=1,\ t_{\mathrm{td},i}\neq\varnothing,\ t\ge t_{\mathrm{td},i}\\ \mathbf n_{\mathrm{plane}} & \text{otherwise}\end{cases}
+$$
+
+- Inputs: $\mathbf n_i^{\mathrm{fh}}$, $a_i$, $t_{\mathrm{td},i}$ or none, $\mathbf n_{\mathrm{plane}}$ (W), $t$ (s).
+- Outputs: $\mathbf n_i(t)$ (W).
+
+```cpp
+Eigen::Vector3d selectContactNormal( const Eigen::Vector3d & footholdNormal, bool isUsable, const std::optional<double> & touchdownTime,
+                                     const Eigen::Vector3d & planeNormal, double time )
+{
+
+
+    // pseudo-code:
+    // n_i( t ) = n_fh      if a_i and t_td,i exists and t >= t_td,i
+    //          = n_plane   otherwise
+}
+```
 
 ## 4g. Correct the foothold heights for the estimator-map height bias (T2)
 
@@ -1179,7 +1253,35 @@ Eigen::Vector3d getTerrainNormal() const
 }
 ```
 
-Thread-safe; the building-block friction cone reads it during the solve.
+Thread-safe; block 19d2 reads it as the support-plane normal.
+
+## 19d2. Get a foot's contact normal for the solve
+
+<a id="getcontactnormal-pseudocode"></a>
+
+[eq:mpc-contact-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-contact-normal) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::getContactNormal()`](../src/ReferenceManager.cpp#L1250) · Exact · live terrain friction input.
+
+$$
+\mathbf n_i(t) = \text{block 4f4}\big(\mathbf n_i^{\mathrm{fh}},\ a_i = \text{block 4f3},\ t_{\mathrm{td},i} = \text{block 4f2 (stored by 19e)},\ \mathbf n_{\mathrm{plane}} = \text{block 19d},\ t\big)
+$$
+
+- Inputs: foot $i$, $t$ (s); the stored footholds and touchdown times.
+- Outputs: $\mathbf n_i(t)$ (W).
+
+```cpp
+Eigen::Vector3d getContactNormal( size_t leg, double time ) const
+{
+
+
+    // pseudo-code:
+    // n_plane = getTerrainNormal()                                      ( 0, 0, 1 ) before the first setTerrainReferences
+    // n_plane                                                           if footholds[ leg ] does not exist
+    // a_i     = isFootholdNormalUsable( footholds[ leg ] )
+    // return selectContactNormal( footholds[ leg ].normal, a_i, touchdownTimes[ leg ], n_plane, t )
+}
+```
+
+Thread-safe; the building-block friction cone (`BuildingBlockTerms.md` block 4) reads it during the solve, for its own foot and the time of the node.
 
 ## 19e. Update the swing planner before each solve
 

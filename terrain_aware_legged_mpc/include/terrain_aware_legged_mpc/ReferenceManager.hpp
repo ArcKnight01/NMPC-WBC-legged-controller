@@ -620,6 +620,51 @@ namespace terrain_aware_legged_mpc{
      */
     Eigen::Vector3d computeTerrainNormal( const TerrainPlane & terrainPlane );
 
+    /**
+     * Compute the first planned touchdown time of one foot after the start of the horizon (eq:mpc-first-touchdown-time).
+     *
+     * pseudo-code:
+     *     t_td = min{ t_k : t_k > t_0,  c_i( m_k ) = 0,  c_i( m_{k+1} ) = 1 }      (mode m_k holds on [ t_{k-1}, t_k ))
+     *     none when no event is a touchdown of foot i after t_0
+     *
+     * @param modeSchedule  The mode schedule ( event times t_k, modes m_k ).
+     * @param leg           Foot index i, FL, FR, RL, RR.
+     * @param initTime      s, t_0, start of the horizon.
+     * @return              s, t_td,i; or none.
+     */
+    std::optional<double> computeFirstTouchdownTime( const ocs2::ModeSchedule & modeSchedule, size_t leg, double initTime );
+
+    /**
+     * Determine whether a planned foothold's normal can be used as a contact normal (eq:mpc-foothold-normal-usable).
+     *
+     * pseudo-code:
+     *     a_i = valid and not unknown and not fallback and e_z^T n_fh > 0
+     *
+     * @param foothold  The planned foothold, W.
+     * @return          a_i.
+     */
+    bool isFootholdNormalUsable( const Foothold & foothold );
+
+    /**
+     * Select the contact normal of one foot at a time t (eq:mpc-contact-normal).
+     *
+     * pseudo-code:
+     *     n_i( t ) = n_fh      if a_i and t_td,i exists and t >= t_td,i
+     *              = n_plane   otherwise
+     *
+     * @param footholdNormal  Unit planned foothold normal n_fh, W.
+     * @param isUsable        a_i.
+     * @param touchdownTime   s, t_td,i; or none.
+     * @param planeNormal     Unit support-plane normal n_plane, W.
+     * @param time            s, t.
+     * @return                Unit contact normal n_i( t ), W.
+     */
+    Eigen::Vector3d selectContactNormal( const Eigen::Vector3d &      footholdNormal,
+                                         bool                         isUsable,
+                                         const std::optional<double> & touchdownTime,
+                                         const Eigen::Vector3d &      planeNormal,
+                                         double                       time );
+
 
     // 2. Desired base trajectory
 
@@ -1075,6 +1120,22 @@ namespace terrain_aware_legged_mpc{
             Eigen::Vector3d getTerrainNormal() const;
 
             /**
+             * Get the contact normal of one foot at a time t, read by the building-block friction cone during the
+             * solve (thread-safe; eq:mpc-contact-normal).
+             *
+             * pseudo-code:
+             *     n_plane = getTerrainNormal()                                      ( 0, 0, 1 ) before the first setTerrainReferences
+             *     n_plane                                                           if footholds[ leg ] does not exist
+             *     a_i     = isFootholdNormalUsable( footholds[ leg ] )
+             *     return selectContactNormal( footholds[ leg ].normal, a_i, touchdownTimes[ leg ], n_plane, t )
+             *
+             * @param leg   Foot index i, FL, FR, RL, RR.
+             * @param time  s, t.
+             * @return      Unit contact normal n_i( t ), W.
+             */
+            Eigen::Vector3d getContactNormal( size_t leg, double time ) const;
+
+            /**
              * Get the terrain plane under the support feet (thread-safe; read during the solve by the terrain
              * clearance constraint).
              *
@@ -1165,6 +1226,8 @@ namespace terrain_aware_legged_mpc{
              *
              *     TerrainAware:    swingPlanner.update( modeSchedule, buildSwingHeightSequences( modeSchedule, p_sup, footholds, t_0, r_foot ) )
              *     Ocs2FlatGround:  swingPlanner.update( modeSchedule, 0 )        (also before the first setTerrainReferences)
+             *
+             *     touchdownTimes[ i ] = computeFirstTouchdownTime( modeSchedule, i, t_0 )   for each foot (read by getContactNormal)
              */
             void modifyReferences( ocs2::scalar_t initTime, ocs2::scalar_t finalTime, const ocs2::vector_t & initState,
                                    ocs2::TargetTrajectories & targetTrajectories, ocs2::ModeSchedule & modeSchedule ) override;
@@ -1178,6 +1241,7 @@ namespace terrain_aware_legged_mpc{
             std::shared_ptr<const SignedDistanceField> signedDistanceField;    // null until setSignedDistanceField
             SwingHeightSource              swingHeightSource     = SwingHeightSource::TerrainAware;
             std::atomic<bool>              hasPlannedModeSchedule{ false };    // set by the node thread, read by the solver
+            std::array<std::optional<double>, 4> touchdownTimes;              // s, t_td,i of the current solve (modifyReferences); none: no touchdown
     };
 
 
