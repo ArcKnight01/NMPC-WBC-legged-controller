@@ -264,13 +264,12 @@ def run_replay( inputs                      : ReplayInputs,
     #     stance: ( at_tick: x = apply_imu_prediction( x, imu_k, contact, dt_tick ) )
     #             c_valid = get_valid_stance_flags( x, w_m, s_k, r_dot_k, J_k, contact ) ; R_KF = compute_kinematics_measurement_noise( J_k )
     #             x, eta, m = correct_state_at_tick( x, s_k, c_valid, c_valid_prev, R_KF [, R_imu_k, orientation_source] )
-    #     all:    x = update_state_estimate( x, imu_k, s_k, contact, dt_tick [, R_imu_k, orientation_source] )
+    #     all:    at_tick: x = update_state_estimate( x, imu_k, s_k, contact, dt_tick [, R_imu_k, orientation_source] )
+    #             every_sample: x = update_state_with_kinematics( x, s_k ) [, update_state_with_imu_orientation( x, R_imu_k ) ]
 
 
     if imu_propagation not in ( "every_sample", "at_tick" ) or kinematic_update not in ( "stance", "all" ) or imu_decimation_mode not in ( "count", "stamp" ):
         raise ValueError( "imu_propagation every_sample | at_tick, kinematic_update stance | all, imu_decimation_mode count | stamp" )
-    if kinematic_update == "all" and imu_propagation == "every_sample":
-        raise ValueError( "kinematic_update all predicts inside update_state_estimate; use imu_propagation at_tick with it" )
     is_every_sample   = imu_propagation == "every_sample"
     state             = None
     last_time         = None
@@ -359,9 +358,13 @@ def run_replay( inputs                      : ReplayInputs,
             if diagnostics is not None:
                 pose_rows = np.r_[ np.arange( ERROR_DIM )[ IDX_P ], np.arange( ERROR_DIM )[ IDX_TH ] ]
                 diagnostics.append( ( stamp, nis, dof, valid_flags, state.covariance[ np.ix_( pose_rows, pose_rows ) ] ) )
-        else:
+        elif not is_every_sample:
             state = update_state_estimate( state, inputs.accel[ k ], inputs.gyro[ k ], inputs.foot_positions_body[ k ], contact, dt, noise,
                                            rotation_measured, orientation_source )
+        else:
+            state = update_state_with_kinematics( state, inputs.foot_positions_body[ k ], noise )   # already propagated: corrections only
+            if orientation_source != OrientationSource.FILTER and rotation_measured is not None:
+                state = update_state_with_imu_orientation( state, rotation_measured, orientation_source, noise )
         out_t.append( stamp )
         out_p.append( state.position )
         out_r.append( state.rotation )

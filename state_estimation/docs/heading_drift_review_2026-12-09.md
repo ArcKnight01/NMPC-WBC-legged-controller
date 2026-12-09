@@ -1,5 +1,7 @@
 # State estimation: heading (yaw) drift review
 
+**Correction (2026-12-09, later the same day): the cause in §3.2 and §5 is wrong; see [§9](#9-correction-the-cause-is-the-unlumped-imu_link-follow-up-2026-12-09).** The chatter did not appear with the 2026-12-07 sim merge. It comes from `<disableFixedJointLumping>` on `imu_joint` in Legubiao's `go2_description/xacro/gazebo.xacro`, present since the tree was vendored (2026-11-30). The 2026-12-06 bags fail the corrected chatter check too; the §3.2 table used a metric (median 1 ms half-jump) that misses the pattern.
+
 **Status (2026-12-09): for review.** This review diagnoses the heading drift. No filter code has been changed. The fixes in §6 are proposals, and the decisions in §7 belong to the reviewer. The first fix is in the simulator, not the filter. Equation references are given by section ID (`03.01`, `03.02`, ...) and resolve under [`EECE555x_Project_Diagrams/equations_reference/`](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams/-/tree/main/equations_reference). Audit findings (`H2`, `M3`, ...) refer to [`state_estimation_code_audit_2026-12-09.md`](state_estimation_code_audit_2026-12-09.md) §7.
 
 ## 1. Summary
@@ -274,3 +276,42 @@ The scripts live in the session scratchpad and are not part of the package. They
 - **Chatter per channel and window.** Take the unique IMU stamps, select steps of $0.5 < \Delta t < 1.5$ ms, and compute the median of $\tfrac12\lvert\Delta\tilde\omega\rvert$ in 20 s windows.
 - **Sample-subset integration.** Compute $\sum_{k\in\mathcal K} \tilde\omega_{z,k}\,(t_{k+1}-t_k)$ over the subsets of §3.3 and compare with the unwrapped ground-truth yaw.
 - **Estimator replays.** Use `tools/replay_bag.py` helpers (`build_replay_inputs`, `run_replay`) with parameter overrides. Its evaluation path fails on goal-test bags (`KeyError: 'trot_in_place'`), so the replay result is compared against ground truth directly.
+
+## 9. Correction: the cause is the unlumped imu_link (follow-up 2026-12-09)
+
+**Cause.** Legubiao's `gazebo.xacro` sets `<disableFixedJointLumping>true</disableFixedJointLumping>` on `imu_joint`. Gazebo then keeps `imu_link` (1 g, $I_{zz} = 10^{-4}$ kg m²) as a separate body joined to the trunk by a constraint, which DART solves iteratively and therefore softly. The light link oscillates in yaw against the trunk at 250–500 Hz, and the Gazebo IMU sensor reads that link's angular velocity: gyro z $\pm 0.5$–$2$ rad/s while the true yaw rate is about 0.1 rad/s rms. With the joint lumped, the IMU sensor sits on the trunk at the same pose, and in a stationary test the gyro matched ground truth (integrated yaw $+1.3°$ against $+1.3°$ over 39 s). That made the bisection of §6.1 unnecessary.
+
+**Why §3.2 was wrong.** Its table used the median 1 ms half-jump, which misses the 250 Hz held-pair pattern. The corrected check, [`analysis/scripts/check_gyro_chatter.py`](../../analysis/scripts/check_gyro_chatter.py) (rms of the gyro minus its ±5 ms local mean, per 5 s standing window, threshold 0.05 rad/s), fails the 2026-12-06 Legubiao bag (1.19 rad/s) as well as every later bag. Runs at the same commit can be clean or chattering, which also argues against a code change.
+
+**Decision (owner, 2026-12-09): keep the simulation as is.** Legubiao's description is used unmodified. A lumping patch (traversability `6fbb4e2`) was tested and reverted (`6551229`); a launch-time override was offered and declined. The real Go2's IMU filters its output internally (its anti-alias filter acts before sampling), so the chatter is a property of this simulation only.
+
+**Estimator changes made (NMPC `0805671`).**
+
+| Change | Equation | Default |
+|---|---|---|
+| Every IMU sample propagates the state; `imu_decimation` sets only the correction rate | 03.01 eq:se-per-sample-step | `imu_propagation: every_sample` |
+| Correction ticks chosen by stamp | 03.01 eq:se-correction-tick | `imu_decimation_mode: stamp` |
+| Repeated foot-force stamps dropped before any work (L8) | — | always |
+| NIS of every update on `/state_estimation/innovation`; NEES offline | 03.04 eq:se-normalized-innovation, eq:se-normalized-estimation-error | always |
+| Stance and slip conditioning, touchdown re-anchor, Jacobian-propagated $\mathbf R_{\mathrm{KF}}$ (M5) | 03.02 | opt-in (`kinematic_update: stance`) |
+| External odometry: covariance layout, scale, delay against the pose history, fused DOF (M1, M2, M7, M8) | 03.03 | `external_odometry_dof: position_yaw` |
+
+**Results, ground truth for evaluation only.**
+
+| Data | Path | Yaw error |
+|---|---|---|
+| Replay, chattering bag `..._20261209_160437`, 150 s | earlier (decimated by count, all feet) | −34.4° (max 38.1°) |
+| Same | every sample, stamp ticks, all feet | −5.9° (max 17.5°) |
+| Same | every sample, stance and slip | +10.7° (max 25.0°) |
+| Live circle route, chatter present | every sample, all feet | within ±6° for 52 s (fell at waypoint 6, cause not isolated) |
+| Live planner run, chatter present | every sample, all feet | rose to about 60° between 18 s and 40 s, while the chatter was strongest (±2 rad/s) |
+| Replay, lumped-IMU walking bag | either path | within about 1° over 150 s |
+
+**What the estimator cannot do.** The chatter sits at or near the Nyquist rate of the 1 kHz stream. When the node misses a sample, that half-period is lost, and no processing of the received samples, a digital anti-alias filter included, can recover it. Per-sample integration removes the aliasing caused by decimation, but not the aliasing caused by sample loss. In this simulation, heading from our estimator therefore stays unreliable whenever the chatter is strong. Runs that need good heading should use ground-truth odometry or an external heading source (§6.4).
+
+**The stance and slip update is opt-in.** In the live circle run (2026-12-09) its slip test rejected every foot within 0.25 s of trot onset (with $\sigma_{\mathrm{slip}} = 0.15$ m/s and gate $\chi^2_3 = 7.81$). The filter then integrated the IMU alone, the estimate fell through the floor, and the robot fell. Open question for the reviewer: the slip test can reject every foot, and once the velocity estimate is wrong, the test (which uses $\hat{\mathbf v}$) keeps rejecting them.
+
+**The RViz jitter.** During the stand (the first 10 s), Legubiao's controller (from `/odom`) and our `odom_to_tf` (from `/state_estimation/odom`) both broadcast `odom → base`. Their poses differ by centimetres, so RViz and the elevation mapper alternate between them. The circle run had 1,286 jumps larger than 5 mm and 212 stamps going backwards, all in 0–10 s. After the hand-off there are none. Proposed, not made: start the estimate's TF only at the hand-off.
+
+**Consistency.** On the lumped-IMU bag the kinematic NIS per DOF is about 0.0 and the NEES/6 about 0.2, so the filter is conservative in simulation (Gazebo's forward kinematics are exact). On the chattering bag the NEES/6 is about 19: the yaw covariance is overconfident against the aliased gyro (H2).
+
