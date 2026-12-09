@@ -89,11 +89,9 @@ def __init__( self ) -> None:
     imu_propagation                    = self.declare_parameter( "imu_propagation", DEFAULT_IMU_PROPAGATION,
                                                                  ParameterDescriptor( description = "every_sample (every received IMU sample propagates; imu_decimation sets only the correction rate) or at_tick (one propagation per correction tick)." ) ).value
     kinematic_update                   = self.declare_parameter( "kinematic_update", DEFAULT_KINEMATIC_UPDATE,
-                                                                 ParameterDescriptor( description = "stance (slip-tested stance feet, touchdown re-anchor, Jacobian-propagated noise) or all (every foot, constant noise; needs imu_propagation at_tick)." ) ).value
+                                                                 ParameterDescriptor( description = "all (every foot, constant noise noise.kinematics_noise) or stance (slip-tested stance feet, touchdown re-anchor, Jacobian-propagated noise; opt-in)." ) ).value
     if imu_propagation not in ( "every_sample", "at_tick" ) or kinematic_update not in ( "stance", "all" ):
         raise ValueError( "imu_propagation must be every_sample or at_tick, kinematic_update stance or all" )
-    if kinematic_update == "all" and imu_propagation == "every_sample":
-        raise ValueError( "kinematic_update all predicts inside update_state_estimate; use imu_propagation at_tick with it" )
     self.__is_every_sample_propagated  = imu_propagation == "every_sample"
     self.__is_stance_conditioned       = kinematic_update == "stance"
     self.__joint_position_noise        = float( self.declare_parameter( "joint_position_noise", DEFAULT_JOINT_POSITION_NOISE,
@@ -398,7 +396,8 @@ def imu_callback( self, message : Imu ) -> None:
     # stance: ( at_tick: x = apply_imu_prediction( x, imu, c, dt_tick ) )
     #         J = leg Jacobians ; r_dot = J q_dot ; c_valid = get_valid_stance_flags( x, w_m, z, r_dot, J, c )
     #         x, eta, m = correct_state_at_tick( x, z, c_valid, c_valid_prev, R_KF( J ) [, R_m, h_0] )
-    # all:    x = update_state_estimate( x, imu, z, c, dt_tick [, R_m, h_0] )
+    # all:    at_tick: x = update_state_estimate( x, imu, z, c, dt_tick [, R_m, h_0] )
+    #         every_sample: eta = NIS of every foot ; x = update_state_with_kinematics( x, z ) [, foot heights, orientation ]
     # append ( t, p, R ) to the pose history ; fuse external odometry ; publish [ t, eta, m, eta_odo, m_odo ] and the odometry
 
 
@@ -508,9 +507,20 @@ def imu_callback( self, message : Imu ) -> None:
                                                                               kinematic_noise, self.__noise, rotation_measured,
                                                                               self.__orientation_source, ground_height )
         self.__previous_valid_flags = valid_flags
-    else:
+    elif not self.__is_every_sample_propagated:
         self.__state = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
                                               self.__orientation_source, self.__gravity, ground_height )
+    else:
+        # every_sample: the state is already propagated to this tick, so only the corrections of update_state_estimate run
+        all_feet                       = np.ones( len( FOOT_NAMES ), dtype = bool )
+        residual, innovation           = compute_stance_kinematics_innovation( self.__state, foot_body, all_feet,
+                                                                               self.__noise.kinematics_noise**2 * np.eye( 3 * len( FOOT_NAMES ) ) )
+        nis_kinematics, dof_kinematics = compute_normalized_innovation_squared( residual, innovation ), residual.size
+        self.__state                   = update_state_with_kinematics( self.__state, foot_body, self.__noise )
+        if ground_height is not None:
+            self.__state = update_state_with_foot_heights( self.__state, contact, ground_height, self.__noise )
+        if self.__orientation_source != OrientationSource.FILTER and rotation_measured is not None:
+            self.__state = update_state_with_imu_orientation( self.__state, rotation_measured, self.__orientation_source, self.__noise )
     self.__pose_history.append( ( stamp, self.__state.position, self.__state.rotation ) )
     nis_odometry, dof_odometry = self.fuse_external_odometry( stamp )
     self.__innovation_publisher.publish( Float64MultiArray( data = [ stamp, nis_kinematics, float( dof_kinematics ), nis_odometry, float( dof_odometry ) ] ) )
