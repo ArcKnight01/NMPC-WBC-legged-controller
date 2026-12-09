@@ -460,3 +460,38 @@ def test_hip_positions_match_the_urdf() -> None:
 
 if __name__ == "__main__":
     sys.exit( pytest.main( [ __file__, "-q" ] ) )
+
+
+def test_leg_jacobians_match_finite_differences() -> None:
+    """
+    The leg Jacobian J_j,i of eq:se-leg-jacobian matches central differences of the forward kinematics, and r_dot = J q_dot.
+    """
+
+
+    # pseudo-code:
+    # q = a bent stance posture ; J = compute_leg_jacobians_body( q )
+    # J_fd[ :, c ] = ( r( q + h e_c ) - r( q - h e_c ) ) / 2 h  for each joint c of foot i
+    # expect J close to J_fd ; expect compute_foot_velocities_body( q, q_dot ) close to J q_dot
+
+
+    from state_estimation.robot_model.forward_kinematics import (
+        compute_foot_positions_body, compute_foot_velocities_body, compute_leg_jacobians_body,
+    )
+    from state_estimation.robot_model.go2_constants import JOINT_NAMES
+    model      = load_leg_kinematics_model( get_urdf_path() )
+    rng        = np.random.default_rng( 3 )
+    positions  = dict( zip( JOINT_NAMES, np.tile( [ 0.1, 0.8, -1.5 ], 4 ) + 0.1 * rng.standard_normal( 12 ) ) )
+    velocities = dict( zip( JOINT_NAMES, rng.standard_normal( 12 ) ) )
+    jacobians  = compute_leg_jacobians_body( model, positions )
+    step       = 1e-6
+    for foot_index in range( 4 ):
+        for column in range( 3 ):
+            name                   = JOINT_NAMES[ 3 * foot_index + column ]
+            plus, minus            = dict( positions ), dict( positions )
+            plus[ name ]          += step
+            minus[ name ]         -= step
+            difference             = ( compute_foot_positions_body( model, plus )[ foot_index ] - compute_foot_positions_body( model, minus )[ foot_index ] ) / ( 2 * step )
+            assert np.allclose( jacobians[ foot_index ][ :, column ], difference, atol = 1e-6 )
+    joint_rates = np.array( [ velocities[ name ] for name in JOINT_NAMES ] ).reshape( 4, 3 )
+    expected    = np.einsum( "ijk,ik->ij", jacobians, joint_rates )
+    assert np.allclose( compute_foot_velocities_body( model, positions, velocities ), expected, atol = 1e-9 )

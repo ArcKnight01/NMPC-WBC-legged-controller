@@ -150,7 +150,8 @@ def build_controller_stack( context : LaunchContext ) -> list:
                                                                 "world_name"          : LaunchConfiguration( "world_name" ).perform( context ),
                                                                 "publish_tf"          : LaunchConfiguration( "publish_tf" ).perform( context ),
                                                                 "overlay_config_file" : estimation_overlay,
-                                                                "external_odometry_topic" : LaunchConfiguration( "external_odometry_topic" ).perform( context ) }.items() )
+                                                                "external_odometry_topic" : LaunchConfiguration( "external_odometry_topic" ).perform( context ),
+                                                                "external_odometry_covariance_layout" : LaunchConfiguration( "external_odometry_covariance_layout" ).perform( context ) }.items() )
     gait_parameters_file = LaunchConfiguration( "gait_parameters_file" ).perform( context )
     gait       = IncludeLaunchDescription( launch_file( "locomotion_reference", "gait_scheduler.launch.py" ),
                                            launch_arguments = { "use_sim_time" : use_sim_time,
@@ -208,7 +209,9 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "world_name",   default_value = "empty", description = "Gazebo world name whose pose topic the ground truth node reads." ),
         DeclareLaunchArgument( "odometry_topic", default_value = "state_estimation/odom", description = "Odometry the MPC and WBC read (our estimator's by default)." ),
         DeclareLaunchArgument( "publish_tf",   default_value = "false", description = "Broadcast odom -> base from the estimate." ),
-        DeclareLaunchArgument( "external_odometry_topic", default_value = "", description = "Odometry the estimator fuses (e.g. FAST-LIO /Odometry); empty: off." ),
+        DeclareLaunchArgument( "external_odometry_topic", default_value = "", description = "Odometry the estimator fuses (FAST-LIO /Odometry, a VIO or a localizer); empty: off." ),
+        DeclareLaunchArgument( "external_odometry_covariance_layout", default_value = "nav_msgs",
+                               description = "Covariance order of the external odometry: nav_msgs or fast_lio (FAST-LIO /Odometry)." ),
 
 
         OpaqueFunction( function = build_controller_stack ),

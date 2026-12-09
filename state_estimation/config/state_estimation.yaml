@@ -15,8 +15,20 @@ state_estimation:
     foot_force_threshold: 15.0          # N; contact flag: stance when |force| > this (measured in sim: swing 0.5-8 N, stance 33-100 N)
     foot_force_timeout: 0.05            # s; older force readings count as missing
     assume_stance_without_force: false  # if forces are missing: true = all stance, false = skip samples
-    imu_decimation: 2                   # process every Nth IMU message; at 1 the Python node cannot keep up with the 1 kHz IMU
-    imu_decimation_mode: count          # count: every Nth received message | stamp: samples N imu_period apart by stamp (drops do not shift the grid)
+    imu_decimation: 2                   # correction tick every N IMU periods; at 1 the Python node cannot keep up with the 1 kHz IMU
+    imu_decimation_mode: stamp          # stamp: ticks N imu_period apart by stamp (drops do not change the kept parity) | count: every Nth received message
+    # every_sample: every received IMU sample propagates the state (03.01 "Per-sample propagation and correction ticks"), so
+    # imu_decimation lowers only the correction rate, not the inertial input | at_tick: one propagation per tick (before 2026-12-09)
+    imu_propagation: every_sample
+    # all: every foot measured with constant noise (the earlier update) | stance: only measured-contact feet that pass the slip
+    # test are measured (03.02 "Stance and slip conditioning"), feet are re-anchored at touchdown, and
+    # R_KF = kinematics_noise^2 I + joint_position_noise^2 J J^T. stance is opt-in: in Gazebo (2026-12-09) its slip test rejected
+    # every foot at trot onset, the estimate then integrated the IMU alone and the robot fell; open question for the slip gate.
+    kinematic_update: all
+    joint_position_noise: 0.01          # rad; sigma_q of R_KF (encoder and backlash; conservative)
+    joint_velocity_noise: 0.05          # rad/s; sigma_qdot of the slip covariance
+    slip_velocity_noise: 0.15           # m/s; sigma_slip, the stance-foot speed allowed before a foot counts as slipping
+    slip_gate: 7.81                     # chi^2_3 at p = 0.05 on the slip statistic D^2
     imu_period: 0.001                   # s; 1 kHz IMU (gazebo.yaml controller_manager update_rate 1000)
     joint_state_matching: latest        # latest: newest received joint state | at_or_before: newest at or before the IMU stamp
     sensor_qos_depth: 1                 # sensor queue depth; 1 = newest sample only. At 50 the saturated node ran 50 ms behind (odom and measured contacts 50 ms old, 2026-12-06); at 1 they are 1-2 ms old

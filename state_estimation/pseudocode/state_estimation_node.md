@@ -39,6 +39,11 @@ def __init__( self ) -> None:
     self.__base_frame                  = self.declare_parameter( "base_frame", DEFAULT_BASE_FRAME, ParameterDescriptor( description = "Base frame id." ) ).value
     self.__foot_force_threshold        = float( self.declare_parameter( "foot_force_threshold", DEFAULT_FOOT_FORCE_THRESHOLD,
                                                                         ParameterDescriptor( description = "Stance when |force| exceeds this, N." ) ).value )
+    self.__foot_force_release_threshold = float( self.declare_parameter( "foot_force_release_threshold", -1.0 ).value )
+    if ( not np.isfinite( self.__foot_force_threshold ) or self.__foot_force_threshold <= 0.0
+         or not ( self.__foot_force_release_threshold == -1.0
+                  or 0.0 < self.__foot_force_release_threshold < self.__foot_force_threshold ) ):
+        raise ValueError( "Require a positive foot force threshold and a release threshold below it, or -1 to disable hysteresis" )
     self.__foot_force_timeout          = float( self.declare_parameter( "foot_force_timeout", DEFAULT_FOOT_FORCE_TIMEOUT,
                                                                         ParameterDescriptor( description = "Older force readings count as missing, s." ) ).value )
     self.__assume_stance_without_force = self.declare_parameter( "assume_stance_without_force", DEFAULT_ASSUME_STANCE_WITHOUT_FORCE,
@@ -61,8 +66,69 @@ def __init__( self ) -> None:
                                                                         ParameterDescriptor( description = "Largest IMU time step propagated, s; a larger gap resets the time reference and skips the sample." ) ).value )
     odometry_qos_depth                 = int( self.declare_parameter( "odometry_qos_depth", DEFAULT_ODOMETRY_QOS_DEPTH,
                                                                       ParameterDescriptor( description = "Queue depth of the odometry publisher." ) ).value )
+    self.__measured_contact_period     = float( self.declare_parameter( "measured_contact_period", DEFAULT_MEASURED_CONTACT_PERIOD,
+                                                                        ParameterDescriptor( description = "Smallest time between a foot's measured-contact messages while its flag and touchdown do not change, s; 0 publishes every force sample." ) ).value )
+    self.__is_foot_height_measured     = bool( self.declare_parameter( "foot_height_measurement", False,
+                                                                        ParameterDescriptor( description = "Measure stance feet at the start plane's height (flat ground; legubiao's KF feet_heights), noise noise.foot_height_noise." ) ).value )
+    decimation_mode                    = self.declare_parameter( "imu_decimation_mode", DEFAULT_IMU_DECIMATION_MODE,
+                                                                 ParameterDescriptor( description = "count (every Nth received IMU message) or stamp (samples imu_decimation IMU periods apart by stamp)." ) ).value
+    self.__imu_period                  = float( self.declare_parameter( "imu_period", DEFAULT_IMU_PERIOD,
+                                                                        ParameterDescriptor( description = "Nominal IMU period for imu_decimation_mode stamp, s." ) ).value )
+    joint_matching                     = self.declare_parameter( "joint_state_matching", DEFAULT_JOINT_STATE_MATCHING,
+                                                                 ParameterDescriptor( description = "latest (newest received joint state) or at_or_before (newest at or before the IMU stamp)." ) ).value
+    if decimation_mode not in ( "count", "stamp" ) or joint_matching not in ( "latest", "at_or_before" ):
+        raise ValueError( "imu_decimation_mode must be count or stamp, joint_state_matching latest or at_or_before" )
+    self.__is_stamp_decimated          = decimation_mode == "stamp"
+    self.__is_joint_state_matched      = joint_matching == "at_or_before"
+    executor                           = self.declare_parameter( "executor", DEFAULT_EXECUTOR,
+                                                                 ParameterDescriptor( description = "single_threaded (bounded memory; samples the node cannot serve are dropped by DDS) or events (rclpy EventsExecutor; its event queue grows without bound while the node is CPU-bound)." ) ).value
+    if executor not in ( "single_threaded", "events" ):
+        raise ValueError( "executor must be single_threaded or events" )
     self.__gravity                     = float( self.declare_parameter( "gravity", DEFAULT_GRAVITY,
                                                                         ParameterDescriptor( description = "Gravity magnitude used in the IMU prediction, m/s^2." ) ).value )
+    imu_propagation                    = self.declare_parameter( "imu_propagation", DEFAULT_IMU_PROPAGATION,
+                                                                 ParameterDescriptor( description = "every_sample (every received IMU sample propagates; imu_decimation sets only the correction rate) or at_tick (one propagation per correction tick)." ) ).value
+    kinematic_update                   = self.declare_parameter( "kinematic_update", DEFAULT_KINEMATIC_UPDATE,
+                                                                 ParameterDescriptor( description = "stance (slip-tested stance feet, touchdown re-anchor, Jacobian-propagated noise) or all (every foot, constant noise; needs imu_propagation at_tick)." ) ).value
+    if imu_propagation not in ( "every_sample", "at_tick" ) or kinematic_update not in ( "stance", "all" ):
+        raise ValueError( "imu_propagation must be every_sample or at_tick, kinematic_update stance or all" )
+    if kinematic_update == "all" and imu_propagation == "every_sample":
+        raise ValueError( "kinematic_update all predicts inside update_state_estimate; use imu_propagation at_tick with it" )
+    self.__is_every_sample_propagated  = imu_propagation == "every_sample"
+    self.__is_stance_conditioned       = kinematic_update == "stance"
+    self.__joint_position_noise        = float( self.declare_parameter( "joint_position_noise", DEFAULT_JOINT_POSITION_NOISE,
+                                                                        ParameterDescriptor( description = "Joint encoder noise sigma_q in R_KF = sigma_s^2 I + sigma_q^2 J J^T, rad." ) ).value )
+    self.__joint_velocity_noise        = float( self.declare_parameter( "joint_velocity_noise", DEFAULT_JOINT_VELOCITY_NOISE,
+                                                                        ParameterDescriptor( description = "Joint velocity noise sigma_qdot of the slip test, rad/s." ) ).value )
+    self.__slip_velocity_noise         = float( self.declare_parameter( "slip_velocity_noise", DEFAULT_SLIP_VELOCITY_NOISE,
+                                                                        ParameterDescriptor( description = "Allowed stance-foot velocity sigma_slip of the slip test, m/s." ) ).value )
+    self.__slip_gate                   = float( self.declare_parameter( "slip_gate", DEFAULT_SLIP_GATE,
+                                                                        ParameterDescriptor( description = "Chi-square bound on the slip statistic D^2 (3 DOF); larger values reject fewer feet." ) ).value )
+
+
+    external_odometry_topic                = self.declare_parameter( "external_odometry_topic", "",
+                                                                     ParameterDescriptor( description = "nav_msgs/Odometry to fuse by covariance intersection (e.g. FAST-LIO /Odometry); empty = off." ) ).value
+    self.__external_odometry_max_offset    = float( self.declare_parameter( "external_odometry_max_time_offset", 0.05 ).value )   # s
+    self.__external_odometry_gate          = float( self.declare_parameter( "external_odometry_gate", 22.46 ).value )             # chi^2_6, p = 0.001 (covariance_intersection)
+    # sequential: ordinary EKF update (default, 2026-12-07); covariance_intersection gave FAST-LIO zero weight (omega = 1) in replay
+    self.__external_odometry_update        = OdometryUpdate( self.declare_parameter( "external_odometry_update", "sequential" ).value )
+    self.__external_odometry_increment_position_max = float( self.declare_parameter( "external_odometry_increment_position_max", 0.05 ).value )   # m per sample (sequential)
+    self.__external_odometry_increment_rotation_max = float( self.declare_parameter( "external_odometry_increment_rotation_max", 0.05 ).value )   # rad per sample
+    self.__external_odometry_criterion     = IntersectionCriterion( self.declare_parameter( "external_odometry_criterion", "determinant" ).value )
+    self.__external_odometry_position_std  = float( self.declare_parameter( "external_odometry_position_std", 0.05 ).value )      # m, used when the message covariance is not positive definite
+    self.__external_odometry_rotation_std  = float( self.declare_parameter( "external_odometry_rotation_std", 0.02 ).value )      # rad
+    self.__external_odometry_layout        = OdometryCovarianceLayout( self.declare_parameter( "external_odometry_covariance_layout", "nav_msgs",
+                                                                                               ParameterDescriptor( description = "nav_msgs ((position, rotation), fixed-axis rotation; VIO, localizers) or fast_lio ((rotation, position), body-axis rotation)." ) ).value )
+    self.__external_odometry_dof           = OdometryDegreesOfFreedom( self.declare_parameter( "external_odometry_dof", "position_yaw",
+                                                                                               ParameterDescriptor( description = "Fused components (sequential): pose, position_yaw (roll and pitch stay with gravity) or planar_yaw." ) ).value )
+    self.__external_odometry_max_delay     = float( self.declare_parameter( "external_odometry_max_delay", 0.2,
+                                                                            ParameterDescriptor( description = "Oldest odometry stamp fused against the filter's pose history, s (sequential)." ) ).value )
+    self.__external_odometry_scale         = float( self.declare_parameter( "external_odometry_covariance_scale", 1.0,
+                                                                            ParameterDescriptor( description = "kappa >= 1 on the odometry covariance: allowance for the shared IMU and time-correlated drift (sequential)." ) ).value )
+    self.__external_odometry_min_interval  = float( self.declare_parameter( "external_odometry_min_interval", 0.0,
+                                                                            ParameterDescriptor( description = "Smallest stamp interval between fused odometry samples, s; 0 fuses every sample (sequential)." ) ).value )
+    self.__transform_body_base             = np.array( self.declare_parameter( "external_odometry_body_to_base",
+                                                                               np.eye( 4 ).flatten().tolist() ).value, dtype = float ).reshape( 4, 4 )   # T_body,B; identity for the Go2 (imu_link = trunk)
 
 
     defaults     = EkfNoise()
@@ -80,13 +146,25 @@ def __init__( self ) -> None:
 
     self.__state             = None
     self.__last_imu_time     = None
+    self.__last_node_time    = None
     self.__joint_positions   = None
     self.__joint_velocities  = {}
     self.__contact_flags     = None
     self.__force_magnitudes  = np.zeros( len( FOOT_NAMES ) )
+    self.__touchdown_times   = np.zeros( len( FOOT_NAMES ) )   # s, last swing-to-stance edge per foot; 0 when unknown
     self.__last_force_times  = np.full( len( FOOT_NAMES ), np.nan )
+    self.__contact_history = [ deque( maxlen = CONTACT_HISTORY_CAPACITY ) for _ in FOOT_NAMES ]
+    self.__last_contact_messages = [ None ] * len( FOOT_NAMES )        # ( stamp, in_contact, touchdown ) last published per foot
     self.__imu_count         = 0
+    self.__last_tick_time    = None                                    # s, stamp of the last correction tick
+    self.__previous_valid_flags = np.zeros( len( FOOT_NAMES ), dtype = bool )   # c_valid at the previous tick (touchdown edges)
+    self.__pose_history      = deque( maxlen = POSE_HISTORY_CAPACITY )  # ( t, p_hat, R_hat ) after each tick, for delayed odometry
+    self.__last_odometry_fused_time = None                             # s, stamp of the last fused odometry sample
+    self.__joint_state_history = []                                    # ( stamp, positions, velocities ), joint_state_matching at_or_before
     self.__last_contact_time = None
+    self.__external_odometry_sample = None                             # latest ( t, p, R, Sigma ) not yet fused
+    self.__transform_world_odom     = None                             # T_WO, anchored at the first aligned sample
+    self.__external_odometry_previous = None                           # ( p_odo, R_odo, p_hat, R_hat ) in W at the previous sample, after its fusion
 
 
     sensor_qos                       = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
@@ -99,7 +177,11 @@ def __init__( self ) -> None:
                                                                    lambda message, i = foot_index: self.foot_force_callback( message, i ),
                                                                    sensor_qos )
                                          for foot_index, topic in enumerate( force_topics ) ]
+    self.__external_odometry_subscription = ( self.create_subscription( Odometry, external_odometry_topic, self.external_odometry_callback, sensor_qos )
+                                              if external_odometry_topic else None )
+    self.__measured_contact_publisher = self.create_publisher( MeasuredFootContact, "state_estimation/measured_contact", 10 )   # reliable; read by the WBC
     self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, odometry_qos )
+    self.__innovation_publisher      = self.create_publisher( Float64MultiArray, "state_estimation/innovation", 10 )   # [ t, NIS_kin, dof_kin, NIS_odo, dof_odo ]
     self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
 
 
@@ -215,9 +297,11 @@ def foot_force_callback( self, message : WrenchStamped, foot_index : int ) -> No
 
     stamp            = convert_stamp_to_seconds( message )
     previous_stamp   = self.__last_force_times[ foot_index ]
+    if stamp <= 0 or stamp <= previous_stamp:
+        return                                       # repeated or old stamp: return before any work (executor load, L8)
     previous_contact = self.__contact_flags is not None and self.__contact_flags[ foot_index ]
     magnitude        = compute_force_magnitude( convert_wrench_message_to_force( message ) )
-    if not np.isfinite( magnitude ) or stamp <= 0 or stamp <= previous_stamp:
+    if not np.isfinite( magnitude ):
         return
 
 
@@ -298,45 +382,93 @@ def imu_callback( self, message : Imu ) -> None:
     """
 
 
+    # Reference: contract:se-imu-tick
+    # Companion: ../pseudocode/state_estimation_node.md#imu-callback-pseudocode
     # pseudo-code:
     # if joint states or contact flags are unavailable: return
-    # if initialized and this sample is decimated: return
-    # foot_body = forward_kinematics(joint_positions)
-    # if uninitialized: initialize state and timestamps; return
-    # dt = stamp - last_imu_time; update last_imu_time
-    # if dt <= 0 or dt > max_dt: return
-    # if any foot is in contact: update last_contact_time
+    # tick = uninitialized, or is_imu_sample_due( t, t_tick, N, T_IMU ) ( stamp ), or every Nth message ( count )      eq:se-correction-tick
+    # every_sample and initialized: dt = t - t_last ; dt <= 0: return ; dt > max_dt: t_tick = t, return
+    #                               x = apply_imu_prediction( x, imu, c, dt )                                        eq:se-per-sample-step
+    # if not tick: return
+    # joints = latest | select_joint_state_at_or_before( history, stamp ) ; none: return ; z = forward_kinematics( q )
+    # if uninitialized: initialize state, t_last and t_tick; return
+    # dt_tick = t - t_tick ; t_tick = t ; skip if dt_tick <= 0 or dt_tick > max_dt
     # if no-contact hold is active: reinitialize state; publish; return
-    # if rolling correction enabled: apply rolling foot motion
-    # update state estimate from IMU, foot kinematics and optional attitude
-    # publish odometry
+    # if rolling correction enabled: apply rolling foot motion over dt_tick
+    # stance: ( at_tick: x = apply_imu_prediction( x, imu, c, dt_tick ) )
+    #         J = leg Jacobians ; r_dot = J q_dot ; c_valid = get_valid_stance_flags( x, w_m, z, r_dot, J, c )
+    #         x, eta, m = correct_state_at_tick( x, z, c_valid, c_valid_prev, R_KF( J ) [, R_m, h_0] )
+    # all:    x = update_state_estimate( x, imu, z, c, dt_tick [, R_m, h_0] )
+    # append ( t, p, R ) to the pose history ; fuse external odometry ; publish [ t, eta, m, eta_odo, m_odo ] and the odometry
 
+
+    node_time = self.get_clock().now().nanoseconds
+    if self.__last_node_time is not None and node_time < self.__last_node_time:
+        self.__state = None
+        self.__last_imu_time = None
+        self.__last_contact_time = None
+        self.__imu_count = 0
+        self.__last_tick_time = None
+        self.__previous_valid_flags = np.zeros( len( FOOT_NAMES ), dtype = bool )
+        self.__pose_history.clear()
+        self.__last_odometry_fused_time = None
+        self.__joint_positions = None
+        self.__joint_velocities = {}
+        self.__joint_state_history.clear()
+        self.__force_magnitudes.fill( 0.0 )
+        self.__last_force_times.fill( np.nan )
+        self.__touchdown_times.fill( 0.0 )
+        self.__contact_flags = None
+        for history in self.__contact_history:
+            history.clear()
+        self.__last_contact_messages = [ None ] * len( FOOT_NAMES )
+    self.__last_node_time = node_time
 
     contact = self.__get_contact_flags( convert_stamp_to_seconds( message ) )
     if not self.__has_received_joint_states() or contact is None:
         return
 
-    # Process every Nth IMU message; dt then spans the skipped samples
+    # every_sample: each received sample propagates the state (eq:se-per-sample-step); the correction runs only at a tick,
+    # imu_decimation IMU periods after the last tick in sensor time ( stamp ) or every Nth message ( count ) (eq:se-correction-tick)
+    stamp             = convert_stamp_to_seconds( message )
     self.__imu_count += 1
-    if self.__state is not None and self.__imu_count % self.__imu_decimation != 0:
+    quat, accel, gyro = convert_imu_message_to_arrays( message )
+    is_tick           = ( self.__state is None or ( is_imu_sample_due( stamp, self.__last_tick_time, self.__imu_decimation, self.__imu_period )
+                                                    if self.__is_stamp_decimated else self.__imu_count % self.__imu_decimation == 0 ) )
+    if self.__state is not None and self.__is_every_sample_propagated:
+        dt = stamp - self.__last_imu_time
+        if dt <= 0.0:
+            return                                   # repeated or out-of-order sample
+        self.__last_imu_time = stamp
+        if dt > self.__max_dt:
+            self.__last_tick_time = stamp            # gap: restart the time reference without propagating
+            return
+        self.__state = apply_imu_prediction( self.__state, accel, gyro, contact, dt, self.__noise, self.__gravity )
+    if not is_tick:
         return
 
 
-    quat, accel, gyro = convert_imu_message_to_arrays( message )
-    stamp             = convert_stamp_to_seconds( message )
-    foot_body         = compute_foot_positions_body( self.__kinematics, self.__joint_positions )
+    joints = ( select_joint_state_at_or_before( self.__joint_state_history, stamp ) if self.__is_joint_state_matched
+               else ( stamp, self.__joint_positions, self.__joint_velocities ) )
+    if joints is None or stamp - joints[ 0 ] > self.__max_dt:
+        return
+    _, joint_positions, joint_velocities = joints
+    foot_body = compute_foot_positions_body( self.__kinematics, joint_positions )
 
 
     if self.__state is None:
         rotation                 = compute_rotation_from_quaternion( quat ) if np.linalg.norm( quat ) > MIN_QUATERNION_NORM else np.eye( 3 )
         self.__state             = get_initial_state( rotation, foot_body, self.__noise )
         self.__last_imu_time     = stamp
+        self.__last_tick_time    = stamp
         self.__last_contact_time = stamp
         return
 
 
-    dt                   = stamp - self.__last_imu_time
-    self.__last_imu_time = stamp
+    dt                    = stamp - self.__last_tick_time    # tick interval: the rolling-foot motion and the at_tick propagation
+    self.__last_tick_time = stamp
+    if not self.__is_every_sample_propagated:
+        self.__last_imu_time = stamp
     if dt <= 0.0 or dt > self.__max_dt:
         return
 
@@ -353,7 +485,7 @@ def imu_callback( self, message : Imu ) -> None:
 
 
     if self.__rolling_foot_radius > 0.0:
-        omega_relative         = compute_foot_angular_velocities_body( self.__kinematics, self.__joint_positions, self.__joint_velocities )
+        omega_relative         = compute_foot_angular_velocities_body( self.__kinematics, joint_positions, joint_velocities )
         foot_center_velocities = compute_rolling_foot_center_velocities_body( gyro - self.__state.gyro_bias, omega_relative,
                                                                               self.__state.rotation, self.__rolling_foot_radius )
         self.__state           = apply_rolling_foot_motion( self.__state, foot_center_velocities, contact, dt )
@@ -362,8 +494,26 @@ def imu_callback( self, message : Imu ) -> None:
     # orientation_source imu_tilt / imu_full: the IMU's orientation output as a measurement (an unset quaternion is not used)
     rotation_measured = ( compute_rotation_from_quaternion( quat ) if self.__orientation_source != OrientationSource.FILTER
                           and np.linalg.norm( quat ) > MIN_QUATERNION_NORM else None )
-    self.__state      = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
-                                               self.__orientation_source, self.__gravity )
+    ground_height     = 0.0 if self.__is_foot_height_measured else None    # h_0 = 0: the feet's mean height at initialization
+    nis_kinematics, dof_kinematics = float( "nan" ), 0
+    if self.__is_stance_conditioned:
+        if not self.__is_every_sample_propagated:
+            self.__state = apply_imu_prediction( self.__state, accel, gyro, contact, dt, self.__noise, self.__gravity )
+        leg_jacobians   = compute_leg_jacobians_body( self.__kinematics, joint_positions )
+        foot_velocities = compute_foot_velocities_body( self.__kinematics, joint_positions, joint_velocities )
+        valid_flags     = get_valid_stance_flags( self.__state, gyro, foot_body, foot_velocities, leg_jacobians, contact,
+                                                  self.__joint_velocity_noise, self.__slip_velocity_noise, self.__slip_gate )
+        kinematic_noise = compute_kinematics_measurement_noise( leg_jacobians, self.__noise.kinematics_noise, self.__joint_position_noise )
+        self.__state, nis_kinematics, dof_kinematics = correct_state_at_tick( self.__state, foot_body, valid_flags, self.__previous_valid_flags,
+                                                                              kinematic_noise, self.__noise, rotation_measured,
+                                                                              self.__orientation_source, ground_height )
+        self.__previous_valid_flags = valid_flags
+    else:
+        self.__state = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
+                                              self.__orientation_source, self.__gravity, ground_height )
+    self.__pose_history.append( ( stamp, self.__state.position, self.__state.rotation ) )
+    nis_odometry, dof_odometry = self.fuse_external_odometry( stamp )
+    self.__innovation_publisher.publish( Float64MultiArray( data = [ stamp, nis_kinematics, float( dof_kinematics ), nis_odometry, float( dof_odometry ) ] ) )
     self.publish_odometry( message, gyro )
 ```
 
@@ -407,6 +557,8 @@ def publish_odometry( self, imu_message : Imu, gyro : np.ndarray ) -> None:
     """
 
 
+    # Reference: alg:se-publish-odometry
+    # Companion: ../pseudocode/state_estimation_node.md#publish-odometry-pseudocode
     # pseudo-code:
     # odometry = convert_state_to_odometry_message( state, gyro, IMU stamp, frames, twist frame, sigma_g )
     # publish odometry ; if TF is enabled, publish the odom -> base transform
@@ -453,6 +605,8 @@ def publish_transform( self, odom : Odometry ) -> None:
     """
 
 
+    # Reference: alg:se-publish-transform
+    # Companion: ../pseudocode/state_estimation_node.md#publish-transform-pseudocode
     # pseudo-code:
     # broadcast convert_odometry_message_to_transform( odom )
 
@@ -593,7 +747,11 @@ def main( args : list[ str ] | None = None ) -> None:
     # pseudo-code:
     # initialize rclpy ; node = StateEstimationNode()
     # executor = SingleThreadedExecutor if parameter executor is single_threaded, else EventsExecutor
-    # spin until shutdown ( Ctrl-C or an external shutdown ) ; destroy the node
+    # spin until shutdown ; destroy the node
+    # single_threaded is the default: with sensor_qos_depth 1, DDS keeps only the newest sample per topic, so samples the
+    # node cannot serve are dropped and memory stays bounded. The EventsExecutor queues one event per arriving message;
+    # while the callbacks fall behind (~10 kHz of sensor messages, CPU-bound in simulation) the queue grows without bound
+    # (42-57 MB/min on 2026-12-08) and the samples it serves grow stale.
 
 
     rclpy.init( args = args )

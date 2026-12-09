@@ -37,6 +37,8 @@ def compute_force_magnitude( force : np.ndarray ) -> float:
     """
 
 
+    # Reference: alg:se-compute-force-magnitude
+    # Companion: ../pseudocode/contact.md#compute-force-magnitude-pseudocode
     # pseudo-code:
     # |f| = sqrt( f_x^2 + f_y^2 + f_z^2 )
 
@@ -81,6 +83,8 @@ def is_foot_in_stance( force_magnitudes : np.ndarray, threshold : float ) -> np.
     """
 
 
+    # Reference: alg:se-is-foot-in-stance
+    # Companion: ../pseudocode/contact.md#is-foot-in-stance-pseudocode
     # pseudo-code:
     # contact_i = |f_i| > threshold
 
@@ -127,6 +131,8 @@ def is_foot_force_stale( last_force_times : np.ndarray, now : float, timeout : f
     """
 
 
+    # Reference: alg:se-is-foot-force-stale
+    # Companion: ../pseudocode/contact.md#is-foot-force-stale-pseudocode
     # pseudo-code:
     # stale_i = isnan( t_i ) or ( now - t_i > timeout )
 
@@ -161,7 +167,7 @@ $$
 ```python
 def is_foot_in_stance_with_hysteresis( force_magnitudes : np.ndarray, previous_contact_flags : np.ndarray, on_threshold : float, off_threshold : float ) -> np.ndarray:
     """
-    Proposed, not wired. Determine whether each foot is in stance with two thresholds (hysteresis).
+    Determine whether each foot is in stance with two thresholds (hysteresis).
 
     A swing foot enters stance only above the on threshold and a stance foot
     leaves stance only below the off threshold, so the flag does not chatter
@@ -192,6 +198,8 @@ def is_foot_in_stance_with_hysteresis( force_magnitudes : np.ndarray, previous_c
     """
 
 
+    # Reference: alg:se-is-foot-in-stance-with-hysteresis
+    # Companion: ../pseudocode/contact.md#is-foot-in-stance-with-hysteresis-pseudocode
     # pseudo-code:
     # c_i = 1          if |f_i| > F_on
     # c_i = 0          if |f_i| < F_off
@@ -232,7 +240,7 @@ def compute_predicted_foot_velocities_world( velocity              : np.ndarray,
                                              foot_positions_body   : np.ndarray,
                                              foot_velocities_body  : np.ndarray ) -> np.ndarray:
     """
-    Proposed, not wired. Compute the predicted world-frame velocity of each foot.
+    Compute the predicted world-frame velocity of each foot.
 
     A stance foot should not move in the world frame, so this velocity is the
     slip residual r_slip,i of the slip test.
@@ -258,11 +266,12 @@ def compute_predicted_foot_velocities_world( velocity              : np.ndarray,
     Notes
     -----
     p_dot_i^W = v + R ( w_B x r_i^B + r_dot_i^B ).
-    Review: robot_model has no leg Jacobian or foot linear velocity yet, so
-    r_dot_i^B has no producer.
+    r_dot_i^B comes from robot_model.forward_kinematics.compute_foot_velocities_body.
     """
 
 
+    # Reference: eq:se-slip-residual (alg:se-compute-predicted-foot-velocities-world)
+    # Companion: ../pseudocode/contact.md#compute-predicted-foot-velocities-world-pseudocode
     # pseudo-code:
     # p_dot_i = v + R ( w_B x r_i + r_dot_i )   for each foot i
 
@@ -293,7 +302,7 @@ $$
 ```python
 def compute_slip_statistics( slip_residuals : np.ndarray, slip_covariances : np.ndarray ) -> np.ndarray:
     """
-    Proposed, not wired. Compute the squared Mahalanobis distance of each foot's slip residual.
+    Compute the squared Mahalanobis distance of each foot's slip residual.
 
     Parameters
     ----------
@@ -310,11 +319,12 @@ def compute_slip_statistics( slip_residuals : np.ndarray, slip_covariances : np.
     Notes
     -----
     D_i^2 = r_slip,i^T S_i^-1 r_slip,i.
-    Review: the reference does not define S_i; one candidate is the velocity
-    Jacobian of p_dot_i^W applied to P plus R J_i Sigma_qdot J_i^T R^T.
+    S_i from compute_slip_covariances (eq:se-slip-covariance).
     """
 
 
+    # Reference: alg:se-compute-slip-statistics
+    # Companion: ../pseudocode/contact.md#compute-slip-statistics-pseudocode
     # pseudo-code:
     # D_i^2 = r_i^T inverse( S_i ) r_i   for each foot i
     #
@@ -347,7 +357,7 @@ $$
 ```python
 def is_foot_slipping( contact_flags : np.ndarray, slip_statistics : np.ndarray, gate_threshold : float ) -> np.ndarray:
     """
-    Proposed, not wired. Determine whether each stance foot fails the chi-square slip gate.
+    Determine whether each stance foot fails the chi-square slip gate.
 
     Parameters
     ----------
@@ -370,6 +380,8 @@ def is_foot_slipping( contact_flags : np.ndarray, slip_statistics : np.ndarray, 
     """
 
 
+    # Reference: alg:se-is-foot-slipping
+    # Companion: ../pseudocode/contact.md#is-foot-slipping-pseudocode
     # pseudo-code:
     # slip_i = c_i and D_i^2 > chi2_threshold
 
@@ -427,6 +439,8 @@ def compute_contact_confidence( contact_flags : np.ndarray, slip_statistics : np
     """
 
 
+    # Reference: alg:se-compute-contact-confidence
+    # Companion: ../pseudocode/contact.md#compute-contact-confidence-pseudocode
     # pseudo-code:
     # F_i     = erf( sqrt( D_i^2 / 2 ) ) - sqrt( 2 D_i^2 / pi ) exp( -D_i^2 / 2 )
     # gamma_i = c_i ( 1 - F_i )
@@ -487,6 +501,8 @@ def compute_terrain_adjusted_confidence( contact_confidence : np.ndarray, terrai
     """
 
 
+    # Reference: alg:se-compute-terrain-adjusted-confidence
+    # Companion: ../pseudocode/contact.md#compute-terrain-adjusted-confidence-pseudocode
     # pseudo-code:
     # gamma'_i = v_i gamma_i
 
@@ -540,6 +556,8 @@ def is_stance_contact_valid( contact_flags : np.ndarray, contact_confidence : np
     """
 
 
+    # Reference: alg:se-is-stance-contact-valid
+    # Companion: ../pseudocode/contact.md#is-stance-contact-valid-pseudocode
     # pseudo-code:
     # c_valid_i = c_i and gamma_i >= gamma_min
 
@@ -570,7 +588,7 @@ $$
 ```python
 def is_foot_touching_down( contact_flags : np.ndarray, previous_contact_flags : np.ndarray ) -> np.ndarray:
     """
-    Proposed, not wired. Determine whether each foot has just gone from swing to stance.
+    Determine whether each foot has just gone from swing to stance (valid stance flags in the node).
 
     Parameters
     ----------
@@ -590,6 +608,8 @@ def is_foot_touching_down( contact_flags : np.ndarray, previous_contact_flags : 
     """
 
 
+    # Reference: eq:se-valid-touchdown (alg:se-is-foot-touching-down)
+    # Companion: ../pseudocode/contact.md#is-foot-touching-down-pseudocode
     # pseudo-code:
     # touchdown_i = c_i and not c_prev_i
 
@@ -639,6 +659,8 @@ def compute_contact_mode( contact_flags : np.ndarray ) -> int:
     """
 
 
+    # Reference: eq:se-measured-contact-mode
+    # Companion: ../pseudocode/contact.md#compute-contact-mode-pseudocode
     # pseudo-code:
     # mode = 8 c_FL + 4 c_FR + 2 c_RL + c_RR
 
@@ -647,6 +669,110 @@ def compute_contact_mode( contact_flags : np.ndarray ) -> int:
 ```
 
 Bit order as in `08_locomotion_reference/01_gait_scheduler.md`. Source: `03_odometry_fusion_and_output.md`, \"Output assembly\". Implemented as written, bit order FL = 8, FR = 4, RL = 2, RR = 1.
+
+## Compute the slip covariances
+
+<a id="compute-slip-covariances-pseudocode"></a>
+
+[eq:se-slip-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-slip-covariance) · [`state_estimation.contact.compute_slip_covariances()`](../state_estimation/contact.py) · Exact · wired 2026-12-09.
+
+$$
+\mathbf S_i = \mathbf P_{vv} + \hat{\mathbf R}\,\mathbf J_{j,i}\,\sigma_{\dot q}^2\mathbf I_3\,\mathbf J_{j,i}^\top\hat{\mathbf R}^\top + \sigma_{\mathrm{slip}}^2\mathbf I_3
+$$
+
+- Inputs: $\mathbf P_{vv}$ (3, 3); $\hat{\mathbf R}$; $\mathbf J_{j,i}$ (4, 3, 3); $\sigma_{\dot q}$, $\sigma_{\mathrm{slip}}$.
+- Outputs: $\mathbf S_i$, (4, 3, 3).
+
+<!-- CODE state_estimation/contact.py compute_slip_covariances -->
+```python
+def compute_slip_covariances( velocity_covariance  : np.ndarray,
+                              rotation             : np.ndarray,
+                              leg_jacobians        : np.ndarray,
+                              joint_velocity_noise : float,
+                              slip_velocity_noise  : float ) -> np.ndarray:
+    """
+    Compute the covariance S_i of each foot's slip residual.
+
+    Parameters
+    ----------
+    velocity_covariance : array_like, shape (3, 3)
+        P_vv, the filter's base-velocity covariance in the world frame, m^2/s^2.
+    rotation : array_like, shape (3, 3)
+        R = R_world_base.
+    leg_jacobians : array_like, shape (4, 3, 3)
+        J_j,i, m/rad.
+    joint_velocity_noise : float
+        sigma_qdot, joint-rate noise per joint, rad/s.
+    slip_velocity_noise : float
+        sigma_slip, allowed stance-foot speed per axis (rolling, compliance), m/s.
+
+    Returns
+    -------
+    ndarray, shape (4, 3, 3)
+        S_i, m^2/s^2.
+
+    Notes
+    -----
+    S_i = P_vv + R J_j,i sigma_qdot^2 J_j,i^T R^T + sigma_slip^2 I3. The attitude and
+    gyro-bias uncertainty are left out (both would enlarge S_i).
+    """
+
+
+    # Reference: eq:se-slip-covariance
+    # Companion: ../pseudocode/contact.md#compute-slip-covariances-pseudocode
+    # pseudo-code:
+    # S_i = P_vv + R J_i sigma_qdot^2 J_i^T R^T + sigma_slip^2 I3   for each foot i
+
+
+    return np.array( [ velocity_covariance + joint_velocity_noise**2 * rotation @ leg_jacobians[ foot_index ] @ leg_jacobians[ foot_index ].T @ rotation.T
+                       + slip_velocity_noise**2 * np.eye( 3 ) for foot_index in range( NUM_FEET ) ] )
+```
+
+Check (pass 3, pseudocode against eq:se-slip-covariance; pass 5, code against the pseudocode): exact.
+
+## Compute the valid stance flags
+
+<a id="compute-valid-stance-flags-pseudocode"></a>
+
+[eq:se-valid-stance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-valid-stance) · [`state_estimation.contact.compute_valid_stance_flags()`](../state_estimation/contact.py) · Exact · wired 2026-12-09.
+
+$$
+c_{\mathrm{valid},i} = c_{\mathrm{meas},i} \wedge \lnot\,\mathrm{slip}_i,\qquad \mathrm{slip}_i \Leftrightarrow D_i^2 > \chi^2_3
+$$
+
+- Inputs: $c_{\mathrm{meas}}$ and the slip flags, (4,).
+- Outputs: $c_{\mathrm{valid}}$, (4,).
+
+<!-- CODE state_estimation/contact.py compute_valid_stance_flags -->
+```python
+def compute_valid_stance_flags( contact_flags : np.ndarray, slipping_flags : np.ndarray ) -> np.ndarray:
+    """
+    Compute the valid stance flags: measured contact that passes the slip test.
+
+    Parameters
+    ----------
+    contact_flags : array_like of bool, shape (4,)
+        c_meas,i.
+    slipping_flags : array_like of bool, shape (4,)
+        slip_i from is_foot_slipping ( c_meas,i and D_i^2 > chi^2 ).
+
+    Returns
+    -------
+    ndarray of bool, shape (4,)
+        c_valid,i = c_meas,i and not slip_i.
+    """
+
+
+    # Reference: eq:se-valid-stance
+    # Companion: ../pseudocode/contact.md#compute-valid-stance-flags-pseudocode
+    # pseudo-code:
+    # c_valid_i = c_meas_i and not slip_i
+
+
+    return np.asarray( contact_flags, dtype = bool ) & ~np.asarray( slipping_flags, dtype = bool )
+```
+
+Check (pass 3, pseudocode against eq:se-valid-stance; pass 5, code against the pseudocode): exact.
 
 ## Sources
 
