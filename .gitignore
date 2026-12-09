@@ -61,3 +61,16 @@ log/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Recorded rosbags and screen videos (large; keep outside git, e.g. ~/bags, ~/sim_logs).
+# The trimmed bags already tracked in analysis/runs/ (e41d8cd) stay tracked.
+*.mcap
+*.db3
+*.db3-shm
+*.db3-wal
+*.bag
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
