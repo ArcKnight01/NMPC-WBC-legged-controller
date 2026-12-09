@@ -2,6 +2,7 @@
 
 Newest first. One entry per commit on `main`; "no commit" marks work outside the repository or not yet committed.
 
+- Dec 9th, 2026 (commit: 272db50, "gitignore bags and videos"): `.gitignore` ignores rosbags (`*.mcap`, `*.db3`, `*.bag`) and videos (`*.mp4`, `*.mkv`, `*.avi`, `*.mov`, `*.webm`); the trimmed bags already tracked in `analysis/runs/` stay tracked. Pre-merge restore point (before merging origin/devel and the state_estimation memory fix): NMPC 272db50, traversability 937385b.
 - Dec 8th, 2026 (commit: 09b71b7, "memory-growth review"): `state_estimation/docs/memory_leak_code_review.md`: review checklist for the `state_estimation_node` resident-memory growth (42-57 MB/min on Dec 8th). Python containers all bounded (joint-state history unused with `joint_state_matching: latest`, contact history deques, fixed EKF dimension, Pinocchio data reused), so the growth is likely native. Leading hypothesis: the rclpy EventsExecutor's event queue grows while the node is CPU-bound (107-112 % CPU), which would also explain the `Foot forces missing or stale` warnings; alternatives (glibc arena fragmentation, DDS/TF buffers, Pinocchio bindings) with a test for each. Documentation only; no code changed.
 
 - Dec 8th, 2026 (commit: 793eb2a, "dec-8-memtest"): `analysis/figures/goals_go2_sim_test_hybrid_cupy_planner_20261207_221958/` (goal_trajectories.png, goals.csv), the figures described under 0afbfa2. Snapshot before the Dec 8 memory and thermal diagnostic (traversability 20f89e9).
