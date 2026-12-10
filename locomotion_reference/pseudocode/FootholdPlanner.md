@@ -129,6 +129,16 @@ FootholdPlanner::FootholdPlanner( const rclcpp::NodeOptions & options ) : Node( 
 
     descriptor.description = "Added to the terrain height: the foot frame's height above the contact point, m.";
     selectorParameters.footHeightOffset = declare_parameter( "selector.foot_height_offset", DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET, descriptor );
+    footHeightOffset = selectorParameters.footHeightOffset;     // also the delta of the swing apex check
+
+    descriptor.description = "Swing apex h_min, m: the apex of a swing above the straight lift-off-to-touchdown line on flat ground (alg:locomotion-select-swing-apex-height).";
+    swingApexMinimumHeight = declare_parameter( "swing_apex.minimum_height", DEFAULT_SWING_APEX_MINIMUM_HEIGHT, descriptor );
+
+    descriptor.description = "Swing apex h_max, m: the largest apex the terrain may raise a swing to.";
+    swingApexMaximumHeight = declare_parameter( "swing_apex.maximum_height", DEFAULT_SWING_APEX_MAXIMUM_HEIGHT, descriptor );
+
+    descriptor.description = "Swing apex clearance d_c, m: required gap between foot and terrain at mid-swing (fades to zero at lift-off and touchdown).";
+    swingApexClearance = declare_parameter( "swing_apex.clearance", DEFAULT_SWING_APEX_CLEARANCE, descriptor );
 
 
     // Core objects (ROS-free)
@@ -340,7 +350,7 @@ A map whose frame differs from the odometry's is used anyway, with one warning.
 
 <a id="planningtimercallback-pseudocode"></a>
 
-[alg:locomotion-planning-timer-callback](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-planning-timer-callback) · [`lrg_system` / `select`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-planningtimercallback) · [`locomotion_reference::FootholdPlanner::planningTimerCallback()`](../src/nodes/FootholdPlanner.cpp#L318) · Exact · live planner callback.
+[alg:locomotion-planning-timer-callback](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-planning-timer-callback) · [`lrg_system` / `select`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-planningtimercallback) · [`locomotion_reference::FootholdPlanner::planningTimerCallback()`](../src/nodes/FootholdPlanner.cpp#L331) · Exact · live planner callback.
 
 
 $$
@@ -436,6 +446,11 @@ void FootholdPlanner::planningTimerCallback()
     for ( int leg = 0; leg < NUM_LEGS; ++leg )
     {
         const bool isInStance = isLegInStance( currentContacts, leg );
+
+        // the foothold the leg swung to (last tick's selection) becomes its planted foothold at touchdown
+        plantedFootholds[ leg ] = updatePlantedFoothold( plantedFootholds[ leg ], wasInStance[ leg ], isInStance, latestFootholds[ leg ].position );
+        wasInStance[ leg ]      = isInStance;
+
         if ( isInStance )
         {
             previousSelections[ leg ].reset();
@@ -478,6 +493,9 @@ void FootholdPlanner::planningTimerCallback()
         traversability_aware_legged_interfaces::msg::Foothold & foot = plan.footholds[ leg ];
         foot.normal_valid  = foot.is_valid && currentTerrain.computeSurfaceNormal( latestFootholds[ leg ].position.head<2>() ).has_value();
         foot.normal_source = foot.normal_valid ? foot.NORMAL_ELEVATION_GRADIENT : foot.NORMAL_UNKNOWN;
+        foot.swing_apex_height = selectSwingApexHeight( currentTerrain, plantedFootholds[ leg ], latestFootholds[ leg ].position,
+                                                        swingApexMinimumHeight, swingApexMaximumHeight, swingApexClearance,
+                                                        footHeightOffset );
         for ( size_t k = 1; k < gaitRecord->contacts.size(); ++k )
         {
             const bool isTouchdownEvent = gaitRecord->event_times[ k ] > planTime && !isLegInStance( gaitRecord->contacts[ k - 1 ], leg ) &&

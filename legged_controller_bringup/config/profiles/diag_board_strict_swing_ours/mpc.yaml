@@ -1,0 +1,14 @@
+# diag_board_strict_swing_ours (copy of diag_board_strict): point terrain target (T2 foothold_plan), terrain swing heights, no clearance term, no XY touchdown cost.
+mpc_node:
+  ros__parameters:
+    terrain_source: foothold_plan
+    terrain_swing_heights: true
+    terrain_clearance: false
+    touchdown_xy_tracking: false
+    contact_schedule_source: gait_scheduler
+    observation_implementation: building_blocks
+    stale_cmd_vel_response: zero_command
+    sqp_threads: 4
+    odom_frame: world
+    contact_constraints: building_blocks
+    swing_trajectory_source: locomotion_reference

@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cstddef>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -124,6 +125,13 @@ namespace terrain_aware_legged_mpc{
     };
 
 
+    /** Which curve gives the MPC's vertical swing reference (read by the building-block normal-velocity constraint). */
+    enum class SwingTrajectorySource{
+        Ocs2,                  // OCS2's SwingTrajectoryPlanner spline: apex min( z_lo, z_td ) + kappa h_sw
+        LocomotionReference    // our swing curve (08.03, locomotion_reference SwingTrajectory) with the foothold plan's apex (eq:mpc-swing-height-reference-ours)
+    };
+
+
     /**
      * Planned contact schedule from the gait scheduler, in the layout of ocs2::ModeSchedule:
      * phase i lies between switchTimes[ i - 1 ] and switchTimes[ i ], so there is one more phase
@@ -169,6 +177,7 @@ namespace terrain_aware_legged_mpc{
         bool            isUnknown  = false;  // the planner had no map data here; position holds the nominal x, y
         bool            isFallback = false;  // position filled from the stance-feet plane (fillUnknownFootholds), not the map
         std::optional<FootholdRegion> region = std::nullopt;   // convex support region; none: no region constraint for this foothold
+        double          swingApexHeight = 0.0;   // m, h_ap of the swing to this foothold (FootholdPlan); <= 0: not given
     };
 
 
@@ -236,6 +245,16 @@ namespace terrain_aware_legged_mpc{
     struct SwingHeightSequences{
         std::array<std::vector<double>, 4> liftOffHeights;      // m, W, [ foot ][ phase ], terrain surface (foot frame minus foot radius)
         std::array<std::vector<double>, 4> touchDownHeights;    // m, W, [ foot ][ phase ]
+    };
+
+
+    /** One swing of one foot for our swing curve (eq:mpc-swing-height-reference-ours). */
+    struct SwingSegment{
+        double liftOffTime;        // s, t_lo
+        double touchdownTime;      // s, t_td
+        double liftOffHeight;      // m, W, z_lo (terrain surface: foot frame minus foot radius, as SwingHeightSequences)
+        double touchdownHeight;    // m, W, z_td
+        double apexHeight;         // m, h above the straight line at mid-swing
     };
 
 
@@ -1199,6 +1218,83 @@ namespace terrain_aware_legged_mpc{
 
 
     /**
+     * Select the apex of one swing for our swing curve (contract:mpc-swing-apex-selection).
+     *
+     * pseudo-code:
+     *     h = h_ap      if the swing's touchdown height comes from its foothold and h_ap > 0
+     *     h = h_sw      otherwise
+     *
+     * @param isFootholdSwing      Whether this swing's touchdown height comes from the foothold (contract:mpc-swing-heights).
+     * @param footholdApexHeight   m, h_ap of that foothold (Foothold::swingApexHeight).
+     * @param nominalSwingHeight   m, h_sw (the task file's swingHeight).
+     * @return                     m, h.
+     */
+    double selectSwingSegmentApexHeight( bool isFootholdSwing, double footholdApexHeight, double nominalSwingHeight );
+
+
+    /**
+     * Get the lift-off time of the swing of one foot that occupies phases k .. m - 1 of a mode schedule
+     * (contract:mpc-swing-apex-selection).
+     *
+     * pseudo-code:
+     *     t_lo = eventTimes[ k - 1 ]                                  if k >= 1
+     *     t_lo = t_td - T_next                                        if k = 0, T_next = the duration of the foot's next
+     *                                                                 complete swing in the schedule (periodic gait)
+     *     t_lo = t_0                                                  if k = 0 and there is none
+     *
+     * @param modeSchedule   The solve's mode schedule.
+     * @param leg            Foot index i.
+     * @param firstPhase     k, the swing's first phase.
+     * @param touchdownTime  s, t_td (start of phase m).
+     * @param initTime       s, t_0.
+     * @return               s, t_lo.
+     */
+    double computeSwingLiftOffTime( const ocs2::ModeSchedule & modeSchedule, size_t leg, size_t firstPhase, double touchdownTime, double initTime );
+
+
+    /**
+     * Build every swing of every foot for our swing curve from the swing heights (eq:mpc-swing-height-reference-ours,
+     * contract:mpc-swing-apex-selection).
+     *
+     * pseudo-code:
+     * for each foot i and each swing over phases k .. m - 1 of modeSchedule with t_td = eventTimes[ m - 1 ]:
+     *     isFootholdSwing = the first swing with t_td > t_0 whose touchdown time matches foothold i, if foothold i is valid
+     *                       (the same rule as buildSwingHeightSequences)
+     *     segment = { computeSwingLiftOffTime( modeSchedule, i, k, t_td, t_0 ), t_td,
+     *                 liftOff[ i ][ k ], touchDown[ i ][ k ],
+     *                 selectSwingSegmentApexHeight( isFootholdSwing, foothold_i.swingApexHeight, h_sw ) }
+     *
+     * @param modeSchedule        The solve's mode schedule.
+     * @param swingHeights        buildSwingHeightSequences( ... ) of the same schedule.
+     * @param footholds           Planned footholds, W.
+     * @param initTime            s, t_0.
+     * @param nominalSwingHeight  m, h_sw.
+     * @return                    Swings per foot, ascending in time.
+     */
+    std::array<std::vector<SwingSegment>, 4> buildSwingSegments( const ocs2::ModeSchedule &   modeSchedule,
+                                                                 const SwingHeightSequences & swingHeights,
+                                                                 const std::vector<Foothold> & footholds,
+                                                                 double                       initTime,
+                                                                 double                       nominalSwingHeight );
+
+
+    /**
+     * Compute the vertical swing reference and its rate at time t on one swing (eq:mpc-swing-height-reference-ours,
+     * eq:mpc-swing-height-rate-reference-ours), with locomotion_reference's swing curve.
+     *
+     * pseudo-code:
+     *     T = t_td - t_lo,  t_s = clamp( t - t_lo, 0, T )
+     *     r = SwingTrajectory::computeFootReference( ( 0, 0, z_lo ), ( 0, 0, z_td ), t_s, T, h )
+     *     return ( r.position.z, r.velocity.z )
+     *
+     * @param segment  The swing.
+     * @param time     s, t.
+     * @return         ( m, z_ref ), ( m/s, z_ref rate ).
+     */
+    std::pair<double, double> computeSwingSegmentHeightReference( const SwingSegment & segment, double time );
+
+
+    /**
      * OCS2's switched-model reference manager with terrain-aware swing heights: the same mode schedule handling, and the
      * swing planner updated from buildSwingHeightSequences instead of a flat terrain height of 0.
      *
@@ -1235,6 +1331,41 @@ namespace terrain_aware_legged_mpc{
              * @param source  Ocs2FlatGround or TerrainAware.
              */
             void setSwingHeightSource( SwingHeightSource source );
+
+            /**
+             * Choose the curve of the vertical swing reference and the nominal apex (set once, before the first solve).
+             *
+             * pseudo-code:
+             *     swingTrajectorySource = source,  nominalSwingHeight = h_sw
+             *
+             * @param source              Ocs2 or LocomotionReference.
+             * @param nominalSwingHeight  m, h_sw (the task file's swingHeight).
+             */
+            void setSwingTrajectorySource( SwingTrajectorySource source, double nominalSwingHeight );
+
+            /**
+             * Get the vertical swing reference of one foot at time t (read by the building-block normal-velocity constraint).
+             *
+             * pseudo-code:
+             *     z = computeSwingSegmentHeightReference( segment, t ).first    if the source is LocomotionReference and a
+             *                                                                   swing segment of the foot contains t
+             *     z = swingPlanner.getZpositionConstraint( leg, t )             otherwise
+             *
+             * @param leg   Foot index i.
+             * @param time  s, t.
+             * @return      m, z_ref.
+             */
+            double getSwingHeightReference( size_t leg, double time );
+
+            /**
+             * Get the rate of the vertical swing reference of one foot at time t (as getSwingHeightReference, .second and
+             * getZvelocityConstraint).
+             *
+             * @param leg   Foot index i.
+             * @param time  s, t.
+             * @return      m/s, z_ref rate.
+             */
+            double getSwingHeightRateReference( size_t leg, double time );
 
             /**
              * Get the terrain normal used by the building-block friction cone (thread-safe; read during the solve).
@@ -1367,6 +1498,9 @@ namespace terrain_aware_legged_mpc{
             bool                           hasTerrainReferences  = false;
             std::shared_ptr<const SignedDistanceField> signedDistanceField;    // null until setSignedDistanceField
             SwingHeightSource              swingHeightSource     = SwingHeightSource::TerrainAware;
+            SwingTrajectorySource          swingTrajectorySource = SwingTrajectorySource::Ocs2;
+            double                         nominalSwingHeight    = 0.0;     // m, h_sw
+            std::array<std::vector<SwingSegment>, 4> swingSegments;          // our swing curve's swings of the current solve (modifyReferences)
             std::atomic<bool>              hasPlannedModeSchedule{ false };    // set by the node thread, read by the solver
             std::array<std::optional<double>, 4> touchdownTimes;              // s, t_td,i of the current solve (modifyReferences); none: no touchdown
     };

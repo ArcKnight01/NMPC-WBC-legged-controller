@@ -66,6 +66,7 @@ A wall timer at `mpc_rate` waits until odometry, joint states, the command and a
 | `joint_names`, `foot_names` | Go2 names, order FL, FR, RL, RR | model joint and foot frame order |
 | `friction_cone_regularization` | 25.0 | N², ε² of the smoothed cone |
 | `friction_cone` | `ocs2` (`building_blocks` in `config/mpc.yaml`) | `building_blocks`: per-foot contact normal (eq:mpc-contact-normal) \| `ocs2`: normal z for every foot |
+| `swing_trajectory_source` | `ocs2` | Swing-height reference of the normal-velocity constraint: `ocs2` (OCS2's swing spline, apex `swingHeight` above the lower endpoint) \| `locomotion_reference` (our swing curve, `SwingTrajectory`, with the foothold plan's per-swing apex `Foothold.swing_apex_height`; eq:mpc-swing-height-reference-ours). `locomotion_reference` needs `contact_constraints: building_blocks` and the foothold plan's terrain heights; without them OCS2's spline is used |
 | `mpc_rate` | 100.0 | Hz |
 | `foot_radius` | 0.02 | m, foot-sphere radius: foot-frame heights minus this are terrain heights |
 | `foothold_mode` | `selected_point` | `selected_point` (XY touchdown cost toward one point) or `convex_region` (touchdown inside the planner's convex region; needs `terrain_source: foothold_plan` and `touchdown_xy_tracking: false`) |

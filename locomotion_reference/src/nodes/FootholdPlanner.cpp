@@ -43,6 +43,9 @@ namespace locomotion_reference
     constexpr double DEFAULT_SELECTOR_EDGE_WEIGHT            = 20.0;     // cost per m of spread above the threshold
     constexpr double DEFAULT_SELECTOR_TRAVERSABILITY_WEIGHT  = 1.0;      // cost per unit of ( 1 - traversability )
     constexpr double DEFAULT_SELECTOR_VARIANCE_WEIGHT        = 100.0;    // cost per m^2 of height variance
+    constexpr double DEFAULT_SWING_APEX_MINIMUM_HEIGHT       = 0.08;     // m, h_min: the task file's swingHeight (OCS2 task.info, Go2)
+    constexpr double DEFAULT_SWING_APEX_MAXIMUM_HEIGHT       = 0.20;     // m, h_max: conservative starting value, not measured
+    constexpr double DEFAULT_SWING_APEX_CLEARANCE            = 0.05;     // m, d_c: conservative starting value, not measured
     constexpr double DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET     = 0.0;      // m, set in footholds.yaml: the Go2 foot frame is the centre of a 0.02 m sphere
 
     // Topics: relative, so a namespace or a remapping moves them without editing the code
@@ -170,6 +173,16 @@ namespace locomotion_reference
 
         descriptor.description = "Added to the terrain height: the foot frame's height above the contact point, m.";
         selectorParameters.footHeightOffset = declare_parameter( "selector.foot_height_offset", DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET, descriptor );
+        footHeightOffset = selectorParameters.footHeightOffset;     // also the delta of the swing apex check
+
+        descriptor.description = "Swing apex h_min, m: the apex of a swing above the straight lift-off-to-touchdown line on flat ground (alg:locomotion-select-swing-apex-height).";
+        swingApexMinimumHeight = declare_parameter( "swing_apex.minimum_height", DEFAULT_SWING_APEX_MINIMUM_HEIGHT, descriptor );
+
+        descriptor.description = "Swing apex h_max, m: the largest apex the terrain may raise a swing to.";
+        swingApexMaximumHeight = declare_parameter( "swing_apex.maximum_height", DEFAULT_SWING_APEX_MAXIMUM_HEIGHT, descriptor );
+
+        descriptor.description = "Swing apex clearance d_c, m: required gap between foot and terrain at mid-swing (fades to zero at lift-off and touchdown).";
+        swingApexClearance = declare_parameter( "swing_apex.clearance", DEFAULT_SWING_APEX_CLEARANCE, descriptor );
 
 
         // Core objects (ROS-free)
@@ -400,6 +413,11 @@ namespace locomotion_reference
         for ( int leg = 0; leg < NUM_LEGS; ++leg )
         {
             const bool isInStance = isLegInStance( currentContacts, leg );
+
+            // the foothold the leg swung to (last tick's selection) becomes its planted foothold at touchdown
+            plantedFootholds[ leg ] = updatePlantedFoothold( plantedFootholds[ leg ], wasInStance[ leg ], isInStance, latestFootholds[ leg ].position );
+            wasInStance[ leg ]      = isInStance;
+
             if ( isInStance )
             {
                 previousSelections[ leg ].reset();
@@ -442,6 +460,9 @@ namespace locomotion_reference
             traversability_aware_legged_interfaces::msg::Foothold & foot = plan.footholds[ leg ];
             foot.normal_valid  = foot.is_valid && currentTerrain.computeSurfaceNormal( latestFootholds[ leg ].position.head<2>() ).has_value();
             foot.normal_source = foot.normal_valid ? foot.NORMAL_ELEVATION_GRADIENT : foot.NORMAL_UNKNOWN;
+            foot.swing_apex_height = selectSwingApexHeight( currentTerrain, plantedFootholds[ leg ], latestFootholds[ leg ].position,
+                                                            swingApexMinimumHeight, swingApexMaximumHeight, swingApexClearance,
+                                                            footHeightOffset );
             for ( size_t k = 1; k < gaitRecord->contacts.size(); ++k )
             {
                 const bool isTouchdownEvent = gaitRecord->event_times[ k ] > planTime && !isLegInStance( gaitRecord->contacts[ k - 1 ], leg ) &&

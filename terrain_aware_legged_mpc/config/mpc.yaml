@@ -24,6 +24,7 @@ mpc_node:
     contact_constraints: ocs2                      # ocs2 | building_blocks
     terrain_source: foothold_plan                  # foothold_plan (T2) | measured_stance_feet (T1) | flat_ground
     terrain_swing_heights: true                    # true: terrain-aware swing heights | false: OCS2 flat ground
+    swing_trajectory_source: ocs2                  # ocs2 (OCS2 spline, apex min(z_lo, z_td) + swingHeight) | locomotion_reference (our swing curve, apex from the foothold plan; needs contact_constraints building_blocks)
     # foothold_plan only: where the footholds' heights (and the terrain plane) come from. map: the plan's map heights, T2
     # plane, with the bias correction below | stance_feet: the plan gives only where to step (xy, normals, touchdown times);
     # foothold heights and the plane come from the measured stance feet (T1), for a map with holes or a height offset

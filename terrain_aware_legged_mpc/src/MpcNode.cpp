@@ -162,6 +162,22 @@ namespace terrain_aware_legged_mpc{
                                                              describeParameter( "Swing apex above the terrain (true) or OCS2's flat ground (false)." ) );
         const SwingHeightSource swingHeightSource = isTerrainSwingHeight ? SwingHeightSource::TerrainAware : SwingHeightSource::Ocs2FlatGround;
 
+        // vertical swing reference: OCS2's spline, or our swing curve with the foothold plan's apex (09.01 "Swing heights from
+        // our swing curve"); only the building-block normal-velocity constraint reads ours, so it needs contact_constraints building_blocks
+        const std::string swingTrajectorySourceName = declare_parameter<std::string>( "swing_trajectory_source", "ocs2",
+            describeParameter( "ocs2 (OCS2's swing spline, apex min(z_lo, z_td) + swingHeight) or locomotion_reference (our swing curve, apex from the foothold plan; needs contact_constraints building_blocks)." ) );
+        if ( swingTrajectorySourceName != "ocs2" && swingTrajectorySourceName != "locomotion_reference" )
+        {
+            throw std::invalid_argument( "swing_trajectory_source must be ocs2 or locomotion_reference" );
+        }
+        const SwingTrajectorySource swingTrajectorySource = swingTrajectorySourceName == "locomotion_reference" ? SwingTrajectorySource::LocomotionReference
+                                                                                                            : SwingTrajectorySource::Ocs2;
+        if ( swingTrajectorySource == SwingTrajectorySource::LocomotionReference && problemImplementation.contactConstraints != Implementation::BuildingBlocks )
+        {
+            throw std::invalid_argument( "swing_trajectory_source locomotion_reference needs contact_constraints building_blocks "
+                                         "(OCS2's normal-velocity constraint reads only OCS2's swing spline)" );
+        }
+
 
         // contact schedule source: option A, locomotion_reference's gait_scheduler, or option C, OCS2's own gait schedule
         // with a gait.info template (sim A/B; companion ../pseudocode/mpc_pseudo.md#ocs2-gait-schedule-pseudocode)
@@ -373,10 +389,12 @@ namespace terrain_aware_legged_mpc{
                                                                                 ocs2::legged_robot::loadModeSequenceTemplate( referencePath, "defaultModeSequenceTemplate", false ),
                                                                                 modelSettings.phaseTransitionStanceTime );
         initialGaitSchedule = *gaitSchedule;
-        auto swingTrajectoryPlanner = std::make_shared<ocs2::legged_robot::SwingTrajectoryPlanner>( ocs2::legged_robot::loadSwingTrajectorySettings( taskPath, "swing_trajectory_config", false ),
-                                                                                                    footNames.size() );
+        const ocs2::legged_robot::SwingTrajectoryPlanner::Config swingTrajectorySettings = ocs2::legged_robot::loadSwingTrajectorySettings( taskPath, "swing_trajectory_config", false );
+        auto swingTrajectoryPlanner = std::make_shared<ocs2::legged_robot::SwingTrajectoryPlanner>( swingTrajectorySettings, footNames.size() );
         referenceManager = std::make_shared<TerrainAwareReferenceManager>( gaitSchedule, swingTrajectoryPlanner );
         referenceManager->setSwingHeightSource( swingHeightSource );
+        referenceManager->setSwingTrajectorySource( swingTrajectorySource, swingTrajectorySettings.swingHeight );     // h_sw: the task file's swingHeight
+        RCLCPP_INFO( get_logger(), "swing_trajectory_source %s (nominal apex %.3f m)", swingTrajectorySourceName.c_str(), swingTrajectorySettings.swingHeight );
 
 
         // --- weights: Q as given; R with the joint-velocity block mapped from foot velocities at the nominal posture

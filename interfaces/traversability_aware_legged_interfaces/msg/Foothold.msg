@@ -13,6 +13,8 @@ uint8 normal_source
 bool has_touchdown
 float64 touchdown_time
 uint64 touchdown_phase_id
+float64 swing_apex_height      # m, apex h of the swing to this foothold above the straight line from the planted (lift-off) foothold, at
+                              # mid-swing (08.03 alg:locomotion-select-swing-apex-height); 0: not computed (older publisher)
 geometry_msgs/Point[] support_region  # Convex support region (Grandia et al., Sec. IV-C), odom frame, m: vertices counter-clockwise about
                                       # normal, on the landing plane. Empty: no region (the MPC's foothold_mode convex_region then has
                                       # no placement constraint for this foot). The foothold planner does not fill it yet.

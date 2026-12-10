@@ -466,24 +466,22 @@ namespace terrain_aware_legged_mpc
         // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-swing-velocity-adapter-pseudocode
         // pseudo-code:
         // v_i    = computeFootJacobian( model, q, i ) * buildGeneralizedVelocityFromCentroidalState( x, u, model, m )
-        // v_ref  = ( 0, 0, swingPlanner.getZvelocityConstraint( i, t ) )
+        // v_ref  = ( 0, 0, referenceManager.getSwingHeightRateReference( i, t ) )      (OCS2's spline or our swing curve)
         // r_i    = computeNormalVelocityResidual( v_i, v_ref, z )
-        // r_i   += k_p * ( FK_i( q )_z - swingPlanner.getZpositionConstraint( i, t ) )
+        // r_i   += k_p * ( FK_i( q )_z - referenceManager.getSwingHeightReference( i, t ) )
 
-
-        const auto & swingTrajectoryPlanner = referenceManager->getSwingTrajectoryPlanner();
 
         const Eigen::VectorXd generalizedConfiguration = getConfigurationFromCentroidalState( state );
         const Eigen::VectorXd generalizedVelocity      = buildGeneralizedVelocityFromCentroidalState( state, input, pinocchioInterface, robotMass );
         const Eigen::Vector3d footVelocity             = computeFootJacobian( pinocchioInterface, generalizedConfiguration, contactIndex ) * generalizedVelocity;
-        const Eigen::Vector3d referenceFootVelocity( 0.0, 0.0, swingTrajectoryPlanner->getZvelocityConstraint( contactIndex, time ) );
+        const Eigen::Vector3d referenceFootVelocity( 0.0, 0.0, referenceManager->getSwingHeightRateReference( contactIndex, time ) );
 
         double residual = computeNormalVelocityResidual( footVelocity, referenceFootVelocity, Eigen::Vector3d::UnitZ() );
 
         if ( positionErrorGain != 0.0 )
         {
             const double footHeight = computeFootPositions( pinocchioInterface, generalizedConfiguration )[ contactIndex ].z();
-            residual += positionErrorGain * ( footHeight - swingTrajectoryPlanner->getZpositionConstraint( contactIndex, time ) );
+            residual += positionErrorGain * ( footHeight - referenceManager->getSwingHeightReference( contactIndex, time ) );
         }
 
 
