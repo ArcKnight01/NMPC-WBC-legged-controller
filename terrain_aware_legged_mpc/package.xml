@@ -24,6 +24,7 @@
   <depend>rcl_interfaces</depend>
   <depend>ament_index_cpp</depend>
   <depend>locomotion_reference</depend>   <!-- SwingTrajectory (our swing curve, swing_trajectory_source locomotion_reference) -->
+  <depend>grid_map_core</depend>   <!-- headers for the EIGEN_FUNCTORS_PLUGIN define locomotion_reference brings in -->
 
   <!-- MPC core: OCS2 (built from source in the workspace; rosdep skips it with ignore-src) and Eigen -->
   <depend>eigen</depend>
