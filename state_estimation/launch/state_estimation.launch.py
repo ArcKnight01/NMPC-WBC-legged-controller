@@ -90,7 +90,7 @@ def generate_launch_description() -> LaunchDescription:
                                    default_value = "0.02",
                                    description   = "Foot sphere radius for the rolling-foot term, m; 0 turns it off (same default as config/state_estimation.yaml)" ),
             DeclareLaunchArgument( "orientation_source",
-                                   default_value = "filter",
+                                   default_value = "imu_tilt",
                                    description   = "filter, imu_tilt or imu_full: whether the IMU orientation output corrects the attitude (same default as config/state_estimation.yaml)" ),
             DeclareLaunchArgument( "sensor_qos_depth",
                                    default_value = "1",
