@@ -156,7 +156,7 @@ Every launch file takes `use_sim_time` (default `true`), `namespace` (default em
 
 ## Configuration
 
-- [`config/gait.yaml`](config/gait.yaml): `gait.period` (0.5 s), `gait.duty_factor` and `gait.phi` (any valid gait: $0 < \beta \le 1$, four offsets in $[0, 1)$), `gait.preset` (`stand`, `walk` or `trot`, overriding the duty factor and offsets; empty uses them; settable at run time with `ros2 param set /gait_scheduler gait.preset walk`, which raises the schedule revision), `publish_period` (0.01 s).
+- [`config/gait.yaml`](config/gait.yaml): `gait.period` (0.5 s), `gait.duty_factor` and `gait.phi` (any valid gait: $0 < \beta \le 1$, four offsets in $[0, 1)$), `gait.preset` (`stand`, `walk`, `trot`, `pace` or `bound`, overriding the duty factor and offsets; empty uses them; settable at run time with `ros2 param set /gait_scheduler gait.preset walk`, which raises the schedule revision), `publish_period` (0.01 s).
 - [`config/footholds.yaml`](config/footholds.yaml): `planning_period`, the input timeouts, `raibert.nominal_height` and `raibert.velocity_filter_time`, the `selector.*` cost weights, and the topics.
 - [`config/swing.yaml`](config/swing.yaml): `control_period` (0.005 s), `swing_time_fraction`, `swing.height`, `input_timeout`, `urdf_path` (empty: go2_description's `urdf/robot.urdf`), `foot_frames`, the `ik.*` settings, and the topics.
 - [`config/geometry.yaml`](config/geometry.yaml): The Go2's nominal foot offsets, leg links and `joint_names`, under `/**` so every node that loads it shares them.

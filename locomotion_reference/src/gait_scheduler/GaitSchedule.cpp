@@ -51,6 +51,8 @@ namespace locomotion_reference
         // stand: beta = 1,    delta = [ 0, 0, 0, 0 ]
         // walk:  beta = 0.75, delta = [ 0.25, 0.75, 0, 0.5 ]     lateral sequence RL, FL, RR, FR
         // trot:  beta = 0.5,  delta = [ 0, 0.5, 0.5, 0 ]
+        // pace:  beta = 0.5,  delta = [ 0, 0.5, 0, 0.5 ]        left pair, then right pair
+        // bound: beta = 0.5,  delta = [ 0, 0, 0.5, 0.5 ]        front pair, then rear pair
 
 
         if ( name == "stand" )
@@ -65,9 +67,17 @@ namespace locomotion_reference
         {
             return GaitParameters{ 0.5, { 0.0, 0.5, 0.5, 0.0 } };
         }
+        if ( name == "pace" )
+        {
+            return GaitParameters{ 0.5, { 0.0, 0.5, 0.0, 0.5 } };
+        }
+        if ( name == "bound" )
+        {
+            return GaitParameters{ 0.5, { 0.0, 0.0, 0.5, 0.5 } };
+        }
 
 
-        throw std::invalid_argument( "Unknown gait preset '" + name + "': use stand, walk or trot" );
+        throw std::invalid_argument( "Unknown gait preset '" + name + "': use stand, walk, trot, pace or bound" );
     }
 
 

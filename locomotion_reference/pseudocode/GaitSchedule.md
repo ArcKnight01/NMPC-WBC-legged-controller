@@ -54,6 +54,8 @@ bool isGaitValid( double period, const GaitParameters & parameters )
 | stand | 1 | $(0, 0, 0, 0)$ |
 | walk | 0.75 | $(\tfrac14, \tfrac34, 0, \tfrac12)$ |
 | trot | 0.5 | $(0, \tfrac12, \tfrac12, 0)$ |
+| pace | 0.5 | $(0, \tfrac12, 0, \tfrac12)$ |
+| bound | 0.5 | $(0, 0, \tfrac12, \tfrac12)$ |
 
 <!-- CODE src/gait_scheduler/GaitSchedule.cpp getGaitPreset -->
 
@@ -66,6 +68,8 @@ GaitParameters getGaitPreset( const std::string & name )
     // stand: beta = 1,    delta = [ 0, 0, 0, 0 ]
     // walk:  beta = 0.75, delta = [ 0.25, 0.75, 0, 0.5 ]     lateral sequence RL, FL, RR, FR
     // trot:  beta = 0.5,  delta = [ 0, 0.5, 0.5, 0 ]
+    // pace:  beta = 0.5,  delta = [ 0, 0.5, 0, 0.5 ]        left pair, then right pair
+    // bound: beta = 0.5,  delta = [ 0, 0, 0.5, 0.5 ]        front pair, then rear pair
 
 
     if ( name == "stand" )
@@ -80,9 +84,17 @@ GaitParameters getGaitPreset( const std::string & name )
     {
         return GaitParameters{ 0.5, { 0.0, 0.5, 0.5, 0.0 } };
     }
+    if ( name == "pace" )
+    {
+        return GaitParameters{ 0.5, { 0.0, 0.5, 0.0, 0.5 } };
+    }
+    if ( name == "bound" )
+    {
+        return GaitParameters{ 0.5, { 0.0, 0.0, 0.5, 0.5 } };
+    }
 
 
-    throw std::invalid_argument( "Unknown gait preset '" + name + "': use stand, walk or trot" );
+    throw std::invalid_argument( "Unknown gait preset '" + name + "': use stand, walk, trot, pace or bound" );
 }
 ```
 
@@ -90,7 +102,7 @@ GaitParameters getGaitPreset( const std::string & name )
 
 <a id="computelegcontact-pseudocode"></a>
 
-[08.01 leg phase, planned contact](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#equations) · [`locomotion_reference::computeLegContact()`](../src/gait_scheduler/GaitSchedule.cpp#L74) · Exact.
+[08.01 leg phase, planned contact](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#equations) · [`locomotion_reference::computeLegContact()`](../src/gait_scheduler/GaitSchedule.cpp#L84) · Exact.
 
 $$
 \phi_i(t) = \operatorname{frac}\!\left(\frac{t}{T} - \delta_i\right), \qquad c_i(t) = \mathbb 1\big[\phi_i(t) < \beta\big], \qquad \operatorname{frac}(x) = x - \lfloor x + \epsilon \rfloor
@@ -124,7 +136,7 @@ bool computeLegContact( double t, double period, double dutyFactor, double phase
 
 <a id="computecontactmask-pseudocode"></a>
 
-[eq:locomotion-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#eq:locomotion-contact-mode) · [`locomotion_reference::computeContactMask()`](../src/gait_scheduler/GaitSchedule.cpp#L94) · Exact.
+[eq:locomotion-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#eq:locomotion-contact-mode) · [`locomotion_reference::computeContactMask()`](../src/gait_scheduler/GaitSchedule.cpp#L104) · Exact.
 
 $$
 \mathrm{mode}(t) = 8c_{FL} + 4c_{FR} + 2c_{RL} + c_{RR} = \sum_{i=0}^{3} c_i(t)\,2^{3-i}
@@ -160,7 +172,7 @@ uint8_t computeContactMask( double t, double period, const GaitParameters & para
 
 <a id="computeeventphases-pseudocode"></a>
 
-[08.01 touchdown and lift-off times](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#equations) · [`locomotion_reference::computeEventPhases()`](../src/gait_scheduler/GaitSchedule.cpp#L119) · Exact.
+[08.01 touchdown and lift-off times](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#equations) · [`locomotion_reference::computeEventPhases()`](../src/gait_scheduler/GaitSchedule.cpp#L129) · Exact.
 
 The touchdown $t_{\mathrm{td},i}^{(k)} = (k + \delta_i)T$ and lift-off $t_{\mathrm{lo},i}^{(k)} = t_{\mathrm{td},i}^{(k)} + \beta T$ fall, within every period, at the phases
 
@@ -214,7 +226,7 @@ std::vector<double> computeEventPhases( const GaitParameters & parameters )
 
 <a id="computegaitphaseindex-pseudocode"></a>
 
-[alg:locomotion-build-gait-schedule](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-build-gait-schedule) · [`locomotion_reference::computeGaitPhaseIndex()`](../src/gait_scheduler/GaitSchedule.cpp#L158) · Exact.
+[alg:locomotion-build-gait-schedule](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-build-gait-schedule) · [`locomotion_reference::computeGaitPhaseIndex()`](../src/gait_scheduler/GaitSchedule.cpp#L168) · Exact.
 
 $$
 n = \Big\lfloor \frac{t}{T} + \epsilon \Big\rfloor, \quad \phi = \frac{t}{T} - n, \quad j(t) = M n + \big|\{p \in \mathcal P : p \le \phi + \epsilon\}\big| - 1, \quad M = |\mathcal P|
@@ -258,7 +270,7 @@ long long computeGaitPhaseIndex( double t, double period, const std::vector<doub
 
 <a id="buildgaitschedule-pseudocode"></a>
 
-[alg:locomotion-build-gait-schedule](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-build-gait-schedule) · [`locomotion_reference::buildGaitSchedule()`](../src/gait_scheduler/GaitSchedule.cpp#L189) · Exact.
+[alg:locomotion-build-gait-schedule](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-build-gait-schedule) · [`locomotion_reference::buildGaitSchedule()`](../src/gait_scheduler/GaitSchedule.cpp#L199) · Exact.
 
 $$
 t_j = \Big(\Big\lfloor \frac{j}{M} \Big\rfloor + p_{\,j \bmod M}\Big) T, \qquad

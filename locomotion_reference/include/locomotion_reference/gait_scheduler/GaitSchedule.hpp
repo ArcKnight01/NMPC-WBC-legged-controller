@@ -35,9 +35,9 @@ namespace locomotion_reference
     /**
      * Get the parameters of a named gait preset (08.01 "Stand, walk and trot").
      *
-     * @param name  stand, walk or trot.
+     * @param name  stand, walk, trot, pace or bound.
      * @return      ( beta, delta ): stand ( 1, [ 0, 0, 0, 0 ] ), walk ( 0.75, [ 0.25, 0.75, 0, 0.5 ] ),
-     *              trot ( 0.5, [ 0, 0.5, 0.5, 0 ] ).
+     *              trot ( 0.5, [ 0, 0.5, 0.5, 0 ] ), pace ( 0.5, [ 0, 0.5, 0, 0.5 ] ), bound ( 0.5, [ 0, 0, 0.5, 0.5 ] ).
      * @throws std::invalid_argument for any other name.
      */
     GaitParameters getGaitPreset( const std::string & name );

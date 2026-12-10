@@ -174,6 +174,22 @@ TEST( GaitSchedule, WalkMatchesTheHandWorkedExample )
 }
 
 
+TEST( GaitSchedule, PaceAndBoundAlternateTheirPairs )
+{
+    // T = 0.6 s from t = 0.1: pace FL + RL ( 1010 = 10 ) until 0.3, then FR + RR ( 0101 = 5 ); bound FL + FR ( 12 ), then RL + RR ( 3 )
+    const auto pace  = locomotion_reference::buildGaitSchedule( 0.1, 0.6, locomotion_reference::getGaitPreset( "pace" ) );
+    const auto bound = locomotion_reference::buildGaitSchedule( 0.1, 0.6, locomotion_reference::getGaitPreset( "bound" ) );
+
+    ASSERT_EQ( pace.eventTimes.size(), 3u );
+    EXPECT_NEAR( pace.eventTimes[ 1 ], 0.3, 1e-12 );
+    EXPECT_NEAR( pace.eventTimes[ 2 ], 0.6, 1e-12 );
+    EXPECT_EQ( pace.contacts, ( std::vector<uint8_t>{ 0b1010, 0b0101, 0b1010 } ) );
+    EXPECT_EQ( bound.contacts, ( std::vector<uint8_t>{ 0b1100, 0b0011, 0b1100 } ) );
+    EXPECT_NEAR( locomotion_reference::computeStanceDurationFromSchedule( pace ), 0.3, 1e-12 );
+    EXPECT_NEAR( locomotion_reference::computeStanceDurationFromSchedule( bound ), 0.3, 1e-12 );
+}
+
+
 TEST( GaitSchedule, StandIsOneFullStanceInterval )
 {
     const auto schedule = locomotion_reference::buildGaitSchedule( 3.7, 0.5, locomotion_reference::getGaitPreset( "stand" ) );
