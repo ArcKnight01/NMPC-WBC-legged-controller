@@ -1,9 +1,0 @@
-mpc_node:
-  ros__parameters:
-    contact_schedule_source: gait_scheduler
-    terrain_source: foothold_plan
-    terrain_swing_heights: true
-    stale_cmd_vel_response: zero_command
-    sqp_threads: 4
-    contact_constraints: building_blocks              # required by swing_trajectory_source locomotion_reference
-    swing_trajectory_source: locomotion_reference     # our swing curve, apex from Foothold.swing_apex_height (08.03)
