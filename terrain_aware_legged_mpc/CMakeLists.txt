@@ -33,6 +33,10 @@ foreach(dependency IN ITEMS ${OCS2_DEPENDS})
   find_package(${dependency} REQUIRED)
 endforeach()
 find_package(locomotion_reference REQUIRED)   # SwingTrajectory: our swing curve for swing_trajectory_source locomotion_reference
+find_package(grid_map_core REQUIRED)          # found again here: locomotion_reference's find_package( grid_map_core ) adds
+                                              # -DEIGEN_FUNCTORS_PLUGIN=grid_map_core/... to every target in this directory,
+get_target_property(grid_map_core_HEADER_DIRS grid_map_core::grid_map_core INTERFACE_INCLUDE_DIRECTORIES)
+include_directories(${grid_map_core_HEADER_DIRS})   # so every target that includes Eigen needs grid_map_core's headers
 
 # --- MPC core: observation, references, constraints, cost, prediction model, OCP and solver (no ROS messages)
 add_library(mpc_core SHARED
