@@ -112,6 +112,7 @@ namespace terrain_aware_legged_wbc{
             double                   clockSkewTolerance;      // s, source stamps up to this far after the node clock are accepted
             double                   controlDeadline;
             bool                     isTerrainContactGeometry;
+            bool                     isWorldUpFrameFallback;           // contact_frame_fallback: world_up
             bool                     isCurrentTickSampleTime;
             bool                     isContinuousAcrossSwitches;    // contact_switch_handling: continuous | strict
             bool                     isLastTorqueResent;            // rejected_tick_response: resend_last | hold

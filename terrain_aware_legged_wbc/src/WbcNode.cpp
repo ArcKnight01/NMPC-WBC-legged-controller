@@ -50,6 +50,7 @@ namespace terrain_aware_legged_wbc{
         constexpr char   DEFAULT_ODOM_FRAME[]                    = "odom";  // state_estimation.yaml odom_frame
         constexpr char   DEFAULT_BASE_FRAME[]                    = "base";  // state_estimation.yaml base_frame
         constexpr char   DEFAULT_CONTACT_GEOMETRY[]              = "terrain";        // terrain | world_up
+        constexpr char   DEFAULT_CONTACT_FRAME_FALLBACK[]        = "world_up";       // world_up | reject (hand-off dropout, 2026-12-09)
         constexpr char   DEFAULT_SAMPLE_TIME[]                   = "aligned_state";  // aligned_state | current_tick
         constexpr char   DEFAULT_CONTACT_SWITCH_HANDLING[]       = "strict";         // strict | continuous (fall audit 2026-12-06, F3)
         constexpr char   DEFAULT_CONTROL_CLOCK[]                 = "steady";         // steady | ros (F4)
@@ -261,11 +262,15 @@ namespace terrain_aware_legged_wbc{
 
         const std::string contactGeometry = declare_parameter( "contact_geometry", std::string( DEFAULT_CONTACT_GEOMETRY ), describeParameter( "terrain (frozen normal at measured touchdown) or world_up." ) );
         const std::string sampleTime      = declare_parameter( "sample_time", std::string( DEFAULT_SAMPLE_TIME ), describeParameter( "aligned_state (newest common measured stamp) or current_tick." ) );
-        if ( ( contactGeometry != "terrain" && contactGeometry != "world_up" ) || ( sampleTime != "aligned_state" && sampleTime != "current_tick" ) )
+        const std::string frameFallback   = declare_parameter( "contact_frame_fallback", std::string( DEFAULT_CONTACT_FRAME_FALLBACK ),
+                                                               describeParameter( "terrain geometry, a planned stance leg without a valid frame: world_up (R_WC = I for that leg, the tick is solved) or reject (the tick is rejected)." ) );
+        if ( ( contactGeometry != "terrain" && contactGeometry != "world_up" ) || ( sampleTime != "aligned_state" && sampleTime != "current_tick" ) ||
+             ( frameFallback != "world_up" && frameFallback != "reject" ) )
         {
-            throw std::invalid_argument( "contact_geometry must be terrain or world_up, sample_time aligned_state or current_tick" );
+            throw std::invalid_argument( "contact_geometry must be terrain or world_up, sample_time aligned_state or current_tick, contact_frame_fallback world_up or reject" );
         }
         isTerrainContactGeometry    = contactGeometry == "terrain";
+        isWorldUpFrameFallback      = frameFallback == "world_up";
         isCurrentTickSampleTime     = sampleTime == "current_tick";
 
         // fall-audit selections (docs/notes/custom_stack_fall_audit_2026-12-06.md): the defaults keep the earlier behaviour
@@ -516,6 +521,7 @@ namespace terrain_aware_legged_wbc{
         //         not frozen: map = newest map at or before the touchdown (fresh); p_i = FK( measured state at touchdown )
         //                     n = normal( map, p_i ) (reject unknown); freeze R_WC,i = buildContactFrame( least-aligned axis, n )
         //         R_WC,i = frozen frame
+        // a planned stance leg without a valid frame: R_WC,i = I and report ( world_up fallback ) | reject the tick ( reject )
 
 
         std::array<Eigen::Matrix3d, 4> frames = buildFlatGroundContactFrames();
@@ -595,7 +601,11 @@ namespace terrain_aware_legged_wbc{
         }
         if ( !rejection.empty() )
         {
-            throw std::runtime_error( rejection );
+            if ( !isWorldUpFrameFallback )
+            {
+                throw std::runtime_error( rejection );
+            }
+            publishStatus( rejection + " (flat-ground frame used)" );   // frames[ i ] of every failed leg is still I
         }
 
         return frames;
