@@ -1,0 +1,4 @@
+# Simulation-only A/B variant of the CuPy rough-terrain profile (2026-12-10): our swing curve with the foothold plan's
+# terrain-aware swing apex (swing_trajectory_source locomotion_reference, eq:mpc-swing-height-reference-ours), which needs
+# contact_constraints building_blocks. Compared against sim_cupy_rough on the course tour. Never on hardware.
+base: sim_cupy_rough
