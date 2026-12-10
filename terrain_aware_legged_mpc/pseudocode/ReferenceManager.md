@@ -292,7 +292,7 @@ std::vector<Foothold> fillUnknownFootholds( const std::vector<Foothold> &       
 
 <a id="computeterrainplanefromfootpositions-pseudocode"></a>
 
-[contract:mpc-support-fit](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-support-fit) · [`mpc_terr` / `fit`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeterrainplanefromfootpositions) · [`terrain_aware_legged_mpc::computeTerrainPlaneFromFootPositions()`](../src/ReferenceManager.cpp#L342) · Exact · terrain reference.
+[contract:mpc-support-fit](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-support-fit) · [`mpc_terr` / `fit`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeterrainplanefromfootpositions) · [`terrain_aware_legged_mpc::computeTerrainPlaneFromFootPositions()`](../src/ReferenceManager.cpp#L486) · Exact · terrain reference.
 
 
 $$
@@ -323,7 +323,7 @@ Solved with a column-pivoting QR; four points and three unknowns, so a twisted s
 
 <a id="computeterrainheightatposition-pseudocode"></a>
 
-[contract:mpc-support-height](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-support-height) · [`mpc_terr` / `hgt`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeterrainheightatposition) · [`terrain_aware_legged_mpc::computeTerrainHeightAtPosition()`](../src/ReferenceManager.cpp#L371) · Exact · terrain reference.
+[contract:mpc-support-height](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-support-height) · [`mpc_terr` / `hgt`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeterrainheightatposition) · [`terrain_aware_legged_mpc::computeTerrainHeightAtPosition()`](../src/ReferenceManager.cpp#L515) · Exact · terrain reference.
 
 
 $$
@@ -349,7 +349,7 @@ The $h_{\mathrm{support}}$ of block 9, evaluated under the desired base position
 
 <a id="computeterrainalignedpitchroll-pseudocode"></a>
 
-[contract:mpc-support-attitude](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-support-attitude) · [`mpc_terr` / `att`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeterrainalignedpitchroll) · [`terrain_aware_legged_mpc::computeTerrainAlignedPitchRoll()`](../src/ReferenceManager.cpp#L385) · Exact · terrain reference.
+[contract:mpc-support-attitude](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-support-attitude) · [`mpc_terr` / `att`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeterrainalignedpitchroll) · [`terrain_aware_legged_mpc::computeTerrainAlignedPitchRoll()`](../src/ReferenceManager.cpp#L581) · Exact · terrain reference.
 
 
 $$
@@ -382,7 +382,7 @@ With these angles the z column of $\mathbf R_z(\psi)\mathbf R_y(\theta)\mathbf R
 
 <a id="computeterrainnormal-pseudocode"></a>
 
-[contract:mpc-support-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-support-normal) · [`mpc_terr` / `nrm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeterrainnormal) · [`terrain_aware_legged_mpc::computeTerrainNormal()`](../src/ReferenceManager.cpp#L413) · Exact · terrain reference.
+[contract:mpc-support-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-support-normal) · [`mpc_terr` / `nrm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeterrainnormal) · [`terrain_aware_legged_mpc::computeTerrainNormal()`](../src/ReferenceManager.cpp#L609) · Exact · terrain reference.
 
 
 $$
@@ -752,7 +752,7 @@ $h_{\mathrm{support}}$ is the terrain plane under the desired base position (blo
 
 <a id="buildbasereferencetrajectory-pseudocode"></a>
 
-[contract:mpc-base-trajectory](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-base-trajectory) · [`mpc_ref` / `nbm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildbasereferencetrajectory) · [`terrain_aware_legged_mpc::buildBaseReferenceTrajectory()`](../src/ReferenceManager.cpp#L536) · Exact · live reference.
+[contract:mpc-base-trajectory](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-base-trajectory) · [`mpc_ref` / `nbm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildbasereferencetrajectory) · [`terrain_aware_legged_mpc::buildBaseReferenceTrajectory()`](../src/ReferenceManager.cpp#L798) · Exact · live reference.
 
 
 $$
@@ -802,6 +802,263 @@ double computeTerrainVerticalVelocity( const TerrainPlane & terrainPlane,
 ```
 
 For dimensionless odom plane slopes `slopeX`, `slopeY` and planar odom velocity `referenceVelocity` in m/s, return $v_z=s_x v_x+s_y v_y$ in m/s. `buildBaseReferenceTrajectory` stores the scalar with its pose and planar velocity. `computeReferenceNormalizedMomentum` then consumes it with the planar rate to form the linear part of the mass-normalized momentum reference.
+
+## 10b. MPC stand-up: overview
+
+The stand-up (09.01 "MPC stand-up") replaces the constant clearance $z_{\mathrm{nom}}$ and posture $\mathbf q_{\mathrm{stand}}$ of blocks 9 and 11c by a smoothstep ramp from the pose at the trigger, $(z_a, \mathbf q_a)$, over $T_{\mathrm{up}}$, with mode 15 at every knot before $t_a + T_{\mathrm{up}}$. `MpcNode` keeps $(t_a, T_{\mathrm{up}}, z_a, \mathbf q_a)$ (`StandUpReference`): before the trigger $t_a = t + 2T$ and the anchor follows the estimate, so $\sigma = 0$ and the reference holds the current pose.
+
+## 10c. Stand-up progress
+
+<a id="computestandupprogress-pseudocode"></a>
+
+[eq:mpc-stand-up-progress](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-progress) · [`terrain_aware_legged_mpc::computeStandUpProgress()`](../src/ReferenceManager.cpp#L852) · Exact · live with `stand_up.enabled`.
+
+$$
+u(t) = \min\!\Big(1,\ \max\!\Big(0,\ \frac{t - t_a}{T_{\mathrm{up}}}\Big)\Big)
+$$
+
+<!-- CODE src/ReferenceManager.cpp computeStandUpProgress -->
+
+```cpp
+double computeStandUpProgress( double time, double activationTime, double duration )
+{
+
+
+    // pseudo-code:
+    // u = clamp( ( t - t_a ) / T_up, 0, 1 )
+
+
+    return std::min( 1.0, std::max( 0.0, ( time - activationTime ) / duration ) );
+}
+```
+
+## 10d. Stand-up blend
+
+<a id="computestandupblend-pseudocode"></a>
+
+[eq:mpc-stand-up-blend](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-blend) · [`terrain_aware_legged_mpc::computeStandUpBlend()`](../src/ReferenceManager.cpp#L866) · Exact · live with `stand_up.enabled`.
+
+$$
+\sigma(u) = 3u^2 - 2u^3
+$$
+
+<!-- CODE src/ReferenceManager.cpp computeStandUpBlend -->
+
+```cpp
+double computeStandUpBlend( double progress )
+{
+
+
+    // pseudo-code:
+    // sigma = 3 u^2 - 2 u^3
+
+
+    return 3.0 * progress * progress - 2.0 * progress * progress * progress;
+}
+```
+
+## 10e. Stand-up blend rate
+
+<a id="computestandupblendrate-pseudocode"></a>
+
+[eq:mpc-stand-up-blend](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-blend) · [`terrain_aware_legged_mpc::computeStandUpBlendRate()`](../src/ReferenceManager.cpp#L880) · Exact · live with `stand_up.enabled`.
+
+$$
+\sigma'(u) = 6u(1 - u)
+$$
+
+<!-- CODE src/ReferenceManager.cpp computeStandUpBlendRate -->
+
+```cpp
+double computeStandUpBlendRate( double progress )
+{
+
+
+    // pseudo-code:
+    // dsigma = 6 u ( 1 - u )
+
+
+    return 6.0 * progress * ( 1.0 - progress );
+}
+```
+
+## 10f. Stand-up clearance
+
+<a id="computestandupclearance-pseudocode"></a>
+
+[eq:mpc-stand-up-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-clearance) · [`terrain_aware_legged_mpc::computeStandUpClearance()`](../src/ReferenceManager.cpp#L894) · Exact · live with `stand_up.enabled`.
+
+$$
+z^{\mathrm{up}}(t) = z_a + (z_{\mathrm{nom}} - z_a)\,\sigma\big(u(t)\big)
+$$
+
+<!-- CODE src/ReferenceManager.cpp computeStandUpClearance -->
+
+```cpp
+double computeStandUpClearance( double anchorClearance, double nominalBaseClearance, double blend )
+{
+
+
+    // pseudo-code:
+    // z_up = z_a + ( z_nom - z_a ) sigma
+
+
+    return anchorClearance + ( nominalBaseClearance - anchorClearance ) * blend;
+}
+```
+
+## 10g. Stand-up vertical velocity
+
+<a id="computestandupverticalvelocity-pseudocode"></a>
+
+[eq:mpc-stand-up-vertical-velocity](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-vertical-velocity) · [`terrain_aware_legged_mpc::computeStandUpVerticalVelocity()`](../src/ReferenceManager.cpp#L908) · Exact · live with `stand_up.enabled`.
+
+$$
+\dot z^{\mathrm{up}}(t) = \frac{z_{\mathrm{nom}} - z_a}{T_{\mathrm{up}}}\,\sigma'\big(u(t)\big)
+$$
+
+<!-- CODE src/ReferenceManager.cpp computeStandUpVerticalVelocity -->
+
+```cpp
+double computeStandUpVerticalVelocity( double anchorClearance, double nominalBaseClearance, double duration, double blendRate )
+{
+
+
+    // pseudo-code:
+    // dz_up = ( z_nom - z_a ) dsigma / T_up
+
+
+    return ( nominalBaseClearance - anchorClearance ) * blendRate / duration;
+}
+```
+
+## 10h. Stand-up joint reference
+
+<a id="computestandupjointreference-pseudocode"></a>
+
+[eq:mpc-stand-up-joints](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-joints) · [`terrain_aware_legged_mpc::computeStandUpJointReference()`](../src/ReferenceManager.cpp#L922) · Exact · live with `stand_up.enabled`.
+
+$$
+\mathbf q_j^{\mathrm{ref}}(t) = \mathbf q_a + (\mathbf q_{\mathrm{stand}} - \mathbf q_a)\,\sigma\big(u(t)\big)
+$$
+
+<!-- CODE src/ReferenceManager.cpp computeStandUpJointReference -->
+
+```cpp
+Eigen::Matrix<double, 12, 1> computeStandUpJointReference( const Eigen::Matrix<double, 12, 1> & anchorJointPositions,
+                                                           const Eigen::Matrix<double, 12, 1> & standingJointPositions,
+                                                           double                               blend )
+{
+
+
+    // pseudo-code:
+    // q_ref = q_a + ( q_stand - q_a ) sigma
+
+
+    return anchorJointPositions + ( standingJointPositions - anchorJointPositions ) * blend;
+}
+```
+
+## 10i. Hold all feet in stance during the stand-up
+
+<a id="holdstancemodeuntil-pseudocode"></a>
+
+09.01 "MPC stand-up", contact during the stand-up ([eq:locomotion-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#eq:locomotion-contact-mode)) · [`terrain_aware_legged_mpc::holdStanceModeUntil()`](../src/ReferenceManager.cpp#L938) · Exact · live with `stand_up.enabled`.
+
+$$
+\mathrm{mode}(t) = 15 \quad (t < t_a + T_{\mathrm{up}}), \qquad \mathrm{mode}(t) = \mathrm{mode}_{\mathrm{planned}}(t) \quad (t \ge t_a + T_{\mathrm{up}})
+$$
+
+As an OCS2 schedule: events $[\,t_{\mathrm{end}},\ \text{planned events} > t_{\mathrm{end}}\,]$, modes $[\,15,\ \mathrm{mode}_{\mathrm{planned}}(t_{\mathrm{end}}), \dots\,]$. The input references of block 16 follow, since they read the contact flags from this schedule.
+
+<!-- CODE src/ReferenceManager.cpp holdStanceModeUntil -->
+
+```cpp
+ocs2::ModeSchedule holdStanceModeUntil( const ocs2::ModeSchedule & modeSchedule, double endTime )
+{
+
+
+    // pseudo-code:
+    // t_end = t_a + T_up
+    // mode( t ) = 15 for t < t_end;  the planned mode schedule from t_end on
+    //     events = [ t_end, planned events after t_end ]
+    //     modes  = [ 15, planned mode at t_end, planned modes after each later event ]
+
+
+    const auto firstLater = std::upper_bound( modeSchedule.eventTimes.begin(), modeSchedule.eventTimes.end(), endTime );
+    const auto firstIndex = static_cast<size_t>( firstLater - modeSchedule.eventTimes.begin() );
+
+    std::vector<ocs2::scalar_t> eventTimes   = { endTime };
+    std::vector<size_t>         modeSequence = { computeContactModeFromFlags( ContactFlags{ true, true, true, true } ) };
+
+    eventTimes.insert( eventTimes.end(), firstLater, modeSchedule.eventTimes.end() );
+    modeSequence.insert( modeSequence.end(), modeSchedule.modeSequence.begin() + firstIndex, modeSchedule.modeSequence.end() );
+
+
+    return ocs2::ModeSchedule( eventTimes, modeSequence );
+}
+```
+
+## 10j. Apply the stand-up to the target trajectories
+
+<a id="applystanduptotargettrajectories-pseudocode"></a>
+
+[eq:mpc-stand-up-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-clearance), [eq:mpc-stand-up-vertical-velocity](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-vertical-velocity), [eq:mpc-stand-up-joints](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stand-up-joints) · [`terrain_aware_legged_mpc::applyStandUpToTargetTrajectories()`](../src/ReferenceManager.cpp#L965) · Exact · live with `stand_up.enabled`.
+
+For every knot $k$ with $t_k < t_a + T_{\mathrm{up}}$, with $h_k = z^{\mathrm{ref}}_k - z_{\mathrm{nom}}$ the terrain height block 10 used:
+
+$$
+z^{\mathrm{ref}}_k \leftarrow h_k + z^{\mathrm{up}}(t_k), \qquad v^{\mathrm{ref}}_{z,k} \leftarrow v^{\mathrm{ref}}_{z,k} + \dot z^{\mathrm{up}}(t_k), \qquad \mathbf q^{\mathrm{ref}}_{j,k} \leftarrow \mathbf q_j^{\mathrm{ref}}(t_k)
+$$
+
+State layout of block 11: $v_z$ is entry 2, $z$ entry 8, the joints entries 12 to 23. The input references are unchanged: $\dot{\mathbf q}_j^{\mathrm{ref}} = \mathbf 0$, the conservative choice of 09.01.
+
+<!-- CODE src/ReferenceManager.cpp applyStandUpToTargetTrajectories -->
+
+```cpp
+ocs2::TargetTrajectories applyStandUpToTargetTrajectories( const ocs2::TargetTrajectories & targetTrajectories,
+                                                           const StandUpReference &         standUp,
+                                                           const ReferenceParameters &      parameters )
+{
+
+
+    // pseudo-code:
+    // for each knot k with t_k < t_a + T_up:
+    //     u      = computeStandUpProgress( t_k, t_a, T_up )
+    //     sigma  = computeStandUpBlend( u ),  dsigma = computeStandUpBlendRate( u )
+    //     h_k    = z_ref[ k ] - z_nom
+    //     z_ref[ k ]   = h_k + computeStandUpClearance( z_a, z_nom, sigma )
+    //     vz_ref[ k ] += computeStandUpVerticalVelocity( z_a, z_nom, T_up, dsigma )
+    //     q_ref[ k ]   = computeStandUpJointReference( q_a, q_stand, sigma )
+    // input references unchanged
+
+
+    ocs2::TargetTrajectories standUpTrajectories = targetTrajectories;
+
+    for ( size_t k = 0; k < standUpTrajectories.timeTrajectory.size(); ++k )
+    {
+        const double knotTime = standUpTrajectories.timeTrajectory[ k ];
+        if ( knotTime >= standUp.activationTime + standUp.duration )
+        {
+            continue;
+        }
+
+        const double progress  = computeStandUpProgress( knotTime, standUp.activationTime, standUp.duration );
+        const double blend     = computeStandUpBlend( progress );
+        const double blendRate = computeStandUpBlendRate( progress );
+
+        Eigen::VectorXd & stateReference = standUpTrajectories.stateTrajectory[ k ];
+        const double      terrainHeight  = stateReference( 8 ) - parameters.nominalBaseClearance;
+
+        stateReference( 8 )             = terrainHeight + computeStandUpClearance( standUp.anchorClearance, parameters.nominalBaseClearance, blend );
+        stateReference( 2 )            += computeStandUpVerticalVelocity( standUp.anchorClearance, parameters.nominalBaseClearance, standUp.duration, blendRate );
+        stateReference.segment<12>( 12 ) = computeStandUpJointReference( standUp.anchorJointPositions, parameters.standingJointPositions, blend );
+    }
+
+
+    return standUpTrajectories;
+}
+```
 
 ## 11. Stack the state reference
 
@@ -921,7 +1178,7 @@ On flat ground pitch, roll and $v^{\mathrm{ref}}_z$ are zero, which is the earli
 
 <a id="computestancefootcount-pseudocode"></a>
 
-[eq:mpc-stance-count](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stance-count) · [`mpc_ref` / `nst`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computestancefootcount) · [`terrain_aware_legged_mpc::computeStanceFootCount()`](../src/ReferenceManager.cpp#L679) · Exact · custom implementation substep.
+[eq:mpc-stance-count](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stance-count) · [`mpc_ref` / `nst`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computestancefootcount) · [`terrain_aware_legged_mpc::computeStanceFootCount()`](../src/ReferenceManager.cpp#L1102) · Exact · custom implementation substep.
 
 
 $$
@@ -947,7 +1204,7 @@ Counts planned stance, not measured contact.
 
 <a id="computefootforcereference-pseudocode"></a>
 
-[eq:mpc-stance-force-reference](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stance-force-reference) · [`mpc_alt_cost_bb` / `ur`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootforcereference) · [`terrain_aware_legged_mpc::computeFootForceReference()`](../src/ReferenceManager.cpp#L700) · Exact · custom implementation substep.
+[eq:mpc-stance-force-reference](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-stance-force-reference) · [`mpc_alt_cost_bb` / `ur`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefootforcereference) · [`terrain_aware_legged_mpc::computeFootForceReference()`](../src/ReferenceManager.cpp#L1123) · Exact · custom implementation substep.
 
 
 $$
@@ -999,7 +1256,7 @@ Joint velocities are inputs, not states: the MPC plans the legs kinematically an
 
 <a id="buildinputreference-pseudocode"></a>
 
-[contract:mpc-input-reference](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-input-reference) · [`mpc_ref` / `gci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildinputreference) · [`terrain_aware_legged_mpc::buildInputReference()`](../src/ReferenceManager.cpp#L739) · Exact · custom reference.
+[contract:mpc-input-reference](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-input-reference) · [`mpc_ref` / `gci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildinputreference) · [`terrain_aware_legged_mpc::buildInputReference()`](../src/ReferenceManager.cpp#L1162) · Exact · custom reference.
 
 
 $$
@@ -1033,7 +1290,7 @@ The joint-velocity reference is zero.
 
 <a id="buildocs2targettrajectories-pseudocode"></a>
 
-[contract:mpc-target-trajectories](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-target-trajectories) · [`mpc_ref` / `ttc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildocs2targettrajectories) · [`terrain_aware_legged_mpc::buildOcs2TargetTrajectories()`](../src/ReferenceManager.cpp#L774) · Exact · custom reference.
+[contract:mpc-target-trajectories](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-target-trajectories) · [`mpc_ref` / `ttc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildocs2targettrajectories) · [`terrain_aware_legged_mpc::buildOcs2TargetTrajectories()`](../src/ReferenceManager.cpp#L1197) · Exact · custom reference.
 
 
 $$
@@ -1067,7 +1324,7 @@ Holds only state and input references; the mode schedule and footholds travel se
 
 <a id="buildmpcreferences-pseudocode"></a>
 
-[contract:mpc-reference-assembly](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-reference-assembly) · [`mpc_system` / `references`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildmpcreferences) · [`terrain_aware_legged_mpc::buildMpcReferences()`](../src/ReferenceManager.cpp#L809) · Exact · custom reference.
+[contract:mpc-reference-assembly](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-reference-assembly) · [`mpc_system` / `references`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildmpcreferences) · [`terrain_aware_legged_mpc::buildMpcReferences()`](../src/ReferenceManager.cpp#L1232) · Exact · custom reference.
 
 
 $$
@@ -1105,7 +1362,7 @@ MPC reference generation only: the measured contact mode belongs in the observat
 
 <a id="setocs2references-pseudocode"></a>
 
-[contract:mpc-reference-handoff](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-reference-handoff) · [`mpc_ref` / `srm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setocs2references) · [`terrain_aware_legged_mpc::setOcs2References()`](../src/ReferenceManager.cpp#L839) · Exact · live handoff.
+[contract:mpc-reference-handoff](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-reference-handoff) · [`mpc_ref` / `srm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setocs2references) · [`terrain_aware_legged_mpc::setOcs2References()`](../src/ReferenceManager.cpp#L1262) · Exact · live handoff.
 
 
 $$
@@ -1136,7 +1393,7 @@ Swing trajectories and footholds reach the constraints separately; the planned n
 
 <a id="buildswingheightsequences-pseudocode"></a>
 
-[contract:mpc-swing-heights](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-swing-heights) · [`mpc_swing` / `zh`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildswingheightsequences) · [`terrain_aware_legged_mpc::buildSwingHeightSequences()`](../src/ReferenceManager.cpp#L859) · Exact · selectable terrain swing reference.
+[contract:mpc-swing-heights](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-swing-heights) · [`mpc_swing` / `zh`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildswingheightsequences) · [`terrain_aware_legged_mpc::buildSwingHeightSequences()`](../src/ReferenceManager.cpp#L1282) · Exact · selectable terrain swing reference.
 
 
 $$
@@ -1233,7 +1490,7 @@ Set once in the implementation-choices block of `MpcNode`'s constructor, before 
 
 <a id="getterrainnormal-pseudocode"></a>
 
-[contract:mpc-terrain-normal-read](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-terrain-normal-read) · [`mpc_con` / `nrm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getterrainnormal) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::getTerrainNormal()`](../src/ReferenceManager.cpp#L971) · Exact · live terrain friction input.
+[contract:mpc-terrain-normal-read](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-terrain-normal-read) · [`mpc_con` / `nrm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getterrainnormal) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::getTerrainNormal()`](../src/ReferenceManager.cpp#L1394) · Exact · live terrain friction input.
 
 
 $$
@@ -1259,7 +1516,7 @@ Thread-safe; block 19d2 reads it as the support-plane normal.
 
 <a id="getcontactnormal-pseudocode"></a>
 
-[eq:mpc-contact-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-contact-normal) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::getContactNormal()`](../src/ReferenceManager.cpp#L1250) · Exact · live terrain friction input.
+[eq:mpc-contact-normal](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-contact-normal) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::getContactNormal()`](../src/ReferenceManager.cpp#L1411) · Exact · live terrain friction input.
 
 $$
 \mathbf n_i(t) = \text{block 4f4}\big(\mathbf n_i^{\mathrm{fh}},\ a_i = \text{block 4f3},\ t_{\mathrm{td},i} = \text{block 4f2 (stored by 19e)},\ \mathbf n_{\mathrm{plane}} = \text{block 19d},\ t\big)
@@ -1287,7 +1544,7 @@ Thread-safe; the building-block friction cone (`BuildingBlockTerms.md` block 4) 
 
 <a id="modifyreferences-pseudocode"></a>
 
-[contract:mpc-swing-reference-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-swing-reference-selection) · [`mpc_swing` / `zsel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-modifyreferences) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::modifyReferences()`](../src/ReferenceManager.cpp#L1065) · Exact · live selectable reference adapter.
+[contract:mpc-swing-reference-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#contract:mpc-swing-reference-selection) · [`mpc_swing` / `zsel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-modifyreferences) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::modifyReferences()`](../src/ReferenceManager.cpp#L1574) · Exact · live selectable reference adapter.
 
 
 $$
@@ -1319,7 +1576,7 @@ The reference join has three parts. `buildBaseReferenceTrajectory` advances the 
 
 <a id="gettouchdownregion-pseudocode"></a>
 
-[eq:perceptive-region-constraint-value](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-value) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::getTouchdownRegion()`](../src/ReferenceManager.cpp#L1235) · Exact · selectable MPC option.
+[eq:perceptive-region-constraint-value](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-region-constraint-value) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::TerrainAwareReferenceManager::getTouchdownRegion()`](../src/ReferenceManager.cpp#L1488) · Exact · selectable MPC option.
 
 - Inputs: leg $i$; event time $t$ (s, compared exactly).
 - Outputs: the region of the accepted foothold of leg $i$ at its touchdown event, or none.

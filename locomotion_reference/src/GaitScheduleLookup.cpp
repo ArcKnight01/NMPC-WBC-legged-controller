@@ -8,6 +8,8 @@ They answer which legs are in stance now, when a leg next touches down and how l
 
 #include <cstddef>
 
+#include "locomotion_reference/Constants.hpp"
+
 
 namespace locomotion_reference
 {
@@ -89,5 +91,37 @@ namespace locomotion_reference
 
 
         return schedule.horizon / 2.0;
+    }
+
+
+    double computeStanceDurationFromSchedule( const ContactSchedule & schedule )
+    {
+
+
+        // Reference: eq:locomotion-stance-duration-from-schedule
+        // Companion: ../pseudocode/GaitScheduleLookup.md#computestancedurationfromschedule-pseudocode
+        // pseudo-code:
+        // t_N  = t_0 + horizon
+        // T_st = 1/4 sum over legs i, sum over intervals k of ( t_{k+1} - t_k ) c_{i,k}
+
+
+        const std::size_t N         = schedule.eventTimes.size();
+        double            stanceSum = 0.0;
+
+        for ( std::size_t k = 0; k < N && k < schedule.contacts.size(); ++k )
+        {
+            const double tNext = ( k + 1 < N ) ? schedule.eventTimes[ k + 1 ] : schedule.eventTimes[ 0 ] + schedule.horizon;
+
+            for ( int leg = 0; leg < NUM_LEGS; ++leg )
+            {
+                if ( isLegInStance( schedule.contacts[ k ], leg ) )
+                {
+                    stanceSum += tNext - schedule.eventTimes[ k ];
+                }
+            }
+        }
+
+
+        return stanceSum / static_cast<double>( NUM_LEGS );
     }
 }

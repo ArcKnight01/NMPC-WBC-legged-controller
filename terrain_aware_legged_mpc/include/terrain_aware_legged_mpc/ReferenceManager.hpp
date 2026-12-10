@@ -250,6 +250,18 @@ namespace terrain_aware_legged_mpc{
     };
 
 
+    /**
+     * The anchor and timing of the MPC stand-up (09.01 "MPC stand-up"). Before the trigger the anchor follows the
+     * estimate and the activation time lies in the future of every knot, so sigma = 0 holds the current pose.
+     */
+    struct StandUpReference{
+        double                       activationTime;          // s, t_a
+        double                       duration;                // s, T_up > 0
+        double                       anchorClearance;         // m, z_a = z_est( t_a ) - h_sup
+        Eigen::Matrix<double, 12, 1> anchorJointPositions;    // rad, q_a = q_meas( t_a ), order FL, FR, RL, RR
+    };
+
+
     /** Everything the OCS2 optimal control problem reads as a reference for one solve. */
     struct MpcReferences{
         ocs2::TargetTrajectories targetTrajectories;    // cost references x_ref( t ), u_ref( t )
@@ -827,6 +839,121 @@ namespace terrain_aware_legged_mpc{
                                                                    const VelocityCommand &     velocityCommand,
                                                                    const TerrainPlane &        terrainPlane,
                                                                    const ReferenceParameters & parameters );
+
+
+    // 2b. MPC stand-up (09.01 "MPC stand-up")
+
+    /**
+     * Compute the stand-up progress at a knot time.
+     *
+     * pseudo-code:
+     *     u = clamp( ( t - t_a ) / T_up, 0, 1 )
+     *
+     * @param time            s, t (a knot time).
+     * @param activationTime  s, t_a.
+     * @param duration        s, T_up > 0.
+     * @return                u in [ 0, 1 ].
+     */
+    double computeStandUpProgress( double time, double activationTime, double duration );
+
+    /**
+     * Compute the stand-up blend (cubic smoothstep).
+     *
+     * pseudo-code:
+     *     sigma = 3 u^2 - 2 u^3
+     *
+     * @param progress  u in [ 0, 1 ].
+     * @return          sigma( u ) in [ 0, 1 ].
+     */
+    double computeStandUpBlend( double progress );
+
+    /**
+     * Compute the derivative of the stand-up blend with respect to the progress.
+     *
+     * pseudo-code:
+     *     dsigma = 6 u ( 1 - u )
+     *
+     * @param progress  u in [ 0, 1 ].
+     * @return          sigma'( u ).
+     */
+    double computeStandUpBlendRate( double progress );
+
+    /**
+     * Compute the stand-up clearance, used in place of z_nom.
+     *
+     * pseudo-code:
+     *     z_up = z_a + ( z_nom - z_a ) sigma
+     *
+     * @param anchorClearance       m, z_a.
+     * @param nominalBaseClearance  m, z_nom.
+     * @param blend                 sigma( u( t ) ).
+     * @return                      m, z_up.
+     */
+    double computeStandUpClearance( double anchorClearance, double nominalBaseClearance, double blend );
+
+    /**
+     * Compute the stand-up vertical velocity, added to the momentum reference's vertical velocity.
+     *
+     * pseudo-code:
+     *     dz_up = ( z_nom - z_a ) dsigma / T_up
+     *
+     * @param anchorClearance       m, z_a.
+     * @param nominalBaseClearance  m, z_nom.
+     * @param duration              s, T_up > 0.
+     * @param blendRate             sigma'( u( t ) ).
+     * @return                      m/s, dz_up.
+     */
+    double computeStandUpVerticalVelocity( double anchorClearance, double nominalBaseClearance, double duration, double blendRate );
+
+    /**
+     * Compute the stand-up joint reference, used in place of q_stand.
+     *
+     * pseudo-code:
+     *     q_ref = q_a + ( q_stand - q_a ) sigma
+     *
+     * @param anchorJointPositions    rad, q_a.
+     * @param standingJointPositions  rad, q_stand.
+     * @param blend                   sigma( u( t ) ).
+     * @return                        rad, q_ref, order FL, FR, RL, RR.
+     */
+    Eigen::Matrix<double, 12, 1> computeStandUpJointReference( const Eigen::Matrix<double, 12, 1> & anchorJointPositions,
+                                                               const Eigen::Matrix<double, 12, 1> & standingJointPositions,
+                                                               double                               blend );
+
+    /**
+     * Hold all four feet in stance until the stand-up ends.
+     *
+     * pseudo-code:
+     *     t_end = t_a + T_up
+     *     mode( t ) = 15 for t < t_end;  the planned mode schedule from t_end on
+     *
+     * @param modeSchedule  The planned mode schedule.
+     * @param endTime       s, t_end = t_a + T_up.
+     * @return              The mode schedule with mode 15 before t_end.
+     */
+    ocs2::ModeSchedule holdStanceModeUntil( const ocs2::ModeSchedule & modeSchedule, double endTime );
+
+    /**
+     * Apply the stand-up to the state references of every knot.
+     *
+     * pseudo-code:
+     *     for each knot k with t_k < t_a + T_up:
+     *         u      = computeStandUpProgress( t_k, t_a, T_up )
+     *         sigma  = computeStandUpBlend( u ),  dsigma = computeStandUpBlendRate( u )
+     *         h_k    = z_ref[ k ] - z_nom                                  ( the terrain height of the knot )
+     *         z_ref[ k ]   = h_k + computeStandUpClearance( z_a, z_nom, sigma )
+     *         vz_ref[ k ] += computeStandUpVerticalVelocity( z_a, z_nom, T_up, dsigma )
+     *         q_ref[ k ]   = computeStandUpJointReference( q_a, q_stand, sigma )
+     *     input references unchanged ( joint-velocity reference 0, the conservative choice )
+     *
+     * @param targetTrajectories  The target trajectories of buildMpcReferences.
+     * @param standUp             t_a, T_up, z_a, q_a.
+     * @param parameters          Reference parameters ( z_nom, q_stand ).
+     * @return                    The target trajectories with the stand-up applied.
+     */
+    ocs2::TargetTrajectories applyStandUpToTargetTrajectories( const ocs2::TargetTrajectories & targetTrajectories,
+                                                               const StandUpReference &         standUp,
+                                                               const ReferenceParameters &      parameters );
 
 
     // 3. State reference (24 values per sample)

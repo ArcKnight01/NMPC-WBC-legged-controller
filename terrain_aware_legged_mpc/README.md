@@ -43,6 +43,7 @@ Frames: W is the world frame (z up, gravity-aligned); its ROS TF2 frame ID is `o
 - Subscribes to `odom` (`nav_msgs/msg/Odometry`) for the base estimate (pose in W, twist in the base frame).
 - Subscribes to `joint_states` (`sensor_msgs/msg/JointState`) for joint positions and velocities.
 - Subscribes to `cmd_vel` (`geometry_msgs/msg/Twist`) for the velocity command.
+- Subscribes to `stand_up` (`std_msgs/msg/Empty`, resolves to `/stand_up`) only with `stand_up.enabled`: the MPC stand-up trigger (09.01 "MPC stand-up").
 - Subscribes to one contact schedule source, chosen in the `MpcNode` constructor by commenting out the other:
   - option A (active): `gait_scheduler/gait_schedule` (`traversability_aware_legged_interfaces/msg/GaitSchedule`), the schedule that `locomotion_reference`'s foothold planner and swing controller also use;
   - option B: `mpc_mode_schedule` (`ocs2_msgs/msg/ModeSchedule`), an OCS2 gait template ( event times 0..T, mode sequence ) as OCS2's gait keyboard publisher sends, tiled over the horizon from t = 0.
@@ -57,6 +58,8 @@ A wall timer at `mpc_rate` waits until odometry, joint states, the command and a
 |---|---|---|
 | `task_file` | `""` | OCS2 task file; empty means `<go2_description>/config/ocs2/task.info` |
 | `sqp_threads` | 0 | SQP worker threads; 0 keeps the task file's `sqp.nThreads` |
+| `stand_up.enabled` | false | MPC stand-up: hold the current pose with all feet in stance, then ramp the base clearance and joint posture from the pose at the `/stand_up` message to `comHeight` and `defaultJointState` (smoothstep, 09.01); `mpc.launch.py stand_up:=true` |
+| `stand_up.duration` | 2.0 | Stand-up duration $T_{\mathrm{up}}$, s ( > 0 ) |
 | `reference_file` | `""` | empty means `<go2_description>/config/ocs2/reference.info` |
 | `urdf_file` | `""` | empty means `<go2_description>/urdf/robot.urdf` |
 | `model_folder_cpp_ad` | `ocs2_cpp_ad/terrain_aware_legged_mpc` | CppAD library folder, relative to `$HOME`; the first start generates the libraries (minutes) |

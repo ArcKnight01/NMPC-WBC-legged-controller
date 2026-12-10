@@ -514,3 +514,84 @@ TEST( ContactNormal, FootholdNormalFromTheFirstTouchdownOnPlaneNormalBefore )
     EXPECT_NEAR( ( terrain_aware_legged_mpc::selectContactNormal( footholdNormal, false, 1.3, planeNormal, 2.0 ) - planeNormal ).norm(), 0.0, 1e-12 );
     EXPECT_NEAR( ( terrain_aware_legged_mpc::selectContactNormal( footholdNormal, true, std::nullopt, planeNormal, 2.0 ) - planeNormal ).norm(), 0.0, 1e-12 );
 }
+
+
+TEST( StandUp, ProgressBlendAndRampsMatchTheHandWorkedValues )
+{
+    namespace mpc = terrain_aware_legged_mpc;
+
+    // t_a = 10 s, T_up = 2 s: u( 9 ) = 0, u( 11 ) = 0.5, u( 13 ) = 1
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpProgress( 9.0, 10.0, 2.0 ), 0.0 );
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpProgress( 11.0, 10.0, 2.0 ), 0.5 );
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpProgress( 13.0, 10.0, 2.0 ), 1.0 );
+
+    // sigma( 0.5 ) = 0.75 - 0.25 = 0.5,  sigma'( 0.5 ) = 1.5;  ends at rest
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpBlend( 0.0 ), 0.0 );
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpBlend( 0.5 ), 0.5 );
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpBlend( 1.0 ), 1.0 );
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpBlendRate( 0.0 ), 0.0 );
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpBlendRate( 0.5 ), 1.5 );
+    EXPECT_DOUBLE_EQ( mpc::computeStandUpBlendRate( 1.0 ), 0.0 );
+
+    // z_a = 0.10, z_nom = 0.35: z_up( sigma = 0.5 ) = 0.225;  dz_up = 0.25 * 1.5 / 2 = 0.1875 m/s
+    EXPECT_NEAR( mpc::computeStandUpClearance( 0.10, 0.35, 0.5 ), 0.225, 1e-12 );
+    EXPECT_NEAR( mpc::computeStandUpVerticalVelocity( 0.10, 0.35, 2.0, 1.5 ), 0.1875, 1e-12 );
+
+    const Eigen::Matrix<double, 12, 1> jointReference = mpc::computeStandUpJointReference( Eigen::Matrix<double, 12, 1>::Constant( 1.0 ),
+                                                                                           Eigen::Matrix<double, 12, 1>::Constant( 0.5 ), 0.5 );
+    EXPECT_TRUE( jointReference.isApprox( Eigen::Matrix<double, 12, 1>::Constant( 0.75 ) ) );
+}
+
+
+TEST( StandUp, StanceIsHeldUntilTheEnd )
+{
+    // planned trot: 9 before 1.0, 6 until 1.25, 9 until 1.5, 6 after; t_end = 1.3
+    const ocs2::ModeSchedule planned( { 1.0, 1.25, 1.5 }, { 9, 6, 9, 6 } );
+    const ocs2::ModeSchedule held = terrain_aware_legged_mpc::holdStanceModeUntil( planned, 1.3 );
+
+    ASSERT_EQ( held.eventTimes.size(), 2u );
+    EXPECT_DOUBLE_EQ( held.eventTimes[ 0 ], 1.3 );
+    EXPECT_DOUBLE_EQ( held.eventTimes[ 1 ], 1.5 );
+    EXPECT_EQ( held.modeSequence, ( std::vector<size_t>{ 15, 9, 6 } ) );
+    EXPECT_EQ( held.modeAtTime( 1.1 ), 15u );
+    EXPECT_EQ( held.modeAtTime( 1.4 ), planned.modeAtTime( 1.4 ) );
+}
+
+
+TEST( StandUp, TargetTrajectoriesRampFromTheAnchor )
+{
+    namespace mpc = terrain_aware_legged_mpc;
+    const mpc::ReferenceParameters parameters = buildExampleParameters();
+
+    // flat plane at h = 0.05: z_ref = 0.40 at every knot before the stand-up
+    const mpc::BaseEstimate     baseEstimate{ 10.0, Eigen::Vector3d( 0.0, 0.0, 0.15 ), Eigen::Vector3d::Zero() };
+    const mpc::VelocityCommand  velocityCommand{ Eigen::Vector2d::Zero(), 0.0 };
+    const mpc::TerrainPlane     terrainPlane{ 0.05, 0.0, 0.0 };
+    const auto                  baseTrajectory = mpc::buildBaseReferenceTrajectory( baseEstimate, velocityCommand, terrainPlane, parameters );
+    const ocs2::ModeSchedule    modeSchedule( {}, { 15 } );
+    const ocs2::TargetTrajectories targets = mpc::buildOcs2TargetTrajectories( baseTrajectory, modeSchedule, parameters );
+
+    // t_a = 10, T_up = 0.5, z_a = 0.10, q_a = 1.0: knots at 10.0 ... 11.0 every 0.1
+    const mpc::StandUpReference standUp{ 10.0, 0.5, 0.10, Eigen::Matrix<double, 12, 1>::Constant( 1.0 ) };
+    const ocs2::TargetTrajectories ramped = mpc::applyStandUpToTargetTrajectories( targets, standUp, parameters );
+
+    // knot 0 ( u = 0 ): z = h + z_a = 0.15, vz = 0, q = q_a
+    EXPECT_NEAR( ramped.stateTrajectory[ 0 ]( 8 ), 0.15, 1e-12 );
+    EXPECT_NEAR( ramped.stateTrajectory[ 0 ]( 2 ), 0.0, 1e-12 );
+    EXPECT_TRUE( ramped.stateTrajectory[ 0 ].segment<12>( 12 ).isApprox( Eigen::Matrix<double, 12, 1>::Constant( 1.0 ) ) );
+
+    // knot 2 ( t = 10.2, u = 0.4 ): sigma = 0.352, z = 0.05 + 0.10 + 0.25 * 0.352 = 0.238, vz = 0.25 * 1.44 / 0.5 = 0.72
+    EXPECT_NEAR( ramped.stateTrajectory[ 2 ]( 8 ), 0.238, 1e-9 );
+    EXPECT_NEAR( ramped.stateTrajectory[ 2 ]( 2 ), 0.72, 1e-9 );
+    EXPECT_NEAR( ramped.stateTrajectory[ 2 ]( 12 ), 1.0 - 0.5 * 0.352, 1e-9 );
+
+    // knots from t_a + T_up on are unchanged; inputs are unchanged everywhere
+    for ( size_t k = 5; k < ramped.timeTrajectory.size(); ++k )
+    {
+        EXPECT_TRUE( ramped.stateTrajectory[ k ].isApprox( targets.stateTrajectory[ k ] ) ) << "k = " << k;
+    }
+    for ( size_t k = 0; k < ramped.timeTrajectory.size(); ++k )
+    {
+        EXPECT_TRUE( ramped.inputTrajectory[ k ].isApprox( targets.inputTrajectory[ k ] ) ) << "k = " << k;
+    }
+}

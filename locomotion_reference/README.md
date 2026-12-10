@@ -156,7 +156,7 @@ Every launch file takes `use_sim_time` (default `true`), `namespace` (default em
 
 ## Configuration
 
-- [`config/gait.yaml`](config/gait.yaml): `gait.period` (0.6 s), `gait.duty_factor` and `gait.phi` (only the trot is accepted), `publish_period` (0.01 s).
+- [`config/gait.yaml`](config/gait.yaml): `gait.period` (0.5 s), `gait.duty_factor` and `gait.phi` (any valid gait: $0 < \beta \le 1$, four offsets in $[0, 1)$), `gait.preset` (`stand`, `walk` or `trot`, overriding the duty factor and offsets; empty uses them; settable at run time with `ros2 param set /gait_scheduler gait.preset walk`, which raises the schedule revision), `publish_period` (0.01 s).
 - [`config/footholds.yaml`](config/footholds.yaml): `planning_period`, the input timeouts, `raibert.nominal_height` and `raibert.velocity_filter_time`, the `selector.*` cost weights, and the topics.
 - [`config/swing.yaml`](config/swing.yaml): `control_period` (0.005 s), `swing_time_fraction`, `swing.height`, `input_timeout`, `urdf_path` (empty: go2_description's `urdf/robot.urdf`), `foot_frames`, the `ik.*` settings, and the topics.
 - [`config/geometry.yaml`](config/geometry.yaml): The Go2's nominal foot offsets, leg links and `joint_names`, under `/**` so every node that loads it shares them.
@@ -234,7 +234,8 @@ locomotion_reference/
 
 ## Key Files
 
-- [`src/gait_scheduler/TrotGait.cpp`](src/gait_scheduler/TrotGait.cpp): The trot schedule from the time alone.
+- [`src/gait_scheduler/TrotGait.cpp`](src/gait_scheduler/TrotGait.cpp): The trot schedule from the time alone (kept as the reference the general schedule is tested against).
+- [`src/gait_scheduler/GaitSchedule.cpp`](src/gait_scheduler/GaitSchedule.cpp): The general schedule of any gait with one duty factor and per-leg offsets, and the stand, walk and trot presets (08.01; companion [`pseudocode/GaitSchedule.md`](pseudocode/GaitSchedule.md)); live in `gait_scheduler`.
 - [`src/GaitScheduleLookup.cpp`](src/GaitScheduleLookup.cpp): The schedule queries both consumers share.
 - [`src/foothold_planner/RaibertHeuristics.cpp`](src/foothold_planner/RaibertHeuristics.cpp): Nominal footholds and the velocity filter.
 - [`src/foothold_planner/FootholdSelector.cpp`](src/foothold_planner/FootholdSelector.cpp): Terrain-aware foothold selection and the swing apex height.
@@ -265,7 +266,7 @@ This package is licensed under the [MIT License](../LICENSE) of the NMPC-WBC-leg
 ## Notes
 
 - [Odometry height on slopes and stairs](docs/known_issue_odom_height.md): Open, not being fixed. The sim's OCS2 odometry assumes stance feet at z = 0, so the odom height, the elevation map and the foothold heights are wrong by the height climbed.
-- Only the trot is implemented: `gait_scheduler` refuses any other `gait.duty_factor` or `gait.phi`.
+- `gait_scheduler` builds stand, walk and trot (and any valid duty factor and offsets). The walk is the lateral-sequence walk RL, FL, RR, FR with $\beta = 0.75$; one visual walk run (2026-12-09) ended in a Gazebo hang a few seconds after the switch, not yet reproduced.
 - The schedule is open loop: touchdown is decided by time, not measured contact.
 - `computeSwingApexHeight`, `LegKinematics`, `buildJointReference` and the swing leg controllers are implemented and tested but not used by the nodes.
 - [`flake8.ini`](flake8.ini): uncrustify and cpplint are disabled in the tests because they reject the package's layout (spaces inside parentheses, aligned columns, two blank lines inside a function body); flake8 ignores only those style rules.

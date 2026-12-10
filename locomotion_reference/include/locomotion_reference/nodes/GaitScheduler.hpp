@@ -4,6 +4,8 @@
 #include <rclcpp/rclcpp.hpp>
 #include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
 
+#include "locomotion_reference/gait_scheduler/GaitSchedule.hpp"
+
 
 namespace locomotion_reference
 {
@@ -13,16 +15,16 @@ namespace locomotion_reference
      *
      * Publishes
      *   ~/gait_schedule ( /gait_scheduler/gait_schedule )  traversability_aware_legged_interfaces/GaitSchedule
-     *                   the trot's contact masks over one period from now
+     *                   the gait's contact masks over one period from now ( stand, walk, trot or configured )
      */
     class GaitScheduler : public rclcpp::Node
     {
         public:
             /**
-             * Load the gait parameters, refuse any gait but the trot, and start the publishing timer.
+             * Load the gait parameters, refuse an invalid gait, and start the publishing timer.
              *
              * @param options  Node options; a component container passes its own.
-             * @throws std::invalid_argument when gait.period <= 0 or the gait is not the trot.
+             * @throws std::invalid_argument when the gait is invalid or gait.preset is unknown.
              */
             explicit GaitScheduler( const rclcpp::NodeOptions & options );
 
@@ -34,12 +36,14 @@ namespace locomotion_reference
             double              dutyFactor;
             std::vector<double> phi;
             double              publishPeriod;
+            GaitParameters      gaitParameters;           // the gait in use: the preset, or ( duty factor, phi )
 
             rclcpp::Publisher<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitSchedulePublisher;
             rclcpp::TimerBase::SharedPtr                                                            scheduleTimer;
+            rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr                       parameterCallback;
 
             /**
-             * Build the trot schedule from the current time and publish it.
+             * Build the gait schedule from the current time and publish it.
              */
             void scheduleTimerCallback();
     };

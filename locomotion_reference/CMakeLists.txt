@@ -47,7 +47,8 @@ ament_target_dependencies(locomotion_reference_core PUBLIC grid_map_core)
 
 # the gait scheduler core: the trot schedule; headers in include/locomotion_reference/gait_scheduler/
 add_library(gait_scheduler_core STATIC
-  src/gait_scheduler/TrotGait.cpp)
+  src/gait_scheduler/TrotGait.cpp
+  src/gait_scheduler/GaitSchedule.cpp)
 target_link_libraries(gait_scheduler_core PUBLIC locomotion_reference_core)
 
 # the foothold planner core: plain C++ (Eigen), no ROS; headers in include/locomotion_reference/foothold_planner/

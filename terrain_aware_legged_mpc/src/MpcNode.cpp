@@ -61,6 +61,7 @@ namespace
     constexpr bool   DEFAULT_FOOTHOLD_BIAS_CORRECTION     = true;      // on: the estimator's z drifts against the map (no absolute height), seen 5-7 cm in sim
     constexpr double DEFAULT_FOOTHOLD_BIAS_TIME_CONSTANT  = 0.5;       // s: below a step's few touchdowns, far above the 3.3 Hz step rate
     constexpr double DEFAULT_FOOTHOLD_BIAS_LIMIT          = 0.15;      // m: larger offsets point at a broken map or estimator, not drift
+    constexpr double DEFAULT_STAND_UP_DURATION            = 2.0;       // s: T_up, slow enough for the WBC torque limits from the lying pose
     constexpr double FOOTHOLD_BIAS_LOG_CHANGE             = 0.01;      // m: INFO line when the bias moved this far since the last line
     constexpr double FOOTHOLD_BIAS_LOG_PERIOD             = 2.0;       // s: at most one INFO line per period
     constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]  = "go2_description";                       // holds the URDF and the OCS2 task and reference files
@@ -435,6 +436,16 @@ namespace terrain_aware_legged_mpc{
         referenceParameters.standingJointPositions = standingJointPositions;
 
 
+        // --- MPC stand-up (09.01 "MPC stand-up"): off unless stand_up.enabled; T_up from stand_up.duration
+        isStandUpEnabled = declare_parameter( "stand_up.enabled", false,
+                                              describeParameter( "Hold the current pose with all feet in stance, and ramp to the standing height and posture when a message arrives on stand_up." ) );
+        standUp.duration = declare_parameter( "stand_up.duration", DEFAULT_STAND_UP_DURATION, describeParameter( "Stand-up duration T_up, s ( > 0 )." ) );
+        if ( standUp.duration <= 0.0 )
+        {
+            throw std::invalid_argument( "stand_up.duration must be > 0" );
+        }
+
+
         // --- subscriptions, publisher and timer
         odometrySubscription = create_subscription<nav_msgs::msg::Odometry>( "odom", stateQos, std::bind( &MpcNode::odometryCallback, this, std::placeholders::_1 ) );
         jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( "joint_states", stateQos, std::bind( &MpcNode::jointStatesCallback, this, std::placeholders::_1 ) );
@@ -453,6 +464,12 @@ namespace terrain_aware_legged_mpc{
         if ( terrainSource == TerrainSource::FootholdPlan )
         {
             footholdPlanSubscription = create_subscription<traversability_aware_legged_interfaces::msg::FootholdPlan>( "foothold_planner/foothold_plan", latestQos, std::bind( &MpcNode::footholdPlanCallback, this, std::placeholders::_1 ) );
+        }
+
+        if ( isStandUpEnabled )
+        {
+            standUpSubscription = create_subscription<std_msgs::msg::Empty>( "stand_up", rclcpp::QoS( 1 ).reliable(),
+                                                                             [ this ]( std_msgs::msg::Empty::ConstSharedPtr ){ isStandUpTriggered = true; } );
         }
 
         policyPublisher = create_publisher<ocs2_msgs::msg::MpcFlattenedController>( "mpc_policy", policyQos );
@@ -546,7 +563,7 @@ namespace terrain_aware_legged_mpc{
             footholdBias     = 0.0;
             footholdBiasTime.reset();
             isMpcInitialized = false;
-            ++resetEpoch;
+            ++resetEpoch;             // the stand-up state is kept: a gait change ( gait.preset ) must not re-arm it
             policySequence = 0;
             lastSolveTime  = 0.0;
         }
@@ -643,8 +660,15 @@ namespace terrain_aware_legged_mpc{
         //              = computeTerrainPlaneFromFootPositions( p_sup, r_foot )                              (T1, measured stance feet; T2 with the plan rejected or stance_feet heights)
         //              = computeTerrainPlaneFromFootPositions( buildTerrainSupportPoints( p_sup, footholds, flags ), r_foot )   (T2)
         //
+        // stand_up.enabled ( 09.01 "MPC stand-up" ):
+        //     t_a          = t at the first tick after a stand_up message;  before it t_a = t + 2 T ( sigma = 0 at every knot )
+        //     standing up  = t < t_a + T_up
+        //     modeSchedule = holdStanceModeUntil( modeSchedule, t_a + T_up )               while standing up
+        //     z_a          = z_est - computeTerrainHeightAtPosition( plane, p_est_xy ),  q_a = q_meas   until the trigger
+        //
         // references  = buildMpcReferences( base estimate, convertTwistMessageToVelocityCommand( cmd_vel ), modeSchedule,
         //                                   footholds, plane, parameters )
+        // references.targetTrajectories = applyStandUpToTargetTrajectories( targets, ( t_a, T_up, z_a, q_a ), parameters )   while standing up
         // setOcs2References( referenceManager, references )
         // referenceManager.setTerrainReferences( p_sup, footholds, plane, r_foot )
         //
@@ -669,6 +693,8 @@ namespace terrain_aware_legged_mpc{
             *gaitSchedule = *initialGaitSchedule;
             isOcs2GaitInserted = false;
             isMpcInitialized = false;
+            isStandUpTriggered = false;           // the clock went back ( a new simulation ): stand up again on a new trigger
+            isStandUpActive    = false;
             ++resetEpoch;
             policySequence = 0;
             lastSolveTime = 0.0;
@@ -767,10 +793,20 @@ namespace terrain_aware_legged_mpc{
             gaitSchedule->insertModeSequenceTemplate( *latestModeSequenceTemplate, time, time + timeHorizon );
             isOcs2GaitInserted = true;
         }
-        const ocs2::ModeSchedule modeSchedule = isOcs2GaitScheduleUsed
-                                              ? gaitSchedule->getModeSchedule( time - timeHorizon, time + 2.0 * timeHorizon )                                       // option C
-                                              : buildOcs2ModeSchedule( extendPlannedContactSchedule( *latestPlannedContactSchedule, time + 2.0 * timeHorizon ) );   // option A
-        // const ocs2::ModeSchedule modeSchedule = buildModeScheduleFromOcs2GaitTemplate( *latestModeSequenceTemplate, time, time + timeHorizon );   // option B
+        const ocs2::ModeSchedule plannedModeSchedule = isOcs2GaitScheduleUsed
+                                                     ? gaitSchedule->getModeSchedule( time - timeHorizon, time + 2.0 * timeHorizon )                                       // option C
+                                                     : buildOcs2ModeSchedule( extendPlannedContactSchedule( *latestPlannedContactSchedule, time + 2.0 * timeHorizon ) );   // option A
+        // const ocs2::ModeSchedule plannedModeSchedule = buildModeScheduleFromOcs2GaitTemplate( *latestModeSequenceTemplate, time, time + timeHorizon );   // option B
+
+        // MPC stand-up (09.01 "MPC stand-up"). Before the trigger t_a lies past every knot ( t + 2T ), so sigma = 0 holds
+        // the pose; the trigger fixes t_a = t. Mode 15 until t_a + T_up, the planned schedule after.
+        if ( isStandUpEnabled && !isStandUpActive )
+        {
+            standUp.activationTime = isStandUpTriggered ? time : time + 2.0 * timeHorizon;
+        }
+        const bool               isStandingUp = isStandUpEnabled && time < standUp.activationTime + standUp.duration;
+        const ocs2::ModeSchedule modeSchedule = isStandingUp ? holdStanceModeUntil( plannedModeSchedule, standUp.activationTime + standUp.duration )
+                                                             : plannedModeSchedule;
 
 
         // No measured-contact topic exists yet (state_estimation computes the flags but does not publish them), so the
@@ -914,9 +950,27 @@ namespace terrain_aware_legged_mpc{
         }
 
 
+        // stand-up anchor: follows the estimate until the trigger, then frozen ( z_a = z_est - h_sup, q_a = q_meas )
+        if ( isStandUpEnabled && !isStandUpActive )
+        {
+            standUp.anchorClearance      = estimatedState( 8 ) - computeTerrainHeightAtPosition( terrainPlane, estimatedState.segment<2>( 6 ) );
+            standUp.anchorJointPositions = estimatedState.segment<12>( 12 );
+            if ( isStandUpTriggered )
+            {
+                isStandUpActive = true;
+                RCLCPP_INFO( get_logger(), "MPC stand-up: from clearance %.3f m to %.3f m over %.2f s", standUp.anchorClearance,
+                             referenceParameters.nominalBaseClearance, standUp.duration );
+            }
+        }
+
+
         // references: where we want the robot to go
         const BaseEstimate  baseEstimate{ time, estimatedState.segment<3>( 6 ), estimatedState.segment<3>( 9 ) };
-        const MpcReferences references = buildMpcReferences( baseEstimate, *latestVelocityCommand, modeSchedule, footholds, terrainPlane, referenceParameters );
+        MpcReferences       references = buildMpcReferences( baseEstimate, *latestVelocityCommand, modeSchedule, footholds, terrainPlane, referenceParameters );
+        if ( isStandingUp )
+        {
+            references.targetTrajectories = applyStandUpToTargetTrajectories( references.targetTrajectories, standUp, referenceParameters );
+        }
 
         if ( !isMpcInitialized )
         {

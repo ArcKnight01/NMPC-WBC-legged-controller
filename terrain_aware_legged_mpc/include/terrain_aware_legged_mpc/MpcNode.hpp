@@ -27,6 +27,7 @@
 #include <ocs2_sqp/SqpMpc.h>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
+#include <std_msgs/msg/empty.hpp>
 #include <traversability_aware_legged_interfaces/msg/foothold_plan.hpp>
 #include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
 
@@ -59,6 +60,7 @@ namespace terrain_aware_legged_mpc{
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;    // option A
             rclcpp::Subscription<ocs2_msgs::msg::ModeSchedule>::SharedPtr modeScheduleSubscription;                                  // option B
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr footholdPlanSubscription;    // terrain source T2
+            rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr standUpSubscription;                                                 // stand_up.enabled: the trigger
 
             rclcpp::Publisher<ocs2_msgs::msg::MpcFlattenedController>::SharedPtr policyPublisher;
 
@@ -121,6 +123,12 @@ namespace terrain_aware_legged_mpc{
             double                                         footholdBiasLogTime = 0.0;   // s, node time of the last INFO line
             std::optional<MpcPolicy> latestPolicy;
             bool                     isMpcInitialized = false;
+
+            // MPC stand-up (09.01 "MPC stand-up")
+            bool             isStandUpEnabled   = false;   // stand_up.enabled: hold the pose, then ramp to standing on the trigger
+            bool             isStandUpTriggered = false;   // a stand_up message arrived
+            bool             isStandUpActive    = false;   // t_a fixed and the anchor frozen
+            StandUpReference standUp{ 0.0, 1.0, 0.0, Eigen::Matrix<double, 12, 1>::Zero() };   // t_a, T_up, z_a, q_a
             std::uint64_t            resetEpoch       = 1;
             std::uint64_t            policySequence   = 0;
             int                      solveCount       = 0;      // solves since the last timing report
