@@ -80,6 +80,10 @@ Python functions, methods, and variables use lowercase `snake_case`, and the ful
 | `plot_` | One reusable plot, drawn onto supplied axes. |
 | `render_` | One reusable non-plot drawing: a scene, a grid or map image, a robot pose. |
 | `load_`, `save_` | File input and output, such as reading a bag file. They are separate from `get_` and `set_` because they have side effects. |
+| `express_` | The same physical quantity in another coordinate frame, by a frame transform only (`expressContactForceInContactFrame`). Distinct from `convert_`, which changes the data type, and `compute_`, which calculates a new quantity. |
+| `rotate_` | A vector re-expressed by a rotation alone, nothing translated (`rotateBaseVectorToWorld`). A special case of `express_` for pure rotations, kept because the name states that no translation happens. |
+| `pack_` | Stack values into one vector or array in a fixed, documented order, with no calculation (`packStateReference`). Distinct from `get_`, which extracts, and `build_`, which composes calls. |
+| `sample_` | Evaluate a sequence or function at one index or time on a grid (`sampleReferenceHorizonTime`). |
 
 ### 2.2 Higher-level prefixes
 
@@ -87,6 +91,8 @@ Python functions, methods, and variables use lowercase `snake_case`, and the ful
 |---|---|
 | `run_` | Execute a complete multi-step algorithm or pipeline end to end, including its loop over time or data. It is the entry point. |
 | `update_` | One recursive step that folds new information into a current state (a filter measurement update, one optimizer iteration, a map update). It returns the new state. |
+| `advance_` | Step a state forward in time by one interval without new measurements (`advanceReferenceYaw`, `advancePlanarReferencePose`). Distinct from `update_`, which folds in new information. |
+| `integrate_` | Integrate a derivative over one interval with a named numerical method, composing its evaluations (`integrateStateDerivative`, RK2). A single integration formula on its own is a `compute_` building block (`computeRungeKutta2Step`). |
 | `apply_` | Apply a defined operation to supplied data (a motion model, a gate, a filter, or a frame transform). |
 | `build_` | Construct and return a new structure from inputs by composing calls (a matrix, a cost map, a graph). |
 | `solve_` | Run a solver or search to completion (least squares, a QP, A*). |
@@ -1042,6 +1048,20 @@ Eigen::Matrix4d computeBodyErrorTransform( const Eigen::Matrix4d & T_sb,
 
 ---
 
+### Cite the equation or algorithm before pseudocode
+
+For a mathematical building block or a substantive algorithm, place a compact reference comment immediately above the `pseudo-code:` header, in the same comment block. Give the stable ID and, when known, the section title and number in the project's equation reference. Use `§1.1` only for a verified section number; use `Eq. (…)` only when the exact number is known for the cited edition. The ID is authoritative if the reference is renumbered. Cite the specific variant, not a nearby formula. For orchestration, predicates, or launch behavior, cite an algorithm/contract section or the companion when no equation applies. Mark missing references explicitly rather than inventing anchors or numbers.
+
+```cpp
+// Equation reference: Desired joint acceleration | eq:wbc-joint-rate-difference
+// pseudo-code:
+//     qddot_des = (qdot_des - qdot_prev) / (t - t_prev)
+```
+
+Use the same placement with `#` comments in Python. This does not change the existing blank-line or function-body layout.
+
+On the next comment line, cite the companion's repository-relative Markdown file and stable block anchor (for example, `package/pseudocode/File.md#named-step`). The companion links back to this source file and qualified function. Verify that both directions refer to the same formula or algorithm variant, and mark a missing link rather than inventing one.
+
 ## 5. Keeping IntelliSense working
 
 The formats above are designed so that hover documentation, signature help, and completion work in both languages. The two languages place the documentation differently, but each placement is the one its tooling reads.
@@ -1228,6 +1248,57 @@ Populate `package.xml` completely, so that `rosdep` can install every dependency
   Every default then has a name, a unit, and a reason in one place at the top of the file, and other code refers to the constant instead of repeating the number. The constant is only the fallback: the values in use belong in `config/*.yaml` (below). In C++ the constant is `constexpr` and `UPPER_SNAKE_CASE` (section 4.0).
 - Keep parameter values in YAML files in `config/`, loaded by the launch file, and not in the code.
 - Write launch files in Python. Declare launch arguments for everything a user may change (`use_sim_time`, configuration file path, namespace), and use remappings and namespaces. Topic names in code are relative, with no leading slash, so a node can be remapped without editing it.
+
+#### 6.5.1 File names: launch files, parameter files and configs
+
+Every name is lowercase `snake_case` built from full words, in a fixed order, so that a directory listing sorts related
+files together and a name says what runs and on which inputs. Two abbreviations are allowed: `gt` (simulator ground
+truth) and `cupy` (the CuPy elevation mapper). **Exemption:** a file whose name a third-party package expects or ships
+keeps its upstream name, even when it is copied or overlaid here. Examples: `core_param.yaml`, `gait.info`, `task.info`,
+`gui.config`, a vendored package's `config/*.yaml`, a controller manager's `<robot>.yaml`. Existing files keep their names
+until a task renames them, and a rename keeps the old entry point working or archives it (`launch/archive/`).
+
+**Launch files** end in `.launch.py`. Name them
+
+    <robot>_<scenario>_<activity>[_<height source>_height_<odom source>_odom].launch.py
+
+- `<robot>`: the robot model, for example `go2`. Omit it in a package that serves one robot only.
+- `<scenario>`: the world or test, for example `rough`, `square`, `forward_stair`, `terrain_course`, `sensors`.
+- `<activity>`: what the robot does, for example `trot`, `test`, `mapping`, `planner`.
+- The source qualifiers are used only when a launch fixes a control input, always in the order height, then odometry.
+  The sources are `gt`, `estimated` (the project state estimator) and `cupy`. Example:
+  `go2_rough_trot_gt_height_estimated_odom.launch.py`.
+- The controller stack is a value in the launch's config, not part of the file name, unless one launch exists per stack.
+  Its value is one of `legubiao` (stock), `hybrid` (Legubiao with the project's external swing chain) or `custom` (the
+  project estimator, locomotion, MPC and WBC).
+
+**Launch configs** (one params file holding the launch's own block plus a block per node) share the launch's stem:
+
+    config/<launch stem>.yaml                the default the launch loads
+    config/<launch stem>_<preset>.yaml       a named preset of the same launch (flat, gentle, rough, single_board, stage_1)
+    config/<launch stem>[_<preset>]_gui.config    its Gazebo GUI layout, when it needs its own camera
+    config/<launch stem>.rviz                its RViz layout
+
+A preset name is a noun or adjective describing the terrain or stage, never a date or a run tag. Generated configs
+follow the same rule and say in their header which script wrote them.
+
+**ROS parameter files** (one node's `ros__parameters`, loaded on top of a package default):
+
+- Inside a package: `config/<node name>.yaml`, whose top key equals the node name. A package's commissioning or limit
+  file is `config/<node name>_commissioning.yaml`.
+- An overlay for one context: `config/<robot>_<node name>_<context>.yaml`, for example
+  `go2_foothold_planner_gt_odom.yaml`. `<context>` names the input or situation it adapts to, not the run that used it.
+- Controller bringup profiles are folders `config/profiles/<purpose>_<description>/`, where `<purpose>` is `sim`, `diag`
+  (a simulation diagnostic that may use ground truth for control) or `hw`. The files inside keep the names their
+  packages load (`mpc.yaml`, `wbc.yaml`, ...).
+
+**Plain YAML configs** (data read by a script or launch helper, not ROS parameters) are named for their content as a
+noun phrase, `<subject>_<content>.yaml`, for example `bag_topics.yaml` or `go2_terrain_course_zones.yaml`. Keep them
+next to their reader (`config/`, or `meshes/` for world data), and start each with a comment naming that reader.
+
+**Worlds and generated assets**: `worlds/<robot>_<terrain>.sdf`, generated by `worlds/make_<terrain>.py`, with assets
+`worlds/meshes/<robot>_<terrain>.<ext>` and data `worlds/meshes/<robot>_<terrain>_<content>.<ext>` (for example
+`_heights.npz`, `_zones.yaml`).
 
 ### 6.6 Composable and lifecycle nodes
 

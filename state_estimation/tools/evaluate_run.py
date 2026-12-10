@@ -51,7 +51,8 @@ MIN_WINDOW_S     = 1.0    # s: shortest window kept when a stumble comes early
 
 
 def get_odometry_trajectory( odom : OdometryLog, twist_frame : str = "base" ) -> Trajectory:
-    """Trajectory from a bag_reader.OdometryLog.
+    """
+    Trajectory from a bag_reader.OdometryLog.
 
     Parameters
     ----------
@@ -81,10 +82,29 @@ def get_odometry_trajectory( odom : OdometryLog, twist_frame : str = "base" ) ->
 
 
 def get_run_window( run : RunLog, truth : Trajectory ) -> tuple[ float, float, float ]:
-    """Evaluation window for a run: (t_start, t_end, fall_time or NaN)."""
+    """
+    Get the evaluation window for a run: (t_start, t_end, fall_time or NaN).
+
+    Parameters
+    ----------
+    run : bag_reader.RunLog
+        Recorded run (its driver segments give the nominal window).
+    truth : evaluation.Trajectory
+        Ground truth, world frame (its height cuts the window short if the robot stumbles).
+
+    Returns
+    -------
+    tuple[ float, float, float ]
+        Window start and end, s (stamp time), and the fall time, s, or NaN if the robot stayed up.
+    """
 
 
-    t_start, t_end = get_evaluation_window( get_segment_intervals( run ) )
+    # pseudo-code:
+    # [ t_start, t_end ] = evaluation window of the driver segments
+    # t_end, t_fall = get_fall_truncated_end( truth, t_start, t_end )
+
+
+    t_start, t_end   = get_evaluation_window( get_segment_intervals( run ) )
     t_end, fall_time = get_fall_truncated_end( truth, t_start, t_end )
 
 
@@ -92,13 +112,28 @@ def get_run_window( run : RunLog, truth : Trajectory ) -> tuple[ float, float, f
 
 
 def get_fall_truncated_end( truth : Trajectory, t_start : float, t_end : float ) -> tuple[ float, float ]:
-    """End the window FALL_MARGIN_S before the truth height first drops below STUMBLE_HEIGHT_M.
+    """
+    End the window FALL_MARGIN_S before the truth height first drops below STUMBLE_HEIGHT_M.
+
+    Parameters
+    ----------
+    truth : evaluation.Trajectory
+        Ground truth, world frame.
+    t_start : float
+        Window start, s.
+    t_end : float
+        Nominal window end, s.
 
     Returns
     -------
     tuple[float, float]
         (window end, fall time or NaN if the robot stayed up).
     """
+
+
+    # pseudo-code:
+    # t_fall = first t in ( t_start, t_end ) with z_gt( t ) < STUMBLE_HEIGHT_M ;  if none: return t_end, NaN
+    # t_end' = max( t_start + MIN_WINDOW_S, t_fall - FALL_MARGIN_S )
 
 
     mask = ( truth.times > t_start ) & ( truth.times < t_end ) & ( truth.positions[ :, 2 ] < STUMBLE_HEIGHT_M )
@@ -111,7 +146,23 @@ def get_fall_truncated_end( truth : Trajectory, t_start : float, t_end : float )
 
 
 def compute_total_yaw_change( traj : Trajectory ) -> float:
-    """Net heading change of a trajectory over its span, deg (unwrapped)."""
+    """
+    Net heading change of a trajectory over its span, deg (unwrapped).
+
+    Parameters
+    ----------
+    traj : evaluation.Trajectory
+        Trajectory with rotations R_k, shape (N, 3, 3).
+
+    Returns
+    -------
+    float
+        psi_N-1 - psi_0 with psi unwrapped, deg.
+    """
+
+
+    # pseudo-code:
+    # psi_k = unwrap( yaw( R_k ) ) ;  return degrees( psi_N-1 - psi_0 )
 
 
     yaw = np.unwrap( [ compute_euler_zyx( r )[ 2 ] for r in traj.rotations ] )
@@ -121,7 +172,20 @@ def compute_total_yaw_change( traj : Trajectory ) -> float:
 
 
 def write_metrics_csv( path : str, row : dict ) -> None:
-    """Write one metrics row with a header."""
+    """
+    Write one metrics row with a header.
+
+    Parameters
+    ----------
+    path : str
+        Output CSV path.
+    row : dict
+        Column name -> value; floats are written with 5 significant digits.
+    """
+
+
+    # pseudo-code:
+    # header = keys of row ;  write the values ( "%.5g" for floats )
 
 
     with open( path, "w", newline = "" ) as f:
@@ -131,12 +195,33 @@ def write_metrics_csv( path : str, row : dict ) -> None:
 
 
 def run_plot( errors : ErrorSeries, metrics : dict, title : str, path : str ) -> None:
-    """Four-panel figure: path, position error, velocity, attitude error."""
+    """
+    Four-panel figure: path, position error, velocity, attitude error.
+
+    Parameters
+    ----------
+    errors : evaluation.ErrorSeries
+        Truth and aligned estimate over the window.
+    metrics : dict
+        Metrics from evaluation.compute_metrics (used in the titles).
+    title : str
+        First line of the figure title.
+    path : str
+        Output image path.
+    """
+
+
+    # pseudo-code:
+    # top-left: top-down path ( x, y ) of truth and estimate
+    # top-right: | e_xy |( t ) and e_z( t )
+    # bottom-left: v_x, v_y in the base frame, truth and estimate
+    # bottom-right: roll, pitch and yaw errors, deg
+    # title with the distance, final xy and yaw errors ;  save and close
 
 
     gt, est, t = errors.truth, errors.estimate, errors.times
-    fig, axes = plt.subplots( 2, 2, figsize = ( 12, 8 ) )
-    ax = axes[ 0, 0 ]
+    fig, axes  = plt.subplots( 2, 2, figsize = ( 12, 8 ) )
+    ax         = axes[ 0, 0 ]
     ax.plot( gt.positions[ :, 0 ], gt.positions[ :, 1 ], "k", lw = 2, label = "ground truth" )
     ax.plot( est.positions[ :, 0 ], est.positions[ :, 1 ], "C0", lw = 1, label = "EKF" )
     ax.plot( gt.positions[ 0, 0 ], gt.positions[ 0, 1 ], "ko", ms = 5 )
@@ -144,26 +229,31 @@ def run_plot( errors : ErrorSeries, metrics : dict, title : str, path : str ) ->
     ax.axis( "equal" )
     ax.legend()
 
+
     ax = axes[ 0, 1 ]
     ax.plot( t, np.linalg.norm( errors.position_error[ :, :2 ], axis = 1 ), label = "horizontal |e_xy|" )
     ax.plot( t, errors.position_error[ :, 2 ], label = "vertical e_z" )
     ax.set( title = "Position error", xlabel = "time in window (s)", ylabel = "m" )
     ax.legend()
 
+
     ax = axes[ 1, 0 ]
     ax.plot( t, gt.velocity_body[ :, 0 ], "k", lw = 1.5, label = "truth vx (base)" )
     ax.plot( t, est.velocity_body[ :, 0 ], "C0", lw = 0.8, label = "EKF vx" )
     ax.plot( t, gt.velocity_body[ :, 1 ], "0.5", lw = 1.5, label = "truth vy" )
     ax.plot( t, est.velocity_body[ :, 1 ], "C1", lw = 0.8, label = "EKF vy" )
-    ax.set( title = f"Base-frame velocity (RMSE {metrics['vel_rmse_mps']:.3f} m/s)", xlabel = "time in window (s)",
-           ylabel = "m/s" )
+    ax.set( title  = f"Base-frame velocity (RMSE {metrics['vel_rmse_mps']:.3f} m/s)",
+            xlabel = "time in window (s)",
+            ylabel = "m/s" )
     ax.legend( ncol = 2, fontsize = 8 )
+
 
     ax = axes[ 1, 1 ]
     for k, name in enumerate( ( "roll", "pitch", "yaw" ) ):
         ax.plot( t, np.degrees( errors.euler_error[ :, k ] ), label = name )
     ax.set( title = "Orientation error (est - truth)", xlabel = "time in window (s)", ylabel = "deg" )
     ax.legend()
+
 
     fig.suptitle(
         f"{title}\ndistance walked: truth {metrics['dist_gt_m']:.2f} m, EKF {metrics['dist_est_m']:.2f} m "
@@ -176,7 +266,8 @@ def run_plot( errors : ErrorSeries, metrics : dict, title : str, path : str ) ->
 
 
 def run_evaluation( run : RunLog, estimate_traj : Trajectory, run_name : str, out_dir : str, title : str, extra : dict | None = None ) -> dict:
-    """Compute, save and return metrics for one estimate of one run.
+    """
+    Compute, save and return metrics for one estimate of one run.
 
     Parameters
     ----------
@@ -201,16 +292,27 @@ def run_evaluation( run : RunLog, estimate_traj : Trajectory, run_name : str, ou
     """
 
 
+    # pseudo-code:
+    # truth = ground-truth trajectory ;  [ t_start, t_end ], t_fall = get_run_window( run, truth )
+    # metrics = compute_metrics( compute_error_series( estimate, truth, t_start, t_end ) )
+    # metrics += truth yaw turned, valid = ( min z_gt > FALL_HEIGHT_M )
+    # row = run name, extra, window, metrics ;  save the CSV and the figure
+
+
     if run.ground_truth is None:
         raise RuntimeError( "Bag has no /ground_truth/odom" )
-    truth = get_odometry_trajectory( run.ground_truth )
+    truth                     = get_odometry_trajectory( run.ground_truth )
     t_start, t_end, fall_time = get_run_window( run, truth )
-    errors = compute_error_series( estimate_traj, truth, t_start, t_end )
-    metrics = compute_metrics( errors )
+    errors                    = compute_error_series( estimate_traj, truth, t_start, t_end )
+    metrics                   = compute_metrics( errors )
+
+
     metrics[ "gt_yaw_turned_deg" ] = compute_total_yaw_change( errors.truth )
-    metrics[ "valid" ] = bool( metrics[ "min_gt_height_m" ] > FALL_HEIGHT_M )
-    row = { "run" : run_name, **( extra or {} ), "t_start" : t_start, "t_end" : t_end,
-           "fall_time" : fall_time, **metrics }
+    metrics[ "valid" ]             = bool( metrics[ "min_gt_height_m" ] > FALL_HEIGHT_M )
+    row                            = { "run" : run_name, **( extra or {} ), "t_start" : t_start, "t_end" : t_end,
+                                       "fall_time" : fall_time, **metrics }
+
+
     os.makedirs( out_dir, exist_ok = True )
     write_metrics_csv( os.path.join( out_dir, f"{run_name}_metrics.csv" ), row )
     run_plot( errors, metrics, title, os.path.join( out_dir, f"{run_name}.png" ) )
@@ -220,7 +322,18 @@ def run_evaluation( run : RunLog, estimate_traj : Trajectory, run_name : str, ou
 
 
 def get_arguments() -> argparse.Namespace:
-    """Parse the command line."""
+    """
+    Parse the command line.
+
+    Returns
+    -------
+    argparse.Namespace
+        bag_dir, run_name, out_dir, estimate_topic and twist_frame.
+    """
+
+
+    # pseudo-code:
+    # positional: bag_dir, run_name, [ out_dir = results ] ;  options: --estimate-topic, --twist-frame
 
 
     parser = argparse.ArgumentParser( description = "Score a recorded odometry estimate against Gazebo ground truth." )
@@ -238,14 +351,22 @@ def main() -> None:
     """Score the bag's estimate topic and print the metrics."""
 
 
+    # pseudo-code:
+    # run = load_run_log( bag, estimate = --estimate-topic ) ;  exit if the topic is absent
+    # row = run_evaluation( run, estimate trajectory in --twist-frame ) ;  print every key: value
+
+
     arguments = get_arguments()
     run_log   = load_run_log( arguments.bag_dir, { "estimate" : arguments.estimate_topic } )
     if run_log.estimate is None:
         sys.exit( f"No {arguments.estimate_topic} messages in {arguments.bag_dir}" )
+
+
     result = run_evaluation( run_log, get_odometry_trajectory( run_log.estimate, arguments.twist_frame ), arguments.run_name,
-                            arguments.out_dir, f"{arguments.run_name}: {arguments.estimate_topic} vs Gazebo ground truth",
-                            { "estimate" : arguments.estimate_topic, "twist_frame" : arguments.twist_frame } )
+                             arguments.out_dir, f"{arguments.run_name}: {arguments.estimate_topic} vs Gazebo ground truth",
+                             { "estimate" : arguments.estimate_topic, "twist_frame" : arguments.twist_frame } )
     for key, value in result.items():
+
         print( f"{key}: {value}" )
 
 

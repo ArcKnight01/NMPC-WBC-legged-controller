@@ -15,6 +15,10 @@ The data objects, symbols and statuses are in `components/DATA_DICTIONARY.md`. T
 - `NMPC-WBC-legged-controller` main e726ea9
 - the runtime record `traversability/docs/diagrams/rosgraph/rosgraph.svg`. It was captured in the default world during the planner test; Baylands uses the same launch graph.
 
+## Equation and function citations
+
+Use the [canonical Diagram Description index](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams/-/blob/main/Diagram%20Description.md#equation-and-function-index) for the current per-process mapping, stable equation/contract IDs, code and companion links, and verified runtime status. Do not duplicate that index here. See [diagram-format.md](../coding-standards/diagram-format.md#14-equation-citations-and-diagram-descriptions) for the optional detail-box citation line. The evidence and derivations below are a historical snapshot.
+
 ## 1. Scope and reading principle
 
 - **One intended controller architecture.** The diagrams show the EECE5550 terrain-aware NMPC + WBC controller integrated with the EECE5554 perception and navigation stack.

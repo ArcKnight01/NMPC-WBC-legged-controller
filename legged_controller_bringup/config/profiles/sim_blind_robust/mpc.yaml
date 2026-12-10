@@ -1,0 +1,8 @@
+# Profile sim_blind_robust: SIM TRIAL values (Gazebo, 2026-12-06). Overlay on terrain_aware_legged_mpc config/mpc.yaml.
+mpc_node:
+  ros__parameters:
+    terrain_source: measured_stance_feet # F1: plane through the estimated stance feet, so the base height and swing are relative
+                                         # to the feet; the estimator's height drift moves both together and cancels
+    terrain_swing_heights: true          # swing heights from that plane, not from the absolute z = 0
+    stale_cmd_vel_response: zero_command
+    sqp_threads: 4

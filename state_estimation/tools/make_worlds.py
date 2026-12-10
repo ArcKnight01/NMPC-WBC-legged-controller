@@ -64,18 +64,39 @@ SURFACE = """          <surface><friction><ode><mu>{mu}</mu><mu2>{mu}</mu2></ode
 
 
 def get_slab_models( count : int = 70, seed : int = 7 ) -> str:
-    """SDF for `count` static slabs avoiding the spawn area."""
+    """
+    SDF for `count` static slabs avoiding the spawn area.
+
+    Parameters
+    ----------
+    count : int
+        Number of slabs.
+    seed : int
+        Seed of the random generator, so the world is reproducible.
+
+    Returns
+    -------
+    str
+        Concatenated SDF <model> elements, one per slab.
+    """
 
 
-    rng = np.random.default_rng( seed )
+    # pseudo-code:
+    # repeat until count slabs are placed:
+    #     ( x, y ) ~ U( [ -1, 3.5 ] x [ -1, 3 ] ) m ;  reject if sqrt( x^2 + y^2 ) < 0.6 m
+    #     ( s_x, s_y ) ~ U( 0.15, 0.40 ) m ,  h ~ U( 0.010, 0.025 ) m ,  yaw ~ U( 0, pi )
+    #     emit a static box of size ( s_x, s_y, h ) at pose ( x, y, h / 2, 0, 0, yaw )
+
+
+    rng         = np.random.default_rng( seed )
     out, placed = [], 0
     while placed < count:
         x, y = rng.uniform( -1.0, 3.5 ), rng.uniform( -1.0, 3.0 )
         if np.hypot( x, y ) < 0.6:
             continue
         sx, sy = rng.uniform( 0.15, 0.40, size = 2 )
-        h = rng.uniform( 0.010, 0.025 )
-        yaw = rng.uniform( 0.0, np.pi )
+        h      = rng.uniform( 0.010, 0.025 )
+        yaw    = rng.uniform( 0.0, np.pi )
         out.append( f"""    <model name="slab_{placed:02d}">
       <static>true</static>
       <pose>{x:.3f} {y:.3f} {h / 2:.4f} 0 0 {yaw:.3f}</pose>
@@ -92,13 +113,30 @@ def get_slab_models( count : int = 70, seed : int = 7 ) -> str:
 
 
 def run_generation() -> list[ str ]:
+    """
+    Generate the Task C worlds into WORLDS_DIR.
+
+    Returns
+    -------
+    list[ str ]
+        Paths of the written .sdf files.
+    """
+
+
+    # pseudo-code:
+    # worlds = { flat_mu04: ground mu 0.4, flat_mu02: ground mu 0.2, bumps: stock ground + get_slab_models() }
+    # for each world:  write HEADER( name, surface ) + extra models + FOOTER to WORLDS_DIR/<name>.sdf
+
+
     os.makedirs( WORLDS_DIR, exist_ok = True )
     worlds = {
         "flat_mu04" : ( SURFACE.format( mu = 0.4 ), "" ),
         "flat_mu02" : ( SURFACE.format( mu = 0.2 ), "" ),
-        "bumps" : ( "", get_slab_models() ),
+        "bumps"     : ( "", get_slab_models() ),
     }
-    paths = []
+    paths  = []
+
+
     for name, ( surface, extra ) in worlds.items():
         path = os.path.join( WORLDS_DIR, f"{name}.sdf" )
         with open( path, "w" ) as f:
@@ -111,4 +149,5 @@ def run_generation() -> list[ str ]:
 
 if __name__ == "__main__":
     for p in run_generation():
-        print( "wrote", p )
+
+        print( f"wrote {p}" )

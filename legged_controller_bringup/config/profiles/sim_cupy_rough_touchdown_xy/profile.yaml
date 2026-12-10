@@ -1,0 +1,2 @@
+# Simulation-only A/B variant of the CuPy rough-terrain profile.
+base: sim_cupy_rough

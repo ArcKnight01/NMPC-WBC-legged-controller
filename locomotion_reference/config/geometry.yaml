@@ -1,0 +1,25 @@
+# Geometry of the Go2, from go2_description const.xacro, in the body frame (meters).
+# "/**" applies these parameters to every node that loads this file (foothold_planner now, the swing leg node
+# later), so the geometry is written once.
+/**:
+  ros__parameters:
+    geometry:
+      # Nominal foot position of each leg relative to the body center: x = leg_offset_x, y = leg_offset_y + thigh_offset.
+      nominal_foot_offsets:
+        front_left:  [ 0.1934,  0.142]
+        front_right: [ 0.1934, -0.142]
+        rear_left:   [-0.1934,  0.142]
+        rear_right:  [-0.1934, -0.142]
+
+      # Leg links for the inverse kinematics; the signs of x and y come from the leg (front +x, left +y)
+      leg_offset_x: 0.1934    # hip joint along x from the body center
+      leg_offset_y: 0.0465    # hip joint along y from the body center
+      thigh_offset: 0.0955    # thigh joint along y from the hip joint
+      thigh_length: 0.213     # thigh joint to calf joint
+      calf_length:  0.213     # calf joint to foot
+
+    # Joints in leg order (front left, front right, rear left, rear right), each hip, thigh, calf
+    joint_names: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+                   "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+                   "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
+                   "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]

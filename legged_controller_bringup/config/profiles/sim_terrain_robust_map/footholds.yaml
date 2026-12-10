@@ -1,0 +1,7 @@
+# sim_terrain_robust_map: the foothold planner reads the mapper's raw map (elevation, variance, traversability), the
+# package default topic the proven run read from the exact ground truth height. With foothold_height_source:=gt the
+# launch overlays terrain_topic /ground_truth/elevation_map, and the path planner keeps this map.
+foothold_planner:
+  ros__parameters:
+    terrain_topic: elevation_mapping_node/elevation_map_raw
+    traversability_layer: traversability

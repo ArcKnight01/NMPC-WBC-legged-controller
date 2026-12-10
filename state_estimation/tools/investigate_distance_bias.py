@@ -32,8 +32,8 @@ from replay_bag import DEFAULT_CONFIG, DEFAULT_URDF, get_node_parameters, get_no
 from state_estimation import bias_experiments as bx  # noqa: E402
 from state_estimation.bag_reader import load_run_log  # noqa: E402
 from state_estimation.evaluation import compute_error_series, compute_metrics  # noqa: E402
-from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 from state_estimation.replay import build_replay_inputs  # noqa: E402
+from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 
 
 VARIANTS = (
@@ -74,6 +74,11 @@ def load_case( bag : str, urdf : str ) -> tuple:
 
     # pseudo-code:
     # tasks arrive grouped by bag: keep one bag in memory
+    # if bag is not cached:  clear the cache
+    #     run = load_run_log( bag ) ;  truth = ground truth ;  [ t_start, t_end ] = get_run_window( run, truth )
+    #     inputs = build_replay_inputs( run, kinematics, up to t_end + 0.5 s )
+    #     cache[ bag ] = ( inputs, w_foot,body, truth, [ t_start, t_end ] )
+    # return cache[ bag ]
 
 
     if bag not in _CASES:
@@ -88,13 +93,13 @@ def load_case( bag : str, urdf : str ) -> tuple:
     return _CASES[ bag ]
 
 
-def run_variant( args : tuple ) -> dict:
+def run_variant( args : tuple[ str, str, str ] ) -> dict:
     """
     Replay one bag with one variant and score it.
 
     Parameters
     ----------
-    args : tuple
+    args : tuple[ str, str, str ]
         (bag, variant name, urdf).
 
     Returns
@@ -106,6 +111,12 @@ def run_variant( args : tuple ) -> dict:
 
     # pseudo-code:
     # parse the variant name into run_replay_variant overrides ; replay ; metrics in the evaluation window
+    #   threshold_F:         stance threshold F, N
+    #   hysteresis_ON_OFF:   hysteresis contact flags on | f |
+    #   trim_Tms:            | f | > 15 N flags with T ms trimmed at both ends of each stance
+    #   contacts_shift_Sms:  | f | > 15 N flags shifted by S samples
+    #   *time_rebuilt:       reconstructed IMU times
+    #   rolling_rR:          rolling foot with w_foot and radius R ;  rolling_pitch_only: w_foot about base y only
 
 
     bag, variant, urdf               = args
@@ -146,6 +157,12 @@ def main() -> None:
     """Run every variant on every bag in parallel, write the CSV and print per-variant means."""
 
 
+    # pseudo-code:
+    # tasks = every ( bag, variant ) ;  rows = run_variant( task ) in a process pool, chunked by bag
+    # write rows to --out
+    # for each variant:  print mean_k( metric ) over the walking bags (names not starting with "stand") for each of KEYS
+
+
     parser = argparse.ArgumentParser()
     parser.add_argument( "bags", nargs = "+" )
     parser.add_argument( "--jobs", type = int, default = 4 )
@@ -165,10 +182,12 @@ def main() -> None:
 
 
     # per-variant summary over walking bags
-    print( f"{'variant':28s} " + " ".join( f"{k[ :14 ]:>14s}" for k in KEYS ) )
+    print( f"{'variant':28s} {' '.join( f'{k[ :14 ]:>14s}' for k in KEYS )}" )
+
     for v in args.variants:
         sel = [ r for r in rows if r[ "variant" ] == v and not r[ "bag" ].startswith( "stand" ) ]
-        print( f"{v:28s} " + " ".join( f"{np.nanmean( [ r[ k ] for r in sel ] ):14.4f}" for k in KEYS ) )
+
+        print( f"{v:28s} {' '.join( f'{np.nanmean( [ r[ k ] for r in sel ] ):14.4f}' for k in KEYS )}" )
 
 
 if __name__ == "__main__":

@@ -70,6 +70,8 @@ def load_leg_kinematics_model( urdf_path : str, foot_frame_names : tuple[ str, .
     """
 
 
+    # Reference: contract:se-fixed-base-model
+    # Companion: ../../pseudocode/urdf_model.md#load-leg-kinematics-model-pseudocode
     # pseudo-code:
     # model = buildModelFromUrdf( urdf )   (no root joint: base = reference frame)
     # q_index[ joint ] = model.joints[ joint ].idx_q ; foot ids = frame ids of the foot names

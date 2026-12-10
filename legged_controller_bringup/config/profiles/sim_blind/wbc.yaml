@@ -1,0 +1,6 @@
+# Profile sim_blind: SIM TRIAL values (Gazebo, 2026-12-06), not commissioning results. Overlay on
+# terrain_aware_legged_wbc config/wbc.yaml.
+wbc_node:
+  ros__parameters:
+    contact_max_age: 0.15              # s; chosen while the estimator's contacts were 50 ms late (since fixed: 1-2 ms); not re-tuned
+    contact_geometry: world_up         # no terrain normals without the foothold plan

@@ -3,7 +3,7 @@
 <package format="3">
   <name>execution_interface</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Forwards the whole-body controller's joint torques to the effort controller, with a length and finiteness check and a zero-torque timeout.</description>
   <maintainer email="DoubleEclipse8264@gmail.com">mgeisel</maintainer>
   <license>MIT</license>
 
@@ -12,6 +12,13 @@
   <depend>rclcpp</depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
+  <depend>traversability_aware_legged_interfaces</depend>
+
+  <!-- runtime of scripts/connect_controller.sh: ros2 control, the spawner and the effort controller it loads -->
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>effort_controllers</exec_depend>
+  <exec_depend>forward_command_controller</exec_depend>
+  <exec_depend>ros2controlcli</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>

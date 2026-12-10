@@ -199,6 +199,10 @@ class GroundTruthDifferentiator:
         """
 
 
+        # pseudo-code:
+        # window = empty, at most WINDOW_SIZE samples ; store min_dt and max_gap
+
+
         self.__window  = deque( maxlen = WINDOW_SIZE )
         self.__min_dt  = min_dt
         self.__max_gap = max_gap

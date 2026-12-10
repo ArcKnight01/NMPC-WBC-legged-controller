@@ -1,0 +1,23 @@
+# Parameters for the drive_robot test tool (scripted unitree_guide_controller commands).
+# The values equal the defaults in drive_robot_node.py, so running without this file
+# behaves the same. Command-line -p overrides (scenario, speed_scale, ...) take precedence:
+#   ros2 run state_estimation drive_robot --ros-args --params-file <this file> -p scenario:=square
+drive_robot:
+  ros__parameters:
+    # Schedule (gait_commands.build_schedule)
+    scenario: stand                     # stand | stand_trot | trot_test | straight | turn_test | box | square
+    speed: 0.2                          # m/s; commanded forward speed
+    side_length: 2.0                    # m per straight segment
+    stand_time: 30.0                    # s standing for the stand scenario
+    speed_scale: 1.0                    # measured actual / commanded speed (1.27 in simulation)
+    turn_scale: 1.0                     # measured actual / commanded yaw rate
+    turn_mode: arc                      # arc (turn while walking) | in_place
+    turn_rx: -1.0                       # right-stick value during turns; -1 = full left yaw rate
+    ramp_time: 0.0                      # s; turn ramp time, 0 = abrupt turns
+    turn_angle_deg: 45.0                # deg; turn angle for turn_test
+    # Timing and start-up detection
+    publish_period_s: 0.02              # s; command period on the steady clock (50 Hz)
+    discovery_margin_s: 2.0             # s of sim time after the controller subscribes before the first command
+    joint_motion_rad: 0.05              # rad; joint change that confirms the first transition (Passive -> FixedDown)
+    first_command_timeout_s: 60.0       # s; give up if the legs never move after the controller subscribed
+    command_hold_s: 0.3                 # s; each FSM transition command is sent this long, then reset to 0 (sticky in the controller)

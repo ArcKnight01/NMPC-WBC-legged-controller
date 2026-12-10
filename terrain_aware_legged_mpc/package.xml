@@ -17,7 +17,41 @@
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>builtin_interfaces</depend>
   <depend>ocs2_msgs</depend>
+  <depend>traversability_aware_legged_interfaces</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>ament_index_cpp</depend>
+  <depend>locomotion_reference</depend>   <!-- SwingTrajectory (our swing curve, swing_trajectory_source locomotion_reference) -->
+  <depend>grid_map_core</depend>   <!-- headers for the EIGEN_FUNCTORS_PLUGIN define locomotion_reference brings in -->
+
+  <!-- MPC core: OCS2 (built from source in the workspace; rosdep skips it with ignore-src) and Eigen -->
+  <depend>eigen</depend>
+  <depend>boost</depend>
+  <depend>pinocchio</depend>   <!-- included directly (centroidal map, kinematics), not only through ocs2_pinocchio_interface -->
+  <depend>ocs2_core</depend>
+  <depend>ocs2_oc</depend>
+  <depend>ocs2_mpc</depend>
+  <depend>ocs2_sqp</depend>
+  <depend>ocs2_robotic_tools</depend>
+  <depend>ocs2_pinocchio_interface</depend>
+  <depend>ocs2_centroidal_model</depend>
+  <depend>ocs2_legged_robot</depend>
+  <depend>ocs2_ros_interfaces</depend>   <!-- MPC_ROS_Interface::createMpcPolicyMsg for the policy message -->
+
+  <!-- URDF and OCS2 task/reference files of the Go2, found at run time -->
+  <exec_depend>go2_description</exec_depend>
+
+  <!-- launch/mpc.launch.py -->
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>go2_description</test_depend>   <!-- the model tests load its URDF and OCS2 files -->
+
+  <!-- MPC references: mpc_reference_node also needs swing_leg_controller (optional, not in this workspace; CMake skips the node without it) -->
 
   <export>
     <build_type>ament_cmake</build_type>

@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>legged_controller_bringup</name>
+  <version>0.0.0</version>
+  <description>One launch file for the custom Go2 controller stack (state estimation, gait scheduler, MPC, WBC, execution interface) and named parameter profiles chosen with profile:=.</description>
+  <maintainer email="arcarrier01@gmail.com">arcknight01</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>execution_interface</exec_depend>
+  <exec_depend>locomotion_reference</exec_depend>
+  <exec_depend>state_estimation</exec_depend>
+  <exec_depend>terrain_aware_legged_mpc</exec_depend>
+  <exec_depend>terrain_aware_legged_wbc</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

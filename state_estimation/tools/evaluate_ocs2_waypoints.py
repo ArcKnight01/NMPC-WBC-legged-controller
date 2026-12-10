@@ -43,13 +43,12 @@ from nav_msgs.msg import Path  # noqa: E402
 from rclpy.serialization import deserialize_message  # noqa: E402
 
 sys.path.insert( 0, os.path.join( os.path.dirname( __file__ ), ".." ) )
+sys.path.insert( 0, os.path.dirname( __file__ ) )
 
+from evaluate_run import get_odometry_trajectory  # noqa: E402
 from state_estimation.bag_reader import get_segment_intervals, load_run_log  # noqa: E402
 from state_estimation.evaluation import compute_euler_zyx, compute_trajectory_at  # noqa: E402
 from state_estimation.waypoint_follower import compute_yaw_rotation  # noqa: E402
-
-sys.path.insert( 0, os.path.dirname( __file__ ) )
-from evaluate_run import get_odometry_trajectory  # noqa: E402
 
 DEFAULT_TOLERANCE = 0.2   # m, trajectory_follower config/go2.yaml distance_tolerance
 PATH_TOPIC        = "/path"
@@ -106,11 +105,11 @@ def load_path_waypoints( bag_path : str ) -> np.ndarray:
     return np.loadtxt( waypoint_file, delimiter = ",", ndmin = 2 )
 
 
-def apply_odom_to_world_transform( xy           : np.ndarray,
-                                   odom_origin  : np.ndarray,
-                                   odom_yaw     : float,
-                                   world_origin : np.ndarray,
-                                   world_yaw    : float ) -> np.ndarray:
+def apply_world_from_odom_transform( xy           : np.ndarray,
+                                     odom_origin  : np.ndarray,
+                                     odom_yaw     : float,
+                                     world_origin : np.ndarray,
+                                     world_yaw    : float ) -> np.ndarray:
     """
     Apply the planar transform that ties the odom frame to the world at one instant.
 
@@ -187,7 +186,20 @@ def compute_reach_rows( estimate_times : np.ndarray, estimate_xy : np.ndarray, w
 
 
 def save_waypoint_rows( path : str, rows : list[ dict ] ) -> None:
-    """Save the per-waypoint rows as CSV."""
+    """
+    Save the per-waypoint rows as CSV.
+
+    Parameters
+    ----------
+    path : str
+        Output CSV path.
+    rows : list[ dict ]
+        Rows with every key in CSV_COLUMNS; floats are written with 4 decimals.
+    """
+
+
+    # pseudo-code:
+    # header = CSV_COLUMNS ;  for each row: write row[ c ] for c in CSV_COLUMNS ( "%.4f" for floats )
 
 
     with open( path, "w", newline = "" ) as csv_file:
@@ -199,7 +211,28 @@ def save_waypoint_rows( path : str, rows : list[ dict ] ) -> None:
 
 def visualize_waypoint_run( path : str, title : str, truth_xy : np.ndarray, estimate_world_xy : np.ndarray, waypoints_world : np.ndarray,
                             start_xy : np.ndarray ) -> None:
-    """Plot the commanded waypoints, the true path and the estimate (feedback) in the world frame and save the figure."""
+    """
+    Plot the commanded waypoints, the true path and the estimate (feedback) in the world frame and save the figure.
+
+    Parameters
+    ----------
+    path : str
+        Output image path.
+    title : str
+        Figure title.
+    truth_xy : array_like, shape (N, 2)
+        True positions, world frame, m.
+    estimate_world_xy : array_like, shape (M, 2)
+        Estimated positions mapped into the world frame, m.
+    waypoints_world : array_like, shape (K, 2)
+        Waypoints mapped into the world frame, m.
+    start_xy : array_like, shape (2,)
+        True position at the walk start, world frame, m (the first point of the commanded polyline).
+    """
+
+
+    # pseudo-code:
+    # plot [ start, w_1 ... w_K ] dashed, the true path and the estimate, equal axes ;  save and close
 
 
     figure, axis = plt.subplots( figsize = ( 6.5, 6.5 ) )
@@ -256,7 +289,7 @@ def run_ocs2_waypoint_evaluation( bag : str, name : str, out_dir : str, twist_fr
     estimate_start          = compute_trajectory_at( estimate, np.array( [ t0 ] ) )
     world_origin, world_yaw = truth_start.positions[ 0, :2 ], compute_euler_zyx( truth_start.rotations[ 0 ] )[ 2 ]
     odom_origin, odom_yaw   = estimate_start.positions[ 0, :2 ], compute_euler_zyx( estimate_start.rotations[ 0 ] )[ 2 ]
-    waypoints_world         = apply_odom_to_world_transform( waypoints, odom_origin, odom_yaw, world_origin, world_yaw )
+    waypoints_world         = apply_world_from_odom_transform( waypoints, odom_origin, odom_yaw, world_origin, world_yaw )
 
 
     mask = ( estimate.times >= t0 ) & ( estimate.times <= t_end )
@@ -264,7 +297,7 @@ def run_ocs2_waypoint_evaluation( bag : str, name : str, out_dir : str, twist_fr
     for row in rows:
         true_xy           = compute_trajectory_at( truth, np.array( [ row[ "time" ] ] ) ).positions[ 0, :2 ]
         estimate_xy       = compute_trajectory_at( estimate, np.array( [ row[ "time" ] ] ) ).positions[ 0, :2 ]
-        estimate_world_xy = apply_odom_to_world_transform( estimate_xy, odom_origin, odom_yaw, world_origin, world_yaw )[ 0 ]
+        estimate_world_xy = apply_world_from_odom_transform( estimate_xy, odom_origin, odom_yaw, world_origin, world_yaw )[ 0 ]
         window            = ( truth.times >= t0 ) & ( truth.times <= row[ "time" ] )
         waypoint          = waypoints[ row[ "index" ] ]
         row.update( { "run" : name, "wp_x" : waypoint[ 0 ], "wp_y" : waypoint[ 1 ], "time_s" : row[ "time" ] - t0,
@@ -278,7 +311,7 @@ def run_ocs2_waypoint_evaluation( bag : str, name : str, out_dir : str, twist_fr
     truth_mask = ( truth.times >= t0 ) & ( truth.times <= t_end )
     visualize_waypoint_run( os.path.join( out_dir, f"{name}_ocs2_waypoints.png" ), f"{name}: trajectory_follower on {ODOM_TOPIC}",
                             truth.positions[ truth_mask, :2 ],
-                            apply_odom_to_world_transform( estimate.positions[ mask, :2 ], odom_origin, odom_yaw, world_origin, world_yaw ),
+                            apply_world_from_odom_transform( estimate.positions[ mask, :2 ], odom_origin, odom_yaw, world_origin, world_yaw ),
                             waypoints_world, world_origin )
 
 
@@ -287,6 +320,11 @@ def run_ocs2_waypoint_evaluation( bag : str, name : str, out_dir : str, twist_fr
 
 def main() -> None:
     """Parse the command line, score the run and print one line per waypoint."""
+
+
+    # pseudo-code:
+    # arguments = bag_dir, run_name, [ out_dir ], --twist-frame, --tolerance
+    # rows = run_ocs2_waypoint_evaluation( arguments ) ;  print each row
 
 
     parser = argparse.ArgumentParser( description = "Score a trajectory_follower waypoint run against ground truth." )
@@ -300,6 +338,7 @@ def main() -> None:
 
     rows = run_ocs2_waypoint_evaluation( arguments.bag_dir, arguments.run_name, arguments.out_dir, arguments.twist_frame, arguments.tolerance )
     for row in rows:
+
         print( f"waypoint {row['waypoint']} {row['event']:11s} t={row['time_s']:6.1f}s |e|={row['err_m']:.3f} m "
                f"estimator_err={row['estimator_err_m']:.3f} m min_z={row['min_gt_height_m']:.2f}" )
 

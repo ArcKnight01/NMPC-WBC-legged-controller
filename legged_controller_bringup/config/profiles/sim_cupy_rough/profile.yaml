@@ -1,0 +1,2 @@
+# Rough-terrain integration profile for simulation.
+base: sim_blind_robust

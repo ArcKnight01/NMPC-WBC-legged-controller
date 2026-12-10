@@ -1,0 +1,4 @@
+# Profile sim_blind_robust_foot_height: overlay on state_estimation config/state_estimation.yaml.
+state_estimation:
+  ros__parameters:
+    foot_height_measurement: true      # F2; noise.foot_height_noise from the package config (0.1 m)
