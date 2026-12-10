@@ -5,3 +5,8 @@ mpc_node:
     terrain_swing_heights: true
     stale_cmd_vel_response: zero_command
     sqp_threads: 4
+    # Default from 2026-12-10 (course tour A/B, one run per arm, docs/handoffs/active/go2_swing_apex_course_tour_ab_2026-12-10.md
+    # in traversability): our swing curve with the terrain-aware apex reached 2 goals vs 0, with 1/4 the heading drift and
+    # fewer stumbles than OCS2's swing spline (sim_cupy_rough_ocs2_swing keeps those settings for comparison).
+    contact_constraints: building_blocks              # required by swing_trajectory_source locomotion_reference
+    swing_trajectory_source: locomotion_reference     # our swing curve, apex from Foothold.swing_apex_height (08.03)
