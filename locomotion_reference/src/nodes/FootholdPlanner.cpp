@@ -328,7 +328,7 @@ namespace locomotion_reference
         // v_f           = computeFilteredBaseVelocity( v_f, v, dt, tau )
         // v_cmd         = the commanded twist, or zero when older than cmd_vel_timeout
         // heading state = ( p, computeHeadingOrientation( q ), v_f )
-        // nominal_i     = computeWorldPosition( p, q_psi, computeNominalFootholds( v_cmd, heading state, T_stance )_i )
+        // nominal_i     = computeWorldPosition( p, q_psi, computeNominalFootholds( v_cmd, heading state, T_stance )_i ),  T_stance = computeStanceDurationFromSchedule( schedule )
         // foothold_i    = solveFoothold( nominal_i.xy, terrain, previous_i, p_z - h )
         // previous_i    = none while leg i is in stance, else foothold_i.xy
         // publish the four footholds, then the foothold plan ( positions, normals, validity ) stamped now in the odometry frame
@@ -388,7 +388,7 @@ namespace locomotion_reference
         headingBaseState.v = filteredBaseVelocity;
 
         const std::array<Eigen::Vector3d, NUM_LEGS> footholdsInHeading = raibertHeuristics->computeNominalFootholds(
-            targetTwist, headingBaseState, computeStanceDuration( *latestGaitSchedule ) );
+            targetTwist, headingBaseState, computeStanceDurationFromSchedule( *latestGaitSchedule ) );
 
 
         // 2. Move each nominal foothold onto the terrain. Stickiness only applies during swing, so a foothold chosen at

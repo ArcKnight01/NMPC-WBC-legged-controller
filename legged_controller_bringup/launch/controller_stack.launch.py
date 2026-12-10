@@ -160,7 +160,8 @@ def build_controller_stack( context : LaunchContext ) -> list:
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
                                                                 "overlay_parameters_file" : get_profile_file( chain, "mpc.yaml", "" ),
-                                                                "gait_file"               : LaunchConfiguration( "mpc_gait_file" ).perform( context ) }.items() )
+                                                                "gait_file"               : LaunchConfiguration( "mpc_gait_file" ).perform( context ),
+                                                                "stand_up"                : LaunchConfiguration( "mpc_stand_up" ).perform( context ) }.items() )
     wbc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_wbc", "wbc.launch.py" ),
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
@@ -205,6 +206,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "use_sim_time", default_value = "true",  description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "gait_parameters_file", default_value = "", description = "gait_scheduler parameters in place of locomotion_reference config/gait.yaml; empty: that file." ),
         DeclareLaunchArgument( "footholds_extra_parameters_file", default_value = "", description = "foothold_planner overlay loaded after the profile's footholds.yaml (sim: ground truth terrain topic); empty: none." ),
+        DeclareLaunchArgument( "mpc_stand_up", default_value = "false", description = "true: the MPC stands the robot up from the lying pose on a /stand_up message ( mpc_node stand_up.enabled )." ),
         DeclareLaunchArgument( "mpc_gait_file", default_value = "", description = "OCS2 gait templates for mpc_node option C in place of go2_description gait.info; empty: that file." ),
         DeclareLaunchArgument( "world_name",   default_value = "empty", description = "Gazebo world name whose pose topic the ground truth node reads." ),
         DeclareLaunchArgument( "odometry_topic", default_value = "state_estimation/odom", description = "Odometry the MPC and WBC read (our estimator's by default)." ),

@@ -216,7 +216,7 @@ namespace terrain_aware_legged_mpc
         // the caller extends the planned schedule over the horizon first (extendPlannedContactSchedule)
 
 
-        std::vector<std::size_t> modes = { computeContactModeFromFlags( { true, true, true, true } ) };
+        std::vector<std::size_t> modes = { computeContactModeFromFlags( ContactFlags{ true, true, true, true } ) };
         for ( const ContactFlags & contactFlags : plannedContactSchedule.phaseContactFlags )
         {
             modes.push_back( computeContactModeFromFlags( contactFlags ) );
@@ -847,6 +847,167 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    // 2b. MPC stand-up (09.01 "MPC stand-up")
+
+    double computeStandUpProgress( double time, double activationTime, double duration )
+    {
+
+
+        // Reference: eq:mpc-stand-up-progress
+        // Companion: ../pseudocode/ReferenceManager.md#computestandupprogress-pseudocode
+        // pseudo-code:
+        // u = clamp( ( t - t_a ) / T_up, 0, 1 )
+
+
+        return std::min( 1.0, std::max( 0.0, ( time - activationTime ) / duration ) );
+    }
+
+
+    double computeStandUpBlend( double progress )
+    {
+
+
+        // Reference: eq:mpc-stand-up-blend
+        // Companion: ../pseudocode/ReferenceManager.md#computestandupblend-pseudocode
+        // pseudo-code:
+        // sigma = 3 u^2 - 2 u^3
+
+
+        return 3.0 * progress * progress - 2.0 * progress * progress * progress;
+    }
+
+
+    double computeStandUpBlendRate( double progress )
+    {
+
+
+        // Reference: eq:mpc-stand-up-blend
+        // Companion: ../pseudocode/ReferenceManager.md#computestandupblendrate-pseudocode
+        // pseudo-code:
+        // dsigma = 6 u ( 1 - u )
+
+
+        return 6.0 * progress * ( 1.0 - progress );
+    }
+
+
+    double computeStandUpClearance( double anchorClearance, double nominalBaseClearance, double blend )
+    {
+
+
+        // Reference: eq:mpc-stand-up-clearance
+        // Companion: ../pseudocode/ReferenceManager.md#computestandupclearance-pseudocode
+        // pseudo-code:
+        // z_up = z_a + ( z_nom - z_a ) sigma
+
+
+        return anchorClearance + ( nominalBaseClearance - anchorClearance ) * blend;
+    }
+
+
+    double computeStandUpVerticalVelocity( double anchorClearance, double nominalBaseClearance, double duration, double blendRate )
+    {
+
+
+        // Reference: eq:mpc-stand-up-vertical-velocity
+        // Companion: ../pseudocode/ReferenceManager.md#computestandupverticalvelocity-pseudocode
+        // pseudo-code:
+        // dz_up = ( z_nom - z_a ) dsigma / T_up
+
+
+        return ( nominalBaseClearance - anchorClearance ) * blendRate / duration;
+    }
+
+
+    Eigen::Matrix<double, 12, 1> computeStandUpJointReference( const Eigen::Matrix<double, 12, 1> & anchorJointPositions,
+                                                               const Eigen::Matrix<double, 12, 1> & standingJointPositions,
+                                                               double                               blend )
+    {
+
+
+        // Reference: eq:mpc-stand-up-joints
+        // Companion: ../pseudocode/ReferenceManager.md#computestandupjointreference-pseudocode
+        // pseudo-code:
+        // q_ref = q_a + ( q_stand - q_a ) sigma
+
+
+        return anchorJointPositions + ( standingJointPositions - anchorJointPositions ) * blend;
+    }
+
+
+    ocs2::ModeSchedule holdStanceModeUntil( const ocs2::ModeSchedule & modeSchedule, double endTime )
+    {
+
+
+        // Reference: 09.01 "MPC stand-up", contact during the stand-up ( eq:locomotion-contact-mode, mode 15 )
+        // Companion: ../pseudocode/ReferenceManager.md#holdstancemodeuntil-pseudocode
+        // pseudo-code:
+        // t_end = t_a + T_up
+        // mode( t ) = 15 for t < t_end;  the planned mode schedule from t_end on
+        //     events = [ t_end, planned events after t_end ]
+        //     modes  = [ 15, planned mode at t_end, planned modes after each later event ]
+
+
+        const auto firstLater = std::upper_bound( modeSchedule.eventTimes.begin(), modeSchedule.eventTimes.end(), endTime );
+        const auto firstIndex = static_cast<size_t>( firstLater - modeSchedule.eventTimes.begin() );
+
+        std::vector<ocs2::scalar_t> eventTimes   = { endTime };
+        std::vector<size_t>         modeSequence = { computeContactModeFromFlags( ContactFlags{ true, true, true, true } ) };
+
+        eventTimes.insert( eventTimes.end(), firstLater, modeSchedule.eventTimes.end() );
+        modeSequence.insert( modeSequence.end(), modeSchedule.modeSequence.begin() + firstIndex, modeSchedule.modeSequence.end() );
+
+
+        return ocs2::ModeSchedule( eventTimes, modeSequence );
+    }
+
+
+    ocs2::TargetTrajectories applyStandUpToTargetTrajectories( const ocs2::TargetTrajectories & targetTrajectories,
+                                                               const StandUpReference &         standUp,
+                                                               const ReferenceParameters &      parameters )
+    {
+
+
+        // Reference: eq:mpc-stand-up-clearance, eq:mpc-stand-up-vertical-velocity, eq:mpc-stand-up-joints
+        // Companion: ../pseudocode/ReferenceManager.md#applystanduptotargettrajectories-pseudocode
+        // pseudo-code:
+        // for each knot k with t_k < t_a + T_up:
+        //     u      = computeStandUpProgress( t_k, t_a, T_up )
+        //     sigma  = computeStandUpBlend( u ),  dsigma = computeStandUpBlendRate( u )
+        //     h_k    = z_ref[ k ] - z_nom
+        //     z_ref[ k ]   = h_k + computeStandUpClearance( z_a, z_nom, sigma )
+        //     vz_ref[ k ] += computeStandUpVerticalVelocity( z_a, z_nom, T_up, dsigma )
+        //     q_ref[ k ]   = computeStandUpJointReference( q_a, q_stand, sigma )
+        // input references unchanged
+
+
+        ocs2::TargetTrajectories standUpTrajectories = targetTrajectories;
+
+        for ( size_t k = 0; k < standUpTrajectories.timeTrajectory.size(); ++k )
+        {
+            const double knotTime = standUpTrajectories.timeTrajectory[ k ];
+            if ( knotTime >= standUp.activationTime + standUp.duration )
+            {
+                continue;
+            }
+
+            const double progress  = computeStandUpProgress( knotTime, standUp.activationTime, standUp.duration );
+            const double blend     = computeStandUpBlend( progress );
+            const double blendRate = computeStandUpBlendRate( progress );
+
+            Eigen::VectorXd & stateReference = standUpTrajectories.stateTrajectory[ k ];
+            const double      terrainHeight  = stateReference( 8 ) - parameters.nominalBaseClearance;
+
+            stateReference( 8 )             = terrainHeight + computeStandUpClearance( standUp.anchorClearance, parameters.nominalBaseClearance, blend );
+            stateReference( 2 )            += computeStandUpVerticalVelocity( standUp.anchorClearance, parameters.nominalBaseClearance, standUp.duration, blendRate );
+            stateReference.segment<12>( 12 ) = computeStandUpJointReference( standUp.anchorJointPositions, parameters.standingJointPositions, blend );
+        }
+
+
+        return standUpTrajectories;
+    }
+
+
     // 3. State reference (24 values per sample)
 
     Eigen::VectorXd packStateReference( const Eigen::Matrix<double, 6, 1> &  normalizedMomentum,
@@ -1433,12 +1594,12 @@ namespace terrain_aware_legged_mpc
         {
             modeSchedule = getGaitSchedule()->getModeSchedule( initTime - timeHorizon, finalTime + timeHorizon );
         }
-        else if ( modeSchedule.modeSequence.back() != computeContactModeFromFlags( { true, true, true, true } ) )
+        else if ( modeSchedule.modeSequence.back() != computeContactModeFromFlags( ContactFlags{ true, true, true, true } ) )
         {
             // guard: a planned schedule that ends in a swing gets stance past the read window, or OCS2's swing planner throws
             const double lastEvent = modeSchedule.eventTimes.empty() ? initTime : modeSchedule.eventTimes.back();
             modeSchedule.eventTimes.push_back( std::max( finalTime + timeHorizon, lastEvent + timeHorizon ) );
-            modeSchedule.modeSequence.push_back( computeContactModeFromFlags( { true, true, true, true } ) );
+            modeSchedule.modeSequence.push_back( computeContactModeFromFlags( ContactFlags{ true, true, true, true } ) );
         }
 
 

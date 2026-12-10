@@ -8,7 +8,7 @@
 
 <a id="isleginstance-pseudocode"></a>
 
-[eq:locomotion-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#eq:locomotion-contact-mode) · [`gait_lookup` / `stance`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-isleginstance) · [`locomotion_reference::isLegInStance()`](../src/GaitScheduleLookup.cpp#L15) · Exact · live bit extraction from the contact-mode representation.
+[eq:locomotion-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#eq:locomotion-contact-mode) · [`gait_lookup` / `stance`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-isleginstance) · [`locomotion_reference::isLegInStance()`](../src/GaitScheduleLookup.cpp#L17) · Exact · live bit extraction from the contact-mode representation.
 
 
 $$
@@ -39,7 +39,7 @@ The bit order matches `GaitSchedule.msg`, so FL + RR is $1001_2 = 9$ and FR + RL
 
 <a id="computecontactsat-pseudocode"></a>
 
-[alg:locomotion-compute-contacts-at](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-contacts-at) · [`gait_lookup` / `mask`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecontactsat) · [`locomotion_reference::computeContactsAt()`](../src/GaitScheduleLookup.cpp#L29) · Exact · live schedule lookup.
+[alg:locomotion-compute-contacts-at](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-contacts-at) · [`gait_lookup` / `mask`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecontactsat) · [`locomotion_reference::computeContactsAt()`](../src/GaitScheduleLookup.cpp#L31) · Exact · live schedule lookup.
 
 
 $$
@@ -82,7 +82,7 @@ A time before `eventTimes[ 1 ]`, including one before the stamp, returns the fir
 
 <a id="computenexttouchdowntime-pseudocode"></a>
 
-[alg:locomotion-compute-next-touchdown-time](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-next-touchdown-time) · [`gait_lookup` / `next`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computenexttouchdowntime) · [`locomotion_reference::computeNextTouchdownTime()`](../src/GaitScheduleLookup.cpp#L51) · Exact · live schedule lookup.
+[alg:locomotion-compute-next-touchdown-time](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-next-touchdown-time) · [`gait_lookup` / `next`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computenexttouchdowntime) · [`locomotion_reference::computeNextTouchdownTime()`](../src/GaitScheduleLookup.cpp#L53) · Exact · live schedule lookup.
 
 
 $$
@@ -122,7 +122,7 @@ The swing leg controller falls back to the current time when there is none, whic
 
 <a id="computestanceduration-pseudocode"></a>
 
-[alg:locomotion-compute-stance-duration](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-stance-duration) · [`foothold_nominal` / `stance`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computestanceduration) · [`locomotion_reference::computeStanceDuration()`](../src/GaitScheduleLookup.cpp#L74) · Exact · live trot interval estimate.
+[alg:locomotion-compute-stance-duration](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#alg:locomotion-compute-stance-duration) · [`foothold_nominal` / `stance`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computestanceduration) · [`locomotion_reference::computeStanceDuration()`](../src/GaitScheduleLookup.cpp#L76) · Exact · live trot interval estimate.
 
 
 $$
@@ -156,6 +156,52 @@ double computeStanceDuration( const ContactSchedule & schedule )
 
 The first interval is cut by the stamp, so the first complete phase, from $t_1$ to $t_2$, is the one measured.
 
+## Stance duration of any gait
+
+<a id="computestancedurationfromschedule-pseudocode"></a>
+
+[eq:locomotion-stance-duration-from-schedule](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/01_gait_scheduler.md#eq:locomotion-stance-duration-from-schedule) · [`locomotion_reference::computeStanceDurationFromSchedule()`](../src/GaitScheduleLookup.cpp#L97) · Exact · live in `foothold_planner` (Raibert stance duration).
+
+$$
+T_{\mathrm{st}} = \frac{1}{4}\sum_{i=1}^{4}\sum_{k=0}^{N-1}(t_{k+1} - t_k)\,c_{i,k}, \qquad t_N = t_0 + T_h
+$$
+
+- Inputs: the event times $t_0 \dots t_{N-1}$ (s), the contact masks, and the horizon $T_h$ (s).
+- Outputs: $T_{\mathrm{st}}$ (s). With $T_h = T$ it is $\beta T$: $T/2$ for the trot (the value of `computeStanceDuration`), $0.75\,T$ for the walk, $T$ for the stand.
+
+<!-- CODE src/GaitScheduleLookup.cpp computeStanceDurationFromSchedule -->
+
+```cpp
+double computeStanceDurationFromSchedule( const ContactSchedule & schedule )
+{
+
+
+    // pseudo-code:
+    // t_N  = t_0 + horizon
+    // T_st = 1/4 sum over legs i, sum over intervals k of ( t_{k+1} - t_k ) c_{i,k}
+
+
+    const std::size_t N         = schedule.eventTimes.size();
+    double            stanceSum = 0.0;
+
+    for ( std::size_t k = 0; k < N && k < schedule.contacts.size(); ++k )
+    {
+        const double tNext = ( k + 1 < N ) ? schedule.eventTimes[ k + 1 ] : schedule.eventTimes[ 0 ] + schedule.horizon;
+
+        for ( int leg = 0; leg < NUM_LEGS; ++leg )
+        {
+            if ( isLegInStance( schedule.contacts[ k ], leg ) )
+            {
+                stanceSum += tNext - schedule.eventTimes[ k ];
+            }
+        }
+    }
+
+
+    return stanceSum / static_cast<double>( NUM_LEGS );
+}
+```
+
 ## Sources
 
 - M. H. Raibert, *Legged Robots That Balance*, MIT Press, 1986.
@@ -165,4 +211,4 @@ The first interval is cut by the stamp, so the first complete phase, from $t_1$ 
 
 ## Notes
 
-- `computeStanceDuration` assumes the trot, whose phases all last $T / 2$.
+- `computeStanceDuration` assumes the trot, whose phases all last $T / 2$; `foothold_planner` now uses `computeStanceDurationFromSchedule`, which holds for every gait.

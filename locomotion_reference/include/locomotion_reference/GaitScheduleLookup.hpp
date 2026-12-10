@@ -50,4 +50,14 @@ namespace locomotion_reference
      * @return          Stance duration, s.
      */
     double computeStanceDuration( const ContactSchedule & schedule );
+
+    /**
+     * Compute the stance duration of any gait from its schedule (eq:locomotion-stance-duration-from-schedule): the
+     * mean over the four legs of the summed stance time in the window. With a window of one period it equals
+     * beta T for the stand, the walk and the trot.
+     *
+     * @param schedule  Contact schedule over one period.
+     * @return          Stance duration, s.
+     */
+    double computeStanceDurationFromSchedule( const ContactSchedule & schedule );
 }
