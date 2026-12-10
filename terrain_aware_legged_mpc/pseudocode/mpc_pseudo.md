@@ -39,3 +39,112 @@
 - An early touchdown can change the measured mode without changing the planned schedule. Verify the two do not share one source.
 - In a simple standing case with four symmetric stance feet, the nominal upward components sum to the robot's weight. Treat this as a reference check, not a substitute for dynamics or feasibility.
 - Confirm exact vector indexing, orientation convention and frames in the selected OCS2 adapter before coding. Keep this draft in Markdown; decide between C++ integration and Python math prototypes later.
+
+## `terrain_aware_legged_mpc::MpcNode::mpcUpdate()`
+
+<a id="mpcupdate-pseudocode"></a>
+
+[contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick) · [`mpc_terr` / `sel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpcupdate) · [`terrain_aware_legged_mpc::MpcNode::mpcUpdate()`](../src/MpcNode.cpp#L490) · Exact · live solver caller.
+
+Check the current input snapshot and assemble the estimated observation and selected references. Submit the observation and reference data to the solver. Publish an optimized policy only when the solve produces a new policy.
+
+Only the odometry, joint-state, command and schedule checks reject a tick. A foothold plan (`terrain_source: foothold_plan`, T2) degrades the terrain reference instead, because a skipped solve lets the WBC's policy expire and the robot falls:
+
+- Plan rejected (wrong frame, stale plan or map, other gait session or revision, or none received yet): this tick has no footholds and uses the measured-stance-feet plane (T1). The node logs a throttled warning.
+- Leg touchdown not matched (no touchdown on a planned swing, planner flat-ground fallback, nonfinite position, phase id not in the schedule, not a swing-to-stance event, event time mismatch, touchdown already passed): only that foothold is marked invalid. Its swing ends at the leg's last support height, its support point stays $\mathbf p_{\mathrm{sup},i}$ and it has no XY touchdown target. One throttled warning lists every unusable leg and its reason.
+- A planned-stance leg without a touchdown is marked invalid without a warning, as before.
+
+Where the foothold heights come from is `foothold_height_source`. With `map` (default), the accepted footholds keep the plan's heights and move into the estimator's height reference (`foothold_height_bias_correction`, default true; [ReferenceManager.md block 4g](ReferenceManager.md#footholdheightbias-pseudocode)). The estimator's z drifts against the map, so raw map heights mixed with estimator stance heights flip the plane and the swing heights at every pair swap, which shows up as a base bounce at the step rate. The bias $b$ is the low-passed mean of (estimated stance-foot height minus the recorded map height of the touchdown it stands on). It is added to a copy of every valid foothold, logged at INFO when it moves more than 1 cm (at most every 2 s), and reset with a new gait session.
+
+With `stance_feet`, the plan gives only where to step: acceptance, the per-leg fallback, touchdown times, xy targets and normals stay as above, but the plane is the T1 plane through the measured stance feet and every valid foothold's height is that plane's height at its xy plus $r_{\mathrm{foot}}$ ([ReferenceManager.md block 4h](ReferenceManager.md#footholdheightsource-pseudocode)). No bias is kept. This is for a live map with holes under the robot or heights that disagree with the estimator.
+
+```cpp
+// footholds ( T2 only; never skips the solve ):
+//     plan rejected:                       footholds = none,  plane = computeTerrainPlaneFromFootPositions( p_sup, r_foot )
+//     otherwise, for each leg i:
+//         planned stance, no touchdown:    foothold_i invalid
+//         touchdown not matched:           foothold_i invalid, warn ( leg, first failed condition )
+//         otherwise:                       foothold_i.touchdownTime = touchdown time
+//
+// foothold_height_source map, height bias ( foothold_height_bias_correction ):
+//     record    = updateTouchdownHeightRecord( record, footholds ( raw map z ), flags, t )
+//     b         = updateFootholdHeightBias( b, computeFootholdHeightResidual( p_sup, record, flags ), t - t_prev, tau, b_max )
+//     footholds = applyFootholdHeightBias( footholds, b )        ( a copy )
+//     plane     = computeTerrainPlaneFromFootPositions( buildTerrainSupportPoints( p_sup, footholds, flags ), r_foot )
+//
+// foothold_height_source stance_feet ( no bias ):
+//     plane     = computeTerrainPlaneFromFootPositions( p_sup, r_foot )                       ( T1 )
+//     footholds = projectFootholdsOntoTerrainPlane( footholds, plane, r_foot )               ( plan xy, z = h_plane( xy ) + r_foot )
+//
+// the same footholds go to buildMpcReferences and referenceManager.setTerrainReferences
+```
+
+**Source stamp freshness** ([contract:mpc-source-stamp-freshness](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-source-stamp-freshness)), the `isFresh` check of every input:
+
+$$
+\mathrm{fresh}(t_s;\ t, a_{\max}, \varepsilon) = \big[\,0 < t_s\,\big] \wedge \big[\,t_s \le t + \varepsilon\,\big] \wedge \big[\,t - t_s \le a_{\max}\,\big]
+$$
+
+$t_s$ (s), the source stamp; $t$ (s), the receiving node's clock; $a_{\max}$ (s), the largest admissible age; $\varepsilon \ge 0$ (s), `clock_skew_tolerance`, how far a stamp may lie after the receiver's clock (in Gazebo the bridged `/clock` trails the sensor stamps by about 1-10 ms). $\varepsilon = 0$ is the strict check. The same rule as the WBC's source-stamp check.
+
+```cpp
+// pseudo-code:
+// isFresh( t_s, a_max ) = 0 < t_s  and  t_s <= t + clockSkewTolerance  and  t - t_s <= a_max        t = the node clock now
+```
+
+## `terrain_aware_legged_mpc::selectJointStateAtOrBefore()`
+
+<a id="select-joint-state-at-or-before-pseudocode"></a>
+
+Reference: missing in the index (observation-timing contract; audit flag "time-matched MPC observation"; related: [contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick)) · [`terrain_aware_legged_mpc::selectJointStateAtOrBefore()`](../src/MessageConversions.cpp) · caller `MpcNode::mpcUpdate` under `observation_matching: stamp_matched`.
+
+Pair the odometry with the joint state measured at or just before it, so base and joint coordinates of the observation describe one instant.
+
+$$
+j^\star = \arg\max_{j} \{\, t_j : t_j \le t_{\mathrm{odom}} \,\}
+$$
+
+- Inputs: the buffered joint states $\{(t_j, \mathbf q_j, \dot{\mathbf q}_j)\}$ ordered by stamp (s; `jointStateHistory`, the last `input_timeout` seconds); $t_{\mathrm{odom}}$ (s), the odometry stamp.
+- Outputs: the index of the selected joint state, or none when every buffered joint state is newer than the odometry (the tick is then rejected as before).
+
+```cpp
+std::optional<size_t> selectJointStateAtOrBefore( const std::deque<sensor_msgs::msg::JointState::ConstSharedPtr> & history, double time )
+{
+
+
+    // pseudo-code:
+    // j* = the last index whose stamp <= time ( the history is ordered by stamp ); none if there is none
+}
+```
+
+Selection `observation_matching: latest | stamp_matched` (default `latest`, the earlier pairing of the newest odometry with the newest joint state). The legubiao controller builds its observation from one ros2_control update, so its base and joint coordinates share a time.
+
+
+## `terrain_aware_legged_mpc::MpcNode::mpcUpdate()` contact schedule, option C: OCS2's gait schedule
+
+<a id="ocs2-gait-schedule-pseudocode"></a>
+
+Reference: missing in the index (contact-schedule source selection; related: [contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick)) · OCS2 `ocs2::legged_robot::GaitSchedule::insertModeSequenceTemplate()` and `getModeSchedule()` (ocs2_legged_robot, the path legubiao's `SwitchedModelReferenceManager` uses) · caller `MpcNode::mpcUpdate` under `contact_schedule_source: ocs2_gait_schedule`.
+
+Take the contact schedule from OCS2's own gait schedule instead of locomotion_reference's gait_scheduler, so the planned contacts come from library code only. A sim A/B to rule our scheduler in or out; the foothold planner and swing controller still read gait_scheduler, so `terrain_source: foothold_plan` is refused with this option.
+
+$$
+\mathcal M(t) = \mathrm{GaitSchedule.getModeSchedule}(t - T_h,\ t + 2T_h), \qquad \mathcal G = \texttt{gait.info}[\texttt{ocs2\_gait}] \text{ inserted once at } t_0
+$$
+
+- Inputs: $\mathcal G$, the named template of `gait.info` (default `trot`: LF_RH, RF_LH, period 0.6 s, the gait_scheduler's period, duty factor and diagonal pairing); $t$, the observation time (s); $T_h$, the MPC horizon (s); $t_0$, the first accepted tick.
+- Outputs: $\mathcal M$, `ocs2::ModeSchedule` over $[t - T_h, t + 2T_h]$, the window legubiao's reference manager reads.
+
+```cpp
+// constructor
+// if contact_schedule_source == ocs2_gait_schedule:
+//     refuse terrain_source foothold_plan ( its plan carries gait_scheduler phase ids )
+//     template = ocs2::legged_robot::loadModeSequenceTemplate( gait_file, ocs2_gait )
+//     no gait_scheduler subscription; the template counts as the received contact schedule
+//
+// mpcUpdate, after the observation is accepted ( no gait-record age check under option C )
+// if template not inserted:  gaitSchedule.insertModeSequenceTemplate( template, t, t + T_h ); inserted = true
+// modeSchedule = gaitSchedule.getModeSchedule( t - T_h, t + 2 T_h )                                          (option C)
+```
+
+Selection `contact_schedule_source: gait_scheduler | ocs2_gait_schedule` (default `gait_scheduler`, option A). Option B (an OCS2 template received on `mpc_mode_schedule`) stays commented out.

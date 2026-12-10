@@ -1,0 +1,9 @@
+# Profile sim_blind_robust: SIM TRIAL values (Gazebo, 2026-12-06). Overlay on terrain_aware_legged_wbc config/wbc.yaml.
+wbc_node:
+  ros__parameters:
+    contact_max_age: 0.15              # s; as sim_blind
+    contact_geometry: world_up         # as sim_blind
+    contact_switch_handling: continuous  # F3: keep dispatching across contact switches (qddot* = 0 without a predecessor)
+    control_clock: ros                 # F4: tick on simulated time, as legubiao's controller does inside ros2_control
+    friction_pyramid: outer            # F6: legubiao's outer pyramid (mu per face), admits the MPC's cone
+    odom_frame: world                  # ground_truth_node frame

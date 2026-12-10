@@ -1,0 +1,51 @@
+namespace {
+    //TrajectoryReferenceGeneration.cpp
+
+// Given:
+// the current pose
+// the commanded GeometryMsgs/msg/Twist or TwistStamped cmd_vel 
+// the current state of the robot (joint positions, velocities, etc.)
+// The contacts
+// Possibly the forces?
+// The surface normals (for each contact point)
+// We could also get the terrain map but this seems not reccomended
+
+// // odometry callback
+// estimate = (stamp, position, ZYX angles); unwrap yaw against the previous estimate
+// if first estimate: gait_start = stamp
+
+// // timer, 100 Hz
+// if no estimate
+//     return
+// cmd = cmd_vel if received within 0.2 s else zero
+// foreach knot t_k = t_est + k T_h / N
+//     s = t_k - t_est
+//     c_k = contact schedule(t_k)
+//     x_ref_k = (R(psi(s)) v_H, 0, 0, p_arc(s), blended z, psi(s), blended pitch and roll, q_stand)
+//     u_ref_k = (m g / N_st on stance feet, 0 joint velocities)
+//     mode_k = 8 c_FL + 4 c_FR + 2 c_RL + c_RR
+// mode schedule = bisected switch times between knots with different modes
+// publish target trajectories, mode schedule, path
+
+
+// integrate the commanded velocity forward in time to get a reference trajectory for the next N steps with a timestep of dt
+
+
+// 
+// compute the momentum reference 
+
+// compute foot force references for each foot i 
+// Nst = sum(c_FL, c_FR, c_RL, c_RR)
+// -mg / Nst , ci = 1, Nst>0
+// 0 , ci = 0
+
+
+
+
+// TODO: compute contact mode 
+// mode = 8*cFL + 4*cFR + 2*cRL + 1*cRR
+
+// convert contact mode to 
+
+
+}

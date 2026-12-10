@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>locomotion_reference</name>
+  <version>0.0.0</version>
+  <description>Locomotion references for the Unitree Go2: the trot gait schedule (gait_scheduler), terrain-aware footholds (foothold_planner) and swing-leg joint angle references from Pinocchio inverse kinematics (swing_leg_controller).</description>
+  <maintainer email="DoubleEclipse8264@gmail.com">mgeisel</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>eigen</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>builtin_interfaces</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>traversability_aware_legged_interfaces</depend>
+  <depend>grid_map_msgs</depend>
+  <depend>grid_map_ros</depend>
+  <depend>grid_map_core</depend>
+  <depend>pinocchio</depend>
+  <depend>ament_index_cpp</depend>
+  <build_depend>boost</build_depend>        <!-- header-only boost::uuids, gait session ids in GaitScheduler -->
+  <exec_depend>go2_description</exec_depend>
+
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

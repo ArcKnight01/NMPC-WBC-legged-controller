@@ -27,22 +27,22 @@ Nothing in this directory imports ROS or the filter (`ekf_core`). `go2_constants
 
 **[forward_kinematics.py](forward_kinematics.py)**
 
-- `compute_foot_positions_body(kinematics: LegKinematicsModel, joint_positions: dict)` → `np.ndarray`: Compute foot positions in the base frame from joint angles.
-- `compute_foot_angular_velocities_body(kinematics: LegKinematicsModel, joint_positions: dict, joint_velocities: dict)` → `np.ndarray`: Compute each foot frame's angular velocity relative to the base, in base axes.
+- [`compute_foot_positions_body(kinematics: LegKinematicsModel, joint_positions: dict)`](#forward_kinematicscompute_foot_positions_body) → `np.ndarray`: Compute foot positions in the base frame from joint angles.
+- [`compute_foot_angular_velocities_body(kinematics: LegKinematicsModel, joint_positions: dict, joint_velocities: dict)`](#forward_kinematicscompute_foot_angular_velocities_body) → `np.ndarray`: Compute each foot frame's angular velocity relative to the base, in base axes.
 
 **[inverse_kinematics.py](inverse_kinematics.py)**
 
-- `compute_hip_position_body(leg_index: int)` → `np.ndarray`: Compute the hip joint position of one leg in the base frame.
+- [`compute_hip_position_body(leg_index: int)`](#inverse_kinematicscompute_hip_position_body) → `np.ndarray`: Compute the hip joint position of one leg in the base frame.
 - [`compute_leg_joint_angles(foot_position_body: np.ndarray, leg_index: int)`](#inverse_kinematicscompute_leg_joint_angles) → `tuple[np.ndarray, bool]`: Compute the hip, thigh and calf angles that put one foot at a base-frame position.
-- `compute_foot_joint_angles(foot_positions_body: np.ndarray)` → `tuple[np.ndarray, np.ndarray]`: Compute the joint angles of all four legs from the four foot positions.
+- [`compute_foot_joint_angles(foot_positions_body: np.ndarray)`](#inverse_kinematicscompute_foot_joint_angles) → `tuple[np.ndarray, np.ndarray]`: Compute the joint angles of all four legs from the four foot positions.
 
 **[rolling_contact.py](rolling_contact.py)**
 
-- `compute_rolling_foot_center_velocities_body(omega_base_body: np.ndarray, omega_foot_relative_body: np.ndarray, rotation: np.ndarray, radius: float)` → `np.ndarray`: Compute the velocity of each foot-sphere centre for pure rolling on flat ground.
+- [`compute_rolling_foot_center_velocities_body(omega_base_body: np.ndarray, omega_foot_relative_body: np.ndarray, rotation: np.ndarray, radius: float)`](#rolling_contactcompute_rolling_foot_center_velocities_body) → `np.ndarray`: Compute the velocity of each foot-sphere centre for pure rolling on flat ground.
 
 **[urdf_model.py](urdf_model.py)**
 
-- `load_leg_kinematics_model(urdf_path: str, foot_frame_names: tuple[str, ...] = DEFAULT_FOOT_FRAMES)` → `LegKinematicsModel`: Load the robot URDF into a fixed-base Pinocchio model.
+- [`load_leg_kinematics_model(urdf_path: str, foot_frame_names: tuple[str, ...] = DEFAULT_FOOT_FRAMES)`](#urdf_modelload_leg_kinematics_model) → `LegKinematicsModel`: Load the robot URDF into a fixed-base Pinocchio model.
 
 ### Constants
 
@@ -58,53 +58,20 @@ Pinocchio model plus the lookups needed for foot forward kinematics.
 
 **File:** [urdf_model.py](urdf_model.py)
 
+**Decorators:** `@dataclass(frozen=True)`
+
 #### Properties
 
-- `model` (`object`)
-- `data` (`object`)
-- `joint_q_index` (`dict`)
-- `foot_frame_ids` (`tuple`)
+- `model` (`object`): Fixed-base model: the URDF root link ("base") is the reference frame.
+- `data` (`object`): Workspace for the model.
+- `joint_q_index` (`dict`): Joint name -> index in the configuration vector q.
+- `foot_frame_ids` (`tuple`): Frame ids for FL, FR, RL, RR feet.
 
 ## Functions
 
-### urdf_model.load_leg_kinematics_model
-
-Loads the Go2 URDF into a fixed-base Pinocchio model and looks up the joint and foot-frame indices.
-
-**File:** [urdf_model.py](urdf_model.py)
-
-**Declaration:**
-
-```python
-def load_leg_kinematics_model( urdf_path : str, foot_frame_names : tuple[ str, ... ] = DEFAULT_FOOT_FRAMES ) -> LegKinematicsModel:
-```
-
-#### Parameters
-
-- `urdf_path` (`str`): Path to the robot URDF, e.g. `go2_description/urdf/robot.urdf`.
-- `foot_frame_names` (`tuple[ str, ... ]`): Foot frame names in the order FL, FR, RL, RR; default `FOOT_FRAME_NAMES`.
-
-#### Returns
-
-- `LegKinematicsModel`: Model, data, joint-name to configuration-index map, and foot frame ids.
-
-#### Exceptions
-
-- `ValueError`: A foot frame is missing from the URDF.
-
-#### Algorithmic Pseudocode
-
-```text
-model = Pinocchio model from the URDF, with no root joint //the root link "base" is the reference frame
-q_index[joint] = configuration index of each joint
-if any foot frame name is not in the model
-    raise ValueError
-return (model, data, q_index, ids of the foot frames)
-```
-
 ### forward_kinematics.compute_foot_positions_body
 
-Computes the four foot-sphere centres in the base frame from the joint angles.
+Compute foot positions in the base frame from joint angles.
 
 **File:** [forward_kinematics.py](forward_kinematics.py)
 
@@ -117,15 +84,15 @@ def compute_foot_positions_body( kinematics : LegKinematicsModel, joint_position
 #### Parameters
 
 - `kinematics` (`LegKinematicsModel`): Loaded model.
-- `joint_positions` (`dict`): Joint name to angle, rad; must cover every model joint.
+- `joint_positions` (`dict`): Joint name -> angle (rad). Must cover every joint in the model.
 
 #### Returns
 
-- `np.ndarray`: Foot positions $s_i$ in the base frame, m, shape (4, 3), order FL, FR, RL, RR.
+- `ndarray, shape (4, 3)`: s_i = base-frame position of each foot, order FL, FR, RL, RR.
 
 #### Exceptions
 
-- `KeyError`: A model joint is missing from `joint_positions`.
+- `KeyError`: If a model joint is missing from joint_positions.
 
 #### Mathematical Formulation
 
@@ -133,21 +100,15 @@ $$
 s_i = {}^{\text{base}}p_{\text{foot}_i}(q)
 $$
 
-#### Algorithmic Pseudocode
+#### Mathematical Pseudocode
 
 ```text
-q = neutral configuration
-foreach joint in the model
-    if the joint is missing from joint_positions
-        raise KeyError
-    q[index of joint] = joint_positions[joint]
-run forward kinematics and update the frame placements
-return the translation of each foot frame
+q[idx(name)] = angle(name) ; FK ; s_i = translation of foot frame i
 ```
 
 ### forward_kinematics.compute_foot_angular_velocities_body
 
-Computes each foot frame's angular velocity relative to the base from the joint angles and rates.
+Compute each foot frame's angular velocity relative to the base, in base axes.
 
 **File:** [forward_kinematics.py](forward_kinematics.py)
 
@@ -160,16 +121,16 @@ def compute_foot_angular_velocities_body( kinematics : LegKinematicsModel, joint
 #### Parameters
 
 - `kinematics` (`LegKinematicsModel`): Loaded model.
-- `joint_positions` (`dict`): Joint name to angle, rad; must cover every model joint.
-- `joint_velocities` (`dict`): Joint name to rate, rad/s; a missing joint counts as 0 rad/s.
+- `joint_positions` (`dict`): Joint name -> angle (rad). Must cover every joint in the model.
+- `joint_velocities` (`dict`): Joint name -> angular rate (rad/s); a missing joint counts as 0 rad/s.
 
 #### Returns
 
-- `np.ndarray`: $\omega_{\text{rel},i}$, angular velocity of each foot frame relative to the base, base axes, rad/s, shape (4, 3).
+- `ndarray, shape (4, 3)`: w_rel_i = angular velocity of foot frame i relative to the base, base axes, rad/s, order FL, FR, RL, RR.
 
 #### Exceptions
 
-- `KeyError`: A model joint is missing from `joint_positions`.
+- `KeyError`: If joint_positions is missing a joint of the model.
 
 #### Mathematical Formulation
 
@@ -179,20 +140,42 @@ $$
 
 where $J_{\omega,i}$ is the angular part of foot $i$'s frame Jacobian in the `LOCAL_WORLD_ALIGNED` convention (for the fixed-base model, "world" is the base).
 
-#### Algorithmic Pseudocode
+#### Mathematical Pseudocode
 
 ```text
-q = neutral configuration; v = zeros
-foreach joint in the model
-    q[index of joint] = joint_positions[joint]
-    v[velocity index of joint] = joint_velocities.get(joint, 0)
-run forward kinematics with (q, v) and update the frame placements
-return the angular part of each foot frame's velocity, LOCAL_WORLD_ALIGNED
+q[idx(name)] = angle(name) ; v[idx_v(name)] = rate(name) ; FK with velocities
+w_rel_i = angular part of the foot frame velocity, LOCAL_WORLD_ALIGNED (the fixed-base "world" is the base)
+```
+
+### inverse_kinematics.compute_hip_position_body
+
+Compute the hip joint position of one leg in the base frame.
+
+**File:** [inverse_kinematics.py](inverse_kinematics.py)
+
+**Declaration:**
+
+```python
+def compute_hip_position_body( leg_index : int ) -> np.ndarray:
+```
+
+#### Parameters
+
+- `leg_index` (`int`): Leg, order FOOT_NAMES (0 FL, 1 FR, 2 RL, 3 RR).
+
+#### Returns
+
+- `ndarray, shape (3,)`: h_i = ( +-HIP_OFFSET_X, +-HIP_OFFSET_Y, 0 ), m.
+
+#### Mathematical Pseudocode
+
+```text
+h_i = ( s_front,i * HIP_OFFSET_X, s_side,i * HIP_OFFSET_Y, 0 )
 ```
 
 ### inverse_kinematics.compute_leg_joint_angles
 
-Computes, in closed form, the hip, thigh and calf angles that place one foot-sphere centre at a position in the base frame, within the URDF joint limits.
+Compute the hip, thigh and calf angles that put one foot at a base-frame position.
 
 **File:** [inverse_kinematics.py](inverse_kinematics.py)
 
@@ -204,12 +187,12 @@ def compute_leg_joint_angles( foot_position_body : np.ndarray, leg_index : int )
 
 #### Parameters
 
-- `foot_position_body` (`np.ndarray`): $p$, foot-sphere centre (frame `<leg>_foot`) in the base frame, m, shape (3,).
-- `leg_index` (`int`): leg, order `FOOT_NAMES` (0 FL, 1 FR, 2 RL, 3 RR).
+- `foot_position_body` (`np.ndarray`): Foot-sphere centre in the base frame, m; shape (3,).
+- `leg_index` (`int`): Leg, order FOOT_NAMES (0 FL, 1 FR, 2 RL, 3 RR).
 
 #### Returns
 
-- `tuple[np.ndarray, bool]`: $(q, \text{exact})$. $q = (q_\text{hip}, q_\text{thigh}, q_\text{calf})$ in rad, always inside `JOINT_LOWER_LIMITS`…`JOINT_UPPER_LIMITS`. `exact` is False when the target is out of reach or a joint had to be clipped; $q$ is then the nearest configuration found, not a solution.
+- `tuple[ ndarray, bool ]`: ( q, is_exact ): q = ( q_hip, q_thigh, q_calf ), rad, always within JOINT_LOWER_LIMITS..JOINT_UPPER_LIMITS; is_exact is False if the target was out of reach or a joint had to be clipped to its limit, in which case q is the nearest configuration found, not an exact solution.
 
 #### Mathematical Formulation
 
@@ -240,27 +223,12 @@ $$
 #### Mathematical Pseudocode
 
 ```text
-x, y, z = p - h_i
-u_z = -sqrt(max(y^2 + z^2 - l_y^2, 0)) //out of reach if negative under the root
-q_hip = atan2(z, y) - atan2(u_z, s_i * l_y)
-
-c = (x^2 + u_z^2 - L1^2 - L2^2) / (2 * L1 * L2) //c is knee_cosine in the code; out of reach if |c| > 1
-q_calf = -acos(clip(c, -1, 1))
-q_thigh = atan2(-x, -u_z) - atan2(L2 * sin(q_calf), L1 + L2 * cos(q_calf))
-
-return ((q_hip, q_thigh, q_calf), exact)
-```
-
-#### Algorithmic Pseudocode
-
-```text
-exact = (y^2 + z^2 - l_y^2 >= 0) and (|c| <= 1)
-for each joint angle q_j with limits [lower_j, upper_j]
-    if q_j < lower_j: q_j = q_j + 2 pi //the thigh range spans more than pi
-    if q_j > upper_j: q_j = q_j - 2 pi
-    clip q_j to [lower_j, upper_j]
-    if clipping changed q_j: exact = false
-return (q, exact)
+x, y, z = p - h_i                              (relative to the hip joint)
+u_z = -sqrt( y^2 + z^2 - l_y^2 )               (leg length in the hip's y-z plane, foot below the hip)
+q_hip = atan2( z, y ) - atan2( u_z, s_i l_y )
+cos q_calf = ( x^2 + u_z^2 - L_1^2 - L_2^2 ) / ( 2 L_1 L_2 ),  q_calf = -acos( . )   (knee bent backwards)
+q_thigh = atan2( -x, -u_z ) - atan2( L_2 sin q_calf, L_1 + L_2 cos q_calf )
+clip squared and cosine terms that leave their range, wrap and clip to the joint limits;  is_exact = nothing clipped
 ```
 
 #### Assumptions and Limitations
@@ -269,9 +237,35 @@ return (q, exact)
 - The calf limit ($q_\text{calf} \le -0.838$ rad) caps the reach at $2 L \cos(0.419) = 0.389$ m from the thigh joint; the straight leg (0.426 m) is not reachable.
 - Tested by round trips through the Pinocchio forward kinematics (`test/test_robot_model.py`): 2000 random legs across the joint ranges (every leg on the returned branch gets its angles back to 1e-7 rad), and a grid around a standing foot for every leg, to 1e-9 m.
 
+### inverse_kinematics.compute_foot_joint_angles
+
+Compute the joint angles of all four legs from the four foot positions.
+
+**File:** [inverse_kinematics.py](inverse_kinematics.py)
+
+**Declaration:**
+
+```python
+def compute_foot_joint_angles( foot_positions_body : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
+```
+
+#### Parameters
+
+- `foot_positions_body` (`np.ndarray`): Foot-sphere centres in the base frame, m, order FL, FR, RL, RR; shape (4, 3).
+
+#### Returns
+
+- `tuple[ ndarray, ndarray ]`: ( q, is_exact ): q shape (4, 3), rad, rows per leg and columns hip, thigh, calf (q.ravel() is in JOINT_NAMES order); is_exact shape (4,), bool, as in compute_leg_joint_angles.
+
+#### Mathematical Pseudocode
+
+```text
+for each leg i:  q_i, exact_i = compute_leg_joint_angles( p_i, i )
+```
+
 ### rolling_contact.compute_rolling_foot_center_velocities_body
 
-Computes the velocity of each foot-sphere centre when the sphere rolls on flat ground without slipping.
+Compute the velocity of each foot-sphere centre for pure rolling on flat ground.
 
 **File:** [rolling_contact.py](rolling_contact.py)
 
@@ -286,14 +280,14 @@ def compute_rolling_foot_center_velocities_body( omega_base_body          : np.n
 
 #### Parameters
 
-- `omega_base_body` (`np.ndarray`): Base angular velocity (bias-corrected gyro), base axes, rad/s, shape (3,).
-- `omega_foot_relative_body` (`np.ndarray`): Foot angular velocity relative to the base, base axes, rad/s, shape (4, 3).
-- `rotation` (`np.ndarray`): $R$, base orientation in the world, shape (3, 3).
-- `radius` (`float`): Foot sphere radius $r$, m (`FOOT_RADIUS` = 0.02 m for the Go2).
+- `omega_base_body` (`np.ndarray`): Base angular velocity, base axes, rad/s (bias-corrected gyro); shape (3,).
+- `omega_foot_relative_body` (`np.ndarray`): Foot angular velocity relative to the base, base axes, rad/s; shape (4, 3).
+- `rotation` (`np.ndarray`): R = base orientation in the world frame; shape (3, 3).
+- `radius` (`float`): Foot sphere radius, m.
 
 #### Returns
 
-- `np.ndarray`: $v_{c,i}$, foot-sphere centre velocities, base axes, m/s, shape (4, 3).
+- `ndarray, shape (4, 3)`: v_c,i = foot-sphere centre velocity, base axes, m/s, order FL, FR, RL, RR.
 
 #### Mathematical Formulation
 
@@ -306,11 +300,41 @@ $$
 #### Mathematical Pseudocode
 
 ```text
-z_body = R^T e_z
-w_foot_i = w_base + w_rel_i
-v_c_i = w_foot_i x (r z_body)
+z_body = R^T e_z ; w_foot,i = w_base + w_rel,i ; v_c,i = w_foot,i x ( r z_body )
 ```
 
 #### Assumptions and Limitations
 
 - Flat ground ($\hat z$ is the world vertical) and no slip; measured slip in simulation is about 1 % of travel on the default ground and 7–8 % at friction 0.2–0.4 (REPORT.md, Tasks B and C).
+
+### urdf_model.load_leg_kinematics_model
+
+Load the robot URDF into a fixed-base Pinocchio model.
+
+**File:** [urdf_model.py](urdf_model.py)
+
+**Declaration:**
+
+```python
+def load_leg_kinematics_model( urdf_path : str, foot_frame_names : tuple[ str, ... ] = DEFAULT_FOOT_FRAMES ) -> LegKinematicsModel:
+```
+
+#### Parameters
+
+- `urdf_path` (`str`): Path to the robot URDF (e.g. go2_description/urdf/robot.urdf).
+- `foot_frame_names` (`tuple[str, ...]`): Foot frame names in the order FL, FR, RL, RR.
+
+#### Returns
+
+- `LegKinematicsModel`: Model and lookups.
+
+#### Exceptions
+
+- `ValueError`: If a foot frame is missing from the URDF.
+
+#### Mathematical Pseudocode
+
+```text
+model = buildModelFromUrdf( urdf )   (no root joint: base = reference frame)
+q_index[ joint ] = model.joints[ joint ].idx_q ; foot ids = frame ids of the foot names
+```

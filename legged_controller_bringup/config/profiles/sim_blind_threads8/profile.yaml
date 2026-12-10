@@ -1,0 +1,2 @@
+# Profile sim_blind_threads8: sim_blind with 8 SQP threads (faster solves, hotter CPU).
+base: sim_blind                        # files not here (wbc.yaml, wbc_commissioning.yaml) come from sim_blind

@@ -1,0 +1,8 @@
+# diag_cupy_rough_gt_odom: sim_cupy_rough footholds.yaml plus ground-truth odometry (the map is in frame world).
+foothold_planner:
+  ros__parameters:
+    terrain_topic: elevation_mapping_node/elevation_map_terrain
+    traversability_layer: geometric_traversability
+    odometry_topic: /ground_truth/odom
+    selector:
+      require_traversability: true

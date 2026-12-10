@@ -1,0 +1,3 @@
+# Profile sim_blind: the custom stack in Gazebo with no elevation map and no foothold plan (flat-ground MPC).
+# SIM TRIAL values, 2026-12-06 (NMPC 1fbd175: trot in place 5/5, waypoint square 4/4). Never on hardware.
+base: ""                               # no base profile: files not here come from each package's config/

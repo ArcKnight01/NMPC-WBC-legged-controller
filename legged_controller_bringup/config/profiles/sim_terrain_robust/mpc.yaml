@@ -1,0 +1,7 @@
+# LOCAL SIM TRIAL profile sim_terrain_robust. Overlay on terrain_aware_legged_mpc config/mpc.yaml.
+mpc_node:
+  ros__parameters:
+    terrain_source: foothold_plan        # terrain plane and swing heights from the foothold planner's map footholds
+    terrain_swing_heights: true          # swing heights from that terrain, not from z = 0
+    stale_cmd_vel_response: zero_command
+    sqp_threads: 4

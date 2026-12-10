@@ -12,9 +12,9 @@ ROS-independent. The controller reads ``control_input_msgs/Inputs`` on
   Passive --2--> FixedDown --2--> FixedStand --4--> Trotting --2--> FixedStand.
   FixedDown and FixedStand each take 1.8 s to finish before they accept the
   next command.
-* In Trotting, ``ly`` in [-1, 1] maps linearly to forward velocity
-  [-0.4, 0.4] m/s, ``lx`` to lateral velocity [0.3, -0.3] m/s (sign flipped),
-  and ``rx`` to yaw rate [0.5, -0.5] rad/s (sign flipped: rx = -1 turns left).
+* The Go2 OCS2 forward scale maps ``ly`` in [-1, 1] to [-0.5, 0.5] m/s.
+  The lateral and yaw scales used by these scripts follow ``unitree_guide_controller``:
+  ``lx`` maps to [0.3, -0.3] m/s and ``rx`` maps to [0.5, -0.5] rad/s.
 * The trot FSM only steps while |v_cmd| > 0.03 m/s, |yaw cmd| > 0.2 rad/s or
   its tracking errors exceed 0.05 m/s / 0.08 m (``checkStepOrNot``), with no
   hysteresis. A zero command right after walking makes it toggle between
@@ -34,8 +34,8 @@ from enum import IntEnum, StrEnum
 import numpy as np
 
 
-COMMAND_HOLD_S    = 0.3    # s; how long a transition command is held before resetting to 0
-MAX_FORWARD_SPEED = 0.4    # m/s at ly = 1
+COMMAND_HOLD_S    = 0.3    # s; how long a transition command is held before resetting to 0 (drive_robot's command_hold_s default)
+MAX_FORWARD_SPEED = 0.5    # m/s at ly = 1: Go2 OCS2 targetDisplacementVelocity in reference.info
 MAX_YAW_RATE      = 0.5    # rad/s at |rx| = 1
 MAX_LATERAL_SPEED = 0.3    # m/s at |lx| = 1
 SLOW_SPEED        = 0.05   # m/s; above the 0.03 m/s stepping threshold
@@ -43,6 +43,8 @@ QUARTER_TURN      = 0.5 * 3.141592653589793   # rad
 
 
 class ControllerCommand( IntEnum ):
+    """FSM transition command the controller reads from control_input_msgs/Inputs.command."""
+
     NONE          = 0   # no transition
     PASSIVE       = 1   # any state -> Passive
     DOWN_OR_STAND = 2   # Passive -> FixedDown, FixedDown -> FixedStand, FixedStand -> FixedDown, Trotting -> FixedStand
@@ -50,6 +52,8 @@ class ControllerCommand( IntEnum ):
 
 
 class Scenario( StrEnum ):
+    """Open-loop command schedule the driver can run."""
+
     STAND      = "stand"        # stand still for stand_time
     STAND_TROT = "stand_trot"   # stand up and enter Trotting, then end (hand-over to a closed-loop tool)
     TROT_TEST  = "trot_test"    # stand, trot in place, walk briefly
@@ -60,6 +64,8 @@ class Scenario( StrEnum ):
 
 
 class TurnMode( StrEnum ):
+    """How the schedules turn a corner."""
+
     ARC      = "arc"        # keep walking forward while turning (radius about v / w)
     IN_PLACE = "in_place"   # stop and turn on the spot
 
@@ -75,7 +81,7 @@ class CommandSegment:
     duration : float
         Length, s (simulation time).
     command : ControllerCommand
-        FSM command sent for the first COMMAND_HOLD_S of the segment, NONE for none.
+        FSM command sent for the first command_hold_s (default COMMAND_HOLD_S) of the segment, NONE for none.
     lx, ly, rx : float
         Stick values held for the whole segment, each in [-1, 1].
     """
@@ -99,6 +105,10 @@ def build_stand_up_segments() -> list[ CommandSegment ]:
     """
 
 
+    # pseudo-code:
+    # FixedDown for 3 s, then FixedStand for 4 s, both by the down-or-stand command
+
+
     return [ CommandSegment( "fixed_down", 3.0, ControllerCommand.DOWN_OR_STAND ),
              CommandSegment( "fixed_stand", 4.0, ControllerCommand.DOWN_OR_STAND ) ]
 
@@ -110,15 +120,17 @@ def compute_ly_for_speed( speed : float ) -> float:
     Parameters
     ----------
     speed : float
-        Desired forward speed, m/s, in [-0.4, 0.4].
+        Desired forward speed in m/s, saturated at ±0.5 m/s by the stick limits.
 
     Returns
     -------
     float
-        ly = speed / 0.4 (invNormalize is linear and symmetric about 0), clipped to [-1, 1].
+        ly = speed / MAX_FORWARD_SPEED, clipped to [-1, 1].
     """
 
 
+    # Reference: 08.I2 Command
+    # Companion: ../pseudocode/gait_commands.md#2-compute-the-forward-stick-for-a-speed
     # pseudo-code:
     # ly = clip( speed / v_max, -1, 1 )
 
@@ -258,7 +270,8 @@ def build_turn_segments( name : str, turn_time : float, ly : float, rx : float, 
 
 
     # pseudo-code:
-    # angle ~ rx * T  ->  ramp in + ramp out contribute rx * ramp_time in total
+    # angle ~ rx * T ; ramp in and out ( rx / 3, 2 rx / 3, each ramp_time / 3 ) contribute 2/3 rx * ramp_time
+    # hold = T - 2/3 ramp_time, so the total is still rx * T
 
 
     if ramp_time <= 0.0:
@@ -270,6 +283,7 @@ def build_turn_segments( name : str, turn_time : float, ly : float, rx : float, 
     fractions_in = ( 1.0 / 3.0, 2.0 / 3.0 )
     ramp_in      = [ CommandSegment( f"{name}_in{k}", step, ly = ly, rx = rx * f ) for k, f in enumerate( fractions_in ) ]
     ramp_out     = [ CommandSegment( f"{name}_out{k}", step, ly = ly, rx = rx * f ) for k, f in enumerate( fractions_in[ ::-1 ] ) ]
+
     # in + out = step * (1/3 + 2/3) * 2 = 2 step = 2/3 ramp_time of full rate; pad the hold with the rest
     hold        += ramp_time - 2.0 * step
 
@@ -300,7 +314,7 @@ def compute_schedule_duration( segments : list[ CommandSegment ] ) -> float:
     return float( sum( segment.duration for segment in segments ) )
 
 
-def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tuple[ CommandSegment | None, ControllerCommand ]:
+def get_command_at( segments : list[ CommandSegment ], elapsed : float, command_hold_s : float = COMMAND_HOLD_S ) -> tuple[ CommandSegment | None, ControllerCommand ]:
     """
     Get the active segment and the command value at a time.
 
@@ -310,6 +324,8 @@ def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tupl
         Schedule.
     elapsed : float
         Time since the schedule started, s.
+    command_hold_s : float
+        How long a segment's transition command is sent before it resets to NONE, s.
 
     Returns
     -------
@@ -325,7 +341,7 @@ def get_command_at( segments : list[ CommandSegment ], elapsed : float ) -> tupl
     start = 0.0
     for segment in segments:
         if elapsed < start + segment.duration:
-            command = segment.command if elapsed - start < COMMAND_HOLD_S else ControllerCommand.NONE
+            command = segment.command if elapsed - start < command_hold_s else ControllerCommand.NONE
             return segment, command
         start += segment.duration
 

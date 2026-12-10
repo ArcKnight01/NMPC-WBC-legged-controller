@@ -37,6 +37,25 @@ COLUMNS = (
 
 
 def get_rows( paths : list[ str ] ) -> list[ dict ]:
+    """
+    Read every metrics CSV into one list of rows.
+
+    Parameters
+    ----------
+    paths : list[ str ]
+        Per-run metrics CSV paths (tools/evaluate_run.py or tools/replay_bag.py).
+
+    Returns
+    -------
+    list[ dict ]
+        All data rows, in file order, keyed by each file's header (values are strings).
+    """
+
+
+    # pseudo-code:
+    # rows = concatenation of the rows of every CSV
+
+
     rows = []
     for path in paths:
         with open( path ) as f:
@@ -47,6 +66,31 @@ def get_rows( paths : list[ str ] ) -> list[ dict ]:
 
 
 def get_cell( row : dict, key : str, fmt : str | None ) -> str:
+    """
+    Get the Markdown text of one cell of the summary table.
+
+    Parameters
+    ----------
+    row : dict
+        Metrics row (string values).
+    key : str
+        Column key.
+    fmt : str or None
+        str.format template for numeric columns, or None to copy the value.
+
+    Returns
+    -------
+    str
+        For "fall_time": "no" or "yes (window cut)"; otherwise the value as it is (no format or empty), "n/a" for
+        NaN, or fmt applied to the number.
+    """
+
+
+    # pseudo-code:
+    # fall_time:  "no" if empty or NaN else "yes (window cut)"
+    # no format or empty value:  str( value ) ;  else:  "n/a" if NaN else fmt( float( value ) )
+
+
     value = row.get( key, "" )
     if key == "fall_time":
         return "no" if value in ( "", "nan" ) else "yes (window cut)"
@@ -59,18 +103,38 @@ def get_cell( row : dict, key : str, fmt : str | None ) -> str:
 
 
 def run_summary( prefix : str, paths : list[ str ] ) -> None:
+    """
+    Collect per-run metrics CSVs into <prefix>.csv and a Markdown table <prefix>.md, and print the table.
+
+    Parameters
+    ----------
+    prefix : str
+        Output path prefix.
+    paths : list[ str ]
+        Per-run metrics CSV paths.
+    """
+
+
+    # pseudo-code:
+    # rows = get_rows( paths ) ;  write them with the union of their keys to <prefix>.csv
+    # table = header of COLUMNS labels + one line of get_cell values per row ;  write it to <prefix>.md and print it
+
+
     rows = get_rows( paths )
     keys = list( dict.fromkeys( k for row in rows for k in row ) )
     with open( prefix + ".csv", "w", newline = "" ) as f:
         writer = csv.DictWriter( f, fieldnames = keys )
         writer.writeheader()
         writer.writerows( rows )
+
+
     lines = [ "| " + " | ".join( label for _, label, _ in COLUMNS ) + " |",
-             "|" + "---|" * len( COLUMNS ) ]
+              "|" + "---|" * len( COLUMNS ) ]
     for row in rows:
         lines.append( "| " + " | ".join( get_cell( row, key, fmt ) for key, _, fmt in COLUMNS ) + " |" )
     with open( prefix + ".md", "w" ) as f:
         f.write( "\n".join( lines ) + "\n" )
+
     print( "\n".join( lines ) )
 
 

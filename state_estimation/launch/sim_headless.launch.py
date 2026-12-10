@@ -29,7 +29,7 @@ from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
-def build_launch_actions( context : LaunchContext, *args, **kwargs ) -> list:
+def build_launch_actions( context : LaunchContext, *args : object, **kwargs : object ) -> list:
     """
     Build the simulation actions once the launch arguments are resolved.
 
@@ -47,57 +47,67 @@ def build_launch_actions( context : LaunchContext, *args, **kwargs ) -> list:
     """
 
 
-    package_description = context.launch_configurations[ "pkg_description" ]
-    init_height = context.launch_configurations[ "height" ]
-    world = context.launch_configurations[ "world" ]
-    verbosity = context.launch_configurations[ "gz_verbosity" ]
+    # pseudo-code:
+    # read pkg_description, height, world and gz_verbosity from the launch configurations
+    # robot_description = xacro( <pkg_description>/xacro/robot.xacro, GAZEBO = true )
+    # return clock bridge, Gazebo server ( -r -s ), robot_state_publisher, spawn,
+    #        then on spawn exit: imu_sensor_broadcaster and joint_state_broadcaster,
+    #        then on joint_state_broadcaster exit: unitree_guide_controller
 
-    xacro_file = os.path.join( get_package_share_directory( package_description ), "xacro", "robot.xacro" )
+
+    package_description = context.launch_configurations[ "pkg_description" ]
+    init_height         = context.launch_configurations[ "height" ]
+    world               = context.launch_configurations[ "world" ]
+    verbosity           = context.launch_configurations[ "gz_verbosity" ]
+
+
+    xacro_file        = os.path.join( get_package_share_directory( package_description ), "xacro", "robot.xacro" )
     robot_description = xacro.process_file( xacro_file, mappings = { "GAZEBO" : "true" } ).toxml()
 
+
     gz_spawn_entity = Node(
-        package = "ros_gz_sim",
+        package    = "ros_gz_sim",
         executable = "create",
-        output = "screen",
-        arguments = [ "-topic", "robot_description", "-name", "robot", "-allow_renaming", "true", "-z", init_height ],
+        output     = "screen",
+        arguments  = [ "-topic", "robot_description", "-name", "robot", "-allow_renaming", "true", "-z", init_height ],
     )
     robot_state_publisher = Node(
-        package = "robot_state_publisher",
+        package    = "robot_state_publisher",
         executable = "robot_state_publisher",
-        name = "robot_state_publisher",
+        name       = "robot_state_publisher",
         parameters = [
             {
                 "publish_frequency" : 20.0,
-                "use_tf_static" : True,
+                "use_tf_static"     : True,
                 "robot_description" : robot_description,
-                "ignore_timestamp" : True,
+                "ignore_timestamp"  : True,
             }
         ],
     )
     joint_state_broadcaster = Node(
-        package = "controller_manager",
+        package    = "controller_manager",
         executable = "spawner",
-        arguments = [ "joint_state_broadcaster", "--controller-manager", "/controller_manager" ],
+        arguments  = [ "joint_state_broadcaster", "--controller-manager", "/controller_manager" ],
     )
     imu_sensor_broadcaster = Node(
-        package = "controller_manager",
+        package    = "controller_manager",
         executable = "spawner",
-        arguments = [ "imu_sensor_broadcaster", "--controller-manager", "/controller_manager" ],
+        arguments  = [ "imu_sensor_broadcaster", "--controller-manager", "/controller_manager" ],
     )
     unitree_guide_controller = Node(
-        package = "controller_manager",
+        package    = "controller_manager",
         executable = "spawner",
-        arguments = [ "unitree_guide_controller", "--controller-manager", "/controller_manager" ],
+        arguments  = [ "unitree_guide_controller", "--controller-manager", "/controller_manager" ],
     )
 
 
     return [
         Node(
-            package = "ros_gz_bridge",
+            package    = "ros_gz_bridge",
             executable = "parameter_bridge",
-            name = "clock_bridge",
-            arguments = [ "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock" ],
-            output = "screen",
+            name       = "clock_bridge",
+            arguments  = [ "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock" ],
+            output     = "screen",
         ),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
@@ -120,15 +130,27 @@ def build_launch_actions( context : LaunchContext, *args, **kwargs ) -> list:
 
 
 def generate_launch_description() -> LaunchDescription:
-    """Declare the arguments and defer the actions to build_launch_actions."""
+    """
+    Declare the arguments and defer the actions to build_launch_actions.
+
+    Returns
+    -------
+    LaunchDescription
+        The launch arguments and an OpaqueFunction that runs build_launch_actions.
+    """
+
+
+    # pseudo-code:
+    # declare pkg_description, height, world, gz_verbosity
+    # build the simulation actions once they are resolved
 
 
     return LaunchDescription(
         [
-            DeclareLaunchArgument( "pkg_description", default_value = "go2_description" ),
+            DeclareLaunchArgument( "pkg_description", default_value = "go2_description", description = "Package with xacro/robot.xacro" ),
             DeclareLaunchArgument( "height", default_value = "0.5", description = "Initial spawn height, m" ),
-            DeclareLaunchArgument( "world", default_value = "empty.sdf" ),
-            DeclareLaunchArgument( "gz_verbosity", default_value = "2" ),
+            DeclareLaunchArgument( "world", default_value = "empty.sdf", description = "Gazebo world file" ),
+            DeclareLaunchArgument( "gz_verbosity", default_value = "2", description = "gz sim -v level (0-4)" ),
             OpaqueFunction( function = build_launch_actions ),
         ]
     )

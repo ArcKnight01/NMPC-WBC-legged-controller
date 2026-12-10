@@ -43,6 +43,8 @@ def compute_rolling_foot_center_velocities_body( omega_base_body          : np.n
     """
 
 
+    # Reference: contract:se-rolling-contact-centre
+    # Companion: ../../pseudocode/rolling_contact.md#compute-rolling-foot-center-velocities-body-pseudocode
     # pseudo-code:
     # z_body = R^T e_z ; w_foot,i = w_base + w_rel,i ; v_c,i = w_foot,i x ( r z_body )
 

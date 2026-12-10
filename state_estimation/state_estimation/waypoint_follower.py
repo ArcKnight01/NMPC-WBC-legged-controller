@@ -75,6 +75,10 @@ def get_square_waypoints( side : float = 2.0 ) -> np.ndarray:
     """
 
 
+    # pseudo-code:
+    # corners = ( s, 0 ), ( s, s ), ( 0, s ), ( 0, 0 )
+
+
     return np.array( [ [ side, 0.0 ], [ side, side ], [ 0.0, side ], [ 0.0, 0.0 ] ] )
 
 

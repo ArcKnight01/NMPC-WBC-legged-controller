@@ -1,0 +1,4 @@
+# Profile diag_board_strict: SIM DIAGNOSTIC (Gazebo, 2026-12-06), ground-truth odometry (frame world) and the
+# ground-truth height map (GT_MAP=1). Strict baseline from the perceptive-terrain handoff: strict contact-event checks,
+# inner pyramid, repo timing and effort limits. Every file is here; nothing is inherited. Never on hardware.
+base: ""

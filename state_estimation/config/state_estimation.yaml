@@ -12,13 +12,46 @@ state_estimation:
     output_topic: /state_estimation/odom  # /odom (with twist_frame: world) to feed the OCS2 controller's FromOdomTopic
     odom_frame: odom
     base_frame: base
-    foot_force_threshold: 15.0          # N; stance when |force| exceeds this (measured: swing 0.5-8 N, stance 33-100 N)
+    foot_force_threshold: 15.0          # N; contact flag: stance when |force| > this (measured in sim: swing 0.5-8 N, stance 33-100 N)
     foot_force_timeout: 0.05            # s; older force readings count as missing
     assume_stance_without_force: false  # if forces are missing: true = all stance, false = skip samples
-    imu_decimation: 1                   # process every Nth IMU message; raise to 2-5 if the node lags
-    sensor_qos_depth: 50                # sensor queue depth; smaller drops stale samples instead of queueing (lower latency)
+    imu_decimation: 2                   # correction tick every N IMU periods; at 1 the Python node cannot keep up with the 1 kHz IMU
+    imu_decimation_mode: stamp          # stamp: ticks N imu_period apart by stamp (drops do not change the kept parity) | count: every Nth received message
+    # every_sample: every received IMU sample propagates the state (03.01 "Per-sample propagation and correction ticks"), so
+    # imu_decimation lowers only the correction rate, not the inertial input | at_tick: one propagation per tick (before 2026-12-09)
+    imu_propagation: every_sample
+    # all: every foot measured with constant noise (the earlier update) | stance: only measured-contact feet that pass the slip
+    # test are measured (03.02 "Stance and slip conditioning"), feet are re-anchored at touchdown, and
+    # R_KF = kinematics_noise^2 I + joint_position_noise^2 J J^T. stance is opt-in: in Gazebo (2026-12-09) its slip test rejected
+    # every foot at trot onset, the estimate then integrated the IMU alone and the robot fell; open question for the slip gate.
+    kinematic_update: all
+    joint_position_noise: 0.01          # rad; sigma_q of R_KF (encoder and backlash; conservative)
+    joint_velocity_noise: 0.05          # rad/s; sigma_qdot of the slip covariance
+    slip_velocity_noise: 0.15           # m/s; sigma_slip, the stance-foot speed allowed before a foot counts as slipping
+    slip_gate: 7.81                     # chi^2_3 at p = 0.05 on the slip statistic D^2
+    imu_period: 0.001                   # s; 1 kHz IMU (gazebo.yaml controller_manager update_rate 1000)
+    joint_state_matching: latest        # latest: newest received joint state | at_or_before: newest at or before the IMU stamp
+    sensor_qos_depth: 1                 # sensor queue depth; 1 = newest sample only. At 50 the saturated node ran 50 ms behind (odom and measured contacts 50 ms old, 2026-12-06); at 1 they are 1-2 ms old
+    measured_contact_period: 0.005      # s; a foot's measured contact is published on a change, else at most every 5 ms. Publishing
+                                        # every 1 kHz force sample (4 feet) starved the IMU callback: the processed IMU rate fell and z drifted
+                                        # 13-21 cm up while trotting (2026-12-06). 0 = every sample.
+    # single_threaded: bounded memory, DDS keeps only the newest sample per topic (sensor_qos_depth 1) and samples the node
+    # cannot serve are dropped | events: rclpy EventsExecutor, faster per message but its event queue grows without bound
+    # while the node is CPU-bound (42-57 MB/min in sim, 2026-12-08). Same odometry rate on a 1x bag replay (about 310 Hz).
+    executor: single_threaded
+    odometry_qos_depth: 10              # odometry publisher queue depth (reliable); consumers want the latest estimate
     publish_tf: false                   # true: broadcast odom_frame -> base_frame from the estimate
     twist_frame: base                   # base (REP 105) | world (for the OCS2 controller's FromOdomTopic)
+    max_dt: 0.1                         # s; a larger gap between IMU stamps resets the time reference and skips that sample
+    # Gravity magnitude in the IMU prediction, g = (0, 0, -gravity) in odom. 9.81 is standard gravity;
+    # the Gazebo worlds set no <gravity>, so Gazebo uses its default 9.8. The 0.01 m/s^2 difference
+    # is absorbed by the accelerometer bias estimate (z component).
+    gravity: 9.81                       # m/s^2
+    # Stance-foot height pseudo-measurement (fall audit 2026-12-06, F2): every stance foot is measured at the start plane's
+    # height (z = 0, the feet's mean height at start-up), as legubiao's linear KF does. It makes the height observable
+    # (without it base and feet height drift together) but assumes flat ground: on a slope or step the estimate is off by the
+    # height climbed. Noise: noise.foot_height_noise.
+    foot_height_measurement: false
     # Rolling-foot term (REPORT.md Task B): stance feet move by the pure-rolling
     # velocity of the foot sphere before each step. 0.02 m is the Go2 foot radius
     # (go2_description const.xacro); 0 turns the term off.
@@ -34,21 +67,41 @@ state_estimation:
     #   filter   gyro + leg kinematics only; the IMU orientation is used at start-up and in the hold
     #   imu_tilt also the IMU's roll and pitch as a measurement (noise.orientation_noise); heading stays the filter's
     #   imu_full also the IMU's full orientation as a measurement, heading included
-    # In Gazebo the IMU orientation is the true orientation, so imu_* results in simulation are optimistic;
-    # on the Go2 it is the output of the IMU's onboard filter.
-    orientation_source: filter
+    # In Gazebo the IMU orientation is the true orientation with imu_noise:=legacy (VN-100 drift and noise with
+    # imu_noise:=vn100), so imu_* results in simulation are optimistic; on the Go2 it is the output of the IMU's onboard filter.
+    # imu_tilt since 2026-12-09: with filter, the feet sliding during the stand-up tilted the estimate by 9-19 deg in
+    # roll and pitch, uncorrected while standing (run go2_goal_navigation_custom_planner_20261209_191835); the tilted
+    # odom -> base then tilted the elevation map (flat ground lethal) and the controller. Offline replay of run
+    # 20261209_190921: roll / pitch error RMS 1.75 / 0.83 deg (filter) vs 0.46 / 0.19 deg (imu_tilt), yaw unchanged.
+    orientation_source: imu_tilt
+    # External odometry (sequential update), tuned 2026-12-09 by bag replay of run go2_goal_navigation_custom_planner_20261209_204737
+    # (FAST-LIO, trotting in place 90 s; evaluated against ground truth). Increment gate: the per-sample mismatch between the
+    # filter's and FAST-LIO's yaw increment is 0.7 / 2.2 / 2.9 deg (p50 / p95 / p99) while trotting, so 0.05 rad (2.9 deg)
+    # rejected one sample in 60, and each rejection re-anchored the odometry frame at the filter's momentarily wrong pose:
+    # the yaw offset ratcheted (yaw RMS 7.3 deg, max 18). 0.10 m / 0.15 rad: 2 rejections, yaw RMS 3.7 deg; a FAST-LIO
+    # divergence is metres per sample and still rejected. FAST-LIO's position drifted about 1 cm/s in that run (0.8 m in
+    # 80 s, worse than the legs' 0.4 m) while its yaw stayed within 3 deg, so its position is weighted down (0.2 m) and its
+    # yaw up (0.01 rad): yaw RMS 3.0 deg, xy RMS 0.35 m. Node defaults: 0.05 m, 0.05 rad, 0.05 m, 0.02 rad.
+    external_odometry_increment_position_max: 0.10   # m per sample
+    external_odometry_increment_rotation_max: 0.15   # rad per sample
+    external_odometry_position_std: 0.2              # m, added to the message covariance
+    external_odometry_rotation_std: 0.01             # rad, added to the message covariance
     # Noise values tuned offline against Gazebo ground truth (tools/tune_noise.py,
     # 2-fold cross-validated; see REPORT.md Phase 4). They suit the simulator;
     # re-tune on hardware, where IMU noise and foot slip are larger.
     noise:
-      accel_noise: 0.00625                # m/s^2/sqrt(Hz); tuned (was 0.1)
+      # accel_noise and kinematics_noise re-tuned 2026-12-06 on the custom MPC+WBC trot bags (offline replay, 4 runs):
+      # the legubiao-run values (0.00625, 0.02) trusted the accelerometer through foot impacts, and the height drifted
+      # 4-10 cm RMS (up to 80 cm before a fall); these give 0.3-0.8 cm RMS with the same XY error.
+      accel_noise: 0.2                    # m/s^2/sqrt(Hz); was 0.00625 (tuned on legubiao runs), originally 0.1
       gyro_noise: 0.000625                # rad/s/sqrt(Hz); tuned (was 0.01)
       accel_bias_walk: 0.008              # tuned (was 0.001)
       gyro_bias_walk: 0.0008              # tuned (was 0.0001)
       foot_stance_walk: 0.000625          # m/sqrt(s); tuned in sim (was 0.01); raise for sand / real feet (slip)
       foot_swing_walk: 100.0
       position_walk: 0.0001
-      kinematics_noise: 0.02              # m; tuned (was 0.01)
+      kinematics_noise: 0.005             # m; was 0.02 (tuned on legubiao runs), originally 0.01
+      foot_height_noise: 0.1              # m; legubiao task.info footHeightSensorNoise 0.01, used as a variance there
       orientation_noise: 0.01             # rad per axis, IMU orientation measurement (orientation_source imu_*); raise on hardware
       init_position: 0.01
       init_velocity: 0.1

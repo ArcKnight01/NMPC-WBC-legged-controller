@@ -1,0 +1,34 @@
+# Parameters of the swing_leg_controller node (the key below must equal the node name).
+# The joint order (joint_names) comes from geometry.yaml, loaded alongside this file by swing_leg_controller.launch.py.
+swing_leg_controller:
+  ros__parameters:
+    # Time between control steps (s): 200 Hz, the rate of the walking controller
+    control_period: 0.005
+
+    # Fraction of the swing the foot trajectory takes, after which the foot holds the foothold:
+    # swingTimeFraction in OCS2's task.info
+    swing_time_fraction: 0.85
+
+    swing:
+      # How high the foot rises at mid-swing (m): the Go2's swingHeight in OCS2's task.info
+      height: 0.08
+
+    # How old any input (schedule, footholds, odometry, joint states) may be before nothing is published (s)
+    input_timeout: 0.1
+
+    # Topics, relative to the node namespace ("~/" is the node's own namespace)
+    gait_schedule_topic:   gait_scheduler/gait_schedule
+    footholds_topic:       foothold_planner/footholds
+    odometry_topic:        state_estimation/odom
+    joint_states_topic:    joint_states
+    joint_positions_topic: "~/joint_positions"     # output (/swing_leg_controller/joint_positions): 12 angles, rad, joint_names order
+
+    # Robot model for the inverse kinematics (Pinocchio). Empty urdf_path: go2_description's urdf/robot.urdf
+    urdf_path:   ""
+    foot_frames: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
+
+    ik:
+      maximum_iterations: 20   # damped least squares Newton iterations per leg and step
+      tolerance: 0.00001       # m, stop when the foot is this close to the target
+      damping: 0.001           # m, damping of the least squares step near singularities
+      warn_residual: 0.01      # m, warn when a foot target is further than this out of reach

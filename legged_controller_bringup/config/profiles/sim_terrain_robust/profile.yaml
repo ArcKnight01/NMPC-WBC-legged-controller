@@ -1,0 +1,3 @@
+# LOCAL (uncommitted) SIM TRIAL profile: sim_blind_robust with the MPC reading the foothold plan (terrain-aware), on
+# state_estimation odometry. Needs the MPC's per-leg foothold fallback (no solve is skipped on a foothold mismatch).
+base: sim_blind_robust

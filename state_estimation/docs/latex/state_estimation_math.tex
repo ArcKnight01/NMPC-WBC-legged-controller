@@ -1,0 +1,1457 @@
+% state_estimation_math.tex (2026-12-09)
+% LaTeX version of ../state_estimation_reference_math_2026-12-09.md, with the code audit
+% (../state_estimation_code_audit_2026-12-09.md) as Appendix A.
+% Build: pdflatex state_estimation_math ; bibtex state_estimation_math ; pdflatex x2.
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+\usepackage{booktabs,longtable,tabularx,array,calc}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,shapes.geometric}
+\usepackage{tcolorbox}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[numbers,sort&compress]{natbib}
+\PassOptionsToPackage{hyphens}{url}\usepackage{url}
+\makeatletter\g@addto@macro\UrlBreaks{\do\:}\makeatother
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=green!40!black,urlcolor=blue!60!black]{hyperref}
+
+\setlist{itemsep=1pt,topsep=3pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+% Code paths: line-breakable, underscores allowed.
+\newcommand{\code}[1]{\nolinkurl{#1}}
+\newcommand{\Exp}{\operatorname{Exp}}
+\newcommand{\Log}{\operatorname{Log}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\blkdiag}{\operatorname{blockdiag}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\skewm}[1]{[#1]_\times}
+\newcommand{\gap}{\textbf{Gap}}
+
+\newtcolorbox{verdict}[1][]{colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=1pt,left=4pt,right=4pt,top=3pt,bottom=3pt,#1}
+\newtcolorbox{owner}[1][]{colback=blue!3,colframe=blue!40,boxrule=0.5pt,arc=1pt,left=4pt,right=4pt,top=3pt,bottom=3pt,#1}
+
+\tikzset{
+  blk/.style={draw,rounded corners=1pt,align=center,font=\scriptsize,inner sep=3pt,minimum height=7mm,fill=white},
+  inp/.style={blk,fill=blue!6},
+  upd/.style={blk,fill=orange!10},
+  outb/.style={blk,fill=green!8},
+  dec/.style={draw,diamond,aspect=2,align=center,font=\scriptsize,inner sep=1pt,fill=yellow!10},
+  arr/.style={-{Stealth[length=2mm]},thin},
+}
+
+\title{Base state estimation for the Go2:\\ first-principles Kalman filtering, multi-sensor fusion,\\ and three implementations compared}
+\author{EECE555x project, state\_estimation package (NMPC-WBC-legged-controller)}
+\date{2026-12-09}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{verdict}
+\textbf{Status (2026-12-09): reference and teaching document.} No code, parameter or equation was changed. The Markdown versions are \code{state_estimation/docs/state_estimation_reference_math_2026-12-09.md} (this document's body) and \code{state_estimation/docs/state_estimation_code_audit_2026-12-09.md} (Appendix~\ref{app:audit}). Audited revision: \code{NMPC-WBC-legged-controller} branch \code{devel} at \code{e47ddec}. Equation labels \code{eq:se-*} are cited only where they exist in the project equation reference~\cite{go2eqref}; otherwise the step is marked \gap. Algorithm IDs (\code{alg:se-*}) are the stable keys to the companion pseudocode.
+\end{verdict}
+
+\tableofcontents
+
+%======================================================================
+\section{Purpose and notation}\label{sec:notation}
+%======================================================================
+
+The document has two parts. Part~\ref{part:derivation} derives the Kalman filter from Bayes' rule, one step at a time, up to a filter that merges an inertial motion model with any number of sensors, and then applies the result to our estimator and to the question whether the current fusion of FAST-LIO is correct (Section~\ref{sec:fastlio}). Part~\ref{part:implementations} maps three implementations onto that derivation: our \code{state_estimation} package, the legged\_control estimator~\cite{leggedcontrol}, and the Legubiao quadruped\_ros2\_control baseline~\cite{legubiao_quadruped_ros2_control}. It ends with the reference design, a comparison table and the design decisions that the owner has to take. Appendix~\ref{app:audit} is the step-by-step code audit.
+
+\paragraph{Notation.} Part~\ref{part:derivation} uses the notation of the EECE~5550 lectures~\cite{saha2026bayes,saha2026probabilistic}, which follow \emph{Probabilistic Robotics}~\cite{thrun2005probabilistic}. Table~\ref{tab:notation} lists the symbols and their counterparts in EECE~5554~\cite{eece5554imu4}, in the equation reference~\cite{go2eqref} and in our code. The two naming conventions swap the letters $R$ and $Q$; this is the single most common source of confusion when reading the code beside the lecture.
+
+\begin{table}[H]
+\centering\small
+\caption{Symbols of the lecture notes and their counterparts. ``Ext.'' marks symbols that the lecture does not define and that this document adds.}\label{tab:notation}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
+\toprule
+Quantity & EECE 5550 (this doc.) & EECE 5554, eq.\ ref. & Our code (\code{ekf_core.py}) \\
+\midrule
+State at time $t$ & $x_t$ & $x_k$ & \code{EkfState} \\
+Posterior belief (mean, covariance) & $\mu_t,\ \Sigma_t$ & $\hat x^+,\ P^+$ & \code{state}, \code{state.covariance} \\
+Prior belief after prediction & $\hat\mu_t,\ \hat\Sigma_t$ & $\hat x^-,\ P^-$ & output of \code{apply_imu_prediction} \\
+Linear process matrix, input matrix & $A_{t-1},\ B_{t-1}$ & $F,\ G$ & \code{compute_process_jacobian} ($F$) \\
+Nonlinear process model, its Jacobian & $g_t,\ G_t$ & $f,\ F$ & \code{apply_imu_prediction}, $F$ \\
+\textbf{Process noise covariance} & $\epsilon_t\sim\N(0,R_t)$ & $w\sim\N(0,Q)$ & \code{compute_process_noise} ($Q$) \\
+Linear measurement matrix & $C_t$ & $H$ & -- \\
+Nonlinear measurement model, Jacobian & $h_t,\ H_t$ & $h,\ H$ & \code{compute_measurement_jacobian} \\
+\textbf{Measurement noise covariance} & $\delta_t\sim\N(0,Q_t)$ & $v\sim\N(0,R)$ & $N$, \code{odometry_covariance} \\
+Kalman gain & $K_t$ & $K$ & \code{compute_kalman_gain} \\
+Noise input matrix, white-noise covariance & $L_t,\ M_t$ (Ext.) & $G_c,\ Q_c$ & \code{compute_noise_input_matrix} (unwired) \\
+Error state, rotation retraction & $\delta x$, $\Exp(\cdot)$ (Ext.) & $\delta\mathbf x$, $\Exp$ & \code{update_state_with_error} \\
+Reset Jacobian & $J_t$ (Ext.) & $\mathbf G$ & \code{compute_reset_jacobian} \\
+Rotation body $B$ to world $W$ & $R_{WB}$ (Ext.) & $\mathbf R$ & \code{state.rotation} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two extensions are needed. First, the lecture uses $R_t$ for the process-noise covariance, which collides with the rotation matrix of the robot; here a rotation always carries frame subscripts ($R_{WB}$, $R_{WO}$), and a covariance always carries a time subscript ($R_t$). Second, the lecture writes the process noise $\epsilon_t$ directly; to connect it with sensor noise densities this document writes $\epsilon_t = L_t w_t$ with $w_t\sim\N(0,M_t)$, so that $R_t = L_tM_tL_t^{\top}$. The lecture's $G_t$ is the process Jacobian, so the noise input matrix is named $L_t$ and the error-reset Jacobian $J_t$. Vectors are not bold in Part~\ref{part:derivation}, as in the lecture. Frames: $W$ is the world frame (\code{odom}, $z$ up), $B$ the base (URDF trunk, which coincides with \code{imu_link}), $O$ the external odometry's frame. Feet are ordered FL, FR, RL, RR.
+
+%======================================================================
+\part{From Bayes' rule to multi-sensor fusion}\label{part:derivation}
+%======================================================================
+
+\section{Bayesian estimation}\label{sec:bayes}
+
+A robot's state $x$ is not known exactly; what is known is a probability density over it. Bayes' rule~\cite[Lecture 06, slides 17--18]{saha2026probabilistic} states how an observation $z$ changes a density over $x$:
+\begin{equation}
+p(x\mid z) = \frac{p(z\mid x)\,p(x)}{p(z)} = \eta\, p(z\mid x)\,p(x), \label{eq:bayes-rule}
+\end{equation}
+with prior $p(x)$, likelihood $p(z\mid x)$, evidence $p(z)$ and posterior $p(x\mid z)$; $\eta = 1/p(z)$ only normalizes. The \emph{belief} at time $t$ is the posterior given all controls and measurements so far~\cite[slide 7]{saha2026bayes}:
+\begin{equation}
+bel(x_t) = p(x_t \mid u_{0:t-1}, z_{1:t}). \label{eq:belief}
+\end{equation}
+Assuming that the state is Markov (the past matters only through $x_{t-1}$) and that a measurement depends only on the current state, the belief obeys a two-step recursion~\cite[slides 8 and 10]{saha2026bayes}:
+\begin{align}
+\overline{bel}(x_t) &= \int p(x_t\mid x_{t-1}, u_{t-1})\, bel(x_{t-1})\,dx_{t-1} &&\text{(prediction; process model)} \label{eq:bayes-predict}\\
+bel(x_t) &= \eta\, p(z_t\mid x_t)\,\overline{bel}(x_t) &&\text{(update; measurement model)} \label{eq:bayes-update}
+\end{align}
+Every filter in this document is an implementation of \eqref{eq:bayes-predict}--\eqref{eq:bayes-update}. ``Update'', ``measurement update'' and ``correction'' name the same operation \eqref{eq:bayes-update}.
+
+The Kalman filter restricts all densities to Gaussians. A multivariate Gaussian $x\sim\N(\mu,\Sigma)$ in $\mathbb R^n$ has density~\cite[slide 14]{saha2026bayes}
+\begin{equation}
+p(x) = (2\pi)^{-n/2}\det(\Sigma)^{-1/2}\exp\!\Big(-\tfrac12 (x-\mu)^{\top}\Sigma^{-1}(x-\mu)\Big), \label{eq:gaussian}
+\end{equation}
+and an affine map of a Gaussian is Gaussian~\cite[slides 11 and 13]{saha2026bayes}:
+\begin{equation}
+x\sim\N(\mu,\Sigma)\ \Rightarrow\ Ax + b \sim \N(A\mu + b,\ A\Sigma A^{\top}). \label{eq:affine-gaussian}
+\end{equation}
+These two facts are all the Kalman filter needs: \eqref{eq:affine-gaussian} keeps the prediction Gaussian, and the product of two Gaussian exponents \eqref{eq:gaussian} is again a Gaussian exponent, which keeps the update Gaussian.
+
+\section{Scalar Kalman filter with one measurement}\label{sec:scalar-one}
+
+\paragraph{Prediction.} Let the state be a scalar with belief $x_{t-1}\sim\N(\mu_{t-1},\Sigma_{t-1})$ and the process model~\cite[slide 13]{saha2026bayes}
+\begin{equation}
+x_t = A_{t-1}x_{t-1} + B_{t-1}u_{t-1} + \epsilon_{t-1},\qquad \epsilon_{t-1}\sim\N(0,R_{t-1}), \label{eq:s-process}
+\end{equation}
+with $\epsilon_{t-1}$ independent of $x_{t-1}$. The mean and variance of a sum of independent variables add, and \eqref{eq:affine-gaussian} gives the affine part, so
+\begin{equation}
+\hat\mu_t = A_{t-1}\mu_{t-1} + B_{t-1}u_{t-1},\qquad \hat\Sigma_t = A_{t-1}^2\Sigma_{t-1} + R_{t-1}. \label{eq:s-predict}
+\end{equation}
+Prediction never shrinks uncertainty when $|A_{t-1}|\ge 1$: it adds $R_{t-1}$.
+
+\paragraph{Update.} A sensor reads
+\begin{equation}
+z_t = C_t x_t + \delta_t,\qquad \delta_t\sim\N(0,Q_t), \label{eq:s-meas}
+\end{equation}
+with $\delta_t$ independent of the prior error. We look for the estimate as a correction of the prediction proportional to the \emph{innovation} $z_t - C_t\hat\mu_t$, the part of the reading that the prediction did not explain:
+\begin{equation}
+\mu_t = \hat\mu_t + K_t\,(z_t - C_t\hat\mu_t). \label{eq:s-update-form}
+\end{equation}
+With the prior error $\hat e_t = x_t - \hat\mu_t$ ($\E[\hat e_t^2] = \hat\Sigma_t$), the posterior error is
+\begin{equation}
+e_t = x_t - \mu_t = (1 - K_tC_t)\,\hat e_t - K_t\delta_t, \label{eq:s-error}
+\end{equation}
+and because $\hat e_t$ and $\delta_t$ are independent,
+\begin{equation}
+\Sigma_t(K_t) = \E[e_t^2] = (1-K_tC_t)^2\,\hat\Sigma_t + K_t^2\,Q_t. \label{eq:s-var-k}
+\end{equation}
+The best gain minimizes this variance. Setting the derivative to zero,
+\begin{equation}
+\frac{d\Sigma_t}{dK_t} = -2C_t(1-K_tC_t)\hat\Sigma_t + 2K_tQ_t = 0, \label{eq:s-dvar}
+\end{equation}
+gives the scalar Kalman gain, the scalar form of~\cite[slide 20]{saha2026bayes}:
+\begin{equation}
+K_t = \frac{\hat\Sigma_t C_t}{C_t^2\hat\Sigma_t + Q_t}. \label{eq:s-gain}
+\end{equation}
+The second derivative $2C_t^2\hat\Sigma_t + 2Q_t > 0$ confirms a minimum. Substituting \eqref{eq:s-gain} into \eqref{eq:s-var-k} gives
+\begin{equation}
+\Sigma_t = (1 - K_tC_t)\,\hat\Sigma_t \qquad\Longleftrightarrow\qquad \Sigma_t^{-1} = \hat\Sigma_t^{-1} + C_t^2\,Q_t^{-1}. \label{eq:s-post-var}
+\end{equation}
+The right-hand form is the information form of slide 17: the inverse variances (``information'') of prior and measurement add. The same result follows from Bayes' rule \eqref{eq:bayes-update}: the product of the likelihood $\exp(-\tfrac12 (z_t-C_tx_t)^2/Q_t)$ and the prior $\exp(-\tfrac12(x_t-\hat\mu_t)^2/\hat\Sigma_t)$ is a Gaussian in $x_t$ whose curvature is $C_t^2/Q_t + 1/\hat\Sigma_t$ and whose minimum is \eqref{eq:s-update-form} with \eqref{eq:s-gain}~\cite[slides 14--16]{saha2026bayes}. For Gaussian noise the minimum-variance linear estimate and the Bayesian posterior mean coincide.
+
+\paragraph{Example (lecture slides 21--23).} Prior $\N(0, 2^2)$, $C_t = 1$, $Q_t = 1$, reading $z_t = 5$:
+\begin{equation}
+K_t = \tfrac{4}{4+1} = 0.8,\qquad \mu_t = 0 + 0.8\,(5-0) = 4,\qquad \Sigma_t = (1-0.8)\,4 = 0.8. \label{eq:s-example}
+\end{equation}
+
+\section{Scalar state, two measurements of the same state}\label{sec:scalar-two}
+
+Two sensors read the same $x_t$ at the same instant, $z_{1} = C_1x_t + \delta_1$ and $z_2 = C_2x_t + \delta_2$, with $\delta_j\sim\N(0,Q_j)$ independent of each other and of the prior.
+
+\paragraph{Batch (stacked) update.} Stack them into one vector measurement:
+\begin{equation}
+\underbrace{\begin{bmatrix} z_1\\ z_2\end{bmatrix}}_{z_t} = \underbrace{\begin{bmatrix} C_1\\ C_2\end{bmatrix}}_{C_t} x_t + \delta_t,\qquad \delta_t\sim\N\!\Big(0,\ \underbrace{\begin{bmatrix}Q_1 & 0\\ 0 & Q_2\end{bmatrix}}_{Q_t}\Big). \label{eq:two-stacked}
+\end{equation}
+The Bayesian product now has three Gaussian factors, and its curvature and minimum are
+\begin{equation}
+\Sigma_t^{-1} = \hat\Sigma_t^{-1} + \frac{C_1^2}{Q_1} + \frac{C_2^2}{Q_2}, \label{eq:two-info}
+\end{equation}
+\begin{equation}
+\mu_t = \Sigma_t\Big(\frac{\hat\mu_t}{\hat\Sigma_t} + \frac{C_1z_1}{Q_1} + \frac{C_2z_2}{Q_2}\Big). \label{eq:two-mean}
+\end{equation}
+\paragraph{Inverse-variance weighting.} With $C_1 = C_2 = 1$ and an uninformative prior ($\hat\Sigma_t^{-1}\to 0$), \eqref{eq:two-mean} is the familiar weighted average
+\begin{equation}
+\mu_t = \frac{z_1/Q_1 + z_2/Q_2}{1/Q_1 + 1/Q_2},\qquad \Sigma_t = \Big(\frac{1}{Q_1} + \frac{1}{Q_2}\Big)^{-1}. \label{eq:ivw}
+\end{equation}
+Each sensor is weighted by its information $1/Q_j$; the fused variance is smaller than either.
+
+\paragraph{Sequential update.} Apply \eqref{eq:s-update-form}--\eqref{eq:s-post-var} with $z_1$, then again with $z_2$, using the first posterior as the second prior:
+\begin{equation}
+\Sigma^{(1)} = \big(\hat\Sigma_t^{-1} + C_1^2/Q_1\big)^{-1},\qquad \Sigma_t = \big((\Sigma^{(1)})^{-1} + C_2^2/Q_2\big)^{-1} = \Big(\hat\Sigma_t^{-1} + \frac{C_1^2}{Q_1} + \frac{C_2^2}{Q_2}\Big)^{-1}, \label{eq:two-seq}
+\end{equation}
+identical to \eqref{eq:two-info}; the means agree in the same way. The order does not matter, and the first reading is not ``overwritten'' by the second: it is carried inside the prior that the second update starts from.
+
+\paragraph{Example.} Continue \eqref{eq:s-example} with a second reading $z_2 = 3$, $Q_2 = 1$:
+\begin{equation}
+\begin{gathered}
+\text{sequential: } K^{(2)} = \tfrac{0.8}{1.8} = 0.444,\quad \mu_t = 4 + 0.444\,(3-4) = 3.556,\quad \Sigma_t = 0.556\cdot 0.8 = 0.444;\\
+\text{batch: } \Sigma_t^{-1} = \tfrac14 + 1 + 1 = 2.25,\quad \mu_t = \tfrac{0 + 5 + 3}{2.25} = 3.556.
+\end{gathered} \label{eq:two-example}
+\end{equation}
+
+\section{Scalar state, \texorpdfstring{$N$}{N} measurements}\label{sec:scalar-n}
+
+By induction on \eqref{eq:two-seq}, $N$ independent readings $z_j = C_jx_t + \delta_j$ give
+\begin{equation}
+\Sigma_t^{-1} = \hat\Sigma_t^{-1} + \sum_{j=1}^{N}\frac{C_j^2}{Q_j},\qquad \mu_t = \Sigma_t\Big(\frac{\hat\mu_t}{\hat\Sigma_t} + \sum_{j=1}^N \frac{C_jz_j}{Q_j}\Big). \label{eq:n-info}
+\end{equation}
+With equal sensors ($C_j = 1$, $Q_j = Q$) and a flat prior, $\Sigma_t = Q/N$: the standard deviation falls as $1/\sqrt N$. This conclusion rests entirely on the independence of the errors $\delta_j$. Suppose instead that all readings share a common error $b$, as happens when two estimators use the same IMU, or when one slowly drifting sensor is read $N$ times:
+\begin{equation}
+z_j = x_t + b + \delta_j,\qquad b\sim\N(0,Q_b),\quad \delta_j\sim\N(0,Q). \label{eq:n-corr-model}
+\end{equation}
+A filter that assumes independence still reports \eqref{eq:n-info}, while the actual error of its average is
+\begin{equation}
+\Sigma_{\text{claimed}} = \frac{Q}{N}, \qquad \Sigma_{\text{true}} = \E\Big[\Big(\tfrac1N\textstyle\sum_j z_j - x_t\Big)^2\Big] = Q_b + \frac{Q}{N}. \label{eq:n-corr-true}
+\end{equation}
+For $Q_b = Q = 1$ and $N = 2$ it claims 0.5 against a true 1.5; as $N\to\infty$ it claims zero against a floor of $Q_b$. Such a filter is \emph{overconfident}: its gains for later, genuinely new information are too small, and any test that compares residuals with $\Sigma_t$ rejects good data. Section~\ref{sec:multi} returns to this.
+
+\section{Vector state with matrix noise}\label{sec:vector}
+
+\paragraph{Process model.} For $x_t\in\mathbb R^n$ and input $u_{t-1}\in\mathbb R^m$~\cite[slides 10, 13, 19]{saha2026bayes}:
+\begin{equation}
+x_t = A_{t-1}x_{t-1} + B_{t-1}u_{t-1} + \epsilon_{t-1},\qquad \epsilon_{t-1}\sim\N(0,R_{t-1}). \label{eq:v-process}
+\end{equation}
+When the noise enters through physical channels (for example accelerometer and gyroscope noise) it is convenient to write (extension)
+\begin{equation}
+\epsilon_{t-1} = L_{t-1}w_{t-1},\quad w_{t-1}\sim\N(0,M_{t-1})\quad\Rightarrow\quad R_{t-1} = L_{t-1}M_{t-1}L_{t-1}^{\top}. \label{eq:v-noise-input}
+\end{equation}
+\paragraph{Prediction.} With $\hat e_t = x_t - \hat\mu_t = A_{t-1}e_{t-1} + \epsilon_{t-1}$ and $\epsilon_{t-1}$ independent of $e_{t-1}$:
+\begin{equation}
+\hat\mu_t = A_{t-1}\mu_{t-1} + B_{t-1}u_{t-1}, \label{eq:v-predict-mean}
+\end{equation}
+\begin{equation}
+\hat\Sigma_t = \E[\hat e_t\hat e_t^{\top}] = A_{t-1}\E[e_{t-1}e_{t-1}^{\top}]A_{t-1}^{\top} + \E[\epsilon_{t-1}\epsilon_{t-1}^{\top}] = A_{t-1}\Sigma_{t-1}A_{t-1}^{\top} + R_{t-1}. \label{eq:v-predict-cov}
+\end{equation}
+The off-diagonal entries of $\hat\Sigma_t$ are as important as the diagonal: $A_{t-1}$ couples the components (for example position integrates velocity), so after prediction the errors in position and velocity are correlated. That correlation is what later lets a position measurement correct velocity.
+
+\paragraph{Discretization.} Physical noise is specified as a continuous white-noise density $M_c$ (units per $\sqrt{\text{Hz}}$, squared). For $\dot x = F_cx + L_cw$ the exact discrete covariance is the Van Loan integral; to first order in the step $\Delta t$~\cite[Section 5.4]{sola2017quaternion},
+\begin{equation}
+A_{t-1} \approx I + F_c\Delta t,\qquad R_{t-1}\approx L_cM_cL_c^{\top}\Delta t. \label{eq:v-disc}
+\end{equation}
+A per-sample standard deviation $\sigma_d$ (units of the quantity) is not a density; it enters as $\sigma_d^2$ without the factor $\Delta t$. The equation reference warns about this in 00.07 ``Units''.
+
+\paragraph{Measurement with full noise covariance.} A sensor of dimension $m$:
+\begin{equation}
+z_t = C_tx_t + \delta_t,\qquad \delta_t\sim\N(0,Q_t),\quad Q_t\in\mathbb R^{m\times m},\ Q_t = Q_t^{\top}\succ 0. \label{eq:v-meas}
+\end{equation}
+Example: a 3D position sensor $z_t = p_t + \delta_t$ ($C_t = [I_3\ 0]$) whose noise is larger along its line of sight than across it. In the sensor's own axes $Q_S = \diag(\sigma_\parallel^2,\sigma_\perp^2,\sigma_\perp^2)$; in the world frame
+\begin{equation}
+Q_t = R_{WS}\,Q_S\,R_{WS}^{\top}, \label{eq:v-cov-rotate}
+\end{equation}
+a full $3\times 3$ matrix whose off-diagonal entries say that the errors along $x$ and $y$ are correlated. A covariance is always attached to a frame and an error convention; rotating the frame rotates the covariance by \eqref{eq:v-cov-rotate} (a special case of \eqref{eq:affine-gaussian}).
+
+\paragraph{Gain by minimum posterior variance.} With $\mu_t = \hat\mu_t + K_t(z_t - C_t\hat\mu_t)$ the posterior error is $e_t = (I - K_tC_t)\hat e_t - K_t\delta_t$, hence for \emph{any} gain
+\begin{equation}
+\Sigma_t(K_t) = (I - K_tC_t)\hat\Sigma_t(I - K_tC_t)^{\top} + K_tQ_tK_t^{\top}, \label{eq:v-joseph}
+\end{equation}
+the Joseph form (\code{eq:se-joseph-covariance} in the equation reference). Minimizing the total variance $\tr\Sigma_t$, with $\partial\tr(KAK^{\top})/\partial K = 2KA$ for symmetric $A$,
+\begin{equation}
+\frac{\partial \tr\Sigma_t}{\partial K_t} = -2(I - K_tC_t)\hat\Sigma_tC_t^{\top} + 2K_tQ_t = 0, \label{eq:v-dtrace}
+\end{equation}
+gives the Kalman gain of slide 20 (\code{eq:se-kalman-gain}):
+\begin{equation}
+S_t = C_t\hat\Sigma_tC_t^{\top} + Q_t,\qquad K_t = \hat\Sigma_tC_t^{\top}S_t^{-1}, \label{eq:v-gain}
+\end{equation}
+where $S_t$ is the covariance of the innovation $z_t - C_t\hat\mu_t$. Substituting \eqref{eq:v-gain} into \eqref{eq:v-joseph} gives the short form and its information equivalent (slides 17--18):
+\begin{equation}
+\Sigma_t = (I - K_tC_t)\hat\Sigma_t,\qquad \Sigma_t^{-1} = \hat\Sigma_t^{-1} + C_t^{\top}Q_t^{-1}C_t. \label{eq:v-post}
+\end{equation}
+The short form is exact only for the optimal gain; the Joseph form \eqref{eq:v-joseph} stays symmetric and positive semidefinite for any gain and under rounding, which is why our code uses it.
+
+\paragraph{A worked two-state model: gyro as input, accelerometer angle as measurement.} The EECE~5554 attitude example~\cite[lab4\_formulas 4.10--4.12]{eece5554imu4} is \eqref{eq:v-process} and \eqref{eq:v-meas} with $x_t = (\theta_t, \omega_{b,t})$, input $u_t = \omega_{M,t}$ (the gyro reading) and measurement $z_t = \theta_{M,t}$ (the accelerometer tilt):
+\begin{equation}
+A = \begin{bmatrix}1 & -t_s\\ 0 & 1\end{bmatrix},\quad B = \begin{bmatrix}t_s\\0\end{bmatrix},\quad R_t = t_s^2\diag(\sigma_\omega^2,\sigma_\alpha^2), \label{eq:v-attitude-process}
+\end{equation}
+\begin{equation}
+C = \begin{bmatrix}1 & 0\end{bmatrix},\qquad Q_t = \sigma_\theta^2. \label{eq:v-attitude-meas}
+\end{equation}
+This is the pattern of every inertial estimator in this document in miniature: the rate sensor is the \emph{input} of the motion model, its noise is \emph{process} noise, its bias is a state, and an independent sensor of the integrated quantity is the \emph{measurement}. The complementary filter of~\cite[lab4\_formulas 2.5]{eece5554imu4}, ``prediction plus correction'' with a fixed blend $\alpha$, is the same structure with the gain frozen.
+
+\section{Nonlinear models: EKF and error-state filtering}\label{sec:ekf}
+
+\paragraph{EKF.} For nonlinear models~\cite[slides 24--32]{saha2026bayes}
+\begin{equation}
+x_{t+1} = g_t(x_t, u_t) + \epsilon_t,\quad \epsilon_t\sim\N(0,R_t);\qquad z_t = h_t(x_t) + \delta_t,\quad \delta_t\sim\N(0,Q_t), \label{eq:ekf-models}
+\end{equation}
+a Gaussian does not stay Gaussian. The EKF linearizes each model about the current mean,
+\begin{equation}
+g_t(x,u_t) \approx g_t(\mu_t,u_t) + G_t(x - \mu_t),\qquad G_t \triangleq \frac{\partial g_t}{\partial x}(\mu_t,u_t), \label{eq:ekf-lin-g}
+\end{equation}
+\begin{equation}
+h_t(x) \approx h_t(\hat\mu_t) + H_t(x - \hat\mu_t),\qquad H_t \triangleq \frac{\partial h_t}{\partial x}(\hat\mu_t), \label{eq:ekf-lin-h}
+\end{equation}
+and then applies the linear filter to the linearized error, while propagating the mean through the exact model:
+\begin{equation}
+\hat\mu_{t+1} = g_t(\mu_t, u_t),\qquad \hat\Sigma_{t+1} = G_t\Sigma_tG_t^{\top} + R_t, \label{eq:ekf-predict}
+\end{equation}
+\begin{equation}
+K_t = \hat\Sigma_tH_t^{\top}(H_t\hat\Sigma_tH_t^{\top} + Q_t)^{-1},\qquad \mu_t = \hat\mu_t + K_t\big(z_t - h_t(\hat\mu_t)\big),\qquad \Sigma_t = (I - K_tH_t)\hat\Sigma_t. \label{eq:ekf-update}
+\end{equation}
+The linearization is accurate only while the uncertainty is small compared with the curvature of $g_t$ and $h_t$ (slide 28). Two consequences matter later: Jacobians evaluated at a changing estimate can create information in directions that are physically unobservable, and sequential updates relinearize at the partly corrected state, so they no longer equal a batch update exactly~\cite{huang2010observabilitybased}.
+
+\paragraph{Orientation and the error state (extension).} A rotation $R_{WB}\in SO(3)$ has three degrees of freedom but nine entries, and adding a correction to it does not give a rotation. The error-state (or ``on-manifold'') EKF~\cite{sola2017quaternion,sola2018micro,bloesch2012state} keeps the nominal rotation as a matrix and estimates a small 3-vector error with the right perturbation
+\begin{equation}
+R_{WB} = \hat R_{WB}\,\Exp(\delta\theta),\qquad \Exp(\phi) = I + \frac{\sin\lVert\phi\rVert}{\lVert\phi\rVert}\skewm{\phi} + \frac{1-\cos\lVert\phi\rVert}{\lVert\phi\rVert^2}\skewm{\phi}^2, \label{eq:es-retraction}
+\end{equation}
+and ordinary additive errors $\delta p = p - \hat p$ for vector components. The filter's covariance $\Sigma_t$ is the covariance of the error state $\delta x$, not of $x$. Prediction propagates the nominal state through $g_t$ and the error through its linearization,
+\begin{equation}
+\delta x_{t+1} \approx G_t\,\delta x_t + L_tw_t,\qquad \hat\Sigma_{t+1} = G_t\Sigma_tG_t^{\top} + L_tM_tL_t^{\top}, \label{eq:es-propagate}
+\end{equation}
+and an update linearizes the residual in the error,
+\begin{equation}
+r_t = z_t \ominus h_t(\hat\mu_t) \approx H_t\,\delta x_t + \delta_t,\qquad \delta\hat x_t = K_t\,r_t, \label{eq:es-residual}
+\end{equation}
+where $\ominus$ is subtraction for vectors and $\Log(\hat R^{\top}R_z)$ for rotations. The estimated error is then \emph{injected} into the nominal state and set back to zero:
+\begin{equation}
+\hat p \leftarrow \hat p + \delta\hat p,\qquad \hat R_{WB}\leftarrow\hat R_{WB}\Exp(\delta\hat\theta),\qquad \delta\hat x\leftarrow 0. \label{eq:es-inject}
+\end{equation}
+Because the error is now defined about a new nominal rotation, its covariance is re-expressed by the reset Jacobian (equation reference 00.04 ``Step 3''; \gap\ for a label):
+\begin{equation}
+\Sigma_t \leftarrow J_t\Sigma_tJ_t^{\top},\qquad J_t \approx \blkdiag\big(I,\dots, I_3 - \skewm{\tfrac12\delta\hat\theta},\dots, I\big). \label{eq:es-reset}
+\end{equation}
+
+\section{Multi-sensor fusion with one motion model}\label{sec:multi}
+
+\paragraph{One belief, many sensors.} A Kalman filter holds one belief $(\mu_t,\Sigma_t)$. The motion model moves it forward; every sensor $j = 1,\dots,M$ is described by its own model
+\begin{equation}
+z_{j,t} = h_j(x_t) + \delta_{j,t},\qquad \delta_{j,t}\sim\N(0,Q_j),\qquad H_j = \frac{\partial h_j}{\partial x}, \label{eq:m-models}
+\end{equation}
+and contributes \emph{rows} to an update of that one belief, not another copy of the state. This is the whole answer to ``how are two sensors merged'': each is an update with its own $h_j$, $H_j$ and $Q_j$, and each adds its information $H_j^{\top}Q_j^{-1}H_j$ to the same matrix.
+
+\paragraph{Stacked update.} Readings taken at the same instant can be stacked:
+\begin{equation}
+z_t = \begin{bmatrix}z_{1,t}\\ \vdots\\ z_{M,t}\end{bmatrix},\quad H_t = \begin{bmatrix}H_1\\ \vdots\\ H_M\end{bmatrix},\quad Q_t = \begin{bmatrix}Q_1 & \cdots & Q_{1M}\\ \vdots & \ddots & \vdots\\ Q_{M1} & \cdots & Q_M\end{bmatrix}. \label{eq:m-stacked}
+\end{equation}
+If the sensors' errors are independent ($Q_{jk} = 0$ for $j\ne k$), the information form \eqref{eq:v-post} separates into a sum,
+\begin{equation}
+\Sigma_t^{-1} = \hat\Sigma_t^{-1} + \sum_{j=1}^{M}H_j^{\top}Q_j^{-1}H_j, \label{eq:m-info-sum}
+\end{equation}
+which is the vector form of \eqref{eq:n-info}.
+
+\paragraph{Sequential update.} Applying the updates one after the other gives, by repeated use of \eqref{eq:v-post},
+\begin{equation}
+\Sigma^{(j)\,-1} = \Sigma^{(j-1)\,-1} + H_j^{\top}Q_j^{-1}H_j,\qquad \Sigma^{(0)} = \hat\Sigma_t,\quad \Sigma_t = \Sigma^{(M)}, \label{eq:m-seq}
+\end{equation}
+which telescopes to \eqref{eq:m-info-sum}. Three conditions make sequential and stacked updates identical: linear models, a common timestamp, and block-diagonal $Q_t$. In an EKF the first condition fails mildly: update $j$ relinearizes $h_j$ at the state corrected by updates $1..j-1$, which is usually a small improvement, similar to one iteration of an iterated EKF. If $Q_{jk}\ne 0$, the sensors must be stacked with the full $Q_t$ (or decorrelated first); applying them as independent sequential updates counts their shared error twice, as in \eqref{eq:n-corr-true}.
+
+\paragraph{Different rates.} Rates need not match. Between two readings the filter only predicts; when a reading arrives at time $t_j$, the filter predicts to $t_j$ and applies that reading once:
+\begin{equation}
+(\mu,\Sigma)(t_j^-) = \text{predict}\big((\mu,\Sigma)(t_{j-1}^+),\ u_{[t_{j-1},t_j)}\big),\qquad (\mu,\Sigma)(t_j^+) = \text{update}_{j}\big((\mu,\Sigma)(t_j^-),\ z_j\big). \label{eq:m-predict-to}
+\end{equation}
+A fast sensor does not outweigh a slow one by being fast: each reading adds the information its $Q_j$ assigns. Conversely, an old slow reading is not forgotten; its effect is in the propagated belief, and it decays only through the process noise. A slow reading must not be re-applied at the fast rate, which would add its information many times.
+
+\paragraph{Asynchronous and delayed readings.} A reading acquired at $t_o$ but available at $t > t_o$ measures the state at $t_o$:
+\begin{equation}
+z_o = h(x_{t_o}) + \delta_o,\qquad\text{not}\qquad z_o = h(x_t) + \delta_o. \label{eq:m-delayed}
+\end{equation}
+Using the second form biases the residual by the motion over $t - t_o$. Exact remedies are (i) buffer states and inputs, roll back to $t_o$, update, and re-predict to $t$; or (ii) stochastic cloning, which keeps a copy of the pose at $t_o$ in the state and updates the copy~\cite{mourikis2007multistate}. Approximate remedies are (iii) shifting the reading by the filter's own motion since $t_o$, and (iv) rejecting readings older than a bound.
+
+\paragraph{Correlated sensors and covariance intersection.} When the cross-covariance $Q_{jk}$, or the correlation between a sensor and the prior, is unknown, the Kalman update cannot be made consistent. Covariance intersection~\cite{julier1997nondivergent} fuses two estimates $(a,P_a)$, $(b,P_b)$ of the same quantity as
+\begin{equation}
+P_c^{-1} = \omega P_a^{-1} + (1-\omega)P_b^{-1},\qquad P_c^{-1}c = \omega P_a^{-1}a + (1-\omega)P_b^{-1}b,\qquad \omega\in[0,1], \label{eq:m-ci}
+\end{equation}
+which is consistent for every correlation, provided each input is consistent on its own. With $P_a = P_b = 1$ it reports $P_c = 1$ for every $\omega$, where the Kalman update would claim $0.5$. It is equivalent to a Kalman update with $P_a/\omega$ and $P_b/(1-\omega)$.
+
+\paragraph{Gating and consistency.} Before an update, a reading can be tested against what the filter expects. The Mahalanobis (chi-square) gate is
+\begin{equation}
+D_t^2 = r_t^{\top}S_t^{-1}r_t,\qquad S_t = H_t\hat\Sigma_tH_t^{\top} + Q_t,\qquad \text{accept if } D_t^2 \le \chi^2_{m,1-\alpha}. \label{eq:m-gate}
+\end{equation}
+It is valid only if $\hat\Sigma_t$ is consistent. If the filter is overconfident, $D_t^2$ is inflated and the gate rejects precisely the readings that would correct the drift. The normalized innovation $D_t^2$ (\code{eq:se-normalized-innovation}) averaged over time should be close to $m$; logging it per sensor is how overconfidence is measured rather than guessed:
+\begin{equation}
+\overline{D^2} = \frac{1}{T}\sum_{t=1}^{T} r_t^{\top}S_t^{-1}r_t \approx m\quad\text{for a consistent filter}. \label{eq:m-nis}
+\end{equation}
+
+\paragraph{The general algorithm for $M$ sensors.} For each event in time order: if it is an input sample, predict \eqref{eq:ekf-predict}; if it is a reading of sensor $j$, predict to its acquisition time, optionally gate \eqref{eq:m-gate}, update with $(h_j, H_j, Q_j)$ \eqref{eq:ekf-update} or \eqref{eq:v-joseph}, inject and reset \eqref{eq:es-inject}--\eqref{eq:es-reset}; readings with known correlations are stacked \eqref{eq:m-stacked}; sources with unknown correlation are fused by \eqref{eq:m-ci} or given inflated $Q_j$. Figure~\ref{fig:multi} shows the structure.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 7mm]
+\node[inp] (imu) {IMU, 1 kHz\\ input $u_t$};
+\node[blk, right=of imu] (pred) {PREDICT\\ $\hat\mu = g(\mu,u)$\\ $\hat\Sigma = G\Sigma G^\top + R$};
+\node[blk, right=of pred] (bel) {one belief\\ $(\mu_t,\Sigma_t)$};
+\node[upd, right=of bel] (u1) {UPDATE 1\\ legs};
+\node[upd, right=of u1] (u2) {UPDATE 2\\ (optional)};
+\node[dec, right=of u2] (g) {gate};
+\node[upd, right=of g] (u3) {UPDATE 3};
+\node[inp, above=6mm of u1] (leg) {legs + contact, 500 Hz\\ $h = R_{WB}^\top(d_i - p)$, $Q_{\mathrm{kin}}$};
+\node[inp, above=6mm of u3] (lio) {FAST-LIO / VIO, 10 Hz, late\\ $h = (p, R_{WB})$, $Q_{\mathrm{odo}}$};
+\node[outb, below=8mm of u2] (post) {posterior};
+\draw[arr] (imu) -- (pred); \draw[arr] (pred) -- (bel); \draw[arr] (bel) -- (u1); \draw[arr] (u1) -- (u2); \draw[arr] (u2) -- (g);
+\draw[arr] (g) -- node[above,font=\tiny]{accept} (u3);
+\draw[arr] (leg) -- (u1); \draw[arr] (lio) -| (g);
+\draw[arr] (g) |- node[pos=0.25,right,font=\tiny]{reject} (post);
+\draw[arr] (u3) |- (post);
+\draw[arr] (post) -| (pred);
+\end{tikzpicture}
+\caption{One motion model, one belief, one update per sensor reading.}\label{fig:multi}
+\end{figure}
+
+\section{Our case: IMU-driven prediction, leg kinematics and external odometry}\label{sec:ours}
+
+\paragraph{State.} The state of \code{ekf_core.py:142} (\code{EkfState}) and its 27-dimensional error, in the code's order:
+\begin{equation}
+x_t = (p,\ v,\ R_{WB},\ d_1,\dots,d_4,\ b_a,\ b_g),\qquad \delta x_t = (\delta p,\ \delta v,\ \delta\theta,\ \delta d_{1..4},\ \delta b_a,\ \delta b_g)\in\mathbb R^{27}, \label{eq:o-state}
+\end{equation}
+with $p, v$ the base position and velocity in $W$, $d_i$ the world position of foot $i$ (foot-sphere centre), and $b_a, b_g$ the accelerometer and gyroscope biases.
+
+\paragraph{Input: the IMU.} In simulation the IMU is the Gazebo IMU sensor exposed through ros2\_control's \code{imu_sensor_broadcaster} (\code{/imu_sensor_broadcaster/imu}, 1 kHz), standing in for the Go2's onboard IMU; since 2026-12-07 its noise follows the VN-100 Allan model of equation reference 01.01 Step 5. Its readings are the input of the motion model:
+\begin{equation}
+u_t = (\tilde a_t,\ \tilde\omega_t),\qquad \tilde a = R_{WB}^{\top}(a_W - g) + b_a + w_a,\qquad \tilde\omega = \omega_B + b_g + w_g. \label{eq:o-input}
+\end{equation}
+\paragraph{Process model $g_t$} (\code{apply_imu_prediction}, \code{ekf_core.py:764}; equation reference 03.01 ``Nominal propagation'', \gap):
+\begin{equation}
+\begin{gathered}
+a_W = \hat R_{WB}(\tilde a - \hat b_a) + g,\quad \hat p_{t+1} = \hat p_t + \hat v_t\Delta t + \tfrac12 a_W\Delta t^2,\quad \hat v_{t+1} = \hat v_t + a_W\Delta t,\\ \hat R_{WB,t+1} = \hat R_{WB,t}\Exp\big((\tilde\omega - \hat b_g)\Delta t\big),\quad \hat d_{i,t+1} = \hat d_{i,t},\quad \hat b_{t+1} = \hat b_t.
+\end{gathered}\label{eq:o-process}
+\end{equation}
+This is the rigid-body kinematics $\dot p = v$, $\dot v = a_W$, $\dot R_{WB} = R_{WB}\skewm{\omega_B}$ with the IMU supplying $a_W$ and $\omega_B$. Its error Jacobian (\code{compute_process_jacobian}, \code{ekf_core.py:516}) has the nonzero off-identity blocks
+\begin{equation}
+G_{pv} = \Delta t I,\ \ G_{v\theta} = -\hat R_{WB}\skewm{\hat a_B}\Delta t,\ \ G_{vb_a} = -\hat R_{WB}\Delta t,\ \ G_{\theta\theta} = \Exp(\hat\omega_B\Delta t)^{\top},\ \ G_{\theta b_g} = -\Delta t I, \label{eq:o-G}
+\end{equation}
+plus second-order position terms (Appendix~\ref{app:audit}, S7).
+
+\paragraph{Foot contact forces.} Each foot's force $\tilde f_i$ gives a contact flag (\code{contact.py:46}),
+\begin{equation}
+c_i = \mathbb 1\big[\lVert\tilde f_i\rVert > F_{\mathrm{th}}\big],\qquad F_{\mathrm{th}} = 15\ \mathrm N. \label{eq:o-contact}
+\end{equation}
+The flag is not itself a measurement in our filter: it selects the process noise of the foot anchor, i.e.\ it enters the \emph{prediction} step through $R_t$ (\code{compute_process_noise}, \code{ekf_core.py:564}):
+\begin{equation}
+R_t = \diag\big(\sigma_{pw}^2I_3,\ \sigma_a^2I_3,\ \sigma_g^2I_3,\ \sigma_{d,1}^2I_3,\dots,\sigma_{d,4}^2I_3,\ \sigma_{ba}^2I_3,\ \sigma_{bg}^2I_3\big)\Delta t,\qquad \sigma_{d,i} = \begin{cases}\sigma_{\mathrm{st}}, & c_i = 1\\ \sigma_{\mathrm{sw}}, & c_i = 0.\end{cases} \label{eq:o-R}
+\end{equation}
+A stance foot is therefore modelled as (almost) fixed in the world, a swing foot as free.
+
+\paragraph{Leg kinematics: what Pinocchio provides.} Pinocchio~\cite{carpentier2019pinocchio} evaluates the forward kinematics of the URDF with a \emph{fixed} base (\code{robot_model/forward_kinematics.py:21}). Given the measured joint angles $\tilde q$, it returns the position of each foot frame in the base frame:
+\begin{equation}
+z_{i,t} = FK_i^{B}(\tilde q_t)\in\mathbb R^3. \label{eq:o-fk}
+\end{equation}
+The hip joints are intermediate frames of the same chain; their positions in $B$ are constant offsets of the rigid trunk (\code{robot_model/inverse_kinematics.py:45}) and carry no information about the base motion, so only the foot positions are used. The measurement model compares $z_{i,t}$ with the prediction from the state (\code{eq:se-foot-measurement}; \code{ekf_core.py:914}):
+\begin{equation}
+h_{\mathrm{kin},i}(x_t) = R_{WB}^{\top}(d_i - p),\qquad z_{i,t} = h_{\mathrm{kin},i}(x_t) + \delta_{i,t}. \label{eq:o-hkin}
+\end{equation}
+Its Jacobian (\code{ekf_core.py:939}) and noise (\code{ekf_core.py:1138}) are
+\begin{equation}
+H_{\mathrm{kin},i} = \big[-\hat R_{WB}^{\top}\ \ 0\ \ \skewm{\hat z_i}\ \ \cdots\ \hat R_{WB}^{\top}\ (\text{at } \delta d_i)\ \cdots\ 0\ \ 0\big],\qquad Q_{\mathrm{kin}} = \sigma_{\mathrm{kin}}^2I_{12},\ \ \sigma_{\mathrm{kin}} = 0.005\ \mathrm m. \label{eq:o-Hkin}
+\end{equation}
+How do legs give velocity when they measure positions only? Through the anchors and the correlations of Section~\ref{sec:vector}. A stance anchor $d_i$ is nearly fixed; if the prediction moved $p$ wrongly, $z_i - \hat z_i$ shows it, and because $\hat\Sigma_t$ correlates $\delta p$ with $\delta v$ (the prediction made one grow from the other), the gain also corrects $v$, the tilt and the biases. What legs cannot give is absolute position and yaw: translating $p$ and all $d_i$ together, or rotating them together about the vertical, leaves every $h_{\mathrm{kin},i}$ and every IMU reading unchanged (03.01 ``What is observable'').
+
+\paragraph{External odometry (FAST-LIO, swappable).} FAST-LIO~\cite{xu2021fastlio,xu2022fastlio2} publishes the pose of its body frame in its own frame $O$ (\code{camera_init}). The first time-aligned sample fixes $T_{WO}$ (\code{odometry_fusion.py:131}), and every later sample becomes a pose measurement in $W$ (\code{odometry_fusion.py:247, 177, 334, 374}):
+\begin{equation}
+T_{WO} = \hat T_{WB}(t_0)\,T_{\mathrm{body},B}^{-1}\,T_{O,\mathrm{body}}(t_0)^{-1},\qquad z_{\mathrm{odo}} = \big(p_B^W,\ R_B^W\big) = T_{WO}\,T_{O,\mathrm{body}}\,T_{\mathrm{body},B}, \label{eq:o-anchor}
+\end{equation}
+\begin{equation}
+r_{\mathrm{odo}} = \begin{bmatrix}p_B^W - \hat p\\ \Log(\hat R_{WB}^{\top}R_B^W)\end{bmatrix},\qquad H_{\mathrm{odo}} = \begin{bmatrix}I_3 & 0 & 0 & \cdots\\ 0 & 0 & I_3 & \cdots\end{bmatrix}, \label{eq:o-hodo}
+\end{equation}
+\begin{equation}
+Q_{\mathrm{odo}} = A\big(\Sigma_{\mathrm{msg}} + \diag(\sigma_p^2I_3,\sigma_\theta^2I_3)\big)A^{\top},\quad A = \blkdiag(R_{WO}, R_{O,\mathrm{body}}^{\top}),\quad \sigma_p = 0.05\ \mathrm m,\ \sigma_\theta = 0.02\ \mathrm{rad}. \label{eq:o-Qodo}
+\end{equation}
+(\code{odometry_fusion.py:212, 288}). In the default \code{sequential} mode this is an ordinary EKF update \eqref{eq:ekf-update} in Joseph form, after an increment gate (\code{state_estimation_node.py:541-547}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 6mm]
+\node[inp] (imu) {IMU\\ $\tilde a,\tilde\omega$};
+\node[inp, below=of imu] (ff) {foot forces\\ $\tilde f_i$};
+\node[inp, below=of ff] (js) {joint angles\\ $\tilde q$};
+\node[inp, below=of js] (lio) {FAST-LIO\\ pose, 10 Hz};
+\node[blk, right=of ff] (ct) {$c_i = \mathbb 1[\lVert\tilde f_i\rVert > F_{\mathrm{th}}]$};
+\node[blk, right=of js] (fk) {Pinocchio FK\\ $z_i = FK_i^B(\tilde q)$};
+\node[blk, right=of lio] (anc) {anchor $T_{WO}$,\\ pose in $W$};
+\node[upd, right=12mm of fk] (kin) {UPDATE: legs\\ $h = R_{WB}^\top(d_i - p)$};
+\node[blk] (pred) at (kin |- imu) {PREDICT \eqref{eq:o-process}\\ input $u = (\tilde a,\tilde\omega)$\\ noise $R_t(c)$ \eqref{eq:o-R}};
+\node[upd, right=12mm of anc] (odo) {UPDATE: odometry\\ $h = (p, R_{WB})$};
+\node[outb, right=10mm of kin] (out) {$(\mu_t,\Sigma_t)$\\ Odometry};
+\draw[arr] (imu) -- (pred);
+\draw[arr] (ff) -- (ct); \draw[arr] (ct.east) -| ([xshift=-8mm]pred.south);
+\draw[arr] (js) -- (fk); \draw[arr] (fk) -- (kin); \draw[arr] (lio) -- (anc); \draw[arr] (anc) -- (odo);
+\draw[arr] (pred.south) -- (kin.north);
+\draw[arr] (kin) -- (out);
+\draw[arr] (kin.south) -- (odo.north);
+\draw[arr] (odo.east) -| (out.south);
+\end{tikzpicture}
+\caption{Where each input enters our filter. Pinocchio is on the \emph{measurement} side; the IMU drives the prediction; contact flags shape the prediction noise.}\label{fig:ours}
+\end{figure}
+
+\begin{owner}
+\textbf{``The motion model comes from Pinocchio'': a gentle correction.} In our filter the motion (process) model is \eqref{eq:o-process}: rigid-body kinematics driven by the IMU. Pinocchio is used only to compute \eqref{eq:o-fk}, the feet relative to the base from joint angles, which is the \emph{measurement} \eqref{eq:o-hkin}. Forward kinematics is a configuration-to-geometry map, not a time integrator, and its output says where the feet are \emph{now}, which is what a measurement does. Pinocchio could supply a motion model in two other designs, neither of which is ours: (i) a dynamics model (contact forces and torques through RNEA or ABA) predicting accelerations instead of reading them from the IMU; (ii) a contact-kinematic odometry, where the change of $p = d_i - R_{WB}z_i$ between ticks is used as a displacement input, in which case the encoders could no longer also serve as an independent correction.
+
+\textbf{Predict/update understanding: confirmed.} ``Correct and update mean the same step''; ``each sensor supplies rows, not another copy of the state''; ``the measurement variances sit on the diagonal of $R$ [our $Q_t$]; they do not go in $Q$ [our $R_t$]''; ``the IMU is a measured input to a motion model, not a substitute for the model''; ``a fast sensor does not automatically outweigh a slow one''; ``do not keep reapplying the last slow reading''; ``independent linear measurements can be applied jointly or sequentially with equivalent results \ldots\ in an EKF, sequential relinearization can change the result''; ``linear does not mean planar'' (review handoff of 2026-12-09). All are correct, as Sections~\ref{sec:scalar-two}--\ref{sec:multi} show. Two refinements: the IMU's noise \emph{does} go into the process covariance, precisely because the IMU is an input, not a measurement (the handoff states this too); and the lecture's ``every observation reduces the posterior uncertainty'' holds for the \emph{claimed} uncertainty, while the \emph{actual} error shrinks only if $Q_t$ and the independence assumption are right \eqref{eq:n-corr-true}.
+
+\textbf{Two kinds of ``fusion''.} (a) Raw sensors inside one filter (IMU as input, legs as measurement): one belief, one update per reading. (b) The \emph{outputs} of two estimators (our EKF and FAST-LIO, each built partly from the same IMU): their errors are correlated, so a plain Kalman update overcounts. IMU plus legs is case (a). Our EKF plus FAST-LIO is case (b), currently treated with a case-(a) update and a heuristic floor. Section~\ref{sec:fastlio} examines the consequences.
+\end{owner}
+
+\section{Is external odometry fused correctly? A check of the FAST-LIO path}\label{sec:fastlio}
+
+The checks below apply Sections~\ref{sec:scalar-n}--\ref{sec:multi} to the code that runs when \code{external_odometry_topic} is set (\code{state_estimation_node.py:503-551}, \code{odometry_fusion.py:50-824}) and to FAST-LIO's publisher in the checked-out tree (\code{traversability/src/FAST_LIO}, commit \code{cc3c9e8}). Defaults: \code{sequential} update, floor $\sigma_p = 0.05$ m, $\sigma_\theta = 0.02$ rad, increment gate 0.05 m and 0.05 rad per sample, alignment tolerance 0.05 s (\code{state_estimation_node.py:213-224}).
+
+\paragraph{F1. Measurement model, Jacobian and sign: correct.} With $R_{WB} = \hat R_{WB}\Exp(\delta\theta)$, $\Log(\hat R_{WB}^{\top}R_B^W)\approx\delta\theta + n_\theta$ and $p_B^W - \hat p = \delta p + n_p$, so \eqref{eq:o-hodo} has $H_{\mathrm{odo}} = [I\ 0\ 0;\ 0\ 0\ I]$ in the code's order, as \code{odometry_fusion.py:374-403} builds it. The update is the Joseph form \eqref{eq:v-joseph} (\code{odometry_fusion.py:777-824}). Each sample is consumed once (\code{state_estimation_node.py:527}), so no reading is re-applied. The frame chain \eqref{eq:o-anchor} is correct, and $T_{\mathrm{body},B} = I$ is right for the Go2 because FAST-LIO's body is \code{imu_link}, which coincides with the trunk (\code{config/go2_fast_lio.yaml}, header comment).
+
+\paragraph{F2. Absolute, time-correlated poses treated as independent white readings: incorrect.} FAST-LIO's pose error is not white noise: it is the drift of a filter, nearly constant from one 0.1 s sample to the next. Every sample therefore carries largely the \emph{same} error $b$, which is the model \eqref{eq:n-corr-model} with $N$ growing at 10 Hz. Our update treats each sample as new, independent information, so the claimed position and yaw variances keep shrinking as in \eqref{eq:n-corr-true}, while the true error is bounded below by FAST-LIO's drift. This is a direct contributor to the overconfidence of audit finding H2. Pose \emph{increments} between samples are much closer to independent, but used alone they no longer bound absolute drift.
+
+\paragraph{F3. Shared IMU: double counting.} FAST-LIO subscribes to the same \code{/imu_sensor_broadcaster/imu} (\code{config/go2_fast_lio.yaml:19}). Part of its pose error is driven by the same accelerometer and gyro noise that drives our prediction, so the prior and the measurement are correlated, violating the independence used in \eqref{eq:v-joseph}--\eqref{eq:v-post}. The floor in \eqref{eq:o-Qodo} is a heuristic stand-in; the equation reference 03.03 records this as open.
+
+\paragraph{F4. The measurement covariance read from FAST-LIO is block-swapped and one scan stale: incorrect input.} FAST-LIO's state is ordered $(p, \theta, \dots)$ (\code{include/use-ikfom.hpp:12-21}). Its publisher fills the 36-entry covariance with the index map $k = i+3$ for $i<3$ and $k = i-3$ otherwise, taking columns $3..5$ into message columns $0..2$ (\code{src/laserMapping.cpp:636-645}). Hence the message's ``position'' block holds FAST-LIO's \emph{rotation} covariance and its ``rotation'' block holds the \emph{position} covariance:
+\begin{equation}
+\Sigma_{\mathrm{msg}} = \begin{bmatrix}P_{\theta\theta} & P_{\theta p}\\ P_{p\theta} & P_{pp}\end{bmatrix}\quad\text{instead of}\quad \begin{bmatrix}P_{pp} & P_{p\theta}\\ P_{\theta p} & P_{\theta\theta}\end{bmatrix}. \label{eq:f-cov-swap}
+\end{equation}
+The covariance is written into the global message \emph{after} \code{publish} is called (\code{laserMapping.cpp:634} versus \code{636-645}), so message $k$ carries the covariance of scan $k-1$ and the first message carries zeros. Our code then adds the floor when the matrix is positive definite (\code{odometry_fusion.py:239-243}) and rotates the rotation block as if it were about fixed parent axes (\code{odometry_fusion.py:288-331}), whereas FAST-LIO's rotation error is a body-axis (right) perturbation. Because FAST-LIO's own variances are usually well below $(0.05\ \mathrm m)^2$ and $(0.02\ \mathrm{rad})^2$, the floor dominates and the practical effect is likely small; it has not been measured, and FAST-LIO's position variance (m$^2$), placed in the rotation block, is the term most likely to matter.
+
+\paragraph{F5. No latency compensation: biased residual while moving.} FAST-LIO stamps its pose at the end of the scan and publishes it 21 to 44 ms later (changelog \code{b1fe87a}); our node compares it with the state at the current IMU tick (\code{state_estimation_node.py:525}, \code{odometry_fusion.py:50}), which is \eqref{eq:m-delayed} in its wrong form. With delay $\tau = t - t_o$,
+\begin{equation}
+\E[r_{\mathrm{odo},p}] \approx -v\,\tau,\qquad \E[r_{\mathrm{odo},\psi}] \approx -\dot\psi\,\tau;\qquad v = 0.5\ \tfrac{\mathrm m}{\mathrm s},\ \dot\psi = 0.5\ \tfrac{\mathrm{rad}}{\mathrm s},\ \tau = 0.04\ \mathrm s:\ \ 0.02\ \mathrm m,\ 0.02\ \mathrm{rad}. \label{eq:f-latency}
+\end{equation}
+The yaw bias equals the floor $\sigma_\theta$, so it is not negligible during turns. Every accepted sample pulls the estimate back toward where the robot was $\tau$ earlier, and through the $v$--$p$ correlation also lowers the velocity estimate.
+
+\paragraph{F6. The anchor freezes the initial tilt and is applied to all six degrees of freedom.} $T_{WO}$ is computed once, from the filter's pose at the first aligned sample (\code{state_estimation_node.py:528-532}). FAST-LIO's frame $O$ is the IMU frame at its start, not gravity-aligned (\code{IMU_Processing.hpp:193} estimates gravity in it), so the tilt of $R_{WO}$ equals the filter's tilt estimate at $t_0$, including its error $\varepsilon_0$. Roll and pitch are observable from gravity in both estimators, yet every later odometry update pulls the filter's tilt toward the frozen offset, and FAST-LIO's horizontal displacement $s$ is mapped into $W$ with a vertical leak
+\begin{equation}
+\Delta z \approx \varepsilon_0\, s,\qquad \varepsilon_0 = 0.5^\circ,\ s = 20\ \mathrm m:\ \ \Delta z \approx 0.17\ \mathrm m. \label{eq:f-tilt}
+\end{equation}
+A yaw error of the anchor is harmless (yaw is a gauge choice); a tilt error is not. Fusing only position and yaw after a gravity-consistent anchor (4 degrees of freedom) avoids this.
+
+\paragraph{F7. The gate: increment gate admits a jump one sample late; chi-square gate trusts an overconfident covariance.} After every sample, accepted or not, the node stores it as the next reference (\code{state_estimation_node.py:551}; audit H1). A jump at sample B is rejected, sample C moves little relative to B and passes, and its \emph{absolute} residual then pulls the filter onto the jumped trajectory. In the covariance-intersection branch, the chi-square gate \eqref{eq:m-gate} relies on $\hat\Sigma_t$, which F2 and H2 make overconfident; in the 2026-12-07 replay it rejected 552 of 643 samples, and CI chose $\omega^* = 1$, giving FAST-LIO zero weight (equation reference 03.03 ``Validation on FAST-LIO''). The CI formula \eqref{eq:m-ci} is implemented correctly; its input is not consistent.
+
+\paragraph{F8. Error reset not applied after the sequential update.} \code{update_state_with_odometry_sequential} does not apply \eqref{eq:es-reset}, while the CI branch does (\code{odometry_fusion.py:691}; audit M3). Odometry corrections of yaw are the largest rotation corrections the filter makes (up to the 0.05 rad gate), so this is where the omitted reset is largest.
+
+\paragraph{F9. The source itself.} The FAST-LIO configuration uses \code{lidar_type: 5}, which provides no per-point time, so scans are not de-skewed (\code{config/go2_fast_lio.yaml}, \code{preprocess} block). On a walking, turning robot this degrades FAST-LIO's own accuracy and makes occasional jumps more likely, which is exactly the case F7 lets through.
+
+\begin{verdict}
+\textbf{Verdict.} The FAST-LIO update is \emph{algebraically} correct: residual, Jacobian, sign, Joseph form, frame chain and single use of each sample (F1). It is \emph{statistically} incorrect in ways that matter: it treats time-correlated poses (F2) that share our IMU (F3) as independent white measurements, with a covariance that FAST-LIO publishes swapped and stale (F4), without latency compensation (F5), through an anchor that freezes the initial tilt (F6), behind a gate that admits jumps one sample late (F7), and without the error reset (F8). The net effect on the replay of 2026-12-07 was beneficial (unfused 0.64 m and 13.8$^\circ$ final error; sequential with increment gate 0.22 m and 3.8$^\circ$), so FAST-LIO is not the cause of the large errors seen without it. It \emph{can}, however, cause estimator problems: steps in the published pose when a FAST-LIO jump is admitted, a lag bias during turns, slow height drift on long runs, and a covariance so overconfident that every covariance-based gate or weight downstream fails. Diagnostic order (no change approved here): A/B replay with \code{external_odometry:=none} against \code{lio}; per-sensor normalized-innovation logging \eqref{eq:m-nis}; the A/B/C jump test for the gate.
+\end{verdict}
+
+%======================================================================
+\part{The three implementations}\label{part:implementations}
+%======================================================================
+
+\section{Implementation 1: our \texttt{state\_estimation} package}\label{sec:impl-ours}
+
+Section~\ref{sec:ours} already maps our filter onto the derivation; Appendix~\ref{app:audit} checks every step against the equation reference. Table~\ref{tab:map-ours} collects the correspondence. The filter is an error-state EKF (Section~\ref{sec:ekf}) on the state \eqref{eq:o-state}, ticking at half the IMU rate (\code{imu_decimation: 2}), with sequential updates (Section~\ref{sec:multi}) in the order legs, optional stance height, optional device attitude, optional external odometry (\code{ekf_core.py:1893}, \code{state_estimation_node.py:496-499}).
+
+\begin{table}[H]
+\centering\small
+\caption{Our code in the notation of Part~\ref{part:derivation}.}\label{tab:map-ours}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.3\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
+\toprule
+Derivation & Our filter & Code \\
+\midrule
+$g_t$ \eqref{eq:ekf-predict} & \eqref{eq:o-process}, IMU input & \code{ekf_core.py:764} \code{apply_imu_prediction} \\
+$G_t$ & \eqref{eq:o-G} (code name $F$) & \code{ekf_core.py:516} \\
+$R_t$ (process noise) & \eqref{eq:o-R} (code name $Q$) & \code{ekf_core.py:564} \\
+$\hat\Sigma_t = G\Sigma G^\top + R$ & covariance propagation & \code{ekf_core.py:605} \\
+$h_{\mathrm{kin}}$, $H_{\mathrm{kin}}$, $Q_{\mathrm{kin}}$ & \eqref{eq:o-hkin}--\eqref{eq:o-Hkin}, four feet stacked & \code{ekf_core.py:914, 939, 1138} \\
+$K_t$ \eqref{eq:v-gain} & explicit inverse & \code{ekf_core.py:1004} \\
+Joseph \eqref{eq:v-joseph} & all updates & \code{ekf_core.py:1039} \\
+Injection \eqref{eq:es-inject} & right perturbation & \code{ekf_core.py:1073} \\
+Reset \eqref{eq:es-reset} & CI branch only & \code{ekf_core.py:1292-1395} (stubs) \\
+Stance height $h = d_{i,z}$ & optional, off & \code{ekf_core.py:1547-1643} \\
+Device attitude $h = R_{WB}$ & optional, off & \code{ekf_core.py:1403-1508} \\
+$h_{\mathrm{odo}}$ \eqref{eq:o-hodo} & sequential (default) or CI & \code{odometry_fusion.py:777, 629} \\
+Gate & increment gate / chi-square & \code{odometry_fusion.py:695-773, 554-625} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implementation 2: legged\_control \texttt{KalmanFilterEstimate}}\label{sec:impl-lc}
+
+Source~\cite{leggedcontrol}: \code{legged_estimation/src/LinearKalmanFilter.cpp} (\code{LKF.cpp}) and \code{StateEstimateBase.cpp} (\code{SEB.cpp}) in \code{traversability/src/reference/legged_control}. Called once per controller tick by \code{LeggedController::}\allowbreak\code{updateStateEstimation} (\code{legged_controllers/src/LeggedController.cpp:146-177}). Equation reference write-up: 03.I3.
+
+\paragraph{State and orientation.} Eighteen states (\code{LKF.cpp:18-24}), with $\Sigma_0 = 100I$ (\code{LKF.cpp:41}); orientation is not a state but is taken from the IMU's own quaternion (\code{SEB.cpp:31-45}):
+\begin{equation}
+x_t = (p,\ v,\ d_1,\dots,d_4)\in\mathbb R^{18},\qquad R_{WB} = R\big(\mathrm{zyx}(\tilde q_{\mathrm{imu}}) - \theta_{\mathrm{offset}}\big). \label{eq:lc-state}
+\end{equation}
+\paragraph{Process model} (\code{LKF.cpp:53-55, 114-121}), linear in the lecture's sense \eqref{eq:v-process}:
+\begin{equation}
+u_{t-1} = R_{WB}\tilde a + g,\qquad A = \begin{bmatrix}I & \Delta tI & 0\\ 0 & I & 0\\ 0 & 0 & I_{12}\end{bmatrix},\qquad B = \begin{bmatrix}\tfrac12\Delta t^2I\\ \Delta tI\\ 0\end{bmatrix}. \label{eq:lc-process}
+\end{equation}
+\paragraph{Process noise} (\code{LKF.cpp:56-58, 82-104}), heuristic and contact-dependent:
+\begin{equation}
+R_t = \diag\Big(\tfrac{\Delta t}{20}q_pI,\ \tfrac{9.81\Delta t}{20}q_vI,\ \kappa_iq_d\Delta tI\ (\times 4)\Big),\qquad \kappa_i = \begin{cases}1, & c_i = 1\\ 100, & c_i = 0\end{cases},\qquad q_p = q_v = 0.02,\ q_d = 0.002. \label{eq:lc-R}
+\end{equation}
+\paragraph{Measurement} (\code{LKF.cpp:29-38, 64-80, 109-118}): forward kinematics with the base at the origin and the IMU orientation, giving world-aligned base-to-foot vectors $r_i = R_{WB}FK_i^B(\tilde q)$ and their rates $\dot r_i$; 28 rows:
+\begin{equation}
+C\,x_t = \big((p - d_i)_{i=1..4},\ (v)_{i=1..4},\ (d_{i,z})_{i=1..4}\big),\qquad z_t = \big((-r_i + r_fe_z),\ (-\dot r_i),\ (h_i)\big). \label{eq:lc-meas}
+\end{equation}
+\paragraph{Measurement noise} (\code{LKF.cpp:87-108}): $Q_t = \diag(\kappa_ir_pI,\ \kappa_ir_vI,\ \kappa_ir_h)$, $r_p = 0.005$, $r_v = 0.1$, $r_h = 0.01$; swing feet stay in the update with 100 times the noise.
+\paragraph{Update} (\code{LKF.cpp:122-134}): \eqref{eq:v-gain} solved by LU, short form \eqref{eq:v-post}, then symmetrized.
+\paragraph{External odometry: a hard reset} (\code{LKF.cpp:142-145, 158-212}). A message on \code{/tracking_camera/odom/sample} overwrites $\hat p$ with the camera pose (via a TF anchor) and the feet with $FK - r_fe_z$, and sets $h_i\leftarrow \hat d_{i,z}$ for stance feet. The message covariance is ignored and $\Sigma_t$ is kept. In the language of Section~\ref{sec:multi} this is not fusion but replacement: an update with $Q_{\mathrm{odo}} = 0$ for position and no covariance update.
+\paragraph{Contact} comes as a boolean from the hardware layer: Gazebo contact on the foot link (\code{legged_gazebo/src/LeggedHWSim.cpp:114-131}) or foot force above 40 raw units on Unitree hardware (\code{legged_unitree_hw/src/UnitreeHW.cpp:81-83}).
+
+\subsection{Why a linear Kalman filter suffices here}\label{sec:why-linear}
+
+The full problem is nonlinear because of orientation: $a_W = R_{WB}\tilde a + g$ and $p - d_i = -R_{WB}FK_i^B(q)$ are products of the unknown rotation with other quantities. legged\_control and Legubiao remove the nonlinearity by \emph{not estimating} the rotation. The IMU's internal attitude filter provides $R_{WB}$, and the estimator treats it as known and exact. With $R_{WB}$ fixed as data:
+\begin{itemize}
+\item the input $u_{t-1} = R_{WB}\tilde a + g$ is a known vector, so the process \eqref{eq:lc-process} is linear in $x_t$ with constant $A$, $B$ (\code{LKF.cpp:53-55} depends on $\Delta t$ only);
+\item the measurement data $-R_{WB}FK^B_i(\tilde q) + r_fe_z$ is computed from known quantities, so the measurement is linear in $x_t$ with constant $C$, built once in the constructor (\code{LKF.cpp:29-38});
+\item all noises are additive Gaussians, so the problem is linear-Gaussian, and the Kalman filter of Section~\ref{sec:vector} is exact \emph{conditional on $R_{WB}$ being exact}; no Jacobian, linearization point or error reset is needed.
+\end{itemize}
+The code confirms this: $R_{WB}$ appears only in the computation of $u$ (\code{LKF.cpp:114-115}) and of the measurement data through FK with the IMU orientation (\code{LKF.cpp:64-80}), never in $A$, $B$ or $C$.
+
+What it costs:
+\begin{enumerate}
+\item \textbf{Attitude errors are neither corrected nor represented.} A tilt error $\varepsilon$ leaks gravity into the input, $\lVert\Delta u\rVert\approx g\varepsilon$ (0.1 m/s$^2$ for $\varepsilon = 0.01$ rad), which integrates into velocity until the leg rows pull it back; nothing in $\Sigma_t$ accounts for it. Leg kinematics, which contain attitude information (the $\skewm{\hat z_i}$ column of \eqref{eq:o-Hkin}), cannot correct the IMU attitude.
+\item \textbf{Correlated errors through the shared rotation are ignored.} The same $R_{WB}$ error enters $u$ and every $z_t$ row, so process and measurement errors are correlated, contrary to the filter's assumption.
+\item \textbf{No biases.} An accelerometer bias is absorbed by the velocity rows as a persistent residual; yaw comes from the IMU (magnetometer-aided or drifting).
+\item \textbf{Heuristic noise.} $R_t$ in \eqref{eq:lc-R} is not derived from sensor densities; it is a tuning choice.
+\end{enumerate}
+What it buys: global convergence and a covariance that does not depend on the estimate, so there is no spurious yaw information of the kind that makes our EKF overconfident (audit H2). Yaw is simply not estimated. This is also why the baselines run robustly with little tuning.
+
+\section{Implementation 3: Legubiao quadruped\_ros2\_control baseline}\label{sec:impl-lb}
+
+The Legubiao quadruped\_ros2\_control baseline~\cite{legubiao_quadruped_ros2_control} (its OCS2 MPC and WBC) selects \code{estimator_type: linear_kalman} by default (\code{Ocs2QuadrupedController.h:99}, created in \code{src/control/CtrlComponent.cpp:78-90}). Source: \code{controllers/ocs2_quadruped_controller/src/estimator/LinearKalmanFilter.cpp} (\code{QLKF.cpp}) and \code{StateEstimateBase.cpp} (\code{QSEB.cpp}); equation reference write-up 03.I2. It is a line-for-line port of Section~\ref{sec:impl-lc}, so \eqref{eq:lc-state}--\eqref{eq:lc-meas} and Section~\ref{sec:why-linear} apply unchanged: states \code{QLKF.cpp:25-29}, $C$ \code{:35-44}, $\Sigma_0$ \code{:47}, $A, B, R_t$ \code{:60-66}, FK \code{:72-89}, noise scaling \code{:91-118}, data \code{:120-129}, predict \code{:130-132}, update \code{:133-145}. Parameters: \code{go2_description/config/ocs2/task.info:236-245}. Three differences:
+\begin{enumerate}
+\item \textbf{Contact by force threshold inside the estimator} (\code{QSEB.cpp:23-24, 42-50}): $c_i = \mathbb 1[\tilde F_i > 4.0]$ (\code{go2_description/config/gazebo.yaml:32}).
+\item \textbf{Foot heights always zero.} \code{feet_heights_} is initialized to zero (\code{QLKF.cpp:49}) and never written, because the external-odometry reset was removed. Every foot is pulled toward $z = 0$:
+\begin{equation}
+z_{h,i} = 0\quad\Longleftrightarrow\quad d_{i,z}\approx 0\quad\text{with } Q = r_h\ (\text{stance}),\ 100\,r_h\ (\text{swing}), \label{eq:lb-height}
+\end{equation}
+which causes the documented odometry-height error on stairs and ramps.
+\item \textbf{Rate and output.} The filter runs at the controller rate, 200 Hz in Gazebo (\code{gazebo.yaml:29}), and publishes \code{odom} and \code{pose} every tick (\code{QSEB.cpp:86-87}); the IMU orientation and gyro covariance assignments are commented out (\code{QSEB.cpp:73-75}), so those blocks of the published covariance are uninitialized (\code{QLKF.cpp:176}).
+\end{enumerate}
+Since 2026-12-07 the simulated device orientation carries VN-100-derived drift and noise (equation reference 01.01 Step 7); a linear filter of this kind passes it through uncorrected. The repository also contains \code{unitree_guide_controller/src/control/Estimator.cpp}, a linear KF of the same structure with a full measured $Q_t$, $B\,C_uB^{\top}$ in the process noise (\code{:135-139}), contact from the planned gait with a phase-window trust (\code{:161-179}) and a Joseph-like update (\code{:207-219}); its foot vectors come from \code{getFeet2BPositions()} in body axes (\code{src/robot/QuadrupedRobot.cpp:71-79}) whereas its $C$ expects world-aligned vectors, an apparent frame inconsistency noted for completeness only.
+
+\section{The estimator specified by the diagrams and the equation reference}\label{sec:design}
+
+From the diagrams \code{se} (p.~7), \code{se_pred} (p.~8), \code{se_corr} (p.~9), \code{se_fuse} (p.~10) and the equation reference~\cite{go2eqref} alone, in order:
+\begin{enumerate}
+\item \textbf{State} (03.01, \gap): $X = (R_{WB}, p, v, b_a, b_g, d_{1..4})$, error $(\delta\theta,\delta p,\delta v,\delta b_a,\delta b_g,\delta d_{1..4})$, right perturbation \eqref{eq:es-retraction}. Initial values unspecified (box \code{se_pred:init}).
+\item \textbf{Contacts} (03.02, \gap): $c_{\mathrm{meas},i} = \mathbb 1[\tilde F_i > F_{\mathrm{th}}]$, slip residual $\dot p_i$ with $D_i^2 = r_{\mathrm{slip}}^{\top}S_i^{-1}r_{\mathrm{slip}}$, contact confidence, terrain adjustment, valid stance set; planned contact never overrides measured contact. $S_i$, gate level and thresholds unspecified.
+\item \textbf{Prediction} (03.01, 00.07): \eqref{eq:o-process}, error dynamics, $\hat\Sigma = F\Sigma F^{\top} + Q_d$ with $Q_d\approx G_cQ_cG_c^{\top}\Delta t$ or Van Loan; stance anchor noise $\sigma_{\mathrm{foot}}^2I\Delta t$, swing $10^2$--$10^6$ times larger, from the \emph{valid} contacts; bias increment \code{eq:se-bias-increment}.
+\item \textbf{Touchdown and flight} (03.02, \gap): at touchdown $\hat d_i = \hat p + \hat R_{WB}z_i$ with its covariance rebuilt; after 0.5 s without contact, hold position and anchors. The rebuild formula and flight velocity are unspecified.
+\item \textbf{Kinematic update} (03.02): \code{eq:se-foot-measurement}, residual over stance feet only, $Q_{\mathrm{KF},i} = R_s + J_{j,i}\Sigma_qJ_{j,i}^{\top}$; optional attitude residual \code{eq:se-attitude-residual}; no zero-height assumption.
+\item \textbf{Correction} (03.02, 00.04): \code{eq:se-kalman-gain}, injection, \code{eq:se-joseph-covariance}, reset \eqref{eq:es-reset}.
+\item \textbf{Odometry fusion} (03.03): time alignment and frame transform (boxes only), pose residual, Mahalanobis gate, covariance intersection; the 2026-12-07 validation adds the sequential update with an increment gate as a fallback, which the diagram does not draw (\gap).
+\item \textbf{Output} (03.03): $x_{\mathrm{rbd}}\in\mathbb R^{36}$, $\omega_b = \hat R_{WB}(\tilde\omega - \hat b_g)$, \code{eq:se-measured-contact-mode}, Odometry, TF and covariance export.
+\end{enumerate}
+Left open by the reference: noise values and units for $Q_c$, $R_s$, $\Sigma_q$ and attitude; the slip-test covariance; the touchdown covariance; the time-alignment equation; the shared-IMU correlation; consistency monitoring (only \code{eq:se-normalized-innovation} as a diagnostic). Each is a decision in Section~\ref{sec:decisions}.
+
+\section{Comparison}\label{sec:comparison}
+
+\begin{small}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.12\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.21\textwidth}@{}}
+\caption{The four estimators side by side (``ours'' is \code{devel} at \code{e47ddec} plus the memory fix \code{91778f6}).}\label{tab:comparison}\\
+\toprule
+Aspect & legged\_control & Legubiao OCS2 & Reference design & Ours \\
+\midrule\endfirsthead
+\toprule
+Aspect & legged\_control & Legubiao OCS2 & Reference design & Ours \\
+\midrule\endhead
+Filter & linear KF & linear KF & error-state EKF on $SO(3)$ & error-state EKF on $SO(3)$ \\
+State & $p, v, d_{1..4}$ (18) & same (18) & $R, p, v, b_a, b_g, d_{1..4}$ (27) & same 27, order $p, v, \theta, d, b_a, b_g$ \\
+Attitude & IMU quaternion passed through & IMU quaternion passed through & estimated; optional IMU attitude update & estimated; IMU attitude at start-up and in the no-contact rebuild; update optional (off) \\
+Biases & none & none & $b_a, b_g$ random walk & $b_a, b_g$ random walk \\
+IMU role & input $R\tilde a + g$ & input & input & input \\
+Process noise & heuristic diagonal & same & $G_cQ_cG_c^{\top}\Delta t$ or Van Loan & diagonal densities $\times\Delta t$ \\
+Foot point & ground contact & ground contact & not stated & sphere centre (+0.02 m) \\
+Leg measurement & $p - d_i$, rotation known & same & $R^{\top}(d_i - p)$, stance only & $R^{\top}(d_i - p)$, all four feet \\
+Velocity rows & $v = -\dot r_i$ & same & none & none \\
+Height rows & $d_{i,z} = h_i$ (last reset) & $d_{i,z} = 0$ always & none & optional $d_{i,z} = 0$ (off) \\
+Contact & hardware boolean & $\tilde F_i > 4$ & threshold, slip test, confidence & $\lVert\tilde f_i\rVert > 15$ N \\
+Swing feet & noise $\times 100$, still measured & same & large anchor noise, not measured & $\sigma_{\mathrm{sw}} = 100$ m/$\sqrt{\mathrm s}$, still measured \\
+Touchdown & implicit & implicit & explicit re-anchoring & implicit (stub unwired) \\
+No contact & nothing special & nothing special & hold & rebuild every tick after 0.5 s \\
+Covariance update & short form, symmetrized & same & Joseph, then reset & Joseph, reset only in CI branch \\
+External odometry & hard reset of $p$ and feet & none & CI with Mahalanobis gate & sequential EKF update with increment gate (default) or CI \\
+Latency & none & none & box only & nearest tick within 50 ms \\
+Rate & controller (1 kHz) & 200 Hz & unspecified & 500 Hz \\
+Output & $x_{\mathrm{rbd}}$, odom, pose & same, every tick & $x_{\mathrm{rbd}}$, mode, Odometry, TF & Odometry, optional TF, measured contact \\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\section{Design decisions for the owner}\label{sec:decisions}
+
+Each item lists options, trade-offs, what the references do, and the most conservative default: the choice that changes current behaviour least and does not increase the filter's claimed confidence. No decision is taken here.
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Filter family.} (a) Error-state EKF (current); (b) linear KF with attitude passed through (both baselines, Section~\ref{sec:why-linear}); (c) invariant EKF~\cite{hartley2020contact,barrau2017invariant} (03.A1); (d) UKF; (e) smoother or factor graph. (b) is simple but inherits device-attitude errors; (c) removes spurious yaw information; (e) handles delay and correlation best. Default: (a).
+\item \textbf{Rotation error convention and reset.} Right error without reset (live), with reset after every update (03.02), or invariant error. Default: keep, until finite-difference tests of $G_t$, $H_t$, $J_t$ exist; then apply \eqref{eq:es-reset} uniformly.
+\item \textbf{State vector contents.} Keep 27; replace anchors by velocity rows; add terrain height, extrinsics or an odometry time offset. Default: 27.
+\item \textbf{IMU as input or measurement} (Section~\ref{sec:vector}). Default: input.
+\item \textbf{Use of the device orientation.} Start-up only (current), tilt update, full update, pass-through. As a measurement it double-counts the IMU (Section~\ref{sec:scalar-n}). Default: start-up only; if enabled, inflate its noise and prefer tilt.
+\item \textbf{Leg update: four feet or stance only, and touchdown re-anchoring.} Default: four feet; compare on replay first.
+\item \textbf{Contact detection source and threshold} (Go2 hardware force is raw \code{int16}). Default: 15 N, hysteresis off, measured contact never overridden by plan.
+\item \textbf{Kinematic measurement noise} $\sigma^2I$ versus $R_s + J\Sigma_qJ^{\top}$. Default: current in simulation; Jacobian form before hardware.
+\item \textbf{Process-noise values and provenance.} Tuned 2026-12-06 against ground truth on the previous simulated IMU, versus sensor densities (VN-100) plus documented inflation, versus re-tuning on on-robot data. Policy question: the project reserves ground truth for evaluation. Default: keep until a replay comparison exists.
+\item \textbf{Bias model.} Random walk (current) versus Gauss-Markov (what the simulator injects). Default: random walk; record the mismatch.
+\item \textbf{Discrete process-noise form.} Diagonal, $L_cM_cL_c^{\top}\Delta t$, or Van Loan \eqref{eq:v-disc}. Default: current.
+\item \textbf{Absolute height.} None, flat-plane stance height, map height, odometry height only. Default: off.
+\item \textbf{No-contact behaviour.} Rebuild (current), hold (03.02), IMU-only with inflated covariance. Default: current.
+\item \textbf{External odometry fusion method} (Section~\ref{sec:fastlio}). Sequential with floor (current), CI, relative-pose increments, 4-DOF (position and yaw) fusion, tightly coupled, none. Default: sequential with floor.
+\item \textbf{Shared-IMU and time correlation} (F2, F3). Floor (current), CI, correlation model, IMU-independent odometry. Default: floor, recorded as an open assumption.
+\item \textbf{Which FAST-LIO covariance to trust} (F4). Message covariance as published (swapped, stale), the floor alone, or a corrected mapping (requires a patch in \code{patches/}). Default: unchanged; the floor dominates.
+\item \textbf{Odometry gate and reference policy} (F7). Last received (current), last accepted, re-anchor after $n$ rejections, chi-square once $\Sigma_t$ is consistent, robust weighting. Default: unchanged until approved; last accepted is the conservative change.
+\item \textbf{Anchor degrees of freedom} (F6). Six (current) or four (position and yaw, tilt from gravity). Default: unchanged; measure the tilt offset first.
+\item \textbf{Timing: joint matching, IMU decimation, odometry delay} (F5, audit H3, L3). Default: current, plus logging of joint and odometry age.
+\item \textbf{Frames, datums and covariance conventions.} Sphere-centre datum, twist frame, body-axis versus fixed-axis rotation covariance. Default: current; document and unify the covariance convention.
+\item \textbf{Covariance consistency remedies for yaw and position.} Accept and avoid covariance-based gates, first-estimates Jacobians~\cite{huang2010observabilitybased}, invariant EKF, inflated yaw noise, adaptive noise. Default: no filter change; add normalized-innovation logging \eqref{eq:m-nis}.
+\item \textbf{Output contract.} Odometry plus measured contact (current), or also $x_{\mathrm{rbd}}$ and contact mode. Default: current.
+\item \textbf{Verification protocol.} Frozen replay set, one change at a time, finite-difference tests, gravity-cancellation and yaw-invariance tests, NIS/NEES, A/B/C jump test. Default: required before Decisions 2, 6, 13, 14, 17 or 18.
+\item \textbf{Known-good revision for the restoration.} The owner must name it; none can be inferred.
+\end{enumerate}
+
+\appendix
+\section{Code audit against the equation reference and the diagrams}\label{app:audit}
+\begingroup
+\sloppy
+\renewcommand{\_}{\textunderscore\allowbreak}
+\small
+This appendix is the Markdown audit \code{state_estimation/docs/state_estimation_code_audit_2026-12-09.md}, converted. Paths are relative to \code{state_estimation/state_estimation/} unless stated. Equation numbers in this appendix are local labels (\code{eq:audit-*}) for the formulas the code evaluates; they are not equation-reference labels, which are cited as \code{eq:se-*} where they exist. Section~\ref{sec:fastlio} develops findings H1, H2, M1, M2, M3, M7 and M8 from first principles.
+\textbf{Status (2026-12-09): audit only.} No code, parameter, diagram or equation was changed. Audited revision: \code{NMPC-WBC-legged-controller} branch \code{devel} at \code{e47ddec}, updated for the memory fix \code{91778f6} (executor \code{single_threaded} by default, \code{at_or_before} joint history capped at 512). That fix changes no equation; it changes which samples reach the filter under load (S1, finding L8). Line numbers refer to \code{state_estimation_node.py} after \code{91778f6}. Effective parameters: \code{config/state_estimation.yaml}; the only bringup overlay is \code{sim_blind_robust_foot_height}, which sets \texttt{foot\_height\_measurement:\ true} (profile).
+
+Companion reading: the mathematics and sensor-fusion review, the filter-restoration handoff, the earlier code-versus-design review and the reference mathematics written alongside this audit.
+
+\hypertarget{purpose-method-and-verdict-legend}{%
+\subsection{Purpose, method and verdict legend}\label{purpose-method-and-verdict-legend}}
+
+This document writes out, in execution order, every formula that the live \code{state_estimation_node} evaluates, and compares each one with its design source. For each step it records:
+
+\begin{itemize}
+\tightlist
+\item
+  the equation as the code computes it, in the code's symbols;
+\item
+  the equation label in \code{EECE555x_Project_Diagrams/equations_reference/} when one exists; otherwise \textbf{Gap} (the equation may be present in the reference as unlabelled text, which is stated);
+\item
+  the algorithm or contract ID (\code{alg:se-*}, \code{contract:se-*}), which is the stable traceability key between the reference, the companion pseudocode (\code{pseudocode/}) and the code;
+\item
+  the diagram box as \code{view:node_id} from \code{GO2_TRACEABILITY_BOXES.tsv} (views \code{se} p.~7, \code{se_pred} p.~8, \code{se_corr} p.~9, \code{se_fuse} p.~10);
+\item
+  the code location \code{file:line} and function;
+\item
+  a verdict.
+\end{itemize}
+
+Verdicts:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{match}: symbols, signs, frames, indices and units agree with the reference equation (or, when the reference has no equation, with its \code{alg:} block).
+\item
+  \textbf{mismatch}: the code computes something different from the reference equation; the reason is given.
+\item
+  \textbf{gap}: the reference asks for a step that the live code does not perform (an unwired stub may exist).
+\item
+  \textbf{undocumented}: the code performs a step that no equation, \code{alg:} or \code{contract:} block describes.
+\end{itemize}
+
+The lookup TSVs prove that names resolve; they do not prove agreement. Agreement below was established by re-deriving each expression (pass-3/pass-5 style), not by name matching. Paths are relative to \code{state_estimation/state_estimation/} unless stated.
+
+\hypertarget{dataflow-of-the-live-estimator}{%
+\subsection{Dataflow of the live estimator}\label{dataflow-of-the-live-estimator}}
+
+The estimator has four asynchronous input streams. Only the IMU callback advances the filter; the other callbacks store data that the IMU tick later selects. External odometry, when configured, is a fifth stream that merges after the leg correction.
+
+The dataflow is the one of the figure in Section 1.8 of the reference document (Figure ``Where each input enters our filter''); in execution order: input callbacks, contact flags (S0), tick gates (S1), forward kinematics (S2), initialization or no-contact rebuild (S3, S4), rolling shift (S5), prediction (S6 to S9), kinematic update (S10, S11), optional height and attitude updates (S12, S13), optional odometry fusion (S14), output (S15).
+
+Rates in the default profile: the IMU arrives at 1 kHz and every second \emph{received} message is processed (\texttt{imu\_decimation:\ 2}, mode \code{count}), so the filter ticks at a nominal 500 Hz with \(\Delta t \approx 2\) ms; joint states arrive at about 1 kHz, and in simulation every foot-force message arrives twice (2 kHz per foot, duplicates rejected in S0), about 10 kHz of input in total. Since \code{91778f6} the node spins on a \code{SingleThreadedExecutor} with \texttt{sensor\_qos\_depth:\ 1}: when it cannot keep up, DDS overwrites the unserved samples, so the processed tick rate falls below 500 Hz and \(\Delta t\) varies (bag replay: 180 to 310 Hz of output). Under the former \code{EventsExecutor} the same overload produced a growing queue of ever older samples and unbounded memory; FAST-LIO odometry at 10 Hz, 21 to 44 ms late (changelog \code{b1fe87a}). The odometry branch merges after the leg correction of the same tick; the measured-contact branch leaves the estimator directly for the WBC.
+
+\hypertarget{state-frames-and-units}{%
+\subsection{State, frames and units}\label{state-frames-and-units}}
+
+\textbf{Nominal state} (\code{ekf_core.py:142-169}, \code{EkfState}):
+
+\begin{equation}
+X = \big(\mathbf p,\ \mathbf v,\ \mathbf R,\ \mathbf d_1,\dots,\mathbf d_4,\ \mathbf b_a,\ \mathbf b_g\big),\qquad \mathbf P \in \mathbb R^{27\times 27}
+\label{eq:audit-state-frames-and-uni-1}
+\end{equation}
+
+\begin{itemize}
+\tightlist
+\item
+  \(\mathbf p \in \mathbb R^3\) (m) and \(\mathbf v \in \mathbb R^3\) (m/s): base position and velocity in the world frame \(W\) (published as \code{odom}, z up).
+\item
+  \(\mathbf R = \mathbf R_{WB} \in SO(3)\): rotation from the base frame \(B\) (\code{base}, the URDF trunk; the IMU \code{imu_link} coincides with it) to \(W\).
+\item
+  \(\mathbf d_i \in \mathbb R^3\) (m): world position of foot \(i\) in the order FL, FR, RL, RR. The point is the \textbf{foot-sphere centre} (frames \code{<leg>_foot}, \code{robot_model/go2_constants.py:21}), not the ground contact point.
+\item
+  \(\mathbf b_a\) (m/s\textsuperscript{2}) and \(\mathbf b_g\) (rad/s): accelerometer and gyroscope biases in \(B\).
+\end{itemize}
+
+\textbf{Error state} (right perturbation, \texttt{ekf\_core.py:29-32,\ 50-56}):
+
+\begin{equation}
+\delta\mathbf x = \big[\delta\mathbf p,\ \delta\mathbf v,\ \delta\boldsymbol\theta,\ \delta\mathbf d_1,\dots,\delta\mathbf d_4,\ \delta\mathbf b_a,\ \delta\mathbf b_g\big] \in \mathbb R^{27},\qquad \mathbf R = \hat{\mathbf R}\,\mathrm{Exp}(\delta\boldsymbol\theta)
+\label{eq:audit-state-frames-and-uni-2}
+\end{equation}
+
+Reference (03.01 ``State''): same nominal state and right error, but the order is \((\delta\boldsymbol\theta, \delta\mathbf p, \delta\mathbf v, \delta\mathbf b_a, \delta\mathbf b_g, \delta\mathbf d_{1..4})\). \textbf{Verdict: match} up to a fixed permutation, which is documented in the 03 README ``Comparison by step''. All Jacobian comparisons below account for it.
+
+\hypertarget{step-by-step-formulas-in-execution-order}{%
+\subsection{Step-by-step formulas in execution order}\label{step-by-step-formulas-in-execution-order}}
+
+\hypertarget{s0.-foot-force-to-contact-flag-foot-force-callback-4-x-1-khz}{%
+\subsubsection{S0. Foot force to contact flag (foot-force callback, 4 x 1 kHz, each message duplicated in simulation)}\label{s0.-foot-force-to-contact-flag-foot-force-callback-4-x-1-khz}}
+
+Per foot \(i\), on each \code{WrenchStamped} with force \(\tilde{\mathbf f}_i\) (N):
+
+\begin{equation}
+F_i = \lVert \tilde{\mathbf f}_i \rVert_2,\qquad c_i = \mathbb 1\big[F_i > F_{\mathrm{th}}\big],\quad F_{\mathrm{th}} = 15\ \mathrm N
+\label{eq:audit-s0-1}
+\end{equation}
+
+With \code{foot_force_release_threshold} set (off by default), the hysteresis rule replaces the threshold:
+
+\begin{equation}
+c_{i,k} = \begin{cases} 1, & F_{i,k} > F_{\mathrm{on}} \\ 0, & F_{i,k} < F_{\mathrm{off}} \\ c_{i,k-1}, & \text{otherwise} \end{cases}
+\label{eq:audit-s0-2}
+\end{equation}
+
+A touchdown time is stored when \(c_i\) goes from 0 to 1 over a continuous stream (gaps above \code{foot_force_timeout} = 0.05 s break continuity), and a \code{MeasuredFootContact} message is published on change or every \code{measured_contact_period} = 5 ms.
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.02 ``Contact detection'', \(c_{\mathrm{meas},i} = \mathbb 1[\tilde F_i > F_{\mathrm{th}}]\) (unlabelled: \textbf{Gap} for the label); hysteresis: 01.02 ``Step 6 B'' (unlabelled: \textbf{Gap}).
+\item
+  IDs: \code{alg:se-compute-force-magnitude}, \code{alg:se-is-foot-in-stance}, \code{alg:se-is-foot-in-stance-with-hysteresis}, \code{contract:se-foot-force-message}.
+\item
+  Diagram: \code{se:cont}, \code{se_corr:ccl} (Classify Contacts), \code{se_corr:cmeas} (Measured Contacts).
+\item
+  Code: \code{contact.py:21} \code{compute_force_magnitude}, \code{contact.py:46} \code{is_foot_in_stance}, \code{contact.py:112} \code{is_foot_in_stance_with_hysteresis}; caller \code{state_estimation_node.py:314-384} \code{foot_force_callback}.
+\item
+  \textbf{Verdict: match.} The reference's scalar \(\tilde F_i\) is the magnitude the Gazebo hardware plugin reports; the code takes the norm of the bridged wrench, which is the same quantity. The 15 N value is a parameter (baseline uses 4 N); it is not a mathematical difference. The planned contact never gates the measured one, as 03.02 requires.
+\end{itemize}
+
+\hypertarget{s1.-tick-gates-imu-callback}{%
+\subsubsection{S1. Tick gates (IMU callback)}\label{s1.-tick-gates-imu-callback}}
+
+On each IMU message with stamp \(t\):
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  If the node clock moved backwards, all state is cleared (simulation reset).
+\item
+  Contact flags at \(t\): for each foot, the newest history record with stamp \(t_{c,i} \le t\) is used if \(t - t_{c,i} \le 0.05\) s; if any foot has no such record, the tick is skipped (\texttt{assume\_stance\_without\_force:\ false}).
+\item
+  Decimation (\code{count}): the tick runs only if the message counter \(n\) satisfies \(n \bmod 2 = 0\). In mode \code{stamp}: \(t - t_{\mathrm{last}} \ge (N - \tfrac12)T_{\mathrm{IMU}}\).
+\item
+  Joint selection (\code{latest}): the most recently \textbf{received} joint state is used and assigned the IMU stamp \(t\). In mode \code{at_or_before}, the newest buffered joint state with \(t_q \le t\) is used, and the tick is skipped if \(t - t_q > \Delta t_{\max} = 0.1\) s.
+\end{enumerate}
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: no equation. \code{contract:se-force-freshness-gate}, \code{contract:se-imu-tick}; the code comments for decimation and joint matching read ``missing in the index''.
+\item
+  Diagram: \code{se:imu}, \code{se:jm}, \code{se:ff} (inputs); no box for timing.
+\item
+  Code: \code{state_estimation_node.py:419-454} \code{imu_callback}; \code{:627-671} \code{__get_contact_flags}; \code{:674} \code{is_imu_sample_due}; \code{:705} \code{select_joint_state_at_or_before}.
+\item
+  \textbf{Verdict:} contact selection \textbf{match} (contract). Decimation and joint selection \textbf{undocumented}. In the default \code{latest} mode the tuple is \texttt{(\ stamp,\ positions,\ velocities\ )} with the IMU's own stamp (\code{:441-444}), so the age check \texttt{stamp\ -\ joints{[}0{]}\ \textgreater{}\ max\_dt} is identically false: encoder data of any age is treated as simultaneous with the IMU sample (finding H3). Contacts are selected by source stamp while joints are selected by arrival order, so the two inputs of the same correction can come from different instants. Decimation discards the skipped sample rather than integrating it (finding L3).
+\item
+  \textbf{Sample delivery (since \code{91778f6}):} with \texttt{executor:\ single\_threaded} the callbacks see only the newest sample per topic when the node falls behind. The IMU counter \(n\) then counts \emph{received} messages, so the tick spacing \(\Delta t_k = t_k - t_{k-1}\) varies. The prediction (S4) uses the actual \(\Delta t_k\): the Jacobian \(\mathbf F(\Delta t_k)\) (\code{ekf_core.py:552-558}) and \(\mathbf Q_k = \operatorname{diag}(\sigma^2)\,\Delta t_k\) (\code{ekf_core.py:587-594}) scale consistently, so the covariance stays correct to first order; only the zero-order-hold discretisation error grows. In \code{at_or_before} mode the joint history holds at most \(N_h = 512\) entries after the \(T_h = 0.1\) s span trim. Verdict: \textbf{match} (no equation changed); the variable step is finding L8.
+\end{itemize}
+
+\hypertarget{s2.-forward-kinematics}{%
+\subsubsection{S2. Forward kinematics}\label{s2.-forward-kinematics}}
+
+\begin{equation}
+\mathbf z_i = FK_i^{B}(\tilde{\mathbf q}_j) \in \mathbb R^3,\qquad i = 1..4
+\label{eq:audit-s2-1}
+\end{equation}
+
+Pinocchio forward kinematics of the URDF, translation of frame \code{<leg>_foot} in \(B\).
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.02 ``Measured foot position'' (unlabelled: \textbf{Gap}); the analytic leg model is \code{eq:leg-foot-position} (02.02), which this code does not use.
+\item
+  ID: \code{alg:se-compute-foot-positions-body} (02.01).
+\item
+  Diagram: \code{se:fk}, \code{se:pb} (Base-Relative Foot Positions).
+\item
+  Code: \code{robot_model/forward_kinematics.py:21} \code{compute_foot_positions_body}; caller \code{state_estimation_node.py:458}.
+\item
+  \textbf{Verdict: match.} The point is the sphere centre, so \(\mathbf d_i\) is the sphere centre too (see L5 for the datum consequence).
+\end{itemize}
+
+\hypertarget{s3.-initialization-first-tick}{%
+\subsubsection{S3. Initialization (first tick)}\label{s3.-initialization-first-tick}}
+
+With \(\mathbf R_0\) from the IMU quaternion (identity if its norm is below 0.5):
+
+\begin{equation}
+\mathbf o_i = \mathbf R_0\,\mathbf z_i,\qquad \mathbf p_0 = \Big(0,\ 0,\ -\tfrac14\textstyle\sum_i o_{i,z}\Big),\qquad \mathbf d_{i,0} = \mathbf p_0 + \mathbf o_i
+\label{eq:audit-s3-1}
+\end{equation}
+
+\begin{equation}
+\mathbf v_0 = \mathbf 0,\quad \mathbf b_{a,0} = \mathbf b_{g,0} = \mathbf 0,\quad \mathbf P_0 = \mathrm{diag}\big(\sigma_{p}^2\mathbf I_3,\ \sigma_v^2\mathbf I_3,\ \sigma_{rp}^2,\sigma_{rp}^2,\sigma_{\psi}^2,\ \sigma_d^2\mathbf I_{12},\ \sigma_{ba}^2\mathbf I_3,\ \sigma_{bg}^2\mathbf I_3\big)
+\label{eq:audit-s3-2}
+\end{equation}
+
+with the YAML values \(\sigma_p = 0.01\) m, \(\sigma_v = 0.1\) m/s, \(\sigma_{rp} = 0.1\) rad, \(\sigma_\psi = 0.01\) rad, \(\sigma_d = 0.02\) m, \(\sigma_{ba} = 0.1\) m/s\textsuperscript{2}, \(\sigma_{bg} = 0.0046875\) rad/s.
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.01 has no initialization equation (\textbf{Gap}); \code{alg:se-get-initial-state}.
+\item
+  Diagram: \code{se_pred:init} (Initialize Filter), \code{se_pred:x0}, inputs \code{se_pred:ori} (Device Orientation) and \code{se_pred:pb}.
+\item
+  Code: \code{ekf_core.py:406-455} \code{get_initial_state}; caller \code{state_estimation_node.py:461-466}.
+\item
+  \textbf{Verdict: match} with the \code{alg:} block. The world origin is placed so that the mean foot-sphere centre is at \(z = 0\); the ground is therefore at \(z \approx -0.02\) m in \(W\) (finding L5). Initial yaw is the device yaw (in simulation since 2026-12-07 this includes the VN-100-derived orientation noise; on hardware it is the onboard filter's yaw).
+\end{itemize}
+
+\hypertarget{s4.-time-step-and-the-no-contact-branch}{%
+\subsubsection{S4. Time step and the no-contact branch}\label{s4.-time-step-and-the-no-contact-branch}}
+
+\begin{equation}
+\Delta t = t - t_{\mathrm{last}};\qquad \text{skip the tick if } \Delta t \le 0 \text{ or } \Delta t > 0.1\ \mathrm s
+\label{eq:audit-s4-1}
+\end{equation}
+
+If no foot has been in contact for more than \(T_{\mathrm{hold}} = 0.5\) s, the state is rebuilt every tick:
+
+\begin{equation}
+X \leftarrow X_0(\mathbf R_{\mathrm{imu}}, \mathbf z) \oplus (p_x, p_y, 0),\qquad \mathbf b_a, \mathbf b_g \text{ kept},\qquad \mathbf P \leftarrow \mathbf P_0
+\label{eq:audit-s4-2}
+\end{equation}
+
+that is, S3 evaluated at the current horizontal position with zero velocity, feet at \(z = 0\), and the \textbf{initial} covariance.
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.02 ``Flight: if no foot has been in contact for 0.5 s, position and anchors are held, and they are re-initialized at the next touchdown'' (unlabelled: \textbf{Gap}). IDs: \code{contract:se-imu-tick}, \code{alg:se-get-reinitialized-state}; the reference's hold is \code{alg:se-apply-flight-hold} (implemented, not wired).
+\item
+  Diagram: \code{se_corr:rein} (Reinitialize Without Contact).
+\item
+  Code: \code{state_estimation_node.py:469-483}; \code{ekf_core.py:458-508} \code{get_reinitialized_state}.
+\item
+  \textbf{Verdict: mismatch} with the 03.02 text (rebuild, not hold), \textbf{match} with the \code{alg:} block. Two consequences: the height datum is reset to ``feet at \(z = 0\)'' wherever the robot lies (on a step this is wrong by the step height), and \(\mathbf P_{pp}\) is reset to \((0.01\ \mathrm m)^2\) although the horizontal position has drifted, so the covariance becomes overconfident after every no-contact interval (finding M6). The skipped tick on \(\Delta t > 0.1\) s adds no process noise for the lost interval (finding L3).
+\end{itemize}
+
+\hypertarget{s5.-rolling-foot-shift-of-stance-anchors}{%
+\subsubsection{S5. Rolling-foot shift of stance anchors}\label{s5.-rolling-foot-shift-of-stance-anchors}}
+
+With \(\hat{\boldsymbol\omega}_B = \tilde{\boldsymbol\omega} - \hat{\mathbf b}_g\), the relative foot angular velocity \(\boldsymbol\omega_{\mathrm{rel},i}\) from the leg kinematics, and \(r_f = 0.02\) m:
+
+\begin{equation}
+\mathbf u_B = \hat{\mathbf R}^\top \mathbf e_z,\qquad \mathbf v_{c,i} = (\hat{\boldsymbol\omega}_B + \boldsymbol\omega_{\mathrm{rel},i}) \times (r_f\,\mathbf u_B),\qquad \mathbf d_i \leftarrow \mathbf d_i + c_i\,\hat{\mathbf R}\,\mathbf v_{c,i}\,\Delta t
+\label{eq:audit-s5-1}
+\end{equation}
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.01 ``Foot anchors'' states \(\mathbf d_{i,k+1} = \mathbf d_{i,k}\) (unlabelled: \textbf{Gap}); the Diagram Description notes the optional rolling term. IDs: \code{contract:se-rolling-contact-centre}, \code{alg:se-compute-rolled-foot-positions}, \code{alg:se-apply-rolling-foot-motion}.
+\item
+  Diagram: \code{se_pred:anc} (Propagate Contact Anchors).
+\item
+  Code: \code{robot_model/rolling_contact.py:21}; \code{ekf_core.py:828-906}; caller \code{state_estimation_node.py:486-490}.
+\item
+  \textbf{Verdict: match} with the \code{alg:} blocks; \textbf{undocumented} as an equation in 03.01 (the anchor equation there omits it). Pure rolling of a sphere about its contact point moves the centre by \(\boldsymbol\omega \times (\text{centre} - \text{contact})\), which is the expression used. Only the nominal state moves; no Jacobian or covariance term is added, which is consistent with treating it as a known deterministic input.
+\end{itemize}
+
+\hypertarget{s6.-bias-compensation-and-nominal-propagation}{%
+\subsubsection{S6. Bias compensation and nominal propagation}\label{s6.-bias-compensation-and-nominal-propagation}}
+
+\begin{equation}
+\hat{\mathbf a}_B = \tilde{\mathbf a} - \hat{\mathbf b}_a,\qquad \hat{\boldsymbol\omega}_B = \tilde{\boldsymbol\omega} - \hat{\mathbf b}_g,\qquad \mathbf a_W = \hat{\mathbf R}\,\hat{\mathbf a}_B + \mathbf g,\quad \mathbf g = (0, 0, -9.81)\ \mathrm{m/s^2}
+\label{eq:audit-s6-1}
+\end{equation}
+
+\begin{equation}
+\mathbf p^- = \mathbf p + \mathbf v\,\Delta t + \tfrac12\mathbf a_W\,\Delta t^2,\qquad \mathbf v^- = \mathbf v + \mathbf a_W\,\Delta t,\qquad \mathbf R^- = \hat{\mathbf R}\,\mathrm{Exp}(\hat{\boldsymbol\omega}_B\,\Delta t)
+\label{eq:audit-s6-2}
+\end{equation}
+
+Feet and biases are unchanged.
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.01 ``IMU model'' and ``Nominal propagation'' (unlabelled: \textbf{Gap}); \code{alg:se-apply-imu-prediction}; rotation exponential \code{contract:se-rotation-exp}.
+\item
+  Diagram: \code{se_pred:bias}, \code{se_pred:imuc}, \code{se_pred:rot}, \code{se_pred:acc}, \code{se_pred:vp}, \code{se_pred:brw}, \code{se_pred:nasm}; parent \code{se:pred}.
+\item
+  Code: \code{ekf_core.py:764-820} \code{apply_imu_prediction}; \code{ekf_core.py:203} \code{compute_so3_exp}.
+\item
+  \textbf{Verdict: match.} Signs: the accelerometer measures specific force \(\mathbf R^\top(\mathbf a_W - \mathbf g)\), so \(\mathbf a_W = \mathbf R\hat{\mathbf a}_B + \mathbf g\) with \(\mathbf g\) pointing down: consistent. Frames: body to world by \(\mathbf R_{WB}\). The zero-order hold uses \(\mathbf R_k\) (not a midpoint), as in the reference. Gazebo's gravity is 9.80 m/s\textsuperscript{2}; the 0.01 m/s\textsuperscript{2} difference is left to \(\hat b_{a,z}\) (L4).
+\end{itemize}
+
+\hypertarget{s7.-error-state-transition-matrix}{%
+\subsubsection{S7. Error-state transition matrix}\label{s7.-error-state-transition-matrix}}
+
+The code builds a one-step \(\mathbf F\) (identity except the blocks below), evaluated at the \textbf{pre-propagation} state:
+
+\begin{equation}
+\mathbf F_{pv} = \Delta t\,\mathbf I,\quad \mathbf F_{p\theta} = -\tfrac12\hat{\mathbf R}[\hat{\mathbf a}_B]_\times\Delta t^2,\quad \mathbf F_{pb_a} = -\tfrac12\hat{\mathbf R}\,\Delta t^2
+\label{eq:audit-s7-1}
+\end{equation}
+
+\begin{equation}
+\mathbf F_{v\theta} = -\hat{\mathbf R}[\hat{\mathbf a}_B]_\times\Delta t,\quad \mathbf F_{vb_a} = -\hat{\mathbf R}\,\Delta t,\quad \mathbf F_{\theta\theta} = \mathrm{Exp}(\hat{\boldsymbol\omega}_B\Delta t)^\top,\quad \mathbf F_{\theta b_g} = -\Delta t\,\mathbf I
+\label{eq:audit-s7-2}
+\end{equation}
+
+Check against the reference's continuous error dynamics (03.01 ``Linearized error dynamics''):
+
+\begin{equation}
+\delta\dot{\mathbf p} = \delta\mathbf v,\qquad \delta\dot{\mathbf v} = -\mathbf R[\mathbf a_B]_\times\delta\boldsymbol\theta - \mathbf R\,\delta\mathbf b_a - \mathbf R\,\mathbf w_a,\qquad \delta\dot{\boldsymbol\theta} = -[\boldsymbol\omega_B]_\times\delta\boldsymbol\theta - \delta\mathbf b_g - \mathbf w_g
+\label{eq:audit-s7-3}
+\end{equation}
+
+With \(\boldsymbol\Phi \approx \mathbf I + \mathbf F_c\Delta t + \tfrac12\mathbf F_c^2\Delta t^2\) (00.07 ``Step 3''): the \(v\) rows equal the first-order terms; the \(p\) rows add the second-order terms \((\mathbf F_c^2)_{p\theta} = \mathbf F_{c,pv}\mathbf F_{c,v\theta} = -\mathbf R[\mathbf a_B]_\times\) and \((\mathbf F_c^2)_{pb_a} = -\mathbf R\); the rotation block is the exact \(e^{-[\boldsymbol\omega]_\times\Delta t} = \mathrm{Exp}(\boldsymbol\omega\Delta t)^\top\).
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.01 ``Linearized error dynamics'' and 00.07 ``Step 3'' (unlabelled: \textbf{Gap}); \code{alg:se-compute-process-jacobian}.
+\item
+  Diagram: \code{se_pred:lin} (Linearize Error Dynamics), \code{se_pred:FG} (Error Transition).
+\item
+  Code: \code{ekf_core.py:516-561} \code{compute_process_jacobian}.
+\item
+  \textbf{Verdict: match} in symbols, signs and frames (right error: \(\mathbf R\mathbf a \approx \hat{\mathbf R}(\mathbf I + [\delta\boldsymbol\theta]_\times)\mathbf a = \hat{\mathbf R}\mathbf a - \hat{\mathbf R}[\mathbf a]_\times\delta\boldsymbol\theta\)). The truncation order is mixed (second order in the \(p\) rows, first order in the \(v\) and \(\theta b_g\) blocks); the omitted terms are \(O(\Delta t^2)\), negligible at 2 ms. No finite-difference test of this matrix exists in \code{test/} (finding T2).
+\end{itemize}
+
+\hypertarget{s8.-process-noise}{%
+\subsubsection{S8. Process noise}\label{s8.-process-noise}}
+
+\begin{equation}
+\mathbf Q = \mathrm{diag}\big(\sigma_{pw}^2\mathbf I_3,\ \sigma_a^2\mathbf I_3,\ \sigma_g^2\mathbf I_3,\ \sigma_{d,1}^2\mathbf I_3,\dots,\sigma_{d,4}^2\mathbf I_3,\ \sigma_{ba}^2\mathbf I_3,\ \sigma_{bg}^2\mathbf I_3\big)\,\Delta t,\qquad \sigma_{d,i} = \begin{cases}\sigma_{\mathrm{st}}, & c_i = 1\\ \sigma_{\mathrm{sw}}, & c_i = 0\end{cases}
+\label{eq:audit-s8-1}
+\end{equation}
+
+YAML values (continuous densities): \(\sigma_a = 0.2\) m/s\textsuperscript{2}/\ensuremath{\surd}Hz, \(\sigma_g = 6.25\times10^{-4}\) rad/s/\ensuremath{\surd}Hz, \(\sigma_{ba} = 0.008\) m/s\textsuperscript{3}/\ensuremath{\surd}Hz, \(\sigma_{bg} = 8\times10^{-4}\) rad/s\textsuperscript{2}/\ensuremath{\surd}Hz, \(\sigma_{\mathrm{st}} = 6.25\times10^{-4}\) m/\ensuremath{\surd}s, \(\sigma_{\mathrm{sw}} = 100\) m/\ensuremath{\surd}s, \(\sigma_{pw} = 10^{-4}\) m/\ensuremath{\surd}s.
+
+Reference forms:
+
+\begin{equation}
+\begin{gathered}\mathbf Q_d \approx \mathbf G_c\,\mathbf Q_c\,\mathbf G_c^\top\Delta t \quad(\text{00.07}),\qquad \Delta\mathbf P_b = \mathbf Q_{b,c}\,\Delta t \quad(\texttt{eq:se-bias-increment}),\\ \mathbf Q_{d_i} = \begin{cases}\sigma_{\mathrm{foot}}^2\mathbf I_3\Delta t, & c_i = 1\\ 10^2\text{ to }10^6\times\text{larger}, & c_i = 0\end{cases}\quad(\text{03.01})\end{gathered}
+\label{eq:audit-s8-2}
+\end{equation}
+
+\begin{itemize}
+\tightlist
+\item
+  Reference labels: \code{eq:se-bias-increment} (03.04) for the bias blocks; the others are unlabelled (\textbf{Gap}). IDs: \code{alg:se-compute-process-noise}; the reference form is implemented but not wired as \code{alg:se-compute-noise-input-matrix}, \code{alg:se-compute-continuous-noise-covariance}, \code{alg:se-compute-discrete-process-noise}.
+\item
+  Diagram: \code{se_pred:lin} (\(\mathbf G_k\mathbf w_k\)), \code{se_pred:brw}, \code{se_pred:anc}.
+\item
+  Code: \code{ekf_core.py:564-602} \code{compute_process_noise}; stubs \code{:638-761}.
+\item
+  \textbf{Verdict: mismatch (minor, documented in the \code{alg:} block).}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    With isotropic densities, \(\mathbf G_c\mathbf Q_c\mathbf G_c^\top = \mathrm{diag}(\mathbf 0, \sigma_a^2\mathbf R\mathbf R^\top, \sigma_g^2\mathbf I, \dots) = \mathrm{diag}(\mathbf 0, \sigma_a^2\mathbf I, \sigma_g^2\mathbf I, \dots)\), so the diagonal equals the first-order reference except for the extra \(\sigma_{pw}^2\) term, which has no column in \(\mathbf G_c\).
+  \item
+    The diagonal form omits the cross terms of the exact \(\mathbf Q_d\) (for example \(\mathbf Q_{pv} = \tfrac12\sigma_a^2\Delta t^2\), \(\mathbf Q_{\theta b_g} = -\tfrac12\sigma_{bg}^2\Delta t^2\)); the omission is the first-order approximation the reference itself calls ``the common shortcut''.
+  \item
+    Bias blocks: \textbf{match} \code{eq:se-bias-increment}.
+  \item
+    Stance/swing ratio \((\sigma_{\mathrm{sw}}/\sigma_{\mathrm{st}})^2 = 2.6\times10^{10}\), far above the reference's \(10^2\) to \(10^6\). Functionally this ``forgets'' swing anchors in one tick (\(\sigma_{\mathrm{sw}}^2\Delta t = 20\) m\textsuperscript{2}), which is the intent.
+  \item
+    The densities are not traceable to the sensor model: \(\sigma_a\) is about 70 times the VN-100 white-noise density now simulated (\(N_a \approx 2.0\) to \(2.9\times10^{-3}\) m/s\textsuperscript{2}/\ensuremath{\surd}Hz, 01.01 Step 5) and \(\sigma_g\) is 4 to 6 times \(N_g\); they were tuned on 2026-12-06 against ground truth with the previous simulated IMU, and the simulated IMU changed on 2026-12-07 (finding M4).
+  \end{itemize}
+\end{itemize}
+
+\hypertarget{s9.-covariance-propagation}{%
+\subsubsection{S9. Covariance propagation}\label{s9.-covariance-propagation}}
+
+\begin{equation}
+\mathbf P^- = \mathbf F\,\mathbf P^+\,\mathbf F^\top + \mathbf Q,\qquad \mathbf P^- \leftarrow \tfrac12\big(\mathbf P^- + \mathbf P^{-\top}\big)
+\label{eq:audit-s9-1}
+\end{equation}
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.01 ``Discrete covariance update'' (unlabelled: \textbf{Gap}); \code{alg:se-compute-predicted-covariance}.
+\item
+  Diagram: \code{se_pred:cov} (Propagate Covariance), \code{se_pred:Pm}.
+\item
+  Code: \code{ekf_core.py:605-634} \code{compute_predicted_covariance}; called from \code{apply_imu_prediction} \code{:811-813}.
+\item
+  \textbf{Verdict: match.} The contact flags of the current tick select the anchor noise for the interval that ends at this tick.
+\end{itemize}
+
+\hypertarget{s10.-kinematic-measurement-prediction-residual-jacobian-noise}{%
+\subsubsection{S10. Kinematic measurement: prediction, residual, Jacobian, noise}\label{s10.-kinematic-measurement-prediction-residual-jacobian-noise}}
+
+\begin{equation}
+\hat{\mathbf z}_i = \hat{\mathbf R}^\top(\hat{\mathbf d}_i - \hat{\mathbf p}),\qquad \mathbf r = \big[\mathbf z_1 - \hat{\mathbf z}_1;\ \dots;\ \mathbf z_4 - \hat{\mathbf z}_4\big] \in \mathbb R^{12}
+\label{eq:audit-s10-1}
+\end{equation}
+
+\begin{equation}
+\mathbf H_i = \Big[\underbrace{-\hat{\mathbf R}^\top}_{\delta\mathbf p}\ \ \underbrace{\mathbf 0}_{\delta\mathbf v}\ \ \underbrace{[\hat{\mathbf z}_i]_\times}_{\delta\boldsymbol\theta}\ \ \cdots\ \underbrace{\hat{\mathbf R}^\top}_{\delta\mathbf d_i}\ \cdots\ \ \mathbf 0\ \ \mathbf 0\Big],\qquad \mathbf N = \sigma_{\mathrm{kin}}^2\,\mathbf I_{12},\ \ \sigma_{\mathrm{kin}} = 0.005\ \mathrm m
+\label{eq:audit-s10-2}
+\end{equation}
+
+Derivation check: \(\mathbf R^\top(\mathbf d_i - \mathbf p) = \mathrm{Exp}(-\delta\boldsymbol\theta)\hat{\mathbf R}^\top(\hat{\mathbf d}_i - \hat{\mathbf p} + \delta\mathbf d_i - \delta\mathbf p) \approx \hat{\mathbf z}_i + [\hat{\mathbf z}_i]_\times\delta\boldsymbol\theta - \hat{\mathbf R}^\top\delta\mathbf p + \hat{\mathbf R}^\top\delta\mathbf d_i\).
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: \code{eq:se-foot-measurement} (predicted measurement); residual, Jacobian and \(\mathbf R_{\mathrm{KF},i} = \mathbf R_s + \mathbf J_{j,i}\boldsymbol\Sigma_q\mathbf J_{j,i}^\top\) in 03.02 ``Kinematic measurement'' (unlabelled: \textbf{Gap}). IDs: \code{alg:se-compute-kinematics-residual}, \code{alg:se-compute-measurement-jacobian}; unwired \code{alg:se-compute-kinematics-measurement-noise}, \code{alg:se-get-stance-measurement-indices}, \code{alg:se-update-state-with-stance-kinematics}.
+\item
+  Diagram: \code{se_corr:mp} (Predict Measurements), \code{se_corr:inn}, \code{se_corr:mj}, \code{se_corr:Rkf}, \code{se_corr:sr}; parent \code{se:kin}.
+\item
+  Code: \code{ekf_core.py:914-936} \code{compute_predicted_foot_positions_body}; \code{:939-974} \code{compute_measurement_jacobian}; \code{:977-1001} \code{compute_kinematics_residual}; noise at \code{:1138}.
+\item
+  \textbf{Verdicts:}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Predicted measurement: \textbf{match} \code{eq:se-foot-measurement}.
+  \item
+    Jacobian: \textbf{match} (signs and frames re-derived above; block order permuted as in Section 3).
+  \item
+    Residual: \textbf{mismatch}. 03.02 stacks the residual ``over stance feet only''; the code stacks all four feet and relies on the swing anchor noise of S8 to decouple swing feet. With \(\mathbf P_{d_id_i} \approx 20\) m\textsuperscript{2} for a swing foot, the gain for that foot's rows goes almost entirely into \(\delta\mathbf d_i\), which is also how the code re-anchors a foot at touchdown implicitly (03.02 asks for an explicit re-initialization, \code{alg:se-update-state-at-touchdown}, not wired). The contact flags come from the raw force threshold: the slip test and contact confidence of 03.02 (\code{se_corr:slip}, \code{se_corr:conf}, \code{se_corr:cv}) are not wired (finding M5).
+  \item
+    Measurement noise: \textbf{mismatch}. \(\sigma_{\mathrm{kin}}^2\mathbf I\) omits \(\mathbf J_{j,i}\boldsymbol\Sigma_q\mathbf J_{j,i}^\top\); harmless in simulation (noise-free encoders), not on hardware.
+  \end{itemize}
+\end{itemize}
+
+\hypertarget{s11.-kalman-gain-correction-joseph-covariance-and-injection}{%
+\subsubsection{S11. Kalman gain, correction, Joseph covariance and injection}\label{s11.-kalman-gain-correction-joseph-covariance-and-injection}}
+
+\begin{equation}
+\mathbf S = \mathbf H\,\mathbf P^-\mathbf H^\top + \mathbf N,\qquad \mathbf K = \mathbf P^-\mathbf H^\top\mathbf S^{-1},\qquad \delta\hat{\mathbf x} = \mathbf K\,\mathbf r
+\label{eq:audit-s11-1}
+\end{equation}
+
+\begin{equation}
+\mathbf P = (\mathbf I - \mathbf K\mathbf H)\,\mathbf P^-(\mathbf I - \mathbf K\mathbf H)^\top + \mathbf K\,\mathbf N\,\mathbf K^\top
+\label{eq:audit-s11-2}
+\end{equation}
+
+\begin{equation}
+\mathbf p \mathrel{+}= \delta\hat{\mathbf p},\ \ \mathbf v \mathrel{+}= \delta\hat{\mathbf v},\ \ \mathbf R \leftarrow \mathrm{orth}\big(\hat{\mathbf R}\,\mathrm{Exp}(\delta\hat{\boldsymbol\theta})\big),\ \ \mathbf d_i \mathrel{+}= \delta\hat{\mathbf d}_i,\ \ \mathbf b \mathrel{+}= \delta\hat{\mathbf b},\qquad \mathbf P^+ = \tfrac12(\mathbf P + \mathbf P^\top)
+\label{eq:audit-s11-3}
+\end{equation}
+
+The reference adds the error reset after injection:
+
+\begin{equation}
+\mathbf P^+ = \mathbf G\,\mathbf P\,\mathbf G^\top,\qquad \mathbf G = \mathrm{blockdiag}\big(\mathbf I,\ \mathbf I,\ \mathbf I_3 - [\tfrac12\delta\hat{\boldsymbol\theta}]_\times,\ \mathbf I, \dots\big)
+\label{eq:audit-s11-4}
+\end{equation}
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: \code{eq:se-kalman-gain}, \code{eq:se-joseph-covariance}; innovation covariance, error estimate, rotation injection and reset in 03.02 ``Kalman correction'' and 00.04 ``Step 3'' (unlabelled: \textbf{Gap}); orthonormalization \code{eq:foundation-rotation-orthonormalization}. IDs: \code{alg:se-update-state-with-kinematics}, \code{alg:se-update-state-with-error}; reset \code{alg:se-compute-reset-jacobian}, \code{alg:se-compute-reset-covariance}, \code{alg:se-apply-error-reset} (implemented, wired only in the covariance-intersection branch of S14).
+\item
+  Diagram: \code{se_corr:isc}, \code{se_corr:S}, \code{se_corr:gain}, \code{se_corr:K}, \code{se_corr:inj} (Correct \& Inject Error State), \code{se_corr:jos} (Update Covariance (Joseph) \&), \code{se_corr:xk}.
+\item
+  Code: \code{ekf_core.py:1004-1036} \code{compute_kalman_gain}; \code{:1039-1070} \code{compute_joseph_covariance}; \code{:1073-1106} \code{update_state_with_error}; \code{:1109-1146} \code{update_state_with_kinematics}; reset stubs \code{:1292-1395}.
+\item
+  \textbf{Verdicts:} gain \textbf{match} \code{eq:se-kalman-gain} (explicit inverse; the robust \code{solve} is noted in the code, L6); Joseph \textbf{match} \code{eq:se-joseph-covariance}; injection \textbf{match}; reset \textbf{gap}: the live kinematic, height, orientation and sequential-odometry updates do not apply \(\mathbf G\), while the covariance-intersection branch does. The effect per update is of order \(\lVert\delta\hat{\boldsymbol\theta}\rVert\), small at 500 Hz, but the branches are inconsistent with each other and with 03.02 (finding M3).
+\end{itemize}
+
+\hypertarget{s12.-stance-foot-height-pseudo-measurement-off-by-default}{%
+\subsubsection{S12. Stance-foot height pseudo-measurement (off by default)}\label{s12.-stance-foot-height-pseudo-measurement-off-by-default}}
+
+For each stance foot (\(c_i = 1\)), with plane height \(h_0 = 0\):
+
+\begin{equation}
+r_k = h_0 - \hat d_{i,z},\qquad H_{k,\,9+3i+2} = 1,\qquad \mathbf N_h = \sigma_h^2\mathbf I,\ \ \sigma_h = 0.1\ \mathrm m
+\label{eq:audit-s12-1}
+\end{equation}
+
+followed by the generic update of S11 (without reset).
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: \code{eq:se-stance-height-residual}, \code{eq:se-stance-height-jacobian}, \code{contract:se-stance-height-update}.
+\item
+  Diagram: no dedicated box; the lookup marks it \textbf{Partial} under \code{se_corr} (\textbf{Gap} for a box).
+\item
+  Code: \code{ekf_core.py:1547-1643}; generic update \code{:1511-1544} \code{update_state_with_measurement}; caller \code{state_estimation_node.py:496-498}.
+\item
+  \textbf{Verdict: match.} \(h_0 = 0\) is the plane of the foot-sphere centres at start-up (S3), consistent with \(\mathbf d_i\) being sphere centres. It assumes flat ground; on a slope or step the height is biased by the height climbed (documented in the YAML).
+\end{itemize}
+
+\hypertarget{s13.-imu-device-orientation-update-off-by-default}{%
+\subsubsection{S13. IMU device-orientation update (off by default)}\label{s13.-imu-device-orientation-update-off-by-default}}
+
+With \(\mathbf R_m\) the IMU's orientation output and \(\sigma_o = 0.01\) rad:
+
+\begin{equation}
+\text{imu\_tilt:}\quad \mathbf r = \mathbf R_m^\top\mathbf e_z - \hat{\mathbf R}^\top\mathbf e_z,\qquad \mathbf H_\theta = [\hat{\mathbf R}^\top\mathbf e_z]_\times
+\label{eq:audit-s13-1}
+\end{equation}
+
+\begin{equation}
+\text{imu\_full:}\quad \mathbf r = \mathrm{Log}\big(\hat{\mathbf R}^\top\mathbf R_m\big),\qquad \mathbf H_\theta = \mathbf I_3
+\label{eq:audit-s13-2}
+\end{equation}
+
+followed by the generic update with \(\sigma_o^2\mathbf I_3\) (without reset).
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: \code{eq:se-attitude-residual} (full form); the tilt form is \code{alg:se-compute-tilt-residual} and \code{alg:se-compute-tilt-jacobian} only (\textbf{Gap} for an equation label). IDs: \code{alg:se-update-state-with-imu-orientation}, \code{alg:se-compute-orientation-jacobian}.
+\item
+  Diagram: \code{se_corr:oru} (Update Orientation from IMU), input \code{se_corr:ori}.
+\item
+  Code: \texttt{ekf\_core.py:1403-1508,\ 1646-1692}; caller \code{state_estimation_node.py:494-498}.
+\item
+  \textbf{Verdict: match} (re-derived: \(\mathbf R^\top\mathbf e_z \approx \hat{\mathbf u} + [\hat{\mathbf u}]_\times\delta\boldsymbol\theta\); \(\mathrm{Log}(\hat{\mathbf R}^\top\mathbf R_m) \approx \delta\boldsymbol\theta\)). Modelling note: the device orientation is produced by the IMU's own filter from the same gyro and accelerometer that drive S6, so its error is correlated with the prediction; treating it as an independent measurement with a fixed 0.01 rad is a double-counting assumption (Decision 5 in the reference document).
+\end{itemize}
+
+\hypertarget{s14.-external-odometry-fusion-when-external_odometry_topic-is-set}{%
+\subsubsection{\texorpdfstring{S14. External odometry fusion (when \code{external_odometry_topic} is set)}{S14. External odometry fusion (when external\_odometry\_topic is set)}}\label{s14.-external-odometry-fusion-when-external_odometry_topic-is-set}}
+
+The callback stores the latest \((t_o, \mathbf p_o, \mathbf R_o, \boldsymbol\Sigma_{\mathrm{msg}})\) (FAST-LIO body = \code{imu_link}). At the end of each IMU tick with estimate time \(t\):
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Time alignment.} Fuse only if \(\lvert t_o - t\rvert \le \Delta t_{\max} = 0.05\) s; the sample is then consumed. No interpolation and no delay compensation.
+\item
+  \textbf{Anchor (first aligned sample).} \(\mathbf T_{WO} = \hat{\mathbf T}_{WB}(t_0)\,\mathbf T_{\mathrm{body},B}^{-1}\,\mathbf T_{O,\mathrm{body}}(t_0)^{-1}\); nothing is fused on that sample.
+\item
+  \textbf{Pose in \(W\) and base pose.} \(\mathbf p_b^W = \mathbf R_{WO}\mathbf p_o + \mathbf t_{WO}\), \(\mathbf R_b^W = \mathbf R_{WO}\mathbf R_o\); \(\mathbf p_B = \mathbf p_b^W + \mathbf R_b^W\mathbf t_{bB}\), \(\mathbf R_B = \mathbf R_b^W\mathbf R_{bB}\) (\(\mathbf T_{\mathrm{body},B} = \mathbf I\) by default).
+\item
+  \textbf{Covariance.} \(\boldsymbol\Sigma_o = \boldsymbol\Sigma_{\mathrm{msg}} + \mathrm{diag}(\sigma_p^2\mathbf I_3, \sigma_\theta^2\mathbf I_3)\) if \(\boldsymbol\Sigma_{\mathrm{msg}} \succ 0\), else the diagonal alone (\(\sigma_p = 0.05\) m, \(\sigma_\theta = 0.02\) rad); then \(\mathbf R_{\mathrm{odo}} = \mathbf A\boldsymbol\Sigma_o\mathbf A^\top\) with \(\mathbf A = \mathrm{blockdiag}(\mathbf R_{WO}, \mathbf R_o^\top)\).
+\item
+  \textbf{Residual and Jacobian.}
+\end{enumerate}
+
+\begin{equation}
+\mathbf r_{\mathrm{odo}} = \begin{bmatrix}\mathbf p_B - \hat{\mathbf p}\\ \mathrm{Log}(\hat{\mathbf R}^\top\mathbf R_B)\end{bmatrix},\qquad \mathbf H = \begin{bmatrix}\mathbf I_3 & \mathbf 0 & \mathbf 0 & \cdots\\ \mathbf 0 & \mathbf 0 & \mathbf I_3 & \cdots\end{bmatrix} \in \mathbb R^{6\times 27}
+\label{eq:audit-texorpdfstring-s-ext-1}
+\end{equation}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\setcounter{enumi}{5}
+\tightlist
+\item
+  \textbf{Branch \code{sequential} (default).} Increment gate, then an ordinary EKF update:
+\end{enumerate}
+
+\begin{equation}
+\Delta\mathbf p_o = \mathbf R_{B,k-1}^\top(\mathbf p_{B,k} - \mathbf p_{B,k-1}),\ \ \Delta\mathbf R_o = \mathbf R_{B,k-1}^\top\mathbf R_{B,k},\ \ \Delta\hat{\mathbf p} = \hat{\mathbf R}_{k-1}^\top(\hat{\mathbf p}_k - \hat{\mathbf p}_{k-1}),\ \ \Delta\hat{\mathbf R} = \hat{\mathbf R}_{k-1}^\top\hat{\mathbf R}_k
+\label{eq:audit-texorpdfstring-s-ext-2}
+\end{equation}
+
+\begin{equation}
+\mathbf r_\Delta = \begin{bmatrix}\Delta\mathbf p_o - \Delta\hat{\mathbf p}\\ \mathrm{Log}(\Delta\hat{\mathbf R}^\top\Delta\mathbf R_o)\end{bmatrix},\qquad \text{accept} \iff \lVert\mathbf r_{\Delta,p}\rVert \le 0.05\ \mathrm m \ \wedge\ \lVert\mathbf r_{\Delta,\theta}\rVert \le 0.05\ \mathrm{rad}
+\label{eq:audit-texorpdfstring-s-ext-3}
+\end{equation}
+
+\begin{equation}
+\mathbf K = \mathbf P\mathbf H^\top(\mathbf H\mathbf P\mathbf H^\top + \mathbf R_{\mathrm{odo}})^{-1},\quad \delta\mathbf x = \mathbf K\mathbf r_{\mathrm{odo}},\quad \mathbf P^+ = (\mathbf I - \mathbf K\mathbf H)\mathbf P(\mathbf I - \mathbf K\mathbf H)^\top + \mathbf K\mathbf R_{\mathrm{odo}}\mathbf K^\top
+\label{eq:audit-texorpdfstring-s-ext-4}
+\end{equation}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\setcounter{enumi}{6}
+\tightlist
+\item
+  \textbf{Branch \code{covariance_intersection}.} Gate \(D^2 = \mathbf r_{\mathrm{odo}}^\top(\mathbf H\mathbf P\mathbf H^\top + \mathbf R_{\mathrm{odo}})^{-1}\mathbf r_{\mathrm{odo}} \le 22.46\); \(\omega^* = \arg\min_{\omega\in[0,1]} -\log\det\boldsymbol\Lambda(\omega)\) by 40 golden-section steps; \(\boldsymbol\Lambda = \omega\mathbf P^{-1} + (1-\omega)\mathbf H^\top\mathbf R_{\mathrm{odo}}^{-1}\mathbf H\); \(\delta\mathbf x = \boldsymbol\Lambda^{-1}(1-\omega)\mathbf H^\top\mathbf R_{\mathrm{odo}}^{-1}\mathbf r_{\mathrm{odo}}\); \(\mathbf P^+ = \boldsymbol\Lambda^{-1}\); inject; reset \(\mathbf G\).
+\item
+  \textbf{Reference for the next sample.} \((\mathbf p_{B,k}, \mathbf R_{B,k}, \hat{\mathbf p}^+, \hat{\mathbf R}^+)\) is stored \textbf{whether or not the sample was accepted}.
+\end{enumerate}
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.03 ``Odometry fusion (proposed)'', ``Covariance intersection from first principles'', ``Choosing \(\omega\)'' and ``Validation on FAST-LIO (2026-12-07)'' (all unlabelled: \textbf{Gap} for every equation label). IDs: \code{alg:se-is-odometry-time-aligned}, \code{alg:se-compute-odometry-anchor-transform}, \code{alg:se-compute-odometry-pose-in-world}, \code{alg:se-compute-base-pose-from-odometry-body}, \code{alg:se-select-external-odometry-covariance}, \code{alg:se-compute-odometry-covariance-in-world}, \code{alg:se-compute-odometry-residual}, \code{alg:se-compute-odometry-jacobian}, \code{alg:se-compute-odometry-increment-residual}, \code{alg:se-is-odometry-increment-consistent}, \code{alg:se-update-state-with-odometry-sequential}, \code{alg:se-compute-odometry-mahalanobis-distance}, \code{alg:se-is-odometry-accepted}, \code{alg:se-compute-covariance-intersection-weight}, \code{-information}, \code{-error}, \code{alg:se-update-state-with-odometry}; unwired \code{alg:se-compute-interpolated-odometry-pose}.
+\item
+  Diagram: \code{se_fuse:ts} (Align Timestamps), \code{se_fuse:ft} (Transform Odometry Frame), \code{se_fuse:res} (Compute Pose Residual), \code{se_fuse:ci} (Fuse by Covariance Intersection), \code{se_fuse:gate} (Gate \& Fall Back), \code{se_fuse:xpost}; parent \code{se:fuse}. There is \textbf{no box} for the sequential update or the increment gate (\textbf{Gap}: the diagram still draws covariance intersection as the fusion method).
+\item
+  Code: \code{state_estimation_node.py:503-551} \code{external_odometry_callback}, \code{fuse_external_odometry}; \code{odometry_fusion.py:50-824}.
+\item
+  \textbf{Verdicts:}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Steps 2 to 5: \textbf{match} their \code{alg:} blocks. The orientation-covariance transform assumes the message's orientation covariance is about the fixed axes of the odometry frame (the \code{nav_msgs} convention); see L1 for the opposite convention on the output side. The pose covariance is carried from body to base without the lever-arm term (documented; exact for the identity default; L7).
+  \item
+    Step 5 Jacobian: \textbf{match}. To first order \(\mathrm{Log}(\hat{\mathbf R}^\top\mathbf R_B) \approx \delta\boldsymbol\theta + \mathbf n_\theta\) under the right error, so \(\mathbf H_\theta = +\mathbf I\).
+  \item
+    Step 6: \textbf{match} the 03.03 equations. The equations, however, do not say whether \(k-1\) is the last \emph{received} or the last \emph{accepted} sample, and the code (step 8) uses the last received one. A jump at sample B is rejected, and sample C, which moves little relative to B, passes the gate and its absolute residual pulls the filter onto the jumped trajectory. The gate therefore only delays a jump by one sample (finding H1; also \code{F1} in the 2026-12-07 Codex review).
+  \item
+    Step 1: \textbf{match} the \code{alg:} block; \textbf{gap} for delay handling: the residual compares a pose acquired at \(t_o\) with the filter state at \(t\), up to 50 ms later, with no state buffer, interpolation or delay model (finding M1).
+  \item
+    Step 6 noise model: the sequential update assumes FAST-LIO's error is independent of the filter's, although FAST-LIO consumes the same \code{/imu_sensor_broadcaster/imu} topic (\code{traversability/config/go2_fast_lio.yaml:19}); the covariance floor stands in for that correlation (documented as open; finding M2).
+  \item
+    Step 7: \textbf{match} the 03.03 equations. Its failure in replay (\(\omega^* = 1\)) is caused by the overconfident \(\mathbf P\) (finding H2), not by the intersection formula.
+  \item
+    Step 4 input: FAST-LIO publishes its covariance \textbf{block-swapped and one scan stale}. Its state is ordered \((\mathbf p, \boldsymbol\theta, \dots)\) (\code{traversability/src/FAST_LIO/include/use-ikfom.hpp:12-21}), but \code{publish_odometry} maps message rows \(i < 3\) to state rows \(i + 3\) and takes columns 3 to 5 into message columns 0 to 2 (\code{src/laserMapping.cpp:636-645}), so the message's position block holds the rotation covariance and vice versa; and it fills the covariance after \code{publish} (\code{:634}), so message \(k\) carries scan \(k-1\)'s covariance and the first message carries zeros. FAST-LIO's rotation error is a body-axis perturbation, whereas step 4 rotates it as a fixed-axis one. The floor usually dominates, so the effect is probably small but unmeasured (finding M7).
+  \item
+    Step 2: the anchor is computed once and applied to all six degrees of freedom. FAST-LIO's frame \code{camera_init} is its initial IMU frame, not gravity-aligned (\code{src/IMU_Processing.hpp:193} estimates gravity in it), so the anchor's tilt is the filter's tilt estimate at \(t_0\), error included. Every later update pulls roll and pitch toward that frozen offset and leaks horizontal travel \(s\) into height as \(\Delta z \approx \varepsilon_0 s\) (0.17 m for \(0.5^\circ\) and 20 m) (finding M8).
+  \item
+    Step 6 noise model, time correlation: FAST-LIO's error is a slowly varying drift, nearly the same in consecutive samples, but each 10 Hz sample is fused as independent white information, so the claimed position and yaw variances keep shrinking while the true error is bounded below by that drift (contributes to H2; derivation in the reference mathematics, Section 1.4 and 1.9).
+  \end{itemize}
+\end{itemize}
+
+\hypertarget{s15.-output}{%
+\subsubsection{S15. Output}\label{s15.-output}}
+
+\begin{equation}
+\text{twist\_frame base:}\quad \mathbf v_B = \hat{\mathbf R}^\top\hat{\mathbf v},\quad \boldsymbol\omega_B = \tilde{\boldsymbol\omega} - \hat{\mathbf b}_g;\qquad \text{world:}\quad \hat{\mathbf v},\quad \hat{\mathbf R}\,\boldsymbol\omega_B
+\label{eq:audit-s15-1}
+\end{equation}
+
+\begin{equation}
+\boldsymbol\Sigma_{\mathrm{pose}} = \mathrm{blockdiag}(\mathbf P_{pp},\ \mathbf P_{\theta\theta}),\qquad \boldsymbol\Sigma_{\mathrm{twist}} = \mathrm{blockdiag}\big(\hat{\mathbf R}^\top\mathbf P_{vv}\hat{\mathbf R}\ \text{or}\ \mathbf P_{vv},\ \ \sigma_g^2\mathbf I_3\big)
+\label{eq:audit-s15-2}
+\end{equation}
+
+The message is stamped with the IMU stamp, frame \code{odom}, child \code{base}; TF \texttt{odom\ -\textgreater{}\ base} is broadcast only with \texttt{publish\_tf:\ true}.
+
+\begin{itemize}
+\tightlist
+\item
+  Reference: 03.03 ``Output assembly'': \(\mathbf x_{\mathrm{rbd}} = (\boldsymbol\theta_b, \mathbf p_b, \mathbf q_j, \boldsymbol\omega_b, \mathbf v_b, \dot{\mathbf q}_j)\), \(\boldsymbol\omega_b = \hat{\mathbf R}(\tilde{\boldsymbol\omega} - \hat{\mathbf b}_g)\), and \code{eq:se-measured-contact-mode} \(\mathrm{mode} = 8c_1 + 4c_2 + 2c_3 + c_4\). IDs: \code{alg:se-compute-twist}, \code{alg:se-compute-linear-velocity-covariance}, \code{alg:se-compute-pose-covariance}, \code{alg:se-compute-twist-covariance}, \code{alg:se-publish-odometry}, \code{alg:se-publish-transform}, \code{contract:se-odometry-message}, \code{contract:se-odometry-transform}; unwired \code{alg:se-build-rigid-body-state}, \code{alg:se-compute-base-state-covariance}.
+\item
+  Diagram: \code{se_fuse:conv}, \code{se_fuse:base}, \code{se_fuse:pub}, \code{se_fuse:od}, \code{se_fuse:asm}, \code{se_fuse:xr}, \code{se_fuse:cexp}, \code{se_fuse:Pb}; parent \code{se:out}, \code{se:od}.
+\item
+  Code: \code{odometry_output.py:31-147}; \code{ros_conversions.py:268-325} \code{convert_state_to_odometry_message}; \code{state_estimation_node.py:554-606}.
+\item
+  \textbf{Verdicts:}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Twist: \textbf{match} \code{alg:se-compute-twist}.
+  \item
+    \(\mathbf x_{\mathrm{rbd}}\) and contact mode: \textbf{gap} (not produced; the node publishes \code{nav_msgs/Odometry} and per-foot \code{MeasuredFootContact} instead; the MPC converts the odometry itself).
+  \item
+    Pose covariance: \textbf{match} its \code{alg:} block, but the block is in right (base-axis) error coordinates, whereas \code{nav_msgs/Odometry} specifies rotation about the fixed axes of the parent frame; the input side (S14 step 4) assumes the fixed-axis convention. The fixed-axis form would be \(\hat{\mathbf R}\mathbf P_{\theta\theta}\hat{\mathbf R}^\top\) (finding L1).
+  \item
+    Twist covariance: \textbf{mismatch} in units: \(\sigma_g\) is a density (rad/s/\ensuremath{\surd}Hz) used as a per-sample rate deviation, and \(\mathbf P_{b_gb_g}\) is omitted (finding L2).
+  \end{itemize}
+\end{itemize}
+
+\hypertarget{building-blocks-present-but-not-wired}{%
+\subsection{Building blocks present but not wired}\label{building-blocks-present-but-not-wired}}
+
+These are implemented with tests in \code{test/test_proposed_stubs.py} and are called by nothing in the node, replay or tools (status banner ``PROPOSED (implemented 2026-12-06, not wired; review)''):
+
+\begin{itemize}
+\tightlist
+\item
+  Prediction: \code{compute_noise_input_matrix}, \code{compute_continuous_noise_covariance}, \code{compute_discrete_process_noise} (\code{ekf_core.py:638-761}).
+\item
+  Correction: \code{compute_kinematics_measurement_noise}, \code{get_stance_measurement_indices}, \code{update_state_with_stance_kinematics} (\code{:1150-1288}); \code{compute_reset_jacobian}, \code{compute_reset_covariance}, \code{apply_error_reset} (\code{:1292-1395}; \code{apply_error_reset} is wired only inside the covariance-intersection branch); \code{compute_touchdown_foot_position}, \code{compute_touchdown_covariance}, \code{update_state_at_touchdown}, \code{apply_flight_hold} (\code{:1702-1885}).
+\item
+  Contact: \code{compute_predicted_foot_velocities_world}, \code{compute_slip_statistics}, \code{is_foot_slipping}, \code{compute_contact_confidence}, \code{compute_terrain_adjusted_confidence}, \code{is_stance_contact_valid}, \code{is_foot_touching_down}, \code{compute_contact_mode} (\code{contact.py:161-450}).
+\item
+  Odometry: \code{compute_interpolated_odometry_pose} (\code{odometry_fusion.py:86}).
+\item
+  Output: \code{build_rigid_body_state}, \code{compute_base_state_covariance} (\code{odometry_output.py:180-260}).
+\end{itemize}
+
+The header of \code{odometry_fusion.py} still reads ``Proposed \ldots{} not wired; nothing in the node or the replay calls it'', which is no longer true for the functions the node imports (status-word mismatch; documentation only).
+
+\hypertarget{traceability-state}{%
+\subsection{Traceability state}\label{traceability-state}}
+
+\begin{itemize}
+\tightlist
+\item
+  Only nine \code{eq:} labels exist in section 03 (\code{eq:se-foot-measurement}, \code{eq:se-attitude-residual}, \code{eq:se-kalman-gain}, \code{eq:se-joseph-covariance}, \code{eq:se-stance-height-residual}, \code{eq:se-stance-height-jacobian}, \code{eq:se-measured-contact-mode}, \code{eq:se-normalized-innovation}, \code{eq:se-bias-increment}). The IMU model, nominal propagation, error dynamics, discrete process noise, contact threshold, kinematic residual, Jacobian, measurement noise, reset, odometry residual, covariance intersection, the sequential update and the increment gate are written in the reference but unlabelled. Backward traceability for those steps runs through \code{alg:} IDs (the pseudocode blocks), not through equation labels.
+\item
+  \code{GO2_TRACEABILITY_EQUATIONS.tsv} contains no \code{eq:se-*} row; the nine labels above are not indexed there.
+\item
+  The diagrams have no box for the sequential odometry update, the increment gate, the rolling shift as a separate operation, the stance-height update, or the timing gates of S1.
+\item
+  \code{eq:se-normalized-innovation} (03.04) describes an innovation-consistency diagnostic that would expose finding H2; it exists only as a reference candidate and is not computed or logged.
+\end{itemize}
+
+\hypertarget{findings-ranked-by-severity}{%
+\subsection{Findings ranked by severity}\label{findings-ranked-by-severity}}
+
+Severity reflects the effect on the published estimate in the default profile: \textbf{High} can move the estimate by decimetres or degrees or corrupt a downstream decision; \textbf{Medium} biases or mis-weights the estimate in identifiable conditions; \textbf{Low} affects reported covariances, edge cases or documentation.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{0.035\textwidth}
+  >{\raggedright\arraybackslash}p{0.105\textwidth}
+  >{\raggedright\arraybackslash}p{0.075\textwidth}
+  >{\raggedright\arraybackslash}p{0.30\textwidth}
+  >{\raggedright\arraybackslash}p{0.14\textwidth}
+  >{\raggedright\arraybackslash}p{0.20\textwidth}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+ID
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Severity
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Step
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Finding
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Kind
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Evidence
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+H1 & High & S14 & Increment gate stores a rejected sample as the next reference, so an odometry jump is admitted one sample later and its absolute residual pulls the filter; slow divergence below 0.05 m and 0.05 rad per 0.1 s also passes. & design defect (code matches 03.03 literally; 03.03 is under-specified) & \code{state_estimation_node.py:543-551}; Codex review F1 \\
+H2 & High & S7-S14 & Position and yaw covariance are overconfident (filter reports 0.6 to 2 degrees of yaw sigma against 15 to 45 degrees of error). Causes consistent with the code: yaw and position are unobservable, and a standard EKF linearized at changing estimates acquires spurious yaw information; the no-contact rebuild resets \(\mathbf P_{pp}\); no reset \(\mathbf G\). Every gate or weighting that trusts \(\mathbf P\) (chi-square gate, covariance intersection) fails as a result. & consistency gap & changelog \code{b1fe87a}; 03.03 ``Validation on FAST-LIO''; no NIS/NEES logging (03.04) \\
+H3 & High & S1 & In \texttt{joint\_state\_matching:\ latest} the joint sample is given the IMU stamp, so the \code{max_dt} age test cannot fail and stale encoder data is treated as current; contacts are stamp-matched while joints are arrival-matched. & undocumented timing contract & \code{state_estimation_node.py:450-453} \\
+M1 & Medium & S14 & No delay handling: a pose acquired at \(t_o\) is compared with the state at \(t\) (\(\lvert t - t_o\rvert\) up to 50 ms; FAST-LIO is 21 to 44 ms late). At 0.5 m/s this biases the position residual by 1 to 2 cm and the yaw residual by \(\dot\psi\,\Delta t\). & gap & \code{state_estimation_node.py:525}; \code{odometry_fusion.py:50}; interpolation stub unwired \\
+M2 & Medium & S14 & Sequential update treats FAST-LIO as independent although it uses the same IMU topic; the covariance floor is a heuristic stand-in. & modelling assumption (open) & \code{go2_fast_lio.yaml:19}; 03.03 side-by-side \\
+M3 & Medium & S11-S14 & Error reset \(\mathbf G\) applied in the covariance-intersection branch only; not in the kinematic, height, orientation or sequential-odometry updates. & gap vs 03.02 ``Error reset'' & \texttt{ekf\_core.py:1146,\ 1544}; \code{odometry_fusion.py:691} \\
+M4 & Medium & S8 & Process-noise densities are not traceable to the sensor model (\(\sigma_a\) about 70 x, \(\sigma_g\) 4 to 6 x the VN-100 densities), were tuned against ground truth on the pre-2026-12-07 simulated IMU, and were not re-tuned after the simulated IMU changed; the filter's bias model is a random walk while the simulator's is Gauss-Markov. & mismatch (parameters) & \code{config/state_estimation.yaml} noise block; 01.01 Step 5 \\
+M5 & Medium & S10 & All four feet are measured; swing feet are decoupled only by \(\sigma_{\mathrm{sw}}\), touchdown re-anchoring is implicit, and contacts come from the raw threshold without the slip test, confidence or validity of 03.02. & mismatch vs 03.02 & \code{ekf_core.py:1109-1146}; stubs unwired \\
+M6 & Medium & S4 & No-contact branch rebuilds the state with the initial covariance and feet at \(z = 0\), instead of holding position and anchors. Height datum is reset on terrain; \(\mathbf P_{pp}\) shrinks after drift. & mismatch vs 03.02 ``Flight'' & \code{state_estimation_node.py:479-483}; \code{ekf_core.py:458} \\
+M7 & Medium & S14 & FAST-LIO's published pose covariance is block-swapped (position and rotation blocks exchanged) and one scan stale (first message zero); our step 4 adds the floor to it and rotates its rotation block under the fixed-axis convention, while FAST-LIO's is body-axis. Probably dominated by the floor; unmeasured. & third-party defect plus convention mismatch & \code{FAST_LIO/src/laserMapping.cpp:634-645}; \code{use-ikfom.hpp:12-21}; \texttt{odometry\_fusion.py:239-243,\ 288-331} \\
+M8 & Medium & S14 & The odometry anchor \(\mathbf T_{WO}\) freezes the filter's tilt at the first sample and all six degrees of freedom are fused; a tilt error \(\varepsilon_0\) biases roll and pitch permanently and leaks travel into height (\(\Delta z \approx \varepsilon_0 s\)). & design gap (03.03 does not specify the anchor's degrees of freedom) & \code{state_estimation_node.py:528-532}; \code{odometry_fusion.py:131-174}; \code{FAST_LIO/src/IMU_Processing.hpp:193} \\
+L1 & Low & S14, S15 & Orientation-covariance convention differs between input (fixed parent axes) and output (base-axis right error); output should be \(\hat{\mathbf R}\mathbf P_{\theta\theta}\hat{\mathbf R}^\top\) under \code{nav_msgs}. & mismatch (convention) & \code{odometry_output.py:109-135}; \code{odometry_fusion.py:288-330} \\
+L2 & Low & S15 & Angular twist covariance uses the density \(\sigma_g^2\) as a rate variance and omits \(\mathbf P_{b_gb_g}\); linear twist covariance ignores the rotation-error coupling. & mismatch (units) & \code{odometry_output.py:139-147} \\
+L3 & Low & S1, S4 & Decimation discards every second IMU sample instead of integrating it; a gap above \code{max_dt} restarts time without inflating \(\mathbf P\). & undocumented & \texttt{state\_estimation\_node.py:433-438,\ 460-463} \\
+L4 & Low & S6 & \(g = 9.81\) against Gazebo's 9.80; the difference is left to the weakly observable \(\hat b_{a,z}\). & documented choice & YAML \code{gravity} \\
+L5 & Low & S2, S3, S12 & World datum is the plane of the foot-sphere centres, about 0.02 m above the ground, whereas the baseline subtracts the foot radius; absolute heights differ by \(r_f\) between estimators and against the map. & undocumented datum & \code{go2_constants.py:21}; \code{ekf_core.py:435-437} \\
+L6 & Low & S11, S14 & Gains and CI use explicit inverses of \(\mathbf S\), \(\mathbf P\) and \(\boldsymbol\Lambda\); the robust \code{solve} is noted but not used. & deferred robustness (permitted) & \code{ekf_core.py:1036}; \texttt{odometry\_fusion.py:438,\ 480} \\
+L7 & Low & S14 & Body-to-base transform not applied to the odometry covariance (rotation and lever arm) when \(\mathbf T_{\mathrm{body},B} \ne \mathbf I\). & documented assumption & \code{odometry_fusion.py:177-208} \\
+L8 & Low & S1, S4 & Since \code{91778f6} (bounded executor) an overloaded node processes fewer IMU samples with a variable \(\Delta t\) (bag replay 180--310 Hz of output instead of 500 Hz); \(\mathbf F\) and \(\mathbf Q\) use the actual step, so the propagation is consistent, but the zero-order-hold error grows with \(\Delta t\), and the duplicated foot forces (2 kHz per foot) waste executor time. & undocumented & \code{state_estimation_node.py} \code{main}, \code{imu_callback}; \code{memory_leak_code_review.md} \S7 \\
+T1 & Traceability & all & Most steps have no \code{eq:} label; the EQUATIONS TSV has no \code{eq:se-*} rows; no diagram box for the sequential update, increment gate, stance-height update or timing gates. & traceability gap & Section 6 \\
+T2 & Verification & S7, S10, S11 & No finite-difference test of the live \(\mathbf F\), \(\mathbf H\) or the reset; no static gravity-cancellation, covariance-symmetry or yaw-invariance test; no NIS logging. & verification gap & \code{test/test_ekf_core.py} \\
+T3 & Documentation & S14 & \code{odometry_fusion.py} header still says ``not wired''. & status-word mismatch & \code{odometry_fusion.py:4-11} \\
+\end{longtable}
+
+Recommended order of investigation (no change is approved by this audit): replay-based reproduction of H1 with a controlled A/B/C jump; NIS logging per measurement type to quantify H2; recording joint-state age at each tick for H3; then M1 to M6 one at a time on the same replay, as the math review handoff prescribes.
+
+\endgroup
+
+\bibliographystyle{unsrtnat}
+\bibliography{state_estimation_math}
+
+\end{document}
