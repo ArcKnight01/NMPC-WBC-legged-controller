@@ -272,7 +272,7 @@ Contact schedule option B, the alternative to block 8; [ReferenceManager block 4
 
 <a id="convertmpcpolicytoflattenedcontrollermessage-pseudocode"></a>
 
-[contract:mpc-policy-message](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-policy-message) · [`mpc_mrt` / `publish`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertmpcpolicytoflattenedcontrollermessage) · [`terrain_aware_legged_mpc::convertMpcPolicyToFlattenedControllerMessage()`](../src/MessageConversions.cpp#L298) · Exact · live policy transport.
+[contract:mpc-policy-message](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-policy-message) · [`mpc_mrt` / `publish`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertmpcpolicytoflattenedcontrollermessage) · [`terrain_aware_legged_mpc::convertMpcPolicyToFlattenedControllerMessage()`](../src/MessageConversions.cpp#L300) · Exact · live policy transport.
 
 
 $$

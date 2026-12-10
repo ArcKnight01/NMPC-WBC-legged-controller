@@ -69,8 +69,6 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
 {
 
 
-    // Reference: alg:locomotion-solve-foothold
-    // Companion: ../../pseudocode/FootholdSelector.md#solvefoothold-pseudocode
     // pseudo-code:
     // candidates = { nominal }  plus every cell centre c with |c - nominal| <= searchRadius
     // for each candidate p with a known elevation z( p ):
@@ -229,7 +227,7 @@ A term is dropped when its input is unknown, and ties keep the earlier candidate
 
 <a id="computeswingapexheight-pseudocode"></a>
 
-[alg:locomotion-compute-swing-apex-height](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#alg:locomotion-compute-swing-apex-height) · [`swing_clearance` / `h`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingapexheight) · [`locomotion_reference::computeSwingApexHeight()`](../src/foothold_planner/FootholdSelector.cpp#L184) · Exact · terrain clearance path.
+[alg:locomotion-compute-swing-apex-height](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#alg:locomotion-compute-swing-apex-height) · [`swing_clearance` / `h`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingapexheight) · [`locomotion_reference::computeSwingApexHeight()`](../src/foothold_planner/FootholdSelector.cpp#L203) · Exact · terrain clearance path.
 
 
 $$
@@ -310,6 +308,81 @@ double computeSwingApexHeight( const TerrainMap &      terrain,
 ```
 
 Implemented and tested, but the swing leg controller node still uses the fixed `swing.height`.
+
+## 4. Plant the foothold at touchdown
+
+<a id="updateplantedfoothold-pseudocode"></a>
+
+[alg:locomotion-update-planted-foothold](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#alg:locomotion-update-planted-foothold) · [`locomotion_reference::updatePlantedFoothold()`](../src/foothold_planner/FootholdSelector.cpp) · Exact.
+
+$$
+\mathbf p^{\mathrm{pl}}_i \leftarrow \mathbf p^{\mathrm{td}}_i \quad \text{at the swing-to-stance change of leg } i
+$$
+
+- Inputs: the planted foothold so far (none before the first swing); the leg's contact at the previous and the current tick; the foothold it swung to (last tick's selection), world, m.
+- Output: the planted foothold, world, m.
+
+<!-- CODE src/foothold_planner/FootholdSelector.cpp updatePlantedFoothold -->
+
+```cpp
+std::optional<Eigen::Vector3d> updatePlantedFoothold( const std::optional<Eigen::Vector3d> & planted,
+                                                      bool                                   wasInStance,
+                                                      bool                                   isInStance,
+                                                      const Eigen::Vector3d &                swingTarget )
+{
+
+
+    // pseudo-code:
+    // return swingTarget   if wasInStance is false and isInStance is true      (swing-to-stance change)
+    // return planted       otherwise
+
+
+    if ( !wasInStance && isInStance )
+    {
+        return swingTarget;
+    }
+    return planted;
+}
+```
+
+## 5. Apex of the next swing
+
+<a id="selectswingapexheight-pseudocode"></a>
+
+[alg:locomotion-select-swing-apex-height](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#alg:locomotion-select-swing-apex-height) · [`locomotion_reference::selectSwingApexHeight()`](../src/foothold_planner/FootholdSelector.cpp) · Exact · sent as `Foothold.swing_apex_height`.
+
+$$
+h^{\mathrm{ap}}_i = \begin{cases}\mathrm{computeSwingApexHeight}(h, \mathbf p^{\mathrm{pl}}_i, \mathbf p^{\mathrm{td}}_i, h_{\min}, h_{\max}, d_c, \delta), & \mathbf p^{\mathrm{pl}}_i \text{ known}\\ h_{\min}, & \text{otherwise}\end{cases}
+$$
+
+- Inputs: the terrain map; the planted foothold (none before the first swing) and the planned foothold, world, m; $h_{\min}$, $h_{\max}$, $d_c$, $\delta$ (m; `swing_apex.*`, `selector.foot_height_offset`).
+- Output: $h^{\mathrm{ap}}_i$ (m), the apex above the straight line at mid-swing.
+
+<!-- CODE src/foothold_planner/FootholdSelector.cpp selectSwingApexHeight -->
+
+```cpp
+double selectSwingApexHeight( const TerrainMap &                     terrain,
+                              const std::optional<Eigen::Vector3d> & planted,
+                              const Eigen::Vector3d &                foothold,
+                              double                                 minimumSwingHeight,
+                              double                                 maximumSwingHeight,
+                              double                                 clearance,
+                              double                                 footHeightOffset )
+{
+
+
+    // pseudo-code:
+    // h_ap = computeSwingApexHeight( terrain, planted, foothold, h_min, h_max, d_c, delta )   if planted is known
+    // h_ap = h_min                                                                           otherwise
+
+
+    if ( !planted )
+    {
+        return minimumSwingHeight;
+    }
+    return computeSwingApexHeight( terrain, *planted, foothold, minimumSwingHeight, maximumSwingHeight, clearance, footHeightOffset );
+}
+```
 
 ## Sources
 

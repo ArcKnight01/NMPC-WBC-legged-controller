@@ -1,0 +1,4 @@
+# Profile diag_board_strict_bb: SIM DIAGNOSTIC (Gazebo, 2026-12-10). Copy of diag_board_strict with one difference:
+# contact_constraints building_blocks (our contact constraints, OCS2's swing spline). Arm A of the swing-apex A/B against
+# diag_board_strict_swing_ours. Every file is here; nothing is inherited. Never on hardware.
+base: ""

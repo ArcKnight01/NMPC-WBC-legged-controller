@@ -253,9 +253,9 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     active when c_i = 0
      *     v_i     = computeFootJacobian( model, q, i ) * buildGeneralizedVelocityFromCentroidalState( x, u, model, m )
-     *     v_ref   = ( 0, 0, swingPlanner.getZvelocityConstraint( i, t ) )
+     *     v_ref   = ( 0, 0, referenceManager.getSwingHeightRateReference( i, t ) )
      *     r_i     = computeNormalVelocityResidual( v_i, v_ref, z )        (n = z, as OCS2's)
-     *     r_i    += k_p * ( FK_i( q )_z - swingPlanner.getZpositionConstraint( i, t ) )
+     *     r_i    += k_p * ( FK_i( q )_z - referenceManager.getSwingHeightReference( i, t ) )
      *     linearized: dr/dx, dr/du by finite differences
      */
     class BuildingBlockNormalVelocityConstraint final : public ocs2::StateInputConstraint{
@@ -275,7 +275,7 @@ namespace terrain_aware_legged_mpc{
         private:
             BuildingBlockNormalVelocityConstraint( const BuildingBlockNormalVelocityConstraint & other ) = default;
 
-            TerrainAwareReferenceManager *   referenceManager;      // non-const: OCS2's getSwingTrajectoryPlanner() is non-const
+            TerrainAwareReferenceManager *   referenceManager;      // non-const: getSwingHeightReference reads OCS2's non-const getSwingTrajectoryPlanner()
             mutable ocs2::PinocchioInterface pinocchioInterface;
             double                           robotMass;
             double                           positionErrorGain;

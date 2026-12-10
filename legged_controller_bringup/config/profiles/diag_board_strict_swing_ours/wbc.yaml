@@ -1,0 +1,10 @@
+# diag_board_strict: repo wbc.yaml values except the handoff baseline selections below and the ground-truth frame.
+wbc_node:
+  ros__parameters:
+    contact_switch_handling: strict
+    friction_pyramid: inner
+    control_clock: steady
+    rejected_tick_response: hold
+    contact_geometry: terrain
+    contact_max_age: 0.05
+    odom_frame: world

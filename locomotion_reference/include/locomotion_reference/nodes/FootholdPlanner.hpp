@@ -88,6 +88,12 @@ namespace locomotion_reference
             Eigen::Vector3d                                    filteredBaseVelocity = Eigen::Vector3d::Zero();   // odom frame, horizontal
             std::array<std::optional<Eigen::Vector2d>, NUM_LEGS> previousSelections;                             // reset while a leg is in stance
             std::array<FootholdResult, NUM_LEGS>               latestFootholds;                                   // odom frame
+            std::array<std::optional<Eigen::Vector3d>, NUM_LEGS> plantedFootholds;                               // odom frame; the foothold each leg last landed on (none before its first swing)
+            std::array<bool, NUM_LEGS>                         wasInStance = { true, true, true, true };           // contacts at the previous planning tick
+            double swingApexMinimumHeight = 0.0;     // m, h_min (swing_apex.minimum_height)
+            double swingApexMaximumHeight = 0.0;     // m, h_max (swing_apex.maximum_height)
+            double swingApexClearance     = 0.0;     // m, d_c (swing_apex.clearance)
+            double footHeightOffset       = 0.0;     // m, delta (selector.foot_height_offset)
 
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr                                   odometrySubscription;

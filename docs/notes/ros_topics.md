@@ -85,6 +85,7 @@ Defined in `interfaces/traversability_aware_legged_interfaces/msg/FootholdPlan.m
 | `footholds` | `Foothold[4]` | One per leg, in the order FL, FR, RL, RR |
 | `footholds[i].position` | `geometry_msgs/Point` | Touchdown point, m, odom frame; the same values as `/foothold_planner/footholds`, so z is the ground height (terrain, or the flat-ground fallback) + `selector.foot_height_offset` (0.02 m) |
 | `footholds[i].normal` | `geometry_msgs/Vector3` | Unit terrain surface normal at the touchdown point, odom frame, +z up: central differences of the elevation map one cell (0.05 m) to either side, one-sided where a sample is unknown |
+| `footholds[i].swing_apex_height` | `float64` | Swing apex height h, m, for the swing that lands on this foothold: `computeSwingApexHeight` over the straight segment from the foot's last planted foothold to this one, clamped to [`swing_apex.minimum_height`, `swing_apex.maximum_height`] (0.08-0.20 m) with `swing_apex.clearance` (0.05 m) over the highest terrain on the way; the minimum before the foot's first touchdown. 0 = not computed. Used by the MPC only with `swing_trajectory_source: locomotion_reference` |
 | `footholds[i].is_valid` | `bool` | True when position and normal came from the elevation map; false when the flat-ground fallback was used (no map data, or the map is older than `terrain_timeout`), and then `normal` = (0, 0, 1) |
 
 ## Conventions

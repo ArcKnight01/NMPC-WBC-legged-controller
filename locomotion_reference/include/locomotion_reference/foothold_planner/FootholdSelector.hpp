@@ -108,4 +108,48 @@ namespace locomotion_reference
                                    double                  maximumSwingHeight,
                                    double                  clearance,
                                    double                  footHeightOffset );
+
+
+    /**
+     * Update the planted foothold of one leg: at its swing-to-stance change the foot stands on the foothold it swung to.
+     *
+     * pseudo-code (alg:locomotion-update-planted-foothold):
+     *     return swingTarget   if wasInStance is false and isInStance is true
+     *     return planted       otherwise
+     *
+     * @param planted      The leg's planted foothold so far, world, m; none before its first swing.
+     * @param wasInStance  Whether the leg was in stance at the previous planning tick.
+     * @param isInStance   Whether the leg is in stance now.
+     * @param swingTarget  The foothold the leg was swinging to (last tick's selection), world, m.
+     * @return             The planted foothold, world, m; none before the first swing ends.
+     */
+    std::optional<Eigen::Vector3d> updatePlantedFoothold( const std::optional<Eigen::Vector3d> & planted,
+                                                          bool                                   wasInStance,
+                                                          bool                                   isInStance,
+                                                          const Eigen::Vector3d &                swingTarget );
+
+
+    /**
+     * Select the apex height of the swing from the planted foothold to the planned one.
+     *
+     * pseudo-code (alg:locomotion-select-swing-apex-height):
+     *     h_ap = computeSwingApexHeight( terrain, planted, foothold, h_min, h_max, d_c, delta )   if planted is known
+     *     h_ap = h_min                                                                           otherwise
+     *
+     * @param terrain             Height map, world frame (empty: computeSwingApexHeight returns h_min).
+     * @param planted             Lift-off foothold, world, m; none before the leg's first swing.
+     * @param foothold            Planned touchdown foothold, world, m.
+     * @param minimumSwingHeight  h_min, m.
+     * @param maximumSwingHeight  h_max, m.
+     * @param clearance           d_c, m.
+     * @param footHeightOffset    delta, m.
+     * @return                    Apex height h_ap above the straight lift-off-to-touchdown line at mid-swing, m.
+     */
+    double selectSwingApexHeight( const TerrainMap &                     terrain,
+                                  const std::optional<Eigen::Vector3d> & planted,
+                                  const Eigen::Vector3d &                foothold,
+                                  double                                 minimumSwingHeight,
+                                  double                                 maximumSwingHeight,
+                                  double                                 clearance,
+                                  double                                 footHeightOffset );
 }
