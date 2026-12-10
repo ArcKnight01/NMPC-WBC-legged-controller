@@ -74,6 +74,18 @@ state_estimation:
     # odom -> base then tilted the elevation map (flat ground lethal) and the controller. Offline replay of run
     # 20261209_190921: roll / pitch error RMS 1.75 / 0.83 deg (filter) vs 0.46 / 0.19 deg (imu_tilt), yaw unchanged.
     orientation_source: imu_tilt
+    # External odometry (sequential update), tuned 2026-12-09 by bag replay of run go2_goal_navigation_custom_planner_20261209_204737
+    # (FAST-LIO, trotting in place 90 s; evaluated against ground truth). Increment gate: the per-sample mismatch between the
+    # filter's and FAST-LIO's yaw increment is 0.7 / 2.2 / 2.9 deg (p50 / p95 / p99) while trotting, so 0.05 rad (2.9 deg)
+    # rejected one sample in 60, and each rejection re-anchored the odometry frame at the filter's momentarily wrong pose:
+    # the yaw offset ratcheted (yaw RMS 7.3 deg, max 18). 0.10 m / 0.15 rad: 2 rejections, yaw RMS 3.7 deg; a FAST-LIO
+    # divergence is metres per sample and still rejected. FAST-LIO's position drifted about 1 cm/s in that run (0.8 m in
+    # 80 s, worse than the legs' 0.4 m) while its yaw stayed within 3 deg, so its position is weighted down (0.2 m) and its
+    # yaw up (0.01 rad): yaw RMS 3.0 deg, xy RMS 0.35 m. Node defaults: 0.05 m, 0.05 rad, 0.05 m, 0.02 rad.
+    external_odometry_increment_position_max: 0.10   # m per sample
+    external_odometry_increment_rotation_max: 0.15   # rad per sample
+    external_odometry_position_std: 0.2              # m, added to the message covariance
+    external_odometry_rotation_std: 0.01             # rad, added to the message covariance
     # Noise values tuned offline against Gazebo ground truth (tools/tune_noise.py,
     # 2-fold cross-validated; see REPORT.md Phase 4). They suit the simulator;
     # re-tune on hardware, where IMU noise and foot slip are larger.
