@@ -12,7 +12,7 @@ gait_scheduler:
       # phi_i: offset angles for each leg (FL, FR, RL, RR)
       phi: [0.0, 0.5, 0.5, 0.0]
 
-      # Named gait (stand, walk or trot) overriding duty_factor and phi; empty uses them. Switch at run time with
+      # Named gait (stand, walk, trot, pace or bound) overriding duty_factor and phi; empty uses them. Switch at run time with
       # ros2 param set /gait_scheduler gait.preset walk
       preset: ""
 

@@ -57,7 +57,7 @@ namespace locomotion_reference
         descriptor.description = "Phase offset of each leg (FL FR RL RR) as a fraction of the period, in [0, 1) (used when gait.preset is empty).";
         phi = declare_parameter( "gait.phi", DEFAULT_GAIT_PHI, descriptor );
 
-        descriptor.description = "Named gait: stand, walk or trot; empty uses gait.duty_factor and gait.phi. Settable at run time.";
+        descriptor.description = "Named gait: stand, walk, trot, pace or bound; empty uses gait.duty_factor and gait.phi. Settable at run time.";
         const std::string preset = declare_parameter( "gait.preset", std::string( DEFAULT_GAIT_PRESET ), descriptor );
 
         descriptor.description = "Time between gait schedule publications, s.";
