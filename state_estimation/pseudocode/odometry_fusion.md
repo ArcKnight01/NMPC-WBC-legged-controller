@@ -1422,6 +1422,57 @@ def compute_delayed_odometry_residual( estimate_position : np.ndarray, estimate_
 
 Check (pass 3, pseudocode against eq:se-odometry-delayed-residual; pass 5, code against the pseudocode): exact.
 
+## Compute the filter pose at the odometry stamp after the update
+
+<a id="compute-post-update-pose-pseudocode"></a>
+
+[eq:se-odometry-post-update-pose](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#eq:se-odometry-post-update-pose) · [`state_estimation.odometry_fusion.compute_post_update_pose()`](../state_estimation/odometry_fusion.py) · Exact · wired 2026-12-09.
+
+$$
+\hat{\mathbf p}^+(t_o) = \hat{\mathbf p}(t_o) + \big(\hat{\mathbf p}^+ - \hat{\mathbf p}^-\big),\qquad \hat{\mathbf R}^+(t_o) = \hat{\mathbf R}(t_o)\,\hat{\mathbf R}^{-\top}\hat{\mathbf R}^+
+$$
+
+- Inputs: $\hat{\mathbf p}(t_o)$, $\hat{\mathbf R}(t_o)$ (pose history, before the update); $\hat{\mathbf p}^-$, $\hat{\mathbf R}^-$ and $\hat{\mathbf p}^+$, $\hat{\mathbf R}^+$ (current state before and after the update).
+- Outputs: $\hat{\mathbf p}^+(t_o)$, $\hat{\mathbf R}^+(t_o)$, the increment gate's filter reference for the next sample ([eq:se-odometry-increment-reference](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#eq:se-odometry-increment-reference)).
+
+<!-- CODE state_estimation/odometry_fusion.py compute_post_update_pose -->
+```python
+def compute_post_update_pose( estimate_position : np.ndarray, estimate_rotation : np.ndarray,
+                              position_before   : np.ndarray, rotation_before   : np.ndarray,
+                              position_after    : np.ndarray, rotation_after    : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
+    """
+    Apply the correction of the current state to the filter's pose at the odometry stamp.
+
+    Parameters
+    ----------
+    estimate_position : array_like, shape (3,)
+        p_hat( t_o ), from the pose history (before the update), W, m.
+    estimate_rotation : array_like, shape (3, 3)
+        R_hat( t_o ), W <- base.
+    position_before, position_after : array_like, shape (3,)
+        p_hat^-, p_hat^+, the current position before and after the update, W, m.
+    rotation_before, rotation_after : array_like, shape (3, 3)
+        R_hat^-, R_hat^+, the current rotation before and after the update, W <- base.
+
+    Returns
+    -------
+    ( np.ndarray, np.ndarray )
+        p_hat^+( t_o ) = p_hat( t_o ) + ( p_hat^+ - p_hat^- ), shape (3,); R_hat^+( t_o ) = R_hat( t_o ) R_hat^-^T R_hat^+, shape (3, 3).
+    """
+
+
+    # Reference: eq:se-odometry-post-update-pose
+    # Companion: ../pseudocode/odometry_fusion.md#compute-post-update-pose-pseudocode
+    # pseudo-code:
+    # p_hat^+( t_o ) = p_hat( t_o ) + ( p_hat^+ - p_hat^- )
+    # R_hat^+( t_o ) = R_hat( t_o ) R_hat^-^T R_hat^+          ( R^+ = R^- Exp( dtheta ): the same right correction )
+
+
+    return estimate_position + ( position_after - position_before ), estimate_rotation @ rotation_before.T @ rotation_after
+```
+
+Check (pass 3, pseudocode against eq:se-odometry-post-update-pose; pass 5, code against the pseudocode): exact. The rotation term is the right correction $\mathrm{Exp}(\delta\boldsymbol\theta) = \hat{\mathbf R}^{-\top}\hat{\mathbf R}^+$ of `update_state_with_error` ($\mathbf R = \hat{\mathbf R}\,\mathrm{Exp}(\delta\boldsymbol\theta)$) applied to $\hat{\mathbf R}(t_o)$; the position term is its additive $\delta\mathbf p$.
+
 ## Get the odometry selection
 
 <a id="compute-odometry-selection-pseudocode"></a>

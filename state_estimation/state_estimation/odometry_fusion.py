@@ -268,7 +268,7 @@ def select_external_odometry_covariance( message_covariance : np.ndarray, positi
 # PROPOSED (implemented 2026-12-06, not wired; review): odometry-fusion diagram block "Transform Odometry Frame" (T_W<-odom)
 def compute_odometry_pose_in_world( transform_world_odom : np.ndarray, odometry_position : np.ndarray, odometry_rotation : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
     """
-    Proposed, not wired. Compute the odometry pose in the filter's world frame W.
+    Compute the odometry pose in the filter's world frame W.
 
     Parameters
     ----------
@@ -1041,6 +1041,41 @@ def compute_delayed_odometry_residual( estimate_position : np.ndarray, estimate_
 
 
     return np.concatenate( [ odometry_position - estimate_position, compute_so3_log( estimate_rotation.T @ odometry_rotation ) ] )
+
+
+# 03_state_estimation/03_odometry_fusion_and_output.md (eq:se-odometry-post-update-pose), added 2026-12-09: the increment gate's filter reference
+def compute_post_update_pose( estimate_position : np.ndarray, estimate_rotation : np.ndarray,
+                              position_before   : np.ndarray, rotation_before   : np.ndarray,
+                              position_after    : np.ndarray, rotation_after    : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
+    """
+    Apply the correction of the current state to the filter's pose at the odometry stamp.
+
+    Parameters
+    ----------
+    estimate_position : array_like, shape (3,)
+        p_hat( t_o ), from the pose history (before the update), W, m.
+    estimate_rotation : array_like, shape (3, 3)
+        R_hat( t_o ), W <- base.
+    position_before, position_after : array_like, shape (3,)
+        p_hat^-, p_hat^+, the current position before and after the update, W, m.
+    rotation_before, rotation_after : array_like, shape (3, 3)
+        R_hat^-, R_hat^+, the current rotation before and after the update, W <- base.
+
+    Returns
+    -------
+    ( np.ndarray, np.ndarray )
+        p_hat^+( t_o ) = p_hat( t_o ) + ( p_hat^+ - p_hat^- ), shape (3,); R_hat^+( t_o ) = R_hat( t_o ) R_hat^-^T R_hat^+, shape (3, 3).
+    """
+
+
+    # Reference: eq:se-odometry-post-update-pose
+    # Companion: ../pseudocode/odometry_fusion.md#compute-post-update-pose-pseudocode
+    # pseudo-code:
+    # p_hat^+( t_o ) = p_hat( t_o ) + ( p_hat^+ - p_hat^- )
+    # R_hat^+( t_o ) = R_hat( t_o ) R_hat^-^T R_hat^+          ( R^+ = R^- Exp( dtheta ): the same right correction )
+
+
+    return estimate_position + ( position_after - position_before ), estimate_rotation @ rotation_before.T @ rotation_after
 
 
 def compute_odometry_selection( rotation : np.ndarray, degrees_of_freedom : OdometryDegreesOfFreedom ) -> np.ndarray:

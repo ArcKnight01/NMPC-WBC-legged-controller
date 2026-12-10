@@ -42,7 +42,12 @@ from state_estimation.odometry_fusion import (  # noqa: E402
     compute_estimate_pose_at,
     compute_odometry_covariance_layout,
     compute_odometry_covariance_rotation_map,
+    compute_odometry_anchor_transform,
+    compute_odometry_increment_residual,
+    compute_odometry_pose_in_world,
     compute_odometry_selection,
+    compute_post_update_pose,
+    is_odometry_increment_consistent,
     compute_scaled_odometry_covariance,
     is_odometry_fusion_due,
     update_state_with_selected_odometry,
@@ -186,6 +191,47 @@ def test_selected_odometry_corrects_yaw_and_not_roll():
 
 def test_nees():
     assert np.isclose( compute_normalized_estimation_error_squared( np.array( [ 1.0, 2.0 ] ), np.diag( [ 1.0, 4.0 ] ) ), 2.0 )
+
+
+def test_post_update_pose_applies_the_current_correction():
+    # eq:se-odometry-post-update-pose: the history pose receives the same dp and the same right correction Exp( dtheta )
+    rotation_at     = compute_so3_exp( np.array( [ 0.0, 0.0, 0.3 ] ) )
+    rotation_before = compute_so3_exp( np.array( [ 0.1, 0.0, 0.5 ] ) )
+    correction      = compute_so3_exp( np.array( [ 0.0, 0.02, -0.04 ] ) )
+    position, rotation = compute_post_update_pose( np.array( [ 1.0, 2.0, 0.3 ] ), rotation_at,
+                                                   np.array( [ 1.5, 2.0, 0.3 ] ), rotation_before,
+                                                   np.array( [ 1.6, 1.9, 0.3 ] ), rotation_before @ correction )
+    assert np.allclose( position, [ 1.1, 1.9, 0.3 ] )
+    assert np.allclose( rotation, rotation_at @ correction )
+
+
+def test_increment_gate_ignores_the_previous_correction():
+    # audit C4: a 0.08 m correction at sample k-1 must not make the consistent sample k fail the 0.05 m gate
+    identity  = np.eye( 3 )
+    step      = np.array( [ 0.04, 0.0, 0.0 ] )
+    estimate  = np.array( [ 0.0, 0.0, 0.3 ] )                   # history pose at t_o,k-1 (before the update)
+    shift     = np.array( [ 0.08, 0.0, 0.0 ] )                  # correction applied to the current state at k-1
+    odometry  = estimate + shift                                # the odometry the filter was pulled to
+    reference = compute_post_update_pose( estimate, identity, estimate + step, identity, estimate + step + shift, identity )
+    estimate_k = estimate + shift + step                        # history pose at t_o,k carries the correction
+    after  = compute_odometry_increment_residual( odometry, identity, odometry + step, identity, *reference, estimate_k, identity )
+    before = compute_odometry_increment_residual( odometry, identity, odometry + step, identity, estimate, identity, estimate_k, identity )
+    assert is_odometry_increment_consistent( after, 0.05, 0.05 )
+    assert not is_odometry_increment_consistent( before, 0.05, 0.05 )
+
+
+def test_rejected_jump_reanchors_and_is_not_fused_later():
+    # eq:se-odometry-increment-reference / audit H1: after a 0.5 m jump the re-anchored odometry agrees with the filter
+    identity  = np.eye( 3 )
+    body_base = np.eye( 4 )
+    filter_k  = np.array( [ 1.0, 0.0, 0.3 ] )
+    jumped    = np.array( [ 1.5, 0.0, 0.3 ] )                   # odometry in O at k (old anchor T_WO = I)
+    anchor    = compute_odometry_anchor_transform( filter_k, identity, body_base, jumped, identity )
+    step      = np.array( [ 0.04, 0.0, 0.0 ] )
+    position, _ = compute_odometry_pose_in_world( anchor, jumped + step, identity )
+    assert np.allclose( position, filter_k + step )             # next sample: residual free of the jump
+    increment = compute_odometry_increment_residual( filter_k, identity, position, identity, filter_k, identity, filter_k + step, identity )
+    assert is_odometry_increment_consistent( increment, 0.05, 0.05 )
 
 
 if __name__ == "__main__":
