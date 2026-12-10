@@ -9,6 +9,8 @@ handoff to the OCS2 reference manager
 #include <cmath>
 #include <limits>
 
+#include "locomotion_reference/swing_leg_controller/SwingTrajectory.hpp"
+
 
 namespace terrain_aware_legged_mpc
 {
@@ -1378,6 +1380,152 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    double selectSwingSegmentApexHeight( bool isFootholdSwing, double footholdApexHeight, double nominalSwingHeight )
+    {
+
+
+        // Reference: contract:mpc-swing-apex-selection
+        // Companion: ../pseudocode/ReferenceManager.md#selectswingsegmentapexheight-pseudocode
+        // pseudo-code:
+        // h = h_ap      if the swing's touchdown height comes from its foothold and h_ap > 0
+        // h = h_sw      otherwise
+
+
+        if ( isFootholdSwing && footholdApexHeight > 0.0 )
+        {
+            return footholdApexHeight;
+        }
+        return nominalSwingHeight;
+    }
+
+
+    double computeSwingLiftOffTime( const ocs2::ModeSchedule & modeSchedule, size_t leg, size_t firstPhase, double touchdownTime, double initTime )
+    {
+
+
+        // Reference: contract:mpc-swing-apex-selection
+        // Companion: ../pseudocode/ReferenceManager.md#computeswingliftofftime-pseudocode
+        // pseudo-code:
+        // t_lo = eventTimes[ k - 1 ]           if k >= 1
+        // t_lo = t_td - T_next                 if k = 0, T_next = the duration of the foot's next complete swing (periodic gait)
+        // t_lo = t_0                           if k = 0 and there is none
+
+
+        if ( firstPhase >= 1 )
+        {
+            return modeSchedule.eventTimes[ firstPhase - 1 ];
+        }
+
+        const size_t phaseCount = modeSchedule.modeSequence.size();
+        const auto   isStance   = [ & ]( size_t k ) { return computeContactFlagsFromMode( modeSchedule.modeSequence[ k ] )[ leg ]; };
+
+        size_t k = 0;
+        while ( k < phaseCount && !isStance( k ) ) k++;          // end of the running swing
+        while ( k < phaseCount && isStance( k ) ) k++;           // start of the next swing
+        size_t m = k;
+        while ( m < phaseCount && !isStance( m ) ) m++;          // end of the next swing
+
+        if ( k >= 1 && k < phaseCount && m < phaseCount && m - 1 < modeSchedule.eventTimes.size() )
+        {
+            const double nextSwingDuration = modeSchedule.eventTimes[ m - 1 ] - modeSchedule.eventTimes[ k - 1 ];
+            return touchdownTime - nextSwingDuration;
+        }
+        return initTime;
+    }
+
+
+    std::array<std::vector<SwingSegment>, 4> buildSwingSegments( const ocs2::ModeSchedule &    modeSchedule,
+                                                                 const SwingHeightSequences &  swingHeights,
+                                                                 const std::vector<Foothold> & footholds,
+                                                                 double                        initTime,
+                                                                 double                        nominalSwingHeight )
+    {
+
+
+        // Reference: eq:mpc-swing-height-reference-ours, contract:mpc-swing-apex-selection
+        // Companion: ../pseudocode/ReferenceManager.md#buildswingsegments-pseudocode
+        // pseudo-code:
+        // for each foot i and each swing over phases k .. m - 1 with t_td = eventTimes[ m - 1 ]:
+        //     isFootholdSwing = the first swing with t_td > t_0 whose touchdown time matches foothold i, if foothold i is valid
+        //                       (the same rule as buildSwingHeightSequences)
+        //     segment = { computeSwingLiftOffTime( modeSchedule, i, k, t_td, t_0 ), t_td,
+        //                 liftOff[ i ][ k ], touchDown[ i ][ k ],
+        //                 selectSwingSegmentApexHeight( isFootholdSwing, foothold_i.swingApexHeight, h_sw ) }
+
+
+        const size_t phaseCount = modeSchedule.modeSequence.size();
+
+        std::array<std::vector<SwingSegment>, 4> segments;
+        for ( size_t i = 0; i < 4; i++ )
+        {
+            bool isFootholdApplied = i >= footholds.size() || !footholds[ i ].isValid;
+
+            size_t k = 0;
+            while ( k < phaseCount )
+            {
+                if ( computeContactFlagsFromMode( modeSchedule.modeSequence[ k ] )[ i ] )
+                {
+                    k++;
+                    continue;
+                }
+
+                size_t swingEnd = k;
+                while ( swingEnd < phaseCount && !computeContactFlagsFromMode( modeSchedule.modeSequence[ swingEnd ] )[ i ] )
+                {
+                    swingEnd++;
+                }
+                if ( swingEnd - 1 >= modeSchedule.eventTimes.size() )
+                {
+                    break;      // a swing without a touchdown in the schedule (modifyReferences appends stance, so not expected)
+                }
+                const double touchdownTime = modeSchedule.eventTimes[ swingEnd - 1 ];
+
+                bool isFootholdSwing = false;
+                if ( !isFootholdApplied && touchdownTime > initTime &&
+                     ( !footholds[ i ].touchdownTime || *footholds[ i ].touchdownTime == touchdownTime ) )
+                {
+                    isFootholdSwing   = true;
+                    isFootholdApplied = true;
+                }
+
+                const double footholdApexHeight = i < footholds.size() ? footholds[ i ].swingApexHeight : 0.0;
+                segments[ i ].push_back( SwingSegment{ computeSwingLiftOffTime( modeSchedule, i, k, touchdownTime, initTime ), touchdownTime,
+                                                       swingHeights.liftOffHeights[ i ][ k ], swingHeights.touchDownHeights[ i ][ k ],
+                                                       selectSwingSegmentApexHeight( isFootholdSwing, footholdApexHeight, nominalSwingHeight ) } );
+                k = swingEnd;
+            }
+        }
+
+
+        return segments;
+    }
+
+
+    std::pair<double, double> computeSwingSegmentHeightReference( const SwingSegment & segment, double time )
+    {
+
+
+        // Reference: eq:mpc-swing-height-reference-ours, eq:mpc-swing-height-rate-reference-ours
+        // Companion: ../pseudocode/ReferenceManager.md#computeswingsegmentheightreference-pseudocode
+        // pseudo-code:
+        // T = t_td - t_lo,  t_s = clamp( t - t_lo, 0, T )
+        // r = SwingTrajectory::computeFootReference( ( 0, 0, z_lo ), ( 0, 0, z_td ), t_s, T, h )
+        // return ( r.position.z, r.velocity.z )
+
+
+        const double swingDuration = segment.touchdownTime - segment.liftOffTime;
+        const double swingTime     = std::clamp( time - segment.liftOffTime, 0.0, swingDuration );
+
+        const locomotion_reference::SwingTrajectory    swingTrajectory( segment.apexHeight );
+        const locomotion_reference::FootReference      reference = swingTrajectory.computeFootReference(
+            Eigen::Vector3d( 0.0, 0.0, segment.liftOffHeight ), Eigen::Vector3d( 0.0, 0.0, segment.touchdownHeight ),
+            swingTime, swingDuration, segment.apexHeight );
+
+
+        return { reference.position.z(), reference.velocity.z() };
+    }
+
+
     void TerrainAwareReferenceManager::setSwingHeightSource( SwingHeightSource source )
     {
 
@@ -1388,6 +1536,67 @@ namespace terrain_aware_legged_mpc
 
         std::lock_guard<std::mutex> lock( terrainReferencesMutex );
         swingHeightSource = source;
+    }
+
+
+    void TerrainAwareReferenceManager::setSwingTrajectorySource( SwingTrajectorySource source, double nominalSwingHeight )
+    {
+
+
+        // pseudo-code:
+        // swingTrajectorySource = source,  nominalSwingHeight = h_sw
+
+
+        std::lock_guard<std::mutex> lock( terrainReferencesMutex );
+        swingTrajectorySource    = source;
+        this->nominalSwingHeight = nominalSwingHeight;
+    }
+
+
+    double TerrainAwareReferenceManager::getSwingHeightReference( size_t leg, double time )
+    {
+
+
+        // pseudo-code:
+        // z = computeSwingSegmentHeightReference( segment, t ).first    if the source is LocomotionReference and a swing
+        //                                                               segment of the foot contains t
+        // z = swingPlanner.getZpositionConstraint( leg, t )             otherwise
+        // (modifyReferences writes swingSegments in the solver thread, the same thread that reads them)
+
+
+        if ( swingTrajectorySource == SwingTrajectorySource::LocomotionReference )
+        {
+            for ( const SwingSegment & segment : swingSegments[ leg ] )
+            {
+                if ( segment.liftOffTime <= time && time <= segment.touchdownTime )
+                {
+                    return computeSwingSegmentHeightReference( segment, time ).first;
+                }
+            }
+        }
+        return getSwingTrajectoryPlanner()->getZpositionConstraint( leg, time );
+    }
+
+
+    double TerrainAwareReferenceManager::getSwingHeightRateReference( size_t leg, double time )
+    {
+
+
+        // pseudo-code:
+        // as getSwingHeightReference, with .second and getZvelocityConstraint
+
+
+        if ( swingTrajectorySource == SwingTrajectorySource::LocomotionReference )
+        {
+            for ( const SwingSegment & segment : swingSegments[ leg ] )
+            {
+                if ( segment.liftOffTime <= time && time <= segment.touchdownTime )
+                {
+                    return computeSwingSegmentHeightReference( segment, time ).second;
+                }
+            }
+        }
+        return getSwingTrajectoryPlanner()->getZvelocityConstraint( leg, time );
     }
 
 
@@ -1612,11 +1821,17 @@ namespace terrain_aware_legged_mpc
         if ( swingHeightSource == SwingHeightSource::Ocs2FlatGround || !hasTerrainReferences )
         {
             getSwingTrajectoryPlanner()->update( modeSchedule, 0.0 );
+            swingSegments = {};                     // our swing curve needs the terrain heights: OCS2's flat spline until then
             return;
         }
 
         const SwingHeightSequences swingHeights = buildSwingHeightSequences( modeSchedule, supportPositions, footholds, initTime, footRadius );
         getSwingTrajectoryPlanner()->update( modeSchedule, swingHeights.liftOffHeights, swingHeights.touchDownHeights );
+
+        // our swing curve (eq:mpc-swing-height-reference-ours): the same heights, the foothold plan's apex
+        swingSegments = swingTrajectorySource == SwingTrajectorySource::LocomotionReference
+                            ? buildSwingSegments( modeSchedule, swingHeights, footholds, initTime, nominalSwingHeight )
+                            : std::array<std::vector<SwingSegment>, 4>{};
     }
 
 }  // namespace terrain_aware_legged_mpc

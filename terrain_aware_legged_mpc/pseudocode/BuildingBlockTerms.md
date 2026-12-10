@@ -274,7 +274,7 @@ Evaluate the tracking cost at the supplied state and input. Set first derivative
 
 <a id="mpc-swing-force-adapter-pseudocode"></a>
 
-[contract:mpc-swing-force-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-force-adapter) · [`mpc_alt_contact_bb` / `zf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-swing-force-adapter) · [`terrain_aware_legged_mpc::BuildingBlockZeroForceConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L319) · Exact · first-party selected implementation substep.
+[contract:mpc-swing-force-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-force-adapter) · [`mpc_alt_contact_bb` / `zf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-swing-force-adapter) · [`terrain_aware_legged_mpc::BuildingBlockZeroForceConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L320) · Exact · first-party selected implementation substep.
 
 Extract the force triple for the selected foot and return that triple as the zero-force residual. Mode activation belongs to the adapter activation method.
 
@@ -282,7 +282,7 @@ Extract the force triple for the selected foot and return that triple as the zer
 
 <a id="mpc-stance-velocity-adapter-pseudocode"></a>
 
-[contract:mpc-stance-velocity-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-stance-velocity-adapter) · [`mpc_alt_contact_bb` / `zv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-stance-velocity-adapter) · [`terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L382) · Exact · first-party selected implementation substep.
+[contract:mpc-stance-velocity-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-stance-velocity-adapter) · [`mpc_alt_contact_bb` / `zv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-stance-velocity-adapter) · [`terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L383) · Exact · first-party selected implementation substep.
 
 Reconstruct $q,v$, evaluate the translational Jacobian, and return $J_i v+k_p p_{i,z}e_z$. The height contribution vanishes at zero gain.
 
@@ -290,6 +290,6 @@ Reconstruct $q,v$, evaluate the translational Jacobian, and return $J_i v+k_p p_
 
 <a id="mpc-swing-velocity-adapter-pseudocode"></a>
 
-[contract:mpc-swing-velocity-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-velocity-adapter) · [`mpc_alt_contact_bb` / `nv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-swing-velocity-adapter) · [`terrain_aware_legged_mpc::BuildingBlockNormalVelocityConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L459) · Exact · first-party selected implementation substep.
+[contract:mpc-swing-velocity-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-velocity-adapter) · [`mpc_alt_contact_bb` / `nv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-swing-velocity-adapter) · [`terrain_aware_legged_mpc::BuildingBlockNormalVelocityConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L460) · Exact · first-party selected implementation substep.
 
 Reconstruct the world foot velocity and subtract the swing planner’s vertical velocity. Add $k_p(p_{i,z}-p_{i,z}^{ref})$ when the supplied gain is nonzero.

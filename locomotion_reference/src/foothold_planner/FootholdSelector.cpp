@@ -264,4 +264,52 @@ namespace locomotion_reference
         return std::min( std::max( neededHeight, minimumSwingHeight ), maximumSwingHeight );
     }
 
+
+
+    std::optional<Eigen::Vector3d> updatePlantedFoothold( const std::optional<Eigen::Vector3d> & planted,
+                                                          bool                                   wasInStance,
+                                                          bool                                   isInStance,
+                                                          const Eigen::Vector3d &                swingTarget )
+    {
+
+
+        // Reference: alg:locomotion-update-planted-foothold
+        // Companion: ../../pseudocode/FootholdSelector.md#updateplantedfoothold-pseudocode
+        // pseudo-code:
+        // return swingTarget   if wasInStance is false and isInStance is true      (swing-to-stance change)
+        // return planted       otherwise
+
+
+        if ( !wasInStance && isInStance )
+        {
+            return swingTarget;
+        }
+        return planted;
+    }
+
+
+    double selectSwingApexHeight( const TerrainMap &                     terrain,
+                                  const std::optional<Eigen::Vector3d> & planted,
+                                  const Eigen::Vector3d &                foothold,
+                                  double                                 minimumSwingHeight,
+                                  double                                 maximumSwingHeight,
+                                  double                                 clearance,
+                                  double                                 footHeightOffset )
+    {
+
+
+        // Reference: alg:locomotion-select-swing-apex-height
+        // Companion: ../../pseudocode/FootholdSelector.md#selectswingapexheight-pseudocode
+        // pseudo-code:
+        // h_ap = computeSwingApexHeight( terrain, planted, foothold, h_min, h_max, d_c, delta )   if planted is known
+        // h_ap = h_min                                                                           otherwise
+
+
+        if ( !planted )
+        {
+            return minimumSwingHeight;
+        }
+        return computeSwingApexHeight( terrain, *planted, foothold, minimumSwingHeight, maximumSwingHeight, clearance, footHeightOffset );
+    }
+
 }

@@ -595,3 +595,75 @@ TEST( StandUp, TargetTrajectoriesRampFromTheAnchor )
         EXPECT_TRUE( ramped.inputTrajectory[ k ].isApprox( targets.inputTrajectory[ k ] ) ) << "k = " << k;
     }
 }
+
+
+// ---------------------------------------------------------------- our swing curve ( eq:mpc-swing-height-reference-ours )
+
+TEST( SwingSegment, CurveMatchesTheHandWorkedValues )
+{
+    // 10 cm step up, h = 0.08: apex ( 0 + 0.10 ) / 2 + 0.08 = 0.13 m, 3 cm above the upper tread (OCS2: min + 0.08 = 0.08)
+    const terrain_aware_legged_mpc::SwingSegment segment{ 1.0, 1.25, 0.0, 0.10, 0.08 };
+
+    const auto [ zMid, rateMid ] = terrain_aware_legged_mpc::computeSwingSegmentHeightReference( segment, 1.125 );
+    EXPECT_NEAR( zMid, 0.13, 1e-12 );
+    EXPECT_NEAR( rateMid, 6.0 * 0.5 * 0.5 * 0.10 / 0.25, 1e-12 );      // alpha'( 1/2 ) dz / T; g'( 1/2 ) = 0
+
+    const auto [ zStart, rateStart ] = terrain_aware_legged_mpc::computeSwingSegmentHeightReference( segment, 1.0 );
+    const auto [ zEnd, rateEnd ]     = terrain_aware_legged_mpc::computeSwingSegmentHeightReference( segment, 1.25 );
+    EXPECT_NEAR( zStart, 0.0, 1e-12 );
+    EXPECT_NEAR( zEnd, 0.10, 1e-12 );
+    EXPECT_NEAR( rateStart, 0.0, 1e-12 );
+    EXPECT_NEAR( rateEnd, 0.0, 1e-12 );
+
+    // outside the swing the time is clamped to its ends
+    EXPECT_NEAR( terrain_aware_legged_mpc::computeSwingSegmentHeightReference( segment, 0.9 ).first, 0.0, 1e-12 );
+    EXPECT_NEAR( terrain_aware_legged_mpc::computeSwingSegmentHeightReference( segment, 1.4 ).first, 0.10, 1e-12 );
+}
+
+
+TEST( SwingSegment, ApexSelection )
+{
+    EXPECT_DOUBLE_EQ( terrain_aware_legged_mpc::selectSwingSegmentApexHeight( true, 0.15, 0.08 ), 0.15 );
+    EXPECT_DOUBLE_EQ( terrain_aware_legged_mpc::selectSwingSegmentApexHeight( true, 0.0, 0.08 ), 0.08 );     // not given
+    EXPECT_DOUBLE_EQ( terrain_aware_legged_mpc::selectSwingSegmentApexHeight( false, 0.15, 0.08 ), 0.08 );
+}
+
+
+TEST( SwingSegment, LiftOffTimesAndFootholdApexOnATrot )
+{
+    // FL swings in phases 0 ( mode 6, until 0.25 ) and 2 ( 0.5 to 0.75 ); stance after 1.0
+    const ocs2::ModeSchedule modeSchedule( { 0.25, 0.5, 0.75, 1.0 }, { 6, 9, 6, 9, 15 } );
+
+    // running swing ( k = 0 ): t_lo = t_td - duration of the next swing = 0.25 - 0.25 = 0; later swing: the event before it
+    EXPECT_DOUBLE_EQ( terrain_aware_legged_mpc::computeSwingLiftOffTime( modeSchedule, 0, 0, 0.25, 0.1 ), 0.0 );
+    EXPECT_DOUBLE_EQ( terrain_aware_legged_mpc::computeSwingLiftOffTime( modeSchedule, 0, 2, 0.75, 0.1 ), 0.5 );
+
+    // with no later swing of the leg: t_0
+    const ocs2::ModeSchedule singleSwing( { 0.25 }, { 6, 15 } );
+    EXPECT_DOUBLE_EQ( terrain_aware_legged_mpc::computeSwingLiftOffTime( singleSwing, 0, 0, 0.25, 0.1 ), 0.1 );
+
+    // the foothold of FL lands at 0.75 with apex 0.15: only that swing gets it
+    std::array<Eigen::Vector3d, 4> supportPositions;
+    supportPositions.fill( Eigen::Vector3d( 0.0, 0.0, 0.02 ) );
+    std::vector<terrain_aware_legged_mpc::Foothold> footholds( 4, terrain_aware_legged_mpc::Foothold{ Eigen::Vector3d( 0.3, 0.0, 0.12 ), Eigen::Vector3d::UnitZ(), false } );
+    footholds[ 0 ].isValid         = true;
+    footholds[ 0 ].touchdownTime   = 0.75;
+    footholds[ 0 ].swingApexHeight = 0.15;
+
+    const auto heights  = terrain_aware_legged_mpc::buildSwingHeightSequences( modeSchedule, supportPositions, footholds, 0.1, 0.02 );
+    const auto segments = terrain_aware_legged_mpc::buildSwingSegments( modeSchedule, heights, footholds, 0.1, 0.08 );
+
+    ASSERT_EQ( segments[ 0 ].size(), 2u );
+    EXPECT_DOUBLE_EQ( segments[ 0 ][ 0 ].liftOffTime, 0.0 );
+    EXPECT_DOUBLE_EQ( segments[ 0 ][ 0 ].apexHeight, 0.08 );
+    EXPECT_DOUBLE_EQ( segments[ 0 ][ 1 ].liftOffTime, 0.5 );
+    EXPECT_DOUBLE_EQ( segments[ 0 ][ 1 ].touchdownTime, 0.75 );
+    EXPECT_DOUBLE_EQ( segments[ 0 ][ 1 ].apexHeight, 0.15 );
+    EXPECT_NEAR( segments[ 0 ][ 1 ].touchdownHeight, 0.10, 1e-12 );      // foothold z - foot radius
+    EXPECT_NEAR( segments[ 0 ][ 1 ].liftOffHeight, 0.0, 1e-12 );
+
+    // FR ( mode 9 swings FR and RL ): two swings, nominal apex
+    ASSERT_EQ( segments[ 1 ].size(), 2u );
+    EXPECT_DOUBLE_EQ( segments[ 1 ][ 0 ].liftOffTime, 0.25 );
+    EXPECT_DOUBLE_EQ( segments[ 1 ][ 1 ].apexHeight, 0.08 );
+}

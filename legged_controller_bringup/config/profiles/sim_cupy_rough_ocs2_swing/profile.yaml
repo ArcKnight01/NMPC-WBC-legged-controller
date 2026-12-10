@@ -1,0 +1,4 @@
+# Simulation-only A/B variant of the CuPy rough-terrain profile: the settings sim_cupy_rough had before 2026-12-10
+# (OCS2's swing spline, swing_trajectory_source ocs2, and OCS2's contact constraints). Arm A of the course tour A/B
+# (devel run go2_course_tour_custom_planner_20261210_154040); sim_cupy_rough now carries arm B. Never on hardware.
+base: sim_cupy_rough
