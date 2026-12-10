@@ -496,3 +496,36 @@ TEST( FootholdSelector, RejectedKnownTerrainIsNotUnknown )
     EXPECT_FALSE( selected.isFromMap );
     EXPECT_FALSE( selected.isUnknown );
 }
+
+
+// ---------------------------------------------------------------- updatePlantedFoothold, selectSwingApexHeight
+
+TEST( PlantedFoothold, OnlyTheSwingToStanceChangePlantsTheSwingTarget )
+{
+    const Eigen::Vector3d                target( 0.3, 0.1, 0.02 );
+    const std::optional<Eigen::Vector3d> none;
+    const std::optional<Eigen::Vector3d> planted = Eigen::Vector3d( 0.0, 0.1, 0.02 );
+
+    // swing -> stance: planted at the swing target
+    EXPECT_TRUE( locomotion_reference::updatePlantedFoothold( none, false, true, target )->isApprox( target ) );
+
+    // stance -> stance, stance -> swing, swing -> swing: unchanged
+    EXPECT_TRUE( locomotion_reference::updatePlantedFoothold( planted, true, true, target )->isApprox( *planted ) );
+    EXPECT_TRUE( locomotion_reference::updatePlantedFoothold( planted, true, false, target )->isApprox( *planted ) );
+    EXPECT_TRUE( locomotion_reference::updatePlantedFoothold( planted, false, false, target )->isApprox( *planted ) );
+    EXPECT_FALSE( locomotion_reference::updatePlantedFoothold( none, true, false, target ).has_value() );
+}
+
+
+TEST( SelectSwingApexHeight, UnknownPlantedGivesTheMinimumElseTheTerrainCheck )
+{
+    // 10 cm box halfway between lift-off and touchdown: the check raises the apex above 0.10 + d_c
+    const locomotion_reference::TerrainMap terrain = buildSwingMap( 0.30, 0.40, 0.10f );
+    const Eigen::Vector3d                  start( 0.15, 0.0, 0.0 );
+    const Eigen::Vector3d                  end( 0.55, 0.0, 0.0 );
+
+    EXPECT_DOUBLE_EQ( locomotion_reference::selectSwingApexHeight( terrain, std::nullopt, end, 0.08, 0.25, 0.02, 0.0 ), 0.08 );
+    EXPECT_DOUBLE_EQ( locomotion_reference::selectSwingApexHeight( terrain, start, end, 0.08, 0.25, 0.02, 0.0 ),
+                      locomotion_reference::computeSwingApexHeight( terrain, start, end, 0.08, 0.25, 0.02, 0.0 ) );
+    EXPECT_GT( locomotion_reference::selectSwingApexHeight( terrain, start, end, 0.08, 0.25, 0.02, 0.0 ), 0.12 );
+}

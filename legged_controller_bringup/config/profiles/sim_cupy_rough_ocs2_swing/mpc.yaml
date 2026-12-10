@@ -1,0 +1,9 @@
+mpc_node:
+  ros__parameters:
+    contact_schedule_source: gait_scheduler
+    terrain_source: foothold_plan
+    terrain_swing_heights: true
+    stale_cmd_vel_response: zero_command
+    sqp_threads: 4
+    contact_constraints: ocs2                         # OCS2's contact constraints (the package default)
+    swing_trajectory_source: ocs2                     # OCS2's swing spline, apex min( z_lo, z_td ) + swingHeight

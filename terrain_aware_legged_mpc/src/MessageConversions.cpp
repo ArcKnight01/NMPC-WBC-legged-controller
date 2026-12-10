@@ -247,6 +247,7 @@ namespace terrain_aware_legged_mpc
         //     n_i     = message.footholds[ i ].normal / | normal |
         //     valid_i = message.footholds[ i ].is_valid        (false: flat-ground fallback, not from the terrain map)
         //     unknown_i = message.footholds[ i ].is_unknown    (true: the map had no data there; p_i holds the nominal x, y)
+        //     h_ap,i    = message.footholds[ i ].swing_apex_height  (m; 0: not given)
         //     region_i  = buildFootholdRegion( message.footholds[ i ].support_region, p_i, n_i )        (none when empty or degenerate)
         //
         // the caller checks message.header.frame_id against the odometry frame and keeps message.header.stamp
@@ -260,6 +261,7 @@ namespace terrain_aware_legged_mpc
 
             Foothold converted{ position, normal.normalized(), foothold.is_valid };
             converted.isUnknown = foothold.is_unknown;
+            converted.swingApexHeight = foothold.swing_apex_height;     // h_ap; 0 from an older publisher (then h_sw)
             std::vector<Eigen::Vector3d> regionVertices;
             for ( const geometry_msgs::msg::Point & vertex : foothold.support_region )
             {

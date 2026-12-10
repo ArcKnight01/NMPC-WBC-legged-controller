@@ -1,0 +1,5 @@
+# Profile diag_board_strict_swing_ours: SIM DIAGNOSTIC (Gazebo, 2026-12-10). Copy of diag_board_strict with two
+# differences: contact_constraints building_blocks and swing_trajectory_source locomotion_reference (our swing curve with
+# the foothold plan's terrain-aware apex, eq:mpc-swing-height-reference-ours). Arm B of the swing-apex A/B against
+# diag_board_strict_bb. Every file is here; nothing is inherited. Never on hardware.
+base: ""
