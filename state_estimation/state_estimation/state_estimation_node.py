@@ -95,6 +95,7 @@ from state_estimation.odometry_fusion import (
     compute_odometry_covariance_in_world,
     compute_odometry_increment_residual,
     compute_odometry_pose_in_world,
+    compute_post_update_pose,
     is_odometry_fusion_due,
     is_odometry_increment_consistent,
     is_odometry_time_aligned,
@@ -490,6 +491,9 @@ class StateEstimationNode( Node ):
             self.__previous_valid_flags = np.zeros( len( FOOT_NAMES ), dtype = bool )
             self.__pose_history.clear()
             self.__last_odometry_fused_time = None
+            self.__external_odometry_sample = None                     # the anchor and the gate reference belong to the old run
+            self.__transform_world_odom = None
+            self.__external_odometry_previous = None
             self.__joint_positions = None
             self.__joint_velocities = {}
             self.__joint_state_history.clear()
@@ -630,7 +634,8 @@ class StateEstimationNode( Node ):
 
 
         # Reference: eq:se-odometry-covariance-layout, eq:se-odometry-covariance-scale, eq:se-odometry-delayed-residual,
-        #            eq:se-odometry-selection, eq:se-odometry-selected-measurement
+        #            eq:se-odometry-selection, eq:se-odometry-selected-measurement, eq:se-odometry-post-update-pose,
+        #            eq:se-odometry-increment-reference
         # Companion: ../pseudocode/odometry_fusion.md (blocks 1, 2a, 2, 3a, 3b, 4, update: 12b delayed and selected sequential, or 12 covariance intersection)
         # pseudo-code (sequential):
         # if no sample, or not is_odometry_fusion_due( t_o, t_last_fused, Delta t_fuse ): return
@@ -639,9 +644,14 @@ class StateEstimationNode( Node ):
         # first sample: anchor T_WO at the pose at t_o ; return
         # p_B, R_B = odometry pose in W ; Sigma_o = select_covariance( compute_odometry_covariance_layout( Sigma_msg ) )
         # R_odo = compute_scaled_odometry_covariance( compute_odometry_covariance_rotation_map( R_WO, R_o, layout ), Sigma_o, kappa )
-        # if the increment since the previous sample is consistent:
+        # r_Delta = compute_odometry_increment_residual( reference, p_B, R_B, p_hat( t_o ), R_hat( t_o ) )
+        # if is_odometry_increment_consistent( r_Delta ):
         #     r = compute_delayed_odometry_residual( p_hat( t_o ), R_hat( t_o ), p_B, R_B )
         #     x, eta, m = update_state_with_selected_odometry( x, r, R_odo, R_hat( t_o ), dof )
+        #     reference = ( p_B, R_B, compute_post_update_pose( p_hat( t_o ), R_hat( t_o ), p^-, R^-, p^+, R^+ ) )
+        # else:                                                          eq:se-odometry-increment-reference
+        #     T_WO = compute_odometry_anchor_transform( p_hat( t_o ), R_hat( t_o ), T_body_B, p_odo, R_odo )
+        #     reference = ( p_hat( t_o ), R_hat( t_o ), p_hat( t_o ), R_hat( t_o ) )
         nothing = ( float( "nan" ), 0 )
         if self.__external_odometry_sample is None:
             return nothing
@@ -693,14 +703,21 @@ class StateEstimationNode( Node ):
         # gate on the motion since the previous sample (anchor- and drift-free): a jump of the odometry keeps the unfused estimate
         increment_residual = compute_odometry_increment_residual( *self.__external_odometry_previous[ :2 ], base_position, base_rotation,
                                                                   *self.__external_odometry_previous[ 2: ], estimate_position, estimate_rotation )
-        self.__external_odometry_previous = ( base_position, base_rotation, estimate_position, estimate_rotation )
-        self.__last_odometry_fused_time   = odom_time
+        self.__last_odometry_fused_time = odom_time
         if not is_odometry_increment_consistent( increment_residual, self.__external_odometry_increment_position_max,
                                                  self.__external_odometry_increment_rotation_max ):
+            # rejected: re-anchor at the filter pose at t_o, so a persistent jump is absorbed by T_WO instead of fused at the next sample
+            self.__transform_world_odom       = compute_odometry_anchor_transform( estimate_position, estimate_rotation,
+                                                                                   self.__transform_body_base, odom_position, odom_rotation )
+            self.__external_odometry_previous = ( estimate_position, estimate_rotation, estimate_position, estimate_rotation )
             return nothing
         residual = compute_delayed_odometry_residual( estimate_position, estimate_rotation, base_position, base_rotation )
+        position_before, rotation_before = self.__state.position, self.__state.rotation
         self.__state, nis, dof = update_state_with_selected_odometry( self.__state, residual, covariance_world, estimate_rotation,
                                                                       self.__external_odometry_dof )
+        self.__external_odometry_previous = ( base_position, base_rotation,
+                                              *compute_post_update_pose( estimate_position, estimate_rotation, position_before, rotation_before,
+                                                                         self.__state.position, self.__state.rotation ) )
         return nis, dof
 
 
