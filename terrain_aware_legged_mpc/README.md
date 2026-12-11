@@ -79,7 +79,7 @@ A wall timer at `mpc_rate` waits until odometry, joint states, the command and a
 
 Weights, solver and MPC settings come from the task file; R is built from `R_f`, `R_v` and the foot Jacobian at the nominal posture.
 
-### `mpc_reference` (reference generator, feat/mpc-references)
+### `mpc_reference` (reference generator)
 
 Builds the MPC references each cycle: anchored at the estimated base pose, the commanded twist extrapolated over the 1 s horizon in the world frame, the standing joints, gravity-compensating stance forces and the contact modes. Composable node `terrain_aware_legged_mpc::MpcReferenceNode`; the design and its assumptions are in [`docs/mpc_references.md`](docs/mpc_references.md).
 

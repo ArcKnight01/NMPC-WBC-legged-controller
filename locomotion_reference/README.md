@@ -266,7 +266,7 @@ This package is licensed under the [MIT License](../LICENSE) of the NMPC-WBC-leg
 ## Notes
 
 - [Odometry height on slopes and stairs](docs/known_issue_odom_height.md): Open, not being fixed. The sim's OCS2 odometry assumes stance feet at z = 0, so the odom height, the elevation map and the foothold heights are wrong by the height climbed.
-- `gait_scheduler` builds stand, walk and trot (and any valid duty factor and offsets). The walk is the lateral-sequence walk RL, FL, RR, FR with $\beta = 0.75$; one visual walk run (2026-12-09) ended in a Gazebo hang a few seconds after the switch, not yet reproduced.
+- `gait_scheduler` builds stand, walk and trot (and any valid duty factor and offsets). The walk is the lateral-sequence walk RL, FL, RR, FR with $\beta = 0.75$.
 - The schedule is open loop: touchdown is decided by time, not measured contact.
 - `computeSwingApexHeight`, `LegKinematics`, `buildJointReference` and the swing leg controllers are implemented and tested but not used by the nodes.
 - [`flake8.ini`](flake8.ini): uncrustify and cpplint are disabled in the tests because they reject the package's layout (spaces inside parentheses, aligned columns, two blank lines inside a function body); flake8 ignores only those style rules.

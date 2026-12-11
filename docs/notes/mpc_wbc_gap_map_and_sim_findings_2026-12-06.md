@@ -128,3 +128,8 @@ Still open:
 - Per-foot normals from the foothold plan in the MPC friction cone.
 - Add εI to the WBC Hessian, as `eq:wbc-gram-hessian`.
 - legubiao's WbcBase uses the same LWA `dJ·v` as the drift bug fixed here (composite-root time variation). Reported only, not modified.
+
+## Moved from package READMEs (2026-12-11)
+
+- locomotion_reference: one visual walk run (2026-12-09) ended in a Gazebo hang a few seconds after the switch to the walk gait; not yet reproduced.
+- state_estimation: `orientation_source` defaulted to `filter` before 2026-12-09; it is now `imu_tilt`.
