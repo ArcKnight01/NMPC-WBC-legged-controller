@@ -373,23 +373,47 @@ namespace terrain_aware_legged_wbc{
         const rclcpp::QoS torqueQos = rclcpp::QoS( rclcpp::KeepLast( 1 ) ).best_effort();
 
 
-        statusPublisher = create_publisher<std_msgs::msg::String>( "~/status", rclcpp::QoS( 10 ).reliable() );
+        // topic names ( subscribers.<name>.topic_name, publishers.<name>.topic_name; defaults: the names used before ) and
+        // publisher rates ( publishers.<name>.fps, Hz; 0 publishes every message ), read once at start
+        const std::string mpcPolicyTopicName = declare_parameter( "subscribers.mpc_policy.topic_name", std::string( "mpc_policy" ), describeParameter( "Topic of the mpc_policy subscriber." ) );
+        const std::string odomTopicName = declare_parameter( "subscribers.odom.topic_name", std::string( "odom" ), describeParameter( "Topic of the odom subscriber." ) );
+        const std::string jointStatesTopicName = declare_parameter( "subscribers.joint_states.topic_name", std::string( "joint_states" ), describeParameter( "Topic of the joint_states subscriber." ) );
+        const std::string measuredContactTopicName = declare_parameter( "subscribers.measured_contact.topic_name", std::string( "state_estimation/measured_contact" ), describeParameter( "Topic of the measured_contact subscriber." ) );
+        const std::string elevationMapTopicName = declare_parameter( "subscribers.elevation_map.topic_name", std::string( "elevation_mapping_node/elevation_map_raw" ), describeParameter( "Topic of the elevation_map subscriber." ) );
+        const std::string statusTopicName = declare_parameter( "publishers.status.topic_name", std::string( "~/status" ), describeParameter( "Topic of the status publisher." ) );
+        statusFps = declare_parameter( "publishers.status.fps", 0.0, describeParameter( "Most status messages per second, Hz; 0 publishes every one." ) );
+        if ( !( std::isfinite( statusFps ) && statusFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.status.fps must be finite and nonnegative" );
+        }
+        const std::string evaluatedPolicyInputTopicName = declare_parameter( "publishers.evaluated_policy_input.topic_name", std::string( "~/evaluated_policy_input" ), describeParameter( "Topic of the evaluated_policy_input publisher." ) );
+        evaluatedPolicyInputFps = declare_parameter( "publishers.evaluated_policy_input.fps", 0.0, describeParameter( "Most evaluated_policy_input messages per second, Hz; 0 publishes every one." ) );
+        if ( !( std::isfinite( evaluatedPolicyInputFps ) && evaluatedPolicyInputFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.evaluated_policy_input.fps must be finite and nonnegative" );
+        }
+
+        // the torque command has no fps: skipping torques would starve the actuators ( its rate is update_rate )
+        const std::string jointEffortCommandTopicName = declare_parameter( "publishers.joint_effort_command.topic_name", std::string( "ctrl_msgs/joint_effort_command" ),
+                                                                           describeParameter( "Topic of the joint effort command publisher (no fps: every control tick)." ) );
+
+        statusPublisher = create_publisher<std_msgs::msg::String>( statusTopicName, rclcpp::QoS( 10 ).reliable() );
         if ( isFeedbackDiagnosticEnabled )
         {
-            evaluatedPolicyInputPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "~/evaluated_policy_input", stateQos );
+            evaluatedPolicyInputPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( evaluatedPolicyInputTopicName, stateQos );
         }
         commandPublisher = create_publisher<traversability_aware_legged_interfaces::msg::JointEffortCommand>(
-            "ctrl_msgs/joint_effort_command", torqueQos );
+            jointEffortCommandTopicName, torqueQos );
 
 
-        policySubscription      = create_subscription<ocs2_msgs::msg::MpcFlattenedController>( "mpc_policy", policyQos, std::bind( &WbcNode::policyCallback, this, std::placeholders::_1, std::placeholders::_2 ) );
-        odometrySubscription    = create_subscription<nav_msgs::msg::Odometry>( "odom", stateQos, std::bind( &WbcNode::odometryCallback, this, std::placeholders::_1 ) );
-        jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( "joint_states", stateQos, std::bind( &WbcNode::jointStatesCallback, this, std::placeholders::_1 ) );
+        policySubscription      = create_subscription<ocs2_msgs::msg::MpcFlattenedController>( mpcPolicyTopicName, policyQos, std::bind( &WbcNode::policyCallback, this, std::placeholders::_1, std::placeholders::_2 ) );
+        odometrySubscription    = create_subscription<nav_msgs::msg::Odometry>( odomTopicName, stateQos, std::bind( &WbcNode::odometryCallback, this, std::placeholders::_1 ) );
+        jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( jointStatesTopicName, stateQos, std::bind( &WbcNode::jointStatesCallback, this, std::placeholders::_1 ) );
         measuredContactSubscription = create_subscription<traversability_aware_legged_interfaces::msg::MeasuredFootContact>(
-            "state_estimation/measured_contact", rclcpp::QoS( 10 ).reliable(), std::bind( &WbcNode::measuredContactCallback, this, std::placeholders::_1 ) );
+            measuredContactTopicName, rclcpp::QoS( 10 ).reliable(), std::bind( &WbcNode::measuredContactCallback, this, std::placeholders::_1 ) );
         if ( isTerrainContactGeometry )
         {
-            elevationMapSubscription = create_subscription<grid_map_msgs::msg::GridMap>( "elevation_mapping_node/elevation_map_raw", rclcpp::QoS( 1 ).reliable(),
+            elevationMapSubscription = create_subscription<grid_map_msgs::msg::GridMap>( elevationMapTopicName, rclcpp::QoS( 1 ).reliable(),
                                                                                          std::bind( &WbcNode::elevationMapCallback, this, std::placeholders::_1 ) );
         }
 
@@ -700,7 +724,13 @@ namespace terrain_aware_legged_wbc{
         std_msgs::msg::String message;
         message.data = "tick=" + std::to_string( tickCount ) + " writer=" + policyWriter + " epoch=" + std::to_string( policyEpoch ) +
                        " sequence=" + std::to_string( policySequence ) + " " + reason;
-        statusPublisher->publish( message );
+        // publishers.status.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        const double statusClockTime = get_clock()->now().seconds();
+        if ( !( statusFps > 0.0 && statusClockTime >= lastStatusMessageTime && statusClockTime - lastStatusMessageTime < 1.0 / statusFps ) )
+        {
+            lastStatusMessageTime = statusClockTime;
+            statusPublisher->publish( message );
+        }
     }
 
 
@@ -855,7 +885,13 @@ namespace terrain_aware_legged_wbc{
                 const Eigen::VectorXd evaluated      = policy->controllerPtr_->computeInput( time, estimatedState );
                 std_msgs::msg::Float64MultiArray diagnostic;
                 diagnostic.data.assign( evaluated.data(), evaluated.data() + evaluated.size() );
-                evaluatedPolicyInputPublisher->publish( diagnostic );
+                // publishers.evaluated_policy_input.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+                const double evaluatedPolicyInputClockTime = get_clock()->now().seconds();
+                if ( !( evaluatedPolicyInputFps > 0.0 && evaluatedPolicyInputClockTime >= lastEvaluatedPolicyInputMessageTime && evaluatedPolicyInputClockTime - lastEvaluatedPolicyInputMessageTime < 1.0 / evaluatedPolicyInputFps ) )
+                {
+                    lastEvaluatedPolicyInputMessageTime = evaluatedPolicyInputClockTime;
+                    evaluatedPolicyInputPublisher->publish( diagnostic );
+                }
             }
 
 
