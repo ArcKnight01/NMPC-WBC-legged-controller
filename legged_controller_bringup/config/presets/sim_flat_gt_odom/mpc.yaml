@@ -1,3 +1,4 @@
+# Bringup preset file: replaces sim_flat_robust/mpc.yaml as a whole (per file, the first preset in the chain wins; files are not merged). Feeds the mpc_node overlay_parameters_file, loaded last (after terrain_aware_legged_mpc core, setup, design, tuning and package preset files).
 # Profile sim_flat_gt_odom: SIM DIAGNOSTIC values (Gazebo, 2026-12-06). Overlay on terrain_aware_legged_mpc config/mpc.yaml.
 mpc_node:
   ros__parameters:

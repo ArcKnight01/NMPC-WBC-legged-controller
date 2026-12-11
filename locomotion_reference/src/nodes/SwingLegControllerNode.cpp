@@ -13,6 +13,7 @@
 
 #include "locomotion_reference/nodes/SwingLegControllerNode.hpp"
 
+#include <cmath>
 #include <algorithm>
 #include <functional>
 #include <limits>
@@ -92,19 +93,60 @@ namespace locomotion_reference
 
 
         descriptor.description = "Input topic of the gait schedule.";
-        const std::string gaitScheduleTopic = declare_parameter( "gait_schedule_topic", std::string( DEFAULT_GAIT_SCHEDULE_TOPIC ), descriptor );
+        std::string gaitScheduleTopic = declare_parameter( "subscribers.gait_schedule.topic_name", std::string( DEFAULT_GAIT_SCHEDULE_TOPIC ), descriptor );
+        descriptor.description = "Deprecated name of subscribers.gait_schedule.topic_name.";
+        const std::string deprecatedGaitScheduleTopic = declare_parameter( "gait_schedule_topic", std::string(), descriptor );
+        if ( !deprecatedGaitScheduleTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "gait_schedule_topic is deprecated; use subscribers.gait_schedule.topic_name" );
+            gaitScheduleTopic = deprecatedGaitScheduleTopic;
+        }
 
         descriptor.description = "Input topic of the footholds: [ x, y, z ] per leg, FL FR RL RR, odom frame.";
-        const std::string footholdsTopic = declare_parameter( "footholds_topic", std::string( DEFAULT_FOOTHOLDS_TOPIC ), descriptor );
+        std::string footholdsTopic = declare_parameter( "subscribers.footholds.topic_name", std::string( DEFAULT_FOOTHOLDS_TOPIC ), descriptor );
+        descriptor.description = "Deprecated name of subscribers.footholds.topic_name.";
+        const std::string deprecatedFootholdsTopic = declare_parameter( "footholds_topic", std::string(), descriptor );
+        if ( !deprecatedFootholdsTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "footholds_topic is deprecated; use subscribers.footholds.topic_name" );
+            footholdsTopic = deprecatedFootholdsTopic;
+        }
 
         descriptor.description = "Input topic of the odometry: pose in the odom frame.";
-        const std::string odometryTopic = declare_parameter( "odometry_topic", std::string( DEFAULT_ODOMETRY_TOPIC ), descriptor );
+        std::string odometryTopic = declare_parameter( "subscribers.odometry.topic_name", std::string( DEFAULT_ODOMETRY_TOPIC ), descriptor );
+        descriptor.description = "Deprecated name of subscribers.odometry.topic_name.";
+        const std::string deprecatedOdometryTopic = declare_parameter( "odometry_topic", std::string(), descriptor );
+        if ( !deprecatedOdometryTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "odometry_topic is deprecated; use subscribers.odometry.topic_name" );
+            odometryTopic = deprecatedOdometryTopic;
+        }
 
         descriptor.description = "Input topic of the measured joint states.";
-        const std::string jointStatesTopic = declare_parameter( "joint_states_topic", std::string( DEFAULT_JOINT_STATES_TOPIC ), descriptor );
+        std::string jointStatesTopic = declare_parameter( "subscribers.joint_states.topic_name", std::string( DEFAULT_JOINT_STATES_TOPIC ), descriptor );
+        descriptor.description = "Deprecated name of subscribers.joint_states.topic_name.";
+        const std::string deprecatedJointStatesTopic = declare_parameter( "joint_states_topic", std::string(), descriptor );
+        if ( !deprecatedJointStatesTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "joint_states_topic is deprecated; use subscribers.joint_states.topic_name" );
+            jointStatesTopic = deprecatedJointStatesTopic;
+        }
 
         descriptor.description = "Output topic of the 12 joint angle references, rad, joint_names order.";
-        const std::string jointPositionsTopic = declare_parameter( "joint_positions_topic", std::string( DEFAULT_JOINT_POSITIONS_TOPIC ), descriptor );
+        std::string jointPositionsTopic = declare_parameter( "publishers.joint_positions.topic_name", std::string( DEFAULT_JOINT_POSITIONS_TOPIC ), descriptor );
+        descriptor.description = "Most joint_positions messages per second, Hz; 0 publishes every one.";
+        jointPositionsFps = declare_parameter( "publishers.joint_positions.fps", 0.0, descriptor );
+        if ( !( std::isfinite( jointPositionsFps ) && jointPositionsFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.joint_positions.fps must be finite and nonnegative" );
+        }
+        descriptor.description = "Deprecated name of publishers.joint_positions.topic_name.";
+        const std::string deprecatedJointPositionsTopic = declare_parameter( "joint_positions_topic", std::string(), descriptor );
+        if ( !deprecatedJointPositionsTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "joint_positions_topic is deprecated; use publishers.joint_positions.topic_name" );
+            jointPositionsTopic = deprecatedJointPositionsTopic;
+        }
 
 
         // The robot model: the URDF (default: go2_description's), the joint order and the foot frames
@@ -373,7 +415,13 @@ namespace locomotion_reference
 
 
         // Publish the 12 angles in the joint_names order
-        jointPositionsPublisher->publish( convertJointVectorToJointPositionsMessage( jointPositions ) );
+        // publishers.joint_positions.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        const double jointPositionsClockTime = get_clock()->now().seconds();
+        if ( !( jointPositionsFps > 0.0 && jointPositionsClockTime >= lastJointPositionsMessageTime && jointPositionsClockTime - lastJointPositionsMessageTime < 1.0 / jointPositionsFps ) )
+        {
+            lastJointPositionsMessageTime = jointPositionsClockTime;
+            jointPositionsPublisher->publish( convertJointVectorToJointPositionsMessage( jointPositions ) );
+        }
     }
 }
 

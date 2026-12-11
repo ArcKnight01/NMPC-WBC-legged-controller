@@ -1,4 +1,5 @@
 #pragma once
+#include <limits>
 #include <array>
 #include <memory>
 #include <optional>
@@ -103,6 +104,10 @@ namespace locomotion_reference
             rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr                               terrainSubscription;
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                             footholdsPublisher;
             rclcpp::Publisher<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr    footholdPlanPublisher;
+            double footholdsFps = 0.0;    // publishers.footholds.fps, Hz; 0: every message
+            double lastFootholdsMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
+            double footholdPlanFps = 0.0;    // publishers.foothold_plan.fps, Hz; 0: every message
+            double lastFootholdPlanMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
             rclcpp::TimerBase::SharedPtr                                                               planningTimer;
 
             /**

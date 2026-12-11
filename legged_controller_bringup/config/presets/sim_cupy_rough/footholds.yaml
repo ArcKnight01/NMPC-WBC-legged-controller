@@ -1,6 +1,9 @@
+# Bringup preset file: no base preset has this file (per file, the first preset in the chain wins; files are not merged). Feeds the foothold_planner overlay_parameters_file, after locomotion_reference core, setup, design and tuning files (foothold_planner starts only when the chain has this file).
 foothold_planner:
   ros__parameters:
-    terrain_topic: elevation_mapping_node/elevation_map_terrain
+    subscribers:
+      terrain:
+        topic_name: elevation_mapping_node/elevation_map_terrain
     traversability_layer: geometric_traversability
     selector:
       require_traversability: true

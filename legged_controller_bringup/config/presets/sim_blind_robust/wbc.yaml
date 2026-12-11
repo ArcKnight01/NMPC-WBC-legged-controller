@@ -1,3 +1,4 @@
+# Bringup preset file: replaces sim_blind/wbc.yaml as a whole (per file, the first preset in the chain wins; files are not merged). Feeds the wbc_node overlay_parameters_file, loaded last (after terrain_aware_legged_wbc core, setup, design and tuning files).
 # Profile sim_blind_robust: SIM TRIAL values (Gazebo, 2026-12-06). Overlay on terrain_aware_legged_wbc config/wbc.yaml.
 wbc_node:
   ros__parameters:

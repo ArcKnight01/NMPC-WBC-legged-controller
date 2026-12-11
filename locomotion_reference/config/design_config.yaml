@@ -5,4 +5,6 @@ gait_scheduler:
     gait:
       # Named gait (stand, walk, trot, pace or bound) overriding duty_factor and phi; empty uses them. Switch at run time with
       # ros2 param set /gait_scheduler gait.preset walk
+      # Live (declared mutable): the exception to startup-only design selectors. A set raises the schedule revision; an
+      # unknown name is refused with its reason. Units: none (string).
       preset: ""
