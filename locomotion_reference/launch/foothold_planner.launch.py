@@ -31,7 +31,7 @@ def generate_launch_description() -> LaunchDescription:
     -------
     LaunchDescription
         The launch arguments use_sim_time, namespace, geometry_file and parameters_file, and the container
-        that loads locomotion_reference::FootholdPlanner with core_param.yaml, setups/go2/go2.yaml, design_config.yaml and the overlays.
+        that loads locomotion_reference::FootholdPlanner with core_param.yaml, setups/go2/go2.yaml, design_config.yaml, tuning_config.yaml and the overlays.
     """
 
 
@@ -65,6 +65,7 @@ def generate_launch_description() -> LaunchDescription:
                             LaunchConfiguration( "geometry_file" ),
                             LaunchConfiguration( "setup_file" ),
                             LaunchConfiguration( "design_file" ),
+                            LaunchConfiguration( "tuning_file" ),
                             *overlays,
                             { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) },
                         ],
@@ -80,6 +81,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "geometry_file",   default_value = os.path.join( config_directory, "setups", "go2", "go2.yaml" ), description = "Robot geometry shared by every node (/** key)." ),
         DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ), description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after the core file." ),
         DeclareLaunchArgument( "design_file",     default_value = os.path.join( config_directory, "design_config.yaml" ),        description = "Design selectors, loaded after the setup." ),
+        DeclareLaunchArgument( "tuning_file", default_value = os.path.join( config_directory, "tuning_config.yaml" ), description = "Tuning values of foothold_planner (selector weights), loaded after design_file; live-tunable." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "", description = "Optional foothold planner profile overlay." ),
         DeclareLaunchArgument( "extra_overlay_parameters_file", default_value = "", description = "Optional second overlay, loaded after overlay_parameters_file (sim: ground truth terrain topic)." ),
         OpaqueFunction( function = build_container ),

@@ -9,6 +9,7 @@
 
 #include "locomotion_reference/nodes/FootholdPlanner.hpp"
 
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <stdexcept>
@@ -75,7 +76,10 @@ namespace locomotion_reference
 
 
         // Load the parameters (footholds.yaml and geometry.yaml)
+        // every parameter is read once at startup ( read_only ), except the selector weights ( tuning_config.yaml ),
+        // which can be set live: the callback below range-checks them and rebuilds the selector for the next plan
         rcl_interfaces::msg::ParameterDescriptor descriptor;
+        descriptor.read_only = true;
 
         // update_rate (Hz) is the Legubiao quadruped_ros2_control baseline's name; planning_period (s) is read for one release when set
         descriptor.description = "Rate of foothold updates, Hz.";
@@ -118,7 +122,7 @@ namespace locomotion_reference
         descriptor.description = "Input topic of the elevation map (elevation, variance and traversability layers).";
         const std::string terrainTopic = declare_parameter( "terrain_topic", std::string( DEFAULT_TERRAIN_TOPIC ), descriptor );
 
-        traversabilityLayer = declare_parameter( "traversability_layer", std::string( "traversability" ) );
+        traversabilityLayer = declare_parameter( "traversability_layer", std::string( "traversability" ), descriptor );
         if ( traversabilityLayer.empty() || traversabilityLayer == "elevation" || traversabilityLayer == "variance" )
         {
             throw std::invalid_argument( "traversability_layer must name a distinct score layer" );
@@ -152,16 +156,19 @@ namespace locomotion_reference
 
 
         // Foothold selector
-        FootholdSelectorParameters selectorParameters;
 
         descriptor.description = "Candidates lie within this distance of the nominal foothold, m.";
         selectorParameters.searchRadius = declare_parameter( "selector.search_radius", DEFAULT_SELECTOR_SEARCH_RADIUS, descriptor );
 
         descriptor.description = "Cost per m^2 of distance from the nominal foothold.";
+        descriptor.read_only = false;
         selectorParameters.distanceWeight = declare_parameter( "selector.distance_weight", DEFAULT_SELECTOR_DISTANCE_WEIGHT, descriptor );
+        descriptor.read_only = true;
 
         descriptor.description = "Cost per m^2 of distance from the previous selection, during swing.";
+        descriptor.read_only = false;
         selectorParameters.stickinessWeight = declare_parameter( "selector.stickiness_weight", DEFAULT_SELECTOR_STICKINESS_WEIGHT, descriptor );
+        descriptor.read_only = true;
 
         descriptor.description = "Neighbourhood radius used to detect step edges, m.";
         selectorParameters.edgeRadius = declare_parameter( "selector.edge_radius", DEFAULT_SELECTOR_EDGE_RADIUS, descriptor );
@@ -170,14 +177,22 @@ namespace locomotion_reference
         selectorParameters.edgeSpreadThreshold = declare_parameter( "selector.edge_spread_threshold", DEFAULT_SELECTOR_EDGE_SPREAD_THRESHOLD, descriptor );
 
         descriptor.description = "Cost per m of height spread above the threshold.";
+        descriptor.read_only = false;
         selectorParameters.edgeWeight = declare_parameter( "selector.edge_weight", DEFAULT_SELECTOR_EDGE_WEIGHT, descriptor );
+        descriptor.read_only = true;
 
         descriptor.description = "Cost per unit of ( 1 - traversability ).";
-        selectorParameters.requireTraversability = declare_parameter( "selector.require_traversability", false );
+        descriptor.description = "Reject candidates without a traversability value.";
+        selectorParameters.requireTraversability = declare_parameter( "selector.require_traversability", false, descriptor );
+        descriptor.description = "Cost per unit of ( 1 - traversability ).";
+        descriptor.read_only = false;
         selectorParameters.traversabilityWeight = declare_parameter( "selector.traversability_weight", DEFAULT_SELECTOR_TRAVERSABILITY_WEIGHT, descriptor );
+        descriptor.read_only = true;
 
         descriptor.description = "Cost per m^2 of height variance.";
+        descriptor.read_only = false;
         selectorParameters.varianceWeight = declare_parameter( "selector.variance_weight", DEFAULT_SELECTOR_VARIANCE_WEIGHT, descriptor );
+        descriptor.read_only = true;
 
         descriptor.description = "Added to the terrain height: the foot frame's height above the contact point, m.";
         selectorParameters.footHeightOffset = declare_parameter( "selector.foot_height_offset", DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET, descriptor );
@@ -196,6 +211,37 @@ namespace locomotion_reference
         // Core objects (ROS-free)
         raibertHeuristics = std::make_unique<RaibertHeuristics>( raibertParameters );
         footholdSelector  = std::make_unique<FootholdSelector>( selectorParameters );
+
+
+        // Live tuning of the selector weights: all must be nonnegative and finite, else nothing changes; the
+        // single-threaded container runs this between planning ticks, and the selector holds no state but its parameters
+        tuningCallbackHandle = add_on_set_parameters_callback( [ this ]( const std::vector<rclcpp::Parameter> & parameters ){
+            rcl_interfaces::msg::SetParametersResult result;
+            result.successful = true;
+            FootholdSelectorParameters updatedParameters = selectorParameters;
+            for ( const rclcpp::Parameter & parameter : parameters )
+            {
+                const std::string & name = parameter.get_name();
+                double * weight = name == "selector.distance_weight"       ? &updatedParameters.distanceWeight
+                                : name == "selector.stickiness_weight"     ? &updatedParameters.stickinessWeight
+                                : name == "selector.edge_weight"           ? &updatedParameters.edgeWeight
+                                : name == "selector.traversability_weight" ? &updatedParameters.traversabilityWeight
+                                : name == "selector.variance_weight"       ? &updatedParameters.varianceWeight
+                                : nullptr;
+                if ( weight == nullptr ) continue;     // read-only, or declared after this callback
+                if ( !( std::isfinite( parameter.as_double() ) && parameter.as_double() >= 0.0 ) )
+                {
+                    result.successful = false;
+                    result.reason     = name + " must be nonnegative and finite";
+                    return result;
+                }
+                *weight = parameter.as_double();
+                RCLCPP_INFO( get_logger(), "tuning: %s = %g from the next plan", name.c_str(), parameter.as_double() );
+            }
+            selectorParameters = updatedParameters;
+            footholdSelector   = std::make_unique<FootholdSelector>( selectorParameters );
+            return result;
+        } );
         terrain           = std::make_shared<const TerrainMap>();     // empty until the first map arrives
         emptyTerrain      = terrain;
 
