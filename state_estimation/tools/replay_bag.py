@@ -36,7 +36,8 @@ from state_estimation.robot_model.go2_constants import DESCRIPTION_PACKAGE, URDF
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 
 PKG_DIR        = os.path.join( os.path.dirname( __file__ ), ".." )
-DEFAULT_CONFIG = [ os.path.join( PKG_DIR, "config", "core", "core_param.yaml" ), os.path.join( PKG_DIR, "config", "design_config.yaml" ) ]
+DEFAULT_CONFIG = [ os.path.join( PKG_DIR, "config", "core", "core_param.yaml" ), os.path.join( PKG_DIR, "config", "design_config.yaml" ),
+                   os.path.join( PKG_DIR, "config", "tuning_config.yaml" ) ]
 try:
     DEFAULT_URDF = os.path.join( get_package_share_directory( DESCRIPTION_PACKAGE ), URDF_RELATIVE_PATH )   # the sourced workspace's Go2 URDF
 except PackageNotFoundError:

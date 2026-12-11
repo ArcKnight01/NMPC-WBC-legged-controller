@@ -42,6 +42,8 @@ the current horizontal position, so the unobserved velocity cannot drift.
 
 from __future__ import annotations
 
+import copy
+import dataclasses
 import math
 from collections import deque
 
@@ -51,7 +53,7 @@ from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.experimental import EventsExecutor
 from geometry_msgs.msg import WrenchStamped
 from nav_msgs.msg import Odometry
-from rcl_interfaces.msg import ParameterDescriptor
+from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Imu, JointState
@@ -345,7 +347,43 @@ class StateEstimationNode( Node ):
         self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
 
 
+        # live tuning: the noise standard deviations ( tuning_config.yaml ) can be set from rqt or ros2 param set; every
+        # other parameter is read once above, so it is marked read_only here ( after all declarations, which would
+        # otherwise run the callback too ). The single-threaded executor runs the callback between samples.
+        self.__tuning_names = { "joint_position_noise", "joint_velocity_noise", "slip_velocity_noise",
+                                *( f"noise.{name}" for name in EkfNoise.__dataclass_fields__ ) }
+        for name, parameter in self._parameters.items():
+            if name in self.__tuning_names or name == "use_sim_time":
+                continue
+            descriptor           = copy.deepcopy( self.describe_parameter( name ) )   # describe_parameter returns the stored object
+            if descriptor.read_only:
+                continue     # already read-only ( rclpy's own, e.g. start_type_description_service )
+            descriptor.read_only = True
+            self.set_descriptor( name, descriptor )
+        self.add_on_set_parameters_callback( self.__on_tuning_parameters )
+
+
         self.get_logger().info( f"State estimation running; publishing {output_topic}" )
+
+
+    def __on_tuning_parameters( self, parameters ) -> SetParametersResult:
+        """Range-check and apply live noise changes (positive, finite); used from the next sample, init_* at the next (re)initialisation."""
+
+
+        for parameter in parameters:
+            if parameter.name in self.__tuning_names and not ( math.isfinite( parameter.value ) and parameter.value > 0.0 ):
+                return SetParametersResult( successful = False, reason = f"{parameter.name} must be positive and finite" )
+        for parameter in parameters:
+            if parameter.name not in self.__tuning_names:
+                continue
+            if parameter.name.startswith( "noise." ):
+                self.__noise = dataclasses.replace( self.__noise, **{ parameter.name[ len( "noise." ): ] : float( parameter.value ) } )
+            else:
+                setattr( self, f"_StateEstimationNode__{parameter.name}", float( parameter.value ) )
+            self.get_logger().info( f"tuning: {parameter.name} = {parameter.value} from the next sample" )
+
+
+        return SetParametersResult( successful = True )
 
 
     def joint_states_callback( self, message : JointState ) -> None:

@@ -43,13 +43,14 @@ def generate_launch_description() -> LaunchDescription:
     # default URDF          = go2_description URDF, or "" if the package is not installed
     # declare the launch arguments
     # start ground_truth, foot_force_bridge and state_estimation, each under its condition,
-    # with the EKF parameters from config_file, design_file, then overlay_config_file ( default: config_file again, so no change ),
+    # with the EKF parameters from config_file, design_file, tuning_file, then overlay_config_file ( default: config_file again, so no change ),
     # overridden by the launch arguments
 
 
     share                    = get_package_share_directory( "state_estimation" )
     config                   = os.path.join( share, "config", "core", "core_param.yaml" )
     design                   = os.path.join( share, "config", "design_config.yaml" )
+    tuning                   = os.path.join( share, "config", "tuning_config.yaml" )
     foot_force_bridge_config = os.path.join( share, "config", "bridges", "foot_force_bridge.yaml" )
     try:
         default_urdf = os.path.join( get_package_share_directory( DESCRIPTION_PACKAGE ), URDF_RELATIVE_PATH )
@@ -83,6 +84,7 @@ def generate_launch_description() -> LaunchDescription:
                                    description   = "Core parameter file for the EKF node" ),
             DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ),
                                    description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after config_file" ),
+            DeclareLaunchArgument( "tuning_file", default_value = tuning, description = "EKF noise values (live-tunable), loaded after design_file" ),
             DeclareLaunchArgument( "design_file",
                                    default_value = design,
                                    description   = "Design selector file for the EKF node, loaded after config_file" ),
@@ -134,6 +136,7 @@ def generate_launch_description() -> LaunchDescription:
                     LaunchConfiguration( "config_file" ),
                     LaunchConfiguration( "setup_file" ),
                     LaunchConfiguration( "design_file" ),
+                    LaunchConfiguration( "tuning_file" ),
                     LaunchConfiguration( "overlay_config_file" ),
                     {
                         "urdf_path"           : LaunchConfiguration( "urdf_path" ),
