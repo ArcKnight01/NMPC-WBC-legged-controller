@@ -8,7 +8,7 @@ Usage: ros2 launch legged_controller_bringup controller_stack.launch.py profile:
 
 A profile is a preset folder config/presets/<profile>/ holding any of mpc.yaml (overlay on terrain_aware_legged_mpc
 config/core/core_param.yaml and design_config.yaml), wbc.yaml (overlay on terrain_aware_legged_wbc's core and design
-files), wbc_commissioning.yaml (replaces config/core/wbc_commissioning.yaml), footholds.yaml (starts foothold_planner
+files), wbc_commissioning.yaml (replaces config/core/wbc_commissioning.yaml), wbc_tuning.yaml (replaces config/tuning_config.yaml), footholds.yaml (starts foothold_planner
 with this overlay), execution_interface.yaml (overlay on execution_interface's core and design files) and
 state_estimation.yaml (overlay on state_estimation's core and design files, below the estimator's launch arguments), plus
 profile.yaml naming an optional base profile. A file the profile lacks comes from its base profile, then from the
@@ -131,6 +131,7 @@ def build_controller_stack( context : LaunchContext ) -> list:
     # gait scheduler: its own launch file and config, with gait_parameters_file as its overlay ( if any )
     # mpc: mpc.launch.py with odometry_topic and overlay_parameters_file = profile mpc.yaml ( or none )
     # wbc: wbc.launch.py with odometry_topic, overlay_parameters_file = profile wbc.yaml ( or none ),
+    #      tuning_file = profile wbc_tuning.yaml ( or the package's tuning_config.yaml )
     #      commissioning_file = profile wbc_commissioning.yaml ( or the package's .nan file )
     # scope each include so its launch arguments cannot become defaults for sibling includes
     # execution_interface: its core and design files, then profile execution_interface.yaml ( if any ), then use_sim_time
@@ -168,6 +169,8 @@ def build_controller_stack( context : LaunchContext ) -> list:
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
                                                                 "overlay_parameters_file" : get_profile_file( chain, "wbc.yaml", "" ),
+                                                                "tuning_file"             : get_profile_file( chain, "wbc_tuning.yaml",
+                                                                                                              os.path.join( wbc_config, "tuning_config.yaml" ) ),
                                                                 "commissioning_file"      : get_profile_file( chain, "wbc_commissioning.yaml",
                                                                                                               os.path.join( wbc_config, "core", "wbc_commissioning.yaml" ) ) }.items() )
     relay      = Node( package    = "execution_interface",
