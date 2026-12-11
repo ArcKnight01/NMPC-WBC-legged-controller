@@ -24,6 +24,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -55,10 +56,17 @@ public:
         {
             throw std::invalid_argument( "command_timeout must be finite and positive" );
         }
-        jointDamping   = declare_parameter( "joint_damping", 0.0 );
+        // default_kd is the Legubiao quadruped_ros2_control baseline's name; joint_damping is read for one release when set
+        jointDamping   = declare_parameter( "default_kd", 0.0 );
+        const double deprecatedJointDamping = declare_parameter( "joint_damping", std::numeric_limits<double>::quiet_NaN() );
+        if ( std::isfinite( deprecatedJointDamping ) )
+        {
+            RCLCPP_WARN( get_logger(), "joint_damping is deprecated; use default_kd" );
+            jointDamping = deprecatedJointDamping;
+        }
         if ( !std::isfinite( jointDamping ) || jointDamping < 0.0 )
         {
-            throw std::invalid_argument( "joint_damping must be finite and non-negative" );
+            throw std::invalid_argument( "default_kd must be finite and non-negative" );
         }
         // Clock of the watchdog: steady (real elapsed time) or ros (the node clock: simulated time with use_sim_time,
         // which stops when the simulation stalls, so a stall the robot cannot feel does not zero the torques)

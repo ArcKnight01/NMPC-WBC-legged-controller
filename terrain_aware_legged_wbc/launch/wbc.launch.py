@@ -51,7 +51,7 @@ def build_wbc_container( context : LaunchContext ) -> list:
 
 
     overlay_parameters_file = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
-    parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "design_file" ) ]
+    parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "setup_file" ), LaunchConfiguration( "design_file" ) ]
     if overlay_parameters_file:
         parameters.append( overlay_parameters_file )
     parameters.append( LaunchConfiguration( "commissioning_file" ) )
@@ -104,6 +104,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "use_sim_time",            default_value = "true",                                                    description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "namespace",               default_value = "",                                                        description = "Namespace of the node and its relative topics." ),
         DeclareLaunchArgument( "parameters_file",         default_value = os.path.join( config_directory, "core", "core_param.yaml" ), description = "Core parameters of wbc_node with a verified source." ),
+        DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ), description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after the core file." ),
         DeclareLaunchArgument( "design_file",             default_value = os.path.join( config_directory, "design_config.yaml" ),    description = "Design selectors of wbc_node, loaded after parameters_file." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "",                                                        description = "Optional parameter file loaded after parameters_file (for example a bringup profile's wbc.yaml)." ),
         DeclareLaunchArgument( "commissioning_file",      default_value = os.path.join( config_directory, "core", "wbc_commissioning.yaml" ), description = "Commissioning values of wbc_node (ages, tolerances, weights)." ),

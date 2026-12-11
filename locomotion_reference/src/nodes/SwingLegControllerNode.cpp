@@ -67,8 +67,16 @@ namespace locomotion_reference
         // Load the parameters (swing.yaml and geometry.yaml)
         rcl_interfaces::msg::ParameterDescriptor descriptor;
 
-        descriptor.description = "Time between control steps, s.";
-        controlPeriod = declare_parameter( "control_period", DEFAULT_CONTROL_PERIOD, descriptor );
+        // update_rate (Hz) is the Legubiao quadruped_ros2_control baseline's name; control_period (s) is read for one release when set
+        descriptor.description = "Rate of control steps, Hz.";
+        controlPeriod = 1.0 / declare_parameter( "update_rate", 1.0 / DEFAULT_CONTROL_PERIOD, descriptor );
+        descriptor.description = "Deprecated: time between control steps, s; use update_rate.";
+        const double deprecatedControlPeriod = declare_parameter( "control_period", std::numeric_limits<double>::quiet_NaN(), descriptor );
+        if ( std::isfinite( deprecatedControlPeriod ) )
+        {
+            RCLCPP_WARN( get_logger(), "control_period is deprecated; use update_rate (Hz)" );
+            controlPeriod = deprecatedControlPeriod;
+        }
 
         descriptor.description = "Fraction of the swing the foot trajectory takes, after which the foot holds the foothold.";
         swingTimeFraction = declare_parameter( "swing_time_fraction", DEFAULT_SWING_TIME_FRACTION, descriptor );
@@ -104,22 +112,37 @@ namespace locomotion_reference
         std::string urdfPath = declare_parameter( "urdf_path", std::string( DEFAULT_URDF_PATH ), descriptor );
         if ( urdfPath.empty() )
         {
-            urdfPath = ament_index_cpp::get_package_share_directory( "go2_description" ) + "/urdf/robot.urdf";
+            urdfPath = ament_index_cpp::get_package_share_directory( declare_parameter( "robot_pkg", std::string( "go2_description" ) ) ) + "/urdf/robot.urdf";
         }
 
-        descriptor.description = "The 12 joint names, FL FR RL RR, each hip thigh calf (geometry.yaml).";
-        const std::vector<std::string> jointNameList = declare_parameter<std::vector<std::string>>( "joint_names", std::vector<std::string>(), descriptor );
+        // joints and feet are the Legubiao quadruped_ros2_control baseline's names; joint_names and foot_frames are read for one release when set
+        descriptor.description = "The 12 joint names, FL FR RL RR, each hip thigh calf (legged_controller_bringup setups/go2/go2.yaml).";
+        std::vector<std::string> jointNameList = declare_parameter<std::vector<std::string>>( "joints", std::vector<std::string>(), descriptor );
+        descriptor.description = "Deprecated name of joints.";
+        const std::vector<std::string> deprecatedJointNames = declare_parameter<std::vector<std::string>>( "joint_names", std::vector<std::string>(), descriptor );
+        if ( !deprecatedJointNames.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "joint_names is deprecated; use joints" );
+            jointNameList = deprecatedJointNames;
+        }
         if ( jointNameList.size() != NUM_JOINTS )
         {
-            throw std::invalid_argument( "joint_names must list the 12 joints; is geometry.yaml loaded?" );
+            throw std::invalid_argument( "joints must list the 12 joints; is the robot setup file loaded?" );
         }
         std::copy( jointNameList.begin(), jointNameList.end(), jointNames.begin() );
 
         descriptor.description = "The 4 foot frame names in the URDF, FL FR RL RR.";
-        const std::vector<std::string> footFrameList = declare_parameter<std::vector<std::string>>( "foot_frames", DEFAULT_FOOT_FRAMES, descriptor );
+        std::vector<std::string> footFrameList = declare_parameter<std::vector<std::string>>( "feet", DEFAULT_FOOT_FRAMES, descriptor );
+        descriptor.description = "Deprecated name of feet.";
+        const std::vector<std::string> deprecatedFootFrames = declare_parameter<std::vector<std::string>>( "foot_frames", std::vector<std::string>(), descriptor );
+        if ( !deprecatedFootFrames.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "foot_frames is deprecated; use feet" );
+            footFrameList = deprecatedFootFrames;
+        }
         if ( footFrameList.size() != NUM_LEGS )
         {
-            throw std::invalid_argument( "foot_frames must list the 4 feet, FL FR RL RR" );
+            throw std::invalid_argument( "feet must list the 4 feet, FL FR RL RR" );
         }
         std::array<std::string, NUM_LEGS> footFrames;
         std::copy( footFrameList.begin(), footFrameList.end(), footFrames.begin() );

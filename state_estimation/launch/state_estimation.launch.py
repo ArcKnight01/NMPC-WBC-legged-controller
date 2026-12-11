@@ -81,6 +81,8 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument( "config_file",
                                    default_value = config,
                                    description   = "Core parameter file for the EKF node" ),
+            DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ),
+                                   description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after config_file" ),
             DeclareLaunchArgument( "design_file",
                                    default_value = design,
                                    description   = "Design selector file for the EKF node, loaded after config_file" ),
@@ -130,6 +132,7 @@ def generate_launch_description() -> LaunchDescription:
                 condition  = IfCondition( LaunchConfiguration( "run_estimator" ) ),
                 parameters = [
                     LaunchConfiguration( "config_file" ),
+                    LaunchConfiguration( "setup_file" ),
                     LaunchConfiguration( "design_file" ),
                     LaunchConfiguration( "overlay_config_file" ),
                     {

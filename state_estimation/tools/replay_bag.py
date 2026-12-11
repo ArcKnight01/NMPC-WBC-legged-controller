@@ -138,7 +138,7 @@ def get_replay_options( params : dict ) -> dict:
 
 
     return {
-        "foot_force_threshold"        : float( params.get( "foot_force_threshold", 15.0 ) ),
+        "foot_force_threshold"        : float( params.get( "feet_force_threshold", params.get( "foot_force_threshold", 15.0 ) ) ),
         "foot_force_timeout"          : float( params.get( "foot_force_timeout", 0.05 ) ),
         "assume_stance_without_force" : bool( params.get( "assume_stance_without_force", False ) ),
         "imu_decimation"              : int( params.get( "imu_decimation", 1 ) ),

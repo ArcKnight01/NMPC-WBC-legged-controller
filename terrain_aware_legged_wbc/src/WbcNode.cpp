@@ -129,17 +129,26 @@ namespace terrain_aware_legged_wbc{
 
 
         // --- model: the same URDF and task file as the MPC (empty paths mean the go2_description defaults)
-        const std::string descriptionShare = ament_index_cpp::get_package_share_directory( DEFAULT_ROBOT_DESCRIPTION_PACKAGE );
+        // robot keys in the Legubiao quadruped_ros2_control baseline's names (robot_pkg, joints, base_name, update_rate);
+        // the earlier names joint_names, base_frame and control_rate are read for one release when set, with a warning
+        const std::string robotPackage     = declare_parameter( "robot_pkg", std::string( DEFAULT_ROBOT_DESCRIPTION_PACKAGE ), describeParameter( "Description package holding the URDF and task.info." ) );
+        const std::string descriptionShare = ament_index_cpp::get_package_share_directory( robotPackage );
         std::string       taskFile         = declare_parameter( "task_file", std::string(), describeParameter( "OCS2 task file; empty: go2_description config/ocs2/task.info." ) );
         std::string       urdfFile         = declare_parameter( "urdf_file", std::string(), describeParameter( "Robot URDF; empty: go2_description urdf/robot.urdf." ) );
         taskFile = taskFile.empty() ? descriptionShare + "/config/ocs2/task.info" : taskFile;
         urdfFile = urdfFile.empty() ? descriptionShare + "/urdf/robot.urdf" : urdfFile;
 
 
-        jointNames = declare_parameter( "joint_names", DEFAULT_JOINT_NAMES, describeParameter( "Controller joint order FL, FR, RL, RR (hip, thigh, calf); must equal the effort controller's." ) );
+        jointNames = declare_parameter( "joints", DEFAULT_JOINT_NAMES, describeParameter( "Controller joint order FL, FR, RL, RR (hip, thigh, calf); must equal the effort controller's." ) );
+        const std::vector<std::string> deprecatedJointNames = declare_parameter( "joint_names", std::vector<std::string>(), describeParameter( "Deprecated name of joints." ) );
+        if ( !deprecatedJointNames.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "joint_names is deprecated; use joints" );
+            jointNames = deprecatedJointNames;
+        }
         if ( jointNames != DEFAULT_JOINT_NAMES )
         {
-            throw std::invalid_argument( "joint_names must be the Go2 effort-controller order FL, FR, RL, RR (hip, thigh, calf)" );
+            throw std::invalid_argument( "joints must be the Go2 effort-controller order FL, FR, RL, RR (hip, thigh, calf)" );
         }
 
 
@@ -239,7 +248,13 @@ namespace terrain_aware_legged_wbc{
 
         tickParameters.maximumWorkingSetRecalculations = declare_parameter( "max_working_set_recalculations", DEFAULT_MAX_WORKING_SET_RECALCULATIONS,
                                                                             describeParameter( "qpOASES nWSR, active-set iteration budget." ) );
-        const double controlRate = declarePositive( "control_rate", DEFAULT_CONTROL_RATE, "Control rate, Hz." );
+        double controlRate = declarePositive( "update_rate", DEFAULT_CONTROL_RATE, "Control rate, Hz." );
+        const double deprecatedControlRate = declare_parameter( "control_rate", std::numeric_limits<double>::quiet_NaN(), describeParameter( "Deprecated name of update_rate." ) );
+        if ( std::isfinite( deprecatedControlRate ) )
+        {
+            RCLCPP_WARN( get_logger(), "control_rate is deprecated; use update_rate" );
+            controlRate = deprecatedControlRate;
+        }
 
 
         if ( !invalidParameters.empty() )
@@ -247,7 +262,7 @@ namespace terrain_aware_legged_wbc{
             std::string names;
             for ( const std::string & name : invalidParameters ) names += " " + name;
             throw std::invalid_argument( "wbc_node needs positive finite (weights and gains: nonnegative finite) startup values for:" + names +
-                                         " (see config/wbc_commissioning.yaml)" );
+                                         " (see config/core/wbc_commissioning.yaml)" );
         }
         if ( tolerances.minimumReciprocalCondition > 1.0 || tickParameters.maximumWorkingSetRecalculations <= 0 )
         {
@@ -257,7 +272,13 @@ namespace terrain_aware_legged_wbc{
 
         // --- frames and startup selections (structural; never switched at runtime)
         odomFrame = declare_parameter( "odom_frame", std::string( DEFAULT_ODOM_FRAME ), describeParameter( "Header frame of the odometry and elevation map." ) );
-        baseFrame = declare_parameter( "base_frame", std::string( DEFAULT_BASE_FRAME ), describeParameter( "Child frame of the odometry." ) );
+        baseFrame = declare_parameter( "base_name", std::string( DEFAULT_BASE_FRAME ), describeParameter( "Child frame of the odometry (the base link)." ) );
+        const std::string deprecatedBaseFrame = declare_parameter( "base_frame", std::string(), describeParameter( "Deprecated name of base_name." ) );
+        if ( !deprecatedBaseFrame.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "base_frame is deprecated; use base_name" );
+            baseFrame = deprecatedBaseFrame;
+        }
 
 
         const std::string contactGeometry = declare_parameter( "contact_geometry", std::string( DEFAULT_CONTACT_GEOMETRY ), describeParameter( "terrain (frozen normal at measured touchdown) or world_up." ) );

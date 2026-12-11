@@ -5,8 +5,7 @@
 # foothold_planner (the key below must equal the node name). The robot geometry comes from setups/go2/go2.yaml.
 foothold_planner:
   ros__parameters:
-    # Time between foothold updates (s): 100 Hz
-    planning_period: 0.01
+    # update_rate (foothold updates, Hz): legged_controller_bringup config/setups/go2/go2.yaml
 
     # How old an input may be before it counts as lost (s)
     clock_skew_tolerance: 0.02  # s; gait schedule and odometry stamps up to this far after the node clock count as fresh (mpc.yaml)
@@ -65,17 +64,15 @@ gait_scheduler:
       phi: [0.0, 0.5, 0.5, 0.0]
 
 
-    # Time between gait schedule publications (s): 100 Hz, at least as fast as foothold_planner plans
-    publish_period: 0.01
+    # update_rate (gait schedule publications, Hz): legged_controller_bringup config/setups/go2/go2.yaml
 
     # Output topic, relative to the node ("~/" resolves to /gait_scheduler/gait_schedule)
     gait_schedule_topic: "~/gait_schedule"
 
-# swing_leg_controller (the key below must equal the node name). The joint order (joint_names) comes from setups/go2/go2.yaml.
+# swing_leg_controller (the key below must equal the node name). The robot geometry comes from setups/go2/go2.yaml.
 swing_leg_controller:
   ros__parameters:
-    # Time between control steps (s): 200 Hz, the rate of the walking controller
-    control_period: 0.005
+    # update_rate (control steps, Hz), joints and feet: legged_controller_bringup config/setups/go2/go2.yaml
 
     # Fraction of the swing the foot trajectory takes, after which the foot holds the foothold:
     # swingTimeFraction in OCS2's task.info
@@ -97,7 +94,6 @@ swing_leg_controller:
 
     # Robot model for the inverse kinematics (Pinocchio). Empty urdf_path: go2_description's urdf/robot.urdf
     urdf_path:   ""
-    foot_frames: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
 
     ik:
       maximum_iterations: 20   # damped least squares Newton iterations per leg and step

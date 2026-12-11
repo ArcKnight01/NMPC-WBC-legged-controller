@@ -47,6 +47,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "namespace",       default_value = "",                                                description = "Namespace of the node and its relative topics." ),
         DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "core", "core_param.yaml" ),     description = "Core parameters of swing_leg_controller." ),
         DeclareLaunchArgument( "geometry_file",   default_value = os.path.join( config_directory, "setups", "go2", "go2.yaml" ), description = "Robot geometry shared by every node (/** key)." ),
+        DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ), description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after the core file." ),
         DeclareLaunchArgument( "design_file",     default_value = os.path.join( config_directory, "design_config.yaml" ),        description = "Design selectors, loaded after the setup." ),
 
 
@@ -67,6 +68,7 @@ def generate_launch_description() -> LaunchDescription:
                     parameters = [
                         LaunchConfiguration( "parameters_file" ),
                         LaunchConfiguration( "geometry_file" ),
+                        LaunchConfiguration( "setup_file" ),
                         LaunchConfiguration( "design_file" ),
                         { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) },
                     ],

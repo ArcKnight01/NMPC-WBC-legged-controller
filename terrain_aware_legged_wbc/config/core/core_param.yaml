@@ -9,19 +9,12 @@ wbc_node:
     task_file: ""                      # empty: <go2_description>/config/ocs2/task.info
     urdf_file: ""                      # empty: <go2_description>/urdf/robot.urdf
 
-    # controller joint order of the effort command, FL, FR, RL, RR (hip, thigh, calf); must equal
-    # execution_interface.yaml joints and the MPC joint_names. The node rejects any other order.
-    joint_names: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
-                   "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
-                   "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
-                   "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
+    # robot keys (robot_pkg, joints, base_name, update_rate): legged_controller_bringup config/setups/go2/go2.yaml
 
-    # frames of the estimator's odometry (state_estimation/config/state_estimation.yaml odom_frame, base_frame);
+    # frame of the estimator's odometry (state_estimation odom_frame; base_name in the robot setup);
     # the twist is read in the base frame (twist_frame: base there)
     odom_frame: odom
-    base_frame: base
 
-    control_rate: 200.0                # Hz; go2_description gazebo.yaml controller update_rate (200 Hz)
 
     # input ages with an existing source
     contact_max_age: 0.05              # s; state_estimation.yaml foot_force_timeout (older force readings count as missing)

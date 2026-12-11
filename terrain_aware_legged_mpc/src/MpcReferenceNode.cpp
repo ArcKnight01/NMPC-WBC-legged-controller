@@ -1,5 +1,7 @@
 #include "terrain_aware_legged_mpc/MpcReferenceNode.hpp"
 
+#include <cmath>
+#include <limits>
 #include <vector>
 
 #include <rcl_interfaces/msg/parameter_descriptor.hpp>
@@ -37,7 +39,14 @@ namespace terrain_aware_legged_mpc
 
 
         descriptor.description = "Rate at which the reference is rebuilt and published, Hz.";
-        const double publishRate = declare_parameter( "publish_rate", DEFAULT_PUBLISH_RATE, descriptor );
+        // update_rate is the Legubiao quadruped_ros2_control baseline's name; publish_rate is read for one release when set
+        double publishRate = declare_parameter( "update_rate", DEFAULT_PUBLISH_RATE, descriptor );
+        const double deprecatedPublishRate = declare_parameter( "publish_rate", std::numeric_limits<double>::quiet_NaN() );
+        if ( std::isfinite( deprecatedPublishRate ) )
+        {
+            RCLCPP_WARN( get_logger(), "publish_rate is deprecated; use update_rate" );
+            publishRate = deprecatedPublishRate;
+        }
         descriptor.description = "A cmd_vel older than this is replaced by a zero command, s.";
         commandTimeout = declare_parameter( "command_timeout", DEFAULT_COMMAND_TIMEOUT, descriptor );
 
