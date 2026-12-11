@@ -1,0 +1,9 @@
+# Overlay on locomotion_reference config/core/core_param.yaml (foothold_planner.launch.py overlay_parameters_file): the
+# foothold planner reads simulator ground-truth odometry (frame world), to match a ground-truth height map in frame
+# world. SIM DIAGNOSTIC for the custom stack's gt-odometry tests (launch/lib/fixed_route_test.py); never on hardware.
+# Same content as log/terrain_waypoints/footholds_gt.yaml, the boardF1 run's file, which replaced the whole config.
+foothold_planner:
+  ros__parameters:
+    subscribers:
+      odometry:
+        topic_name: /ground_truth/odom
