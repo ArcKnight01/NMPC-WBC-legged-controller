@@ -183,11 +183,37 @@ class StateEstimationNode( Node ):
 
 
         urdf_path    = self.declare_parameter( "urdf_path", DEFAULT_URDF_PATH, ParameterDescriptor( description = "Path to the Go2 URDF." ) ).value
-        imu_topic    = self.declare_parameter( "imu_topic", DEFAULT_IMU_TOPIC, ParameterDescriptor( description = "sensor_msgs/Imu topic." ) ).value
-        joint_topic  = self.declare_parameter( "joint_states_topic", DEFAULT_JOINT_STATES_TOPIC, ParameterDescriptor( description = "sensor_msgs/JointState topic." ) ).value
+        # topic names ( subscribers.<name>.topic_name, publishers.<name>.topic_name ) and publisher rates ( publishers.<name>.fps,
+        # Hz; 0 publishes every message ), read once at start; the old *_topic names are read for one release when set
+        topic_names = {}
+        for name, old_name, default, description in ( ( "subscribers.imu.topic_name", "imu_topic", DEFAULT_IMU_TOPIC, "sensor_msgs/Imu topic." ),
+                                                      ( "subscribers.joint_states.topic_name", "joint_states_topic", DEFAULT_JOINT_STATES_TOPIC, "sensor_msgs/JointState topic." ),
+                                                      ( "subscribers.external_odometry.topic_name", "external_odometry_topic", "",
+                                                        "nav_msgs/Odometry to fuse by covariance intersection (e.g. FAST-LIO /Odometry); empty = off." ),
+                                                      ( "publishers.odometry.topic_name", "output_topic", DEFAULT_OUTPUT_TOPIC, "nav_msgs/Odometry output topic." ),
+                                                      ( "publishers.measured_contact.topic_name", "", "state_estimation/measured_contact",
+                                                        "MeasuredFootContact topic (its rate: measured_contact_period)." ),
+                                                      ( "publishers.innovation.topic_name", "", "state_estimation/innovation",
+                                                        "Float64MultiArray [ t, NIS_kin, dof_kin, NIS_odo, dof_odo ] topic." ) ):
+            topic_names[ name ] = self.declare_parameter( name, default, ParameterDescriptor( description = description ) ).value
+            if old_name:
+                deprecated_name = self.declare_parameter( old_name, "", ParameterDescriptor( description = f"Deprecated name of {name}." ) ).value
+                if deprecated_name:
+                    self.get_logger().warning( f"{old_name} is deprecated; use {name}" )
+                    topic_names[ name ] = deprecated_name
+        self.__odometry_fps   = float( self.declare_parameter( "publishers.odometry.fps", 0.0,
+                                                               ParameterDescriptor( description = "Most odometry messages per second, Hz; 0 publishes every correction." ) ).value )
+        self.__innovation_fps = float( self.declare_parameter( "publishers.innovation.fps", 0.0,
+                                                               ParameterDescriptor( description = "Most innovation messages per second, Hz; 0 publishes every correction." ) ).value )
+        if not all( math.isfinite( fps ) and fps >= 0.0 for fps in ( self.__odometry_fps, self.__innovation_fps ) ):
+            raise RuntimeError( "publishers.<name>.fps must be finite and nonnegative" )
+        self.__last_odometry_message_time   = -math.inf    # node clock, s
+        self.__last_innovation_message_time = -math.inf
+        imu_topic    = topic_names[ "subscribers.imu.topic_name" ]
+        joint_topic  = topic_names[ "subscribers.joint_states.topic_name" ]
         force_topics = list( self.declare_parameter( "foot_force_topics", DEFAULT_FOOT_FORCE_TOPICS,
                                                      ParameterDescriptor( description = "WrenchStamped topics, order FL, FR, RL, RR." ) ).value )
-        output_topic = self.declare_parameter( "output_topic", DEFAULT_OUTPUT_TOPIC, ParameterDescriptor( description = "nav_msgs/Odometry output topic." ) ).value
+        output_topic = topic_names[ "publishers.odometry.topic_name" ]
         self.__odom_frame                  = self.declare_parameter( "odom_frame", DEFAULT_ODOM_FRAME, ParameterDescriptor( description = "Odometry frame id." ) ).value
         # base_name and feet_force_threshold are the Legubiao quadruped_ros2_control baseline's names; base_frame and
         # foot_force_threshold are read for one release when set
@@ -268,8 +294,7 @@ class StateEstimationNode( Node ):
                                                                             ParameterDescriptor( description = "Chi-square bound on the slip statistic D^2 (3 DOF); larger values reject fewer feet." ) ).value )
 
 
-        external_odometry_topic                = self.declare_parameter( "external_odometry_topic", "",
-                                                                         ParameterDescriptor( description = "nav_msgs/Odometry to fuse by covariance intersection (e.g. FAST-LIO /Odometry); empty = off." ) ).value
+        external_odometry_topic                = topic_names[ "subscribers.external_odometry.topic_name" ]
         self.__external_odometry_max_offset    = float( self.declare_parameter( "external_odometry_max_time_offset", 0.05 ).value )   # s
         self.__external_odometry_gate          = float( self.declare_parameter( "external_odometry_gate", 22.46 ).value )             # chi^2_6, p = 0.001 (covariance_intersection)
         # sequential: ordinary EKF update (default, 2026-12-07); covariance_intersection gave FAST-LIO zero weight (omega = 1) in replay
@@ -341,9 +366,9 @@ class StateEstimationNode( Node ):
                                              for foot_index, topic in enumerate( force_topics ) ]
         self.__external_odometry_subscription = ( self.create_subscription( Odometry, external_odometry_topic, self.external_odometry_callback, sensor_qos )
                                                   if external_odometry_topic else None )
-        self.__measured_contact_publisher = self.create_publisher( MeasuredFootContact, "state_estimation/measured_contact", 10 )   # reliable; read by the WBC
+        self.__measured_contact_publisher = self.create_publisher( MeasuredFootContact, topic_names[ "publishers.measured_contact.topic_name" ], 10 )   # reliable; read by the WBC
         self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, odometry_qos )
-        self.__innovation_publisher      = self.create_publisher( Float64MultiArray, "state_estimation/innovation", 10 )   # [ t, NIS_kin, dof_kin, NIS_odo, dof_odo ]
+        self.__innovation_publisher      = self.create_publisher( Float64MultiArray, topic_names[ "publishers.innovation.topic_name" ], 10 )   # [ t, NIS_kin, dof_kin, NIS_odo, dof_odo ]
         self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
 
 
@@ -656,7 +681,11 @@ class StateEstimationNode( Node ):
                 self.__state = update_state_with_imu_orientation( self.__state, rotation_measured, self.__orientation_source, self.__noise )
         self.__pose_history.append( ( stamp, self.__state.position, self.__state.rotation ) )
         nis_odometry, dof_odometry = self.fuse_external_odometry( stamp )
-        self.__innovation_publisher.publish( Float64MultiArray( data = [ stamp, nis_kinematics, float( dof_kinematics ), nis_odometry, float( dof_odometry ) ] ) )
+        # publishers.innovation.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        clock_time = self.get_clock().now().nanoseconds * 1e-9
+        if not ( self.__innovation_fps > 0.0 and self.__last_innovation_message_time <= clock_time < self.__last_innovation_message_time + 1.0 / self.__innovation_fps ):
+            self.__last_innovation_message_time = clock_time
+            self.__innovation_publisher.publish( Float64MultiArray( data = [ stamp, nis_kinematics, float( dof_kinematics ), nis_odometry, float( dof_odometry ) ] ) )
         self.publish_odometry( message, gyro )
 
 
@@ -775,6 +804,11 @@ class StateEstimationNode( Node ):
         """
         Publish the current estimate as nav_msgs/Odometry (and the odom -> base transform if enabled).
 
+        The message is built by convert_state_to_odometry_message with the configured odom frame, base frame,
+        twist frame and gyroscope noise. With publishers.odometry.fps > 0, a message within 1 / fps s (node clock)
+        of the last published one is skipped; a node clock earlier than the last publication time publishes at once.
+        The transform is broadcast for every call when TF publishing is enabled, independently of that rate limit.
+
         Parameters
         ----------
         imu_message : Imu
@@ -801,7 +835,11 @@ class StateEstimationNode( Node ):
                                                   self.__twist_frame, self.__noise.gyro_noise )
 
 
-        self.__odometry_publisher.publish( odom )
+        # publishers.odometry.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        clock_time = self.get_clock().now().nanoseconds * 1e-9
+        if not ( self.__odometry_fps > 0.0 and self.__last_odometry_message_time <= clock_time < self.__last_odometry_message_time + 1.0 / self.__odometry_fps ):
+            self.__last_odometry_message_time = clock_time
+            self.__odometry_publisher.publish( odom )
         if self.__transform_broadcaster is not None:
             self.publish_transform( odom )
 

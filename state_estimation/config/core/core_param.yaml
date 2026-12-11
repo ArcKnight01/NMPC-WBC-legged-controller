@@ -8,12 +8,23 @@
 state_estimation:
   ros__parameters:
     urdf_path: ""                       # filled in by the launch file from go2_description
-    imu_topic: /imu_sensor_broadcaster/imu
-    joint_states_topic: /joint_states
+    subscribers:
+      imu:
+        topic_name: /imu_sensor_broadcaster/imu
+      joint_states:
+        topic_name: /joint_states
     # geometry_msgs/WrenchStamped per foot, order FL, FR, RL, RR; bridged from
     # the Gazebo foot force/torque sensors by state_estimation.launch.py
     foot_force_topics: [/foot_force/FL, /foot_force/FR, /foot_force/RL, /foot_force/RR]
-    output_topic: /state_estimation/odom  # /odom (with twist_frame: world) to feed the OCS2 controller's FromOdomTopic
+    publishers:
+      odometry:
+        topic_name: /state_estimation/odom  # /odom (with twist_frame: world) to feed the OCS2 controller's FromOdomTopic
+        fps: 0.0                            # Hz; 0 publishes every correction
+      measured_contact:
+        topic_name: state_estimation/measured_contact   # rate: measured_contact_period
+      innovation:
+        topic_name: state_estimation/innovation
+        fps: 0.0
     odom_frame: odom
     foot_force_timeout: 0.05            # s; older force readings count as missing
     imu_decimation: 2                   # correction tick every N IMU periods; at 1 the Python node cannot keep up with the 1 kHz IMU

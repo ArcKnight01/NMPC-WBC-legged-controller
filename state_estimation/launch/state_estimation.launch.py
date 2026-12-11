@@ -140,7 +140,7 @@ def generate_launch_description() -> LaunchDescription:
                     LaunchConfiguration( "overlay_config_file" ),
                     {
                         "urdf_path"           : LaunchConfiguration( "urdf_path" ),
-                        "output_topic"        : LaunchConfiguration( "output_topic" ),
+                        "publishers.odometry.topic_name" : LaunchConfiguration( "output_topic" ),
                         "use_sim_time"        : use_sim_time,
                         "publish_tf"          : ParameterValue( LaunchConfiguration( "publish_tf" ), value_type = bool ),
                         "twist_frame"         : LaunchConfiguration( "twist_frame" ),
@@ -148,7 +148,7 @@ def generate_launch_description() -> LaunchDescription:
                         "rolling_foot_radius" : ParameterValue( LaunchConfiguration( "rolling_foot_radius" ), value_type = float ),
                         "orientation_source"  : LaunchConfiguration( "orientation_source" ),
                         "sensor_qos_depth"    : ParameterValue( LaunchConfiguration( "sensor_qos_depth" ), value_type = int ),
-                        "external_odometry_topic" : ParameterValue( LaunchConfiguration( "external_odometry_topic" ), value_type = str ),
+                        "subscribers.external_odometry.topic_name" : ParameterValue( LaunchConfiguration( "external_odometry_topic" ), value_type = str ),
                         "external_odometry_covariance_layout" : LaunchConfiguration( "external_odometry_covariance_layout" ),
                     },
                 ],

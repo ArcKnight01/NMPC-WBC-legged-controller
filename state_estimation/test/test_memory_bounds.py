@@ -154,8 +154,8 @@ def measure_flood_growth( executor : str ) -> float:
     arguments   = [ sys.executable, "-c", "from state_estimation.state_estimation_node import main; main()", "--ros-args",
                     "-p", f"urdf_path:={get_urdf_path()}", "-p", f"executor:={executor}",
                     "-p", "foot_force_topics:=[" + ",".join( f"'{topic}'" for topic in FLOOD_TOPICS ) + "]",
-                    "-p", "imu_topic:=/memory_bounds_test/imu", "-p", "joint_states_topic:=/memory_bounds_test/joint_states",
-                    "-p", "output_topic:=/memory_bounds_test/odom" ]
+                    "-p", "subscribers.imu.topic_name:=/memory_bounds_test/imu", "-p", "subscribers.joint_states.topic_name:=/memory_bounds_test/joint_states",
+                    "-p", "publishers.odometry.topic_name:=/memory_bounds_test/odom" ]
     node_process = subprocess.Popen( arguments, env = environment, stdout = subprocess.DEVNULL, stderr = subprocess.DEVNULL )
 
 
