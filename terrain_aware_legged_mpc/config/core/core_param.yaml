@@ -4,7 +4,6 @@
 # mean the go2_description defaults.
 mpc_node:
   ros__parameters:
-    mpc_rate: 100.0                    # Hz; one SQP iteration takes about 27 ms on this laptop (OCS2 terms), so about 37 Hz is reached
     task_file: ""                      # empty: <go2_description>/config/ocs2/task.info
     sqp_threads: 0                     # SQP worker threads; 0 keeps task.info sqp.nThreads (3)
     reference_file: ""                 # empty: <go2_description>/config/ocs2/reference.info
@@ -12,11 +11,6 @@ mpc_node:
     model_folder_cpp_ad: "ocs2_cpp_ad/terrain_aware_legged_mpc"   # relative to $HOME; the first start generates the libraries (minutes)
     friction_cone_regularization: 25.0 # N^2, epsilon^2 of the smoothed cone (OCS2's default)
     foot_radius: 0.02                  # m, Go2 foot sphere: foot-frame heights minus this are terrain heights
-    joint_names: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
-                   "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
-                   "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
-                   "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
-    foot_names: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
 
     # foothold height bias correction (design_config.yaml foothold_height_bias_correction)
     foothold_height_bias_time_constant: 0.5        # s, first-order low-pass of the bias
@@ -33,7 +27,6 @@ mpc_node:
     cmd_vel_timeout: 0.5               # s; receipt age of the Twist command (footholds.yaml cmd_vel_timeout)
     terrain_timeout: 2.0               # s; age of the map behind the foothold plan (footholds.yaml terrain_timeout)
     odom_frame: odom                   # state_estimation.yaml odom_frame
-    base_frame: base                   # state_estimation.yaml base_frame
 
 # mpc_reference (terrain_aware_legged_mpc/mpc_reference_node).
 # The horizon, time step, height and joints match the OCS2 Go2 configuration (go2_description/config/ocs2/task.info
@@ -41,7 +34,7 @@ mpc_node:
 mpc_reference:
   ros__parameters:
     # Rebuild and publish rate, Hz: the OCS2 MPC rate (mpcDesiredFrequency)
-    publish_rate: 100.0
+    update_rate: 100.0
 
     # A cmd_vel older than this, s, is replaced by a zero command (OCS2's TargetManager keeps a twist for 0.2 s)
     command_timeout: 0.2

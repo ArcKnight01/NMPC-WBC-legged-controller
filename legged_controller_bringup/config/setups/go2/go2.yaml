@@ -1,0 +1,49 @@
+# Robot setup of our MPC-WBC controller implementation for the Unitree Go2, in the layout of the Legubiao
+# quadruped_ros2_control baseline's robot file (go2_description config/robot_control.yaml): one block per node, each
+# repeating the robot keys it reads (docs/coding-standards/config-format.md section 7). Each package launch loads this
+# file after the package's core/core_param.yaml and before its design_config.yaml.
+mpc_node:
+  ros__parameters:
+    update_rate: 100.0                 # Hz; one SQP iteration takes about 27 ms on this laptop (OCS2 terms), so about 37 Hz is reached
+    robot_pkg: "go2_description"       # the URDF and the OCS2 .info files (config/ocs2/task.info, reference.info, gait.info)
+    joints: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+              "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+              "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
+              "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
+    feet: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
+    base_name: base                    # state_estimation base_name
+
+wbc_node:
+  ros__parameters:
+    update_rate: 200.0                 # Hz; go2_description gazebo.yaml controller update_rate (200 Hz)
+    robot_pkg: "go2_description"       # the URDF and task.info, as the MPC
+    # controller joint order of the effort command, FL, FR, RL, RR (hip, thigh, calf); must equal execution_interface
+    # setups/go2/go2.yaml joints and the MPC joints. The node rejects any other order.
+    joints: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+              "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+              "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
+              "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
+    base_name: base                    # child frame of the estimator's odometry (twist in the base frame)
+
+gait_scheduler:
+  ros__parameters:
+    update_rate: 100.0                 # Hz; gait schedule publications, at least as fast as foothold_planner plans
+
+foothold_planner:
+  ros__parameters:
+    update_rate: 100.0                 # Hz; foothold updates
+
+swing_leg_controller:
+  ros__parameters:
+    update_rate: 200.0                 # Hz; control steps, the rate of the walking controller
+    robot_pkg: "go2_description"       # the URDF when urdf_path is empty
+    joints: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+              "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+              "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
+              "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
+    feet: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
+
+state_estimation:
+  ros__parameters:
+    base_name: base
+    feet_force_threshold: 15.0         # N; contact flag: stance when |force| > this (measured in sim: swing 0.5-8 N, stance 33-100 N)

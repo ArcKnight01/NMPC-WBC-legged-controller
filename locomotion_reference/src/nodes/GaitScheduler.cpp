@@ -4,6 +4,7 @@
 
 #include "locomotion_reference/nodes/GaitScheduler.hpp"
 
+#include <limits>
 #include <functional>
 #include <boost/uuid/random_generator.hpp>
 #include <boost/uuid/uuid_io.hpp>
@@ -60,8 +61,16 @@ namespace locomotion_reference
         descriptor.description = "Named gait: stand, walk, trot, pace or bound; empty uses gait.duty_factor and gait.phi. Settable at run time.";
         const std::string preset = declare_parameter( "gait.preset", std::string( DEFAULT_GAIT_PRESET ), descriptor );
 
-        descriptor.description = "Time between gait schedule publications, s.";
-        publishPeriod = declare_parameter( "publish_period", DEFAULT_PUBLISH_PERIOD, descriptor );
+        // update_rate (Hz) is the Legubiao quadruped_ros2_control baseline's name; publish_period (s) is read for one release when set
+        descriptor.description = "Rate of gait schedule publications, Hz.";
+        publishPeriod = 1.0 / declare_parameter( "update_rate", 1.0 / DEFAULT_PUBLISH_PERIOD, descriptor );
+        descriptor.description = "Deprecated: time between gait schedule publications, s; use update_rate.";
+        const double deprecatedPublishPeriod = declare_parameter( "publish_period", std::numeric_limits<double>::quiet_NaN(), descriptor );
+        if ( std::isfinite( deprecatedPublishPeriod ) )
+        {
+            RCLCPP_WARN( get_logger(), "publish_period is deprecated; use update_rate (Hz)" );
+            publishPeriod = deprecatedPublishPeriod;
+        }
 
         descriptor.description = "Output topic of the gait schedule.";
         const std::string gaitScheduleTopic = declare_parameter( "gait_schedule_topic", std::string( DEFAULT_GAIT_SCHEDULE_TOPIC ), descriptor );

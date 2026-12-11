@@ -94,17 +94,38 @@ namespace terrain_aware_legged_mpc{
 
 
         // --- parameters
-        const std::string descriptionShare = ament_index_cpp::get_package_share_directory( DEFAULT_ROBOT_DESCRIPTION_PACKAGE );
+        // robot keys in the Legubiao quadruped_ros2_control baseline's names (robot_pkg, joints, feet, base_name, update_rate);
+        // the earlier names joint_names, foot_names, base_frame and mpc_rate are read for one release when set, with a warning
+        const std::string robotPackage     = declare_parameter( "robot_pkg", std::string( DEFAULT_ROBOT_DESCRIPTION_PACKAGE ), describeParameter( "Description package holding the URDF and the OCS2 .info files." ) );
+        const std::string descriptionShare = ament_index_cpp::get_package_share_directory( robotPackage );
 
         const std::string taskFile      = declare_parameter( "task_file", descriptionShare + "/config/ocs2/task.info", describeParameter( "OCS2 task file: weights, solver and MPC settings." ) );
         const std::string referenceFile = declare_parameter( "reference_file", descriptionShare + "/config/ocs2/reference.info", describeParameter( "OCS2 reference file: default gait, standing joint angles, nominal height." ) );
         const std::string urdfFile      = declare_parameter( "urdf_file", descriptionShare + "/urdf/robot.urdf", describeParameter( "Robot URDF." ) );
         const int64_t sqpThreads        = declare_parameter<int64_t>( "sqp_threads", 0, describeParameter( "SQP worker threads; 0 keeps the task file's sqp.nThreads." ) );
         std::string modelFolderCppAd    = declare_parameter( "model_folder_cpp_ad", std::string( DEFAULT_MODEL_FOLDER_CPP_AD ), describeParameter( "Folder of the generated CppAD libraries; relative paths start at $HOME." ) );
-        jointNames                      = declare_parameter( "joint_names", DEFAULT_JOINT_NAMES, describeParameter( "The 12 joint names in the model's order FL, FR, RL, RR (hip, thigh, calf)." ) );
-        const std::vector<std::string> footNames = declare_parameter( "foot_names", DEFAULT_FOOT_NAMES, describeParameter( "Foot frame names, order FL, FR, RL, RR." ) );
+        jointNames                      = declare_parameter( "joints", DEFAULT_JOINT_NAMES, describeParameter( "The 12 joint names in the model's order FL, FR, RL, RR (hip, thigh, calf)." ) );
+        std::vector<std::string> footNames = declare_parameter( "feet", DEFAULT_FOOT_NAMES, describeParameter( "Foot frame names, order FL, FR, RL, RR." ) );
+        const std::vector<std::string> deprecatedJointNames = declare_parameter( "joint_names", std::vector<std::string>(), describeParameter( "Deprecated name of joints." ) );
+        const std::vector<std::string> deprecatedFootNames  = declare_parameter( "foot_names", std::vector<std::string>(), describeParameter( "Deprecated name of feet." ) );
+        if ( !deprecatedJointNames.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "joint_names is deprecated; use joints" );
+            jointNames = deprecatedJointNames;
+        }
+        if ( !deprecatedFootNames.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "foot_names is deprecated; use feet" );
+            footNames = deprecatedFootNames;
+        }
         const double coneRegularization = declare_parameter( "friction_cone_regularization", DEFAULT_FRICTION_CONE_REGULARIZATION, describeParameter( "epsilon^2 of the smoothed friction cone, N^2." ) );
-        const double mpcRate            = declare_parameter<double>( "mpc_rate", DEFAULT_MPC_RATE, describeParameter( "Rate of the MPC solve, Hz." ) );
+        double mpcRate                  = declare_parameter<double>( "update_rate", DEFAULT_MPC_RATE, describeParameter( "Rate of the MPC solve, Hz." ) );
+        const double deprecatedMpcRate  = declare_parameter<double>( "mpc_rate", std::numeric_limits<double>::quiet_NaN(), describeParameter( "Deprecated name of update_rate." ) );
+        if ( std::isfinite( deprecatedMpcRate ) )
+        {
+            RCLCPP_WARN( get_logger(), "mpc_rate is deprecated; use update_rate" );
+            mpcRate = deprecatedMpcRate;
+        }
         footRadius                      = declare_parameter<double>( "foot_radius", DEFAULT_FOOT_RADIUS, describeParameter( "Foot sphere radius, m: foot-frame heights minus this are terrain heights." ) );
 
 
@@ -315,7 +336,13 @@ namespace terrain_aware_legged_mpc{
         clockSkewTolerance = declare_parameter( "clock_skew_tolerance", DEFAULT_CLOCK_SKEW_TOLERANCE, describeParameter( "How far a source stamp may lie after the node clock and still count as fresh, s; 0 = strict." ) );
         terrainTimeout = declare_parameter( "terrain_timeout", DEFAULT_TERRAIN_TIMEOUT, describeParameter( "Largest age of the map behind the foothold plan, s." ) );
         odomFrame      = declare_parameter<std::string>( "odom_frame", DEFAULT_ODOM_FRAME, describeParameter( "Frame of the odometry and foothold plan." ) );
-        baseFrame      = declare_parameter<std::string>( "base_frame", DEFAULT_BASE_FRAME, describeParameter( "Child frame of the odometry." ) );
+        baseFrame      = declare_parameter<std::string>( "base_name", DEFAULT_BASE_FRAME, describeParameter( "Child frame of the odometry (the base link)." ) );
+        const std::string deprecatedBaseFrame = declare_parameter<std::string>( "base_frame", "", describeParameter( "Deprecated name of base_name." ) );
+        if ( !deprecatedBaseFrame.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "base_frame is deprecated; use base_name" );
+            baseFrame = deprecatedBaseFrame;
+        }
 
 
         // foothold heights (T2): the plan always gives where to step; its heights come from the map, or from the T1 plane
@@ -348,7 +375,7 @@ namespace terrain_aware_legged_mpc{
                                     std::isfinite( inputTimeout + terrainTimeout + commandTimeout + mpcRate );
         if ( !isGo2Order || !isTimingValid )
         {
-            throw std::invalid_argument( "joint_names / foot_names must be the Go2 order, and input ages and mpc_rate positive and finite" );
+            throw std::invalid_argument( "joints / feet must be the Go2 order, and input ages and update_rate positive and finite" );
         }
 
         // an empty path in the YAML means the go2_description default

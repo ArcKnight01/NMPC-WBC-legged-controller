@@ -77,8 +77,16 @@ namespace locomotion_reference
         // Load the parameters (footholds.yaml and geometry.yaml)
         rcl_interfaces::msg::ParameterDescriptor descriptor;
 
-        descriptor.description = "Time between foothold updates, s.";
-        planningPeriod = declare_parameter( "planning_period", DEFAULT_PLANNING_PERIOD, descriptor );
+        // update_rate (Hz) is the Legubiao quadruped_ros2_control baseline's name; planning_period (s) is read for one release when set
+        descriptor.description = "Rate of foothold updates, Hz.";
+        planningPeriod = 1.0 / declare_parameter( "update_rate", 1.0 / DEFAULT_PLANNING_PERIOD, descriptor );
+        descriptor.description = "Deprecated: time between foothold updates, s; use update_rate.";
+        const double deprecatedPlanningPeriod = declare_parameter( "planning_period", std::numeric_limits<double>::quiet_NaN(), descriptor );
+        if ( std::isfinite( deprecatedPlanningPeriod ) )
+        {
+            RCLCPP_WARN( get_logger(), "planning_period is deprecated; use update_rate (Hz)" );
+            planningPeriod = deprecatedPlanningPeriod;
+        }
 
         descriptor.description = "Time constant of the low-pass filter on the base velocity in the Raibert feedback term, s.";
         velocityFilterTime = declare_parameter( "raibert.velocity_filter_time", DEFAULT_RAIBERT_VELOCITY_FILTER_TIME, descriptor );

@@ -120,7 +120,12 @@ class GroundTruthNode( Node ):
         self.__model_name   = self.declare_parameter( "model_name", DEFAULT_MODEL_NAME, ParameterDescriptor( description = "Gazebo model of the robot." ) ).value
         self.__link_name    = self.declare_parameter( "link_name", DEFAULT_LINK_NAME, ParameterDescriptor( description = "Link whose pose is reported." ) ).value
         self.__world_frame  = self.declare_parameter( "world_frame", DEFAULT_WORLD_FRAME, ParameterDescriptor( description = "frame_id of the output." ) ).value
-        self.__base_frame   = self.declare_parameter( "base_frame", DEFAULT_BASE_FRAME, ParameterDescriptor( description = "child_frame_id of the output." ) ).value
+        # base_name is the Legubiao quadruped_ros2_control baseline's name; base_frame is read for one release when set
+        self.__base_frame   = self.declare_parameter( "base_name", DEFAULT_BASE_FRAME, ParameterDescriptor( description = "child_frame_id of the output." ) ).value
+        deprecated_base_frame = self.declare_parameter( "base_frame", "", ParameterDescriptor( description = "Deprecated name of base_name." ) ).value
+        if deprecated_base_frame:
+            self.get_logger().warning( "base_frame is deprecated; use base_name" )
+            self.__base_frame = deprecated_base_frame
         output_topic        = self.declare_parameter( "output_topic", DEFAULT_OUTPUT_TOPIC, ParameterDescriptor( description = "nav_msgs/Odometry output topic." ) ).value
         gz_topic            = self.declare_parameter( "gz_pose_topic", f"/world/{world_name}/dynamic_pose/info",
                                                       ParameterDescriptor( description = "Gazebo Pose_V topic." ) ).value

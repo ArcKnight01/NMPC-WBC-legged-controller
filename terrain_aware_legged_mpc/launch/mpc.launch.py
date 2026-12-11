@@ -47,7 +47,7 @@ def build_mpc_container( context : LaunchContext ) -> list:
 
 
     overlay_parameters_file = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
-    parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "design_file" ) ]
+    parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "setup_file" ), LaunchConfiguration( "design_file" ) ]
     preset                  = LaunchConfiguration( "preset" ).perform( context )
     if preset:
         preset_directory = os.path.join( get_package_share_directory( "terrain_aware_legged_mpc" ), "config", "presets", preset )
@@ -112,6 +112,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "use_sim_time",    default_value = "true",                                       description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "namespace",       default_value = "",                                           description = "Namespace of the node and its relative topics." ),
         DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "core", "core_param.yaml" ), description = "Core parameters of mpc_node." ),
+        DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ), description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after the core file." ),
         DeclareLaunchArgument( "design_file",     default_value = os.path.join( config_directory, "design_config.yaml" ), description = "Design selectors of mpc_node, loaded after parameters_file." ),
         DeclareLaunchArgument( "preset",          default_value = "",                                           description = "Package preset, a folder of config/presets (touchdown_xy); empty: none." ),
         DeclareLaunchArgument( "gait_file",       default_value = "",                                           description = "OCS2 gait templates for option C; empty: the parameter files / the node default (go2_description gait.info)." ),

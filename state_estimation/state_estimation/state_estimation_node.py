@@ -42,6 +42,7 @@ the current horizontal position, so the unobserved velocity cannot drift.
 
 from __future__ import annotations
 
+import math
 from collections import deque
 
 import numpy as np
@@ -186,9 +187,20 @@ class StateEstimationNode( Node ):
                                                      ParameterDescriptor( description = "WrenchStamped topics, order FL, FR, RL, RR." ) ).value )
         output_topic = self.declare_parameter( "output_topic", DEFAULT_OUTPUT_TOPIC, ParameterDescriptor( description = "nav_msgs/Odometry output topic." ) ).value
         self.__odom_frame                  = self.declare_parameter( "odom_frame", DEFAULT_ODOM_FRAME, ParameterDescriptor( description = "Odometry frame id." ) ).value
-        self.__base_frame                  = self.declare_parameter( "base_frame", DEFAULT_BASE_FRAME, ParameterDescriptor( description = "Base frame id." ) ).value
-        self.__foot_force_threshold        = float( self.declare_parameter( "foot_force_threshold", DEFAULT_FOOT_FORCE_THRESHOLD,
+        # base_name and feet_force_threshold are the Legubiao quadruped_ros2_control baseline's names; base_frame and
+        # foot_force_threshold are read for one release when set
+        self.__base_frame                  = self.declare_parameter( "base_name", DEFAULT_BASE_FRAME, ParameterDescriptor( description = "Base frame id." ) ).value
+        self.__foot_force_threshold        = float( self.declare_parameter( "feet_force_threshold", DEFAULT_FOOT_FORCE_THRESHOLD,
                                                                             ParameterDescriptor( description = "Stance when |force| exceeds this, N." ) ).value )
+        deprecated_base_frame              = self.declare_parameter( "base_frame", "", ParameterDescriptor( description = "Deprecated name of base_name." ) ).value
+        deprecated_foot_force_threshold    = float( self.declare_parameter( "foot_force_threshold", float( "nan" ),
+                                                                            ParameterDescriptor( description = "Deprecated name of feet_force_threshold." ) ).value )
+        if deprecated_base_frame:
+            self.get_logger().warning( "base_frame is deprecated; use base_name" )
+            self.__base_frame = deprecated_base_frame
+        if math.isfinite( deprecated_foot_force_threshold ):
+            self.get_logger().warning( "foot_force_threshold is deprecated; use feet_force_threshold" )
+            self.__foot_force_threshold = deprecated_foot_force_threshold
         self.__foot_force_release_threshold = float( self.declare_parameter( "foot_force_release_threshold", -1.0 ).value )
         if ( not np.isfinite( self.__foot_force_threshold ) or self.__foot_force_threshold <= 0.0
              or not ( self.__foot_force_release_threshold == -1.0

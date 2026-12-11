@@ -17,9 +17,3 @@
       thigh_offset: 0.0955    # thigh joint along y from the hip joint
       thigh_length: 0.213     # thigh joint to calf joint
       calf_length:  0.213     # calf joint to foot
-
-    # Joints in leg order (front left, front right, rear left, rear right), each hip, thigh, calf
-    joint_names: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
-                   "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
-                   "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
-                   "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
