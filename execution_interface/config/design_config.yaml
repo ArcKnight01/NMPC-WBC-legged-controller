@@ -1,0 +1,5 @@
+# Design selectors of the execution_interface node (docs/coding-standards/config-format.md section 5). Loaded after
+# config/core/core_param.yaml.
+execution_interface:
+  ros__parameters:
+    watchdog_clock: steady             # steady (real time; hardware) | ros (node clock: simulated time in Gazebo, stops when the sim stalls)

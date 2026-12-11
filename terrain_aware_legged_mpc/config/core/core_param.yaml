@@ -1,0 +1,72 @@
+# Core parameters of terrain_aware_legged_mpc: mpc_node and mpc_reference, one block per node
+# (docs/coding-standards/config-format.md). The design selectors are in ../design_config.yaml, loaded after this file.
+# The OCS2 weights, solver and MPC settings live in the task file (go2_description config/ocs2/task.info); empty paths
+# mean the go2_description defaults.
+mpc_node:
+  ros__parameters:
+    mpc_rate: 100.0                    # Hz; one SQP iteration takes about 27 ms on this laptop (OCS2 terms), so about 37 Hz is reached
+    task_file: ""                      # empty: <go2_description>/config/ocs2/task.info
+    sqp_threads: 0                     # SQP worker threads; 0 keeps task.info sqp.nThreads (3)
+    reference_file: ""                 # empty: <go2_description>/config/ocs2/reference.info
+    urdf_file: ""                      # empty: <go2_description>/urdf/robot.urdf
+    model_folder_cpp_ad: "ocs2_cpp_ad/terrain_aware_legged_mpc"   # relative to $HOME; the first start generates the libraries (minutes)
+    friction_cone_regularization: 25.0 # N^2, epsilon^2 of the smoothed cone (OCS2's default)
+    foot_radius: 0.02                  # m, Go2 foot sphere: foot-frame heights minus this are terrain heights
+    joint_names: [ "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+                   "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+                   "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
+                   "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" ]
+    foot_names: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
+
+    # foothold height bias correction (design_config.yaml foothold_height_bias_correction)
+    foothold_height_bias_time_constant: 0.5        # s, first-order low-pass of the bias
+    foothold_height_bias_limit: 0.15               # m, largest |bias|
+
+    # swing-foot terrain clearance (design_config.yaml terrain_clearance)
+    # terrain_clearance_barrier_weight: commissioning value, no default (tests use 0.1)
+    # terrain_clearance_barrier_relaxation: m, commissioning value, no default (tests use 0.005)
+
+    # input acceptance (sources: locomotion_reference footholds.yaml and state_estimation.yaml)
+    clock_skew_tolerance: 0.02         # s; source stamps up to this far after the node clock count as fresh. Gazebo odometry led the
+                                       # bridged /clock by 1-10 ms and the strict check skipped most MPC updates (2026-12-06). 0 = strict.
+    input_timeout: 0.1                 # s; odometry, joint states, gait schedule and foothold plan source age (footholds.yaml input_timeout)
+    cmd_vel_timeout: 0.5               # s; receipt age of the Twist command (footholds.yaml cmd_vel_timeout)
+    terrain_timeout: 2.0               # s; age of the map behind the foothold plan (footholds.yaml terrain_timeout)
+    odom_frame: odom                   # state_estimation.yaml odom_frame
+    base_frame: base                   # state_estimation.yaml base_frame
+
+# mpc_reference (terrain_aware_legged_mpc/mpc_reference_node).
+# The horizon, time step, height and joints match the OCS2 Go2 configuration (go2_description/config/ocs2/task.info
+# and reference.info); the gait matches swing_leg_controller/config/gait.yaml.
+mpc_reference:
+  ros__parameters:
+    # Rebuild and publish rate, Hz: the OCS2 MPC rate (mpcDesiredFrequency)
+    publish_rate: 100.0
+
+    # A cmd_vel older than this, s, is replaced by a zero command (OCS2's TargetManager keeps a twist for 0.2 s)
+    command_timeout: 0.2
+
+    # Horizon, s, and largest knot spacing, s (OCS2 mpc.timeHorizon and sqp.dt)
+    horizon: 1.0
+    time_step: 0.015
+
+    # Base height above the support surface, m (OCS2 comHeight), and the time, s, for the reference height, pitch
+    # and roll to go from the estimate to their nominal values (0 jumps at once, as OCS2's TargetManager does)
+    nominal_base_height: 0.35
+    posture_convergence_time: 0.2
+
+    # Gravity-compensating input reference: total Go2 URDF mass, kg, and gravity, m/s^2
+    robot_mass: 15.098
+    gravity: 9.81
+
+    # Standing joint angles, rad, FL, FR, RL, RR x (hip, thigh, calf) (OCS2 defaultJointState)
+    standing_joint_positions: [ 0.0, 0.72, -1.44, 0.0, 0.72, -1.44, 0.0, 0.72, -1.44, 0.0, 0.72, -1.44 ]
+
+    # Gait for "gait_scheduler", as swing_leg_controller/config/gait.yaml: period, s; duty factor; phase offsets
+    gait:
+      period: 1.2
+      duty_factor: 0.75
+      rear_left: 0.0
+      front_left: 0.25
+      rear_right: 0.5
+      front_right: 0.75

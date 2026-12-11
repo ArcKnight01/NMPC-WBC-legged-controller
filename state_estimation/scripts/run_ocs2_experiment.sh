@@ -64,7 +64,7 @@ sim_args=""; se_args="run_estimator:=false"; se_nice="$NICE"
 RECORD_SENSORS="${RECORD_SENSORS:-$( [ "$ESTIMATOR" = mine ] && echo 0 || echo 1 )}"
 if [ "$ESTIMATOR" = "mine" ]; then
     se_nice=0
-    sim_args="controller_params_file:=$share/config/ocs2_from_odom.yaml"
+    sim_args="controller_params_file:=$share/config/third_party/ocs2_from_odom.yaml"
     se_args="output_topic:=/odom twist_frame:=world imu_decimation:=$DECIMATION rolling_foot_radius:=$ROLLING$orientation_arg"
 elif [ "$ESTIMATOR" = "shadow" ]; then
     # out of the loop: never /odom, never TF; at the harness's nice level so it cannot starve the controller

@@ -1,8 +1,6 @@
-# This is required to get ROS2 & Gazebo to see the controller
-
-# Run 
-# ros2 run execution_interface execution_interface --ros-args --params-file <path> -p use_sim_time:=true
-# To get it to start
+# Go2 setup of the ros2_control controllers that execution_interface commands (docs/coding-standards/config-format.md
+# section 1): the effort controller and the forward command controllers for the other PD terms, in the controller
+# joint order. The spawners load this file (scripts/connect_controller.sh, the fixed-route test driver).
 
 
 effort_controller:
@@ -20,16 +18,6 @@ effort_controller:
       - RR_hip_joint
       - RR_thigh_joint
       - RR_calf_joint
-
-# The node: joint damping of the hardware law tau = tau_cmd + kp ( q_cmd - q ) + kd ( qdot_cmd - qdot ), sent with every
-# torque (kp 0, kd joint_damping, qdot_cmd the WBC's planned joint rate). 5.5 N m s/rad is legubiao's
-# ocs2_quadruped_controller default_kd (go2_description config/gazebo.yaml), the reference OCS2 + WBC stack.
-# 0 = torque only.
-execution_interface:
-  ros__parameters:
-    command_timeout: 0.1               # s; WBC silence before the torques are zeroed
-    watchdog_clock: steady             # steady (real time; hardware) | ros (node clock: simulated time in Gazebo, stops when the sim stalls)
-    joint_damping: 5.5                 # N m s/rad
 
 # Forward command controllers for the other PD terms (type forward_command_controller/ForwardCommandController),
 # spawned with the effort controller; the hardware keeps the last kp / kd otherwise (a previous stand controller's gains).

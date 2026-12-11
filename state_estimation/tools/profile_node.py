@@ -147,7 +147,7 @@ def main() -> None:
     sen.compute_foot_positions_body  = build_timed_function( "kinematics", sen.compute_foot_positions_body )
 
 
-    rclpy.init( args = [ "--ros-args", "--params-file", DEFAULT_CONFIG, "-p", f"urdf_path:={DEFAULT_URDF}",
+    rclpy.init( args = [ "--ros-args", *[ argument for path in DEFAULT_CONFIG for argument in ( "--params-file", path ) ], "-p", f"urdf_path:={DEFAULT_URDF}",
                          "-p", "use_sim_time:=true", "-p", f"imu_decimation:={decimation}",
                          "-p", "output_topic:=/state_estimation/odom" ] )
     node                  = sen.StateEstimationNode()

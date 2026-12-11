@@ -27,7 +27,7 @@ controller parameters, and one for slow machines:
 Usage
 -----
 ros2 launch state_estimation go2_ocs2_headless.launch.py
-ros2 launch state_estimation go2_ocs2_headless.launch.py controller_params_file:=$(ros2 pkg prefix state_estimation)/share/state_estimation/config/ocs2_from_odom.yaml
+ros2 launch state_estimation go2_ocs2_headless.launch.py controller_params_file:=$(ros2 pkg prefix state_estimation)/share/state_estimation/config/third_party/ocs2_from_odom.yaml
 
 @author: Andrew Schwebel
 """

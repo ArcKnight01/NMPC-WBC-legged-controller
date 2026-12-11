@@ -14,7 +14,7 @@ Publishes
 Usage
 -----
 ros2 run state_estimation drive_robot --ros-args -p scenario:=square -p use_sim_time:=true
-ros2 run state_estimation drive_robot --ros-args --params-file $(ros2 pkg prefix state_estimation)/share/state_estimation/config/drive_robot.yaml \
+ros2 run state_estimation drive_robot --ros-args --params-file $(ros2 pkg prefix state_estimation)/share/state_estimation/config/core/core_param.yaml --params-file $(ros2 pkg prefix state_estimation)/share/state_estimation/config/design_config.yaml \
     -p scenario:=square -p use_sim_time:=true
 
 @author: Andrew Schwebel

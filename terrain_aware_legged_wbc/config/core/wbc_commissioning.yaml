@@ -1,7 +1,7 @@
 # Commissioning values of wbc_node that no existing configuration, model or measurement establishes.
 # Every entry is .nan on purpose: the node rejects a missing, non-finite or non-positive value at startup and names
 # each one, so it cannot run on guessed numbers. Copy this file, fill in values chosen from replay or commissioning,
-# and pass the copy as commissioning_file to wbc.launch.py. Do not commit guessed values as if they were validated.
+# and pass the copy as commissioning_file to wbc.launch.py (a bringup preset holds a filled one). Do not commit guessed values as if they were validated.
 wbc_node:
   ros__parameters:
     # ages and timing (s)

@@ -7,7 +7,7 @@ Score a shadow-mode run: the controller's own estimate and this EKF against grou
 Usage
 -----
 python3 tools/evaluate_shadow_run.py <bag_dir> <run_name> [out_dir] [--tolerance 0.2]
-                                     [--replay-config config/state_estimation.yaml --set key=value ... --replay-label replay]
+                                     [--replay-config config/core/core_param.yaml config/design_config.yaml --set key=value ... --replay-label replay]
 
 In shadow mode (``ESTIMATOR=shadow scripts/run_ocs2_experiment.sh``) the
 controller drives with its built-in estimator, which publishes /odom (twist in
@@ -436,7 +436,7 @@ def main() -> None:
     parser.add_argument( "run_name" )
     parser.add_argument( "out_dir", nargs = "?", default = "results/level2" )
     parser.add_argument( "--tolerance", type = float, default = DEFAULT_TOLERANCE )
-    parser.add_argument( "--replay-config", default = None, help = "also replay this EKF offline with this node config" )
+    parser.add_argument( "--replay-config", nargs = "+", default = None, help = "also replay this EKF offline with this node config (core_param.yaml, then design_config.yaml)" )
     parser.add_argument( "--set", nargs = "*", default = [], help = "key=value overrides for the replay config" )
     arguments = parser.parse_args()
 

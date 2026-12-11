@@ -1,4 +1,8 @@
-# Parameters for the state_estimation node.
+# Core parameters of state_estimation: the state_estimation node and the drive_robot and waypoint_follower test tools,
+# one block per node (docs/coding-standards/config-format.md). The design selectors are in ../design_config.yaml,
+# loaded after this file; the Gazebo foot force bridge list is in ../bridges/foot_force_bridge.yaml.
+
+# state_estimation node.
 # Topic names match the team Go2 simulation (gz_quadruped_playground with
 # quadruped_ros2_control); edit here rather than in code if they change.
 state_estimation:
@@ -14,44 +18,22 @@ state_estimation:
     base_frame: base
     foot_force_threshold: 15.0          # N; contact flag: stance when |force| > this (measured in sim: swing 0.5-8 N, stance 33-100 N)
     foot_force_timeout: 0.05            # s; older force readings count as missing
-    assume_stance_without_force: false  # if forces are missing: true = all stance, false = skip samples
     imu_decimation: 2                   # correction tick every N IMU periods; at 1 the Python node cannot keep up with the 1 kHz IMU
-    imu_decimation_mode: stamp          # stamp: ticks N imu_period apart by stamp (drops do not change the kept parity) | count: every Nth received message
-    # every_sample: every received IMU sample propagates the state (03.01 "Per-sample propagation and correction ticks"), so
-    # imu_decimation lowers only the correction rate, not the inertial input | at_tick: one propagation per tick (before 2026-12-09)
-    imu_propagation: every_sample
-    # all: every foot measured with constant noise (the earlier update) | stance: only measured-contact feet that pass the slip
-    # test are measured (03.02 "Stance and slip conditioning"), feet are re-anchored at touchdown, and
-    # R_KF = kinematics_noise^2 I + joint_position_noise^2 J J^T. stance is opt-in: in Gazebo (2026-12-09) its slip test rejected
-    # every foot at trot onset, the estimate then integrated the IMU alone and the robot fell; open question for the slip gate.
-    kinematic_update: all
     joint_position_noise: 0.01          # rad; sigma_q of R_KF (encoder and backlash; conservative)
     joint_velocity_noise: 0.05          # rad/s; sigma_qdot of the slip covariance
     slip_velocity_noise: 0.15           # m/s; sigma_slip, the stance-foot speed allowed before a foot counts as slipping
     slip_gate: 7.81                     # chi^2_3 at p = 0.05 on the slip statistic D^2
     imu_period: 0.001                   # s; 1 kHz IMU (gazebo.yaml controller_manager update_rate 1000)
-    joint_state_matching: latest        # latest: newest received joint state | at_or_before: newest at or before the IMU stamp
     sensor_qos_depth: 1                 # sensor queue depth; 1 = newest sample only. At 50 the saturated node ran 50 ms behind (odom and measured contacts 50 ms old, 2026-12-06); at 1 they are 1-2 ms old
     measured_contact_period: 0.005      # s; a foot's measured contact is published on a change, else at most every 5 ms. Publishing
                                         # every 1 kHz force sample (4 feet) starved the IMU callback: the processed IMU rate fell and z drifted
                                         # 13-21 cm up while trotting (2026-12-06). 0 = every sample.
-    # single_threaded: bounded memory, DDS keeps only the newest sample per topic (sensor_qos_depth 1) and samples the node
-    # cannot serve are dropped | events: rclpy EventsExecutor, faster per message but its event queue grows without bound
-    # while the node is CPU-bound (42-57 MB/min in sim, 2026-12-08). Same odometry rate on a 1x bag replay (about 310 Hz).
-    executor: single_threaded
     odometry_qos_depth: 10              # odometry publisher queue depth (reliable); consumers want the latest estimate
-    publish_tf: false                   # true: broadcast odom_frame -> base_frame from the estimate
-    twist_frame: base                   # base (REP 105) | world (for the OCS2 controller's FromOdomTopic)
     max_dt: 0.1                         # s; a larger gap between IMU stamps resets the time reference and skips that sample
     # Gravity magnitude in the IMU prediction, g = (0, 0, -gravity) in odom. 9.81 is standard gravity;
     # the Gazebo worlds set no <gravity>, so Gazebo uses its default 9.8. The 0.01 m/s^2 difference
     # is absorbed by the accelerometer bias estimate (z component).
     gravity: 9.81                       # m/s^2
-    # Stance-foot height pseudo-measurement (fall audit 2026-12-06, F2): every stance foot is measured at the start plane's
-    # height (z = 0, the feet's mean height at start-up), as legubiao's linear KF does. It makes the height observable
-    # (without it base and feet height drift together) but assumes flat ground: on a slope or step the estimate is off by the
-    # height climbed. Noise: noise.foot_height_noise.
-    foot_height_measurement: false
     # Rolling-foot term (REPORT.md Task B): stance feet move by the pure-rolling
     # velocity of the foot sphere before each step. 0.02 m is the Go2 foot radius
     # (go2_description const.xacro); 0 turns the term off.
@@ -63,17 +45,6 @@ state_estimation:
     # feet at height zero). OCS2 stands up using the estimate, so this matters
     # with FromOdomTopic. 0 turns it off.
     no_contact_hold_time: 0.5
-    # Base orientation after start-up (REPORT.md, Level 2 Phase 2):
-    #   filter   gyro + leg kinematics only; the IMU orientation is used at start-up and in the hold
-    #   imu_tilt also the IMU's roll and pitch as a measurement (noise.orientation_noise); heading stays the filter's
-    #   imu_full also the IMU's full orientation as a measurement, heading included
-    # In Gazebo the IMU orientation is the true orientation with imu_noise:=legacy (VN-100 drift and noise with
-    # imu_noise:=vn100), so imu_* results in simulation are optimistic; on the Go2 it is the output of the IMU's onboard filter.
-    # imu_tilt since 2026-12-09: with filter, the feet sliding during the stand-up tilted the estimate by 9-19 deg in
-    # roll and pitch, uncorrected while standing (run go2_goal_navigation_custom_planner_20261209_191835); the tilted
-    # odom -> base then tilted the elevation map (flat ground lethal) and the controller. Offline replay of run
-    # 20261209_190921: roll / pitch error RMS 1.75 / 0.83 deg (filter) vs 0.46 / 0.19 deg (imu_tilt), yaw unchanged.
-    orientation_source: imu_tilt
     # External odometry (sequential update), tuned 2026-12-09 by bag replay of run go2_goal_navigation_custom_planner_20261209_204737
     # (FAST-LIO, trotting in place 90 s; evaluated against ground truth). Increment gate: the per-sample mismatch between the
     # filter's and FAST-LIO's yaw increment is 0.7 / 2.2 / 2.9 deg (p50 / p95 / p99) while trotting, so 0.05 rad (2.9 deg)
@@ -110,3 +81,45 @@ state_estimation:
       init_foot: 0.02
       init_accel_bias: 0.1
       init_gyro_bias: 0.0046875           # tuned (was 0.3)
+
+# Parameters for the drive_robot test tool (scripted unitree_guide_controller commands).
+# The values equal the defaults in drive_robot_node.py, so running without this file
+# behaves the same. Command-line -p overrides (scenario, speed_scale, ...) take precedence:
+#   ros2 run state_estimation drive_robot --ros-args --params-file config/core/core_param.yaml --params-file config/design_config.yaml -p scenario:=square
+drive_robot:
+  ros__parameters:
+    speed: 0.2                          # m/s; commanded forward speed
+    side_length: 2.0                    # m per straight segment
+    stand_time: 30.0                    # s standing for the stand scenario
+    speed_scale: 1.0                    # measured actual / commanded speed (1.27 in simulation)
+    turn_scale: 1.0                     # measured actual / commanded yaw rate
+    turn_rx: -1.0                       # right-stick value during turns; -1 = full left yaw rate
+    ramp_time: 0.0                      # s; turn ramp time, 0 = abrupt turns
+    turn_angle_deg: 45.0                # deg; turn angle for turn_test
+    # Timing and start-up detection
+    publish_period_s: 0.02              # s; command period on the steady clock (50 Hz)
+    discovery_margin_s: 2.0             # s of sim time after the controller subscribes before the first command
+    joint_motion_rad: 0.05              # rad; joint change that confirms the first transition (Passive -> FixedDown)
+    first_command_timeout_s: 60.0       # s; give up if the legs never move after the controller subscribed
+    command_hold_s: 0.3                 # s; each FSM transition command is sent this long, then reset to 0 (sticky in the controller)
+
+# Parameters for the waypoint_follower test tool (closed-loop square on an odometry topic).
+# The values equal the defaults in waypoint_follower_node.py, so running without this file
+# behaves the same. Command-line -p overrides (feedback_topic, ...) take precedence:
+#   ros2 run state_estimation waypoint_follower --ros-args --params-file config/core/core_param.yaml -p feedback_topic:=/ground_truth/odom
+waypoint_follower:
+  ros__parameters:
+    feedback_topic: state_estimation/odom   # nav_msgs/Odometry used as feedback; /ground_truth/odom for the upper bound
+    side_length: 2.0                    # m; square side
+    # Proportional velocity command (waypoint_follower.FollowerGains)
+    gain: 0.8                           # 1/s
+    max_speed: 0.2                      # m/s
+    min_speed: 0.05                     # m/s; keeps the controller stepping (it stops below 0.03 m/s)
+    tolerance: 0.05                     # m; corner reached when the feedback distance is below this
+    yaw_gain: 1.0                       # 1/s; heading hold
+    max_yaw_rate: 0.15                  # rad/s; below the controller's 0.2 rad/s stepping threshold
+    dwell_s: 2.0                        # s at each corner (0 = no zero-command hold)
+    waypoint_timeout_s: 60.0            # s per corner
+    # Timing
+    publish_period_s: 0.02              # s; command period on the steady clock (50 Hz)
+    event_subscriber_wait_s: 5.0        # s of sim time to wait for a recorder on /waypoint_follower/events

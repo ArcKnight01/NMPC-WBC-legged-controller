@@ -5,7 +5,8 @@ Starts swing_leg_controller, which turns the footholds into joint angle referenc
 
 Usage: ros2 launch locomotion_reference swing_leg_controller.launch.py
 
-Arguments: use_sim_time (default true), namespace (default empty), geometry_file (default config/geometry.yaml) and parameters_file (default config/swing.yaml).
+Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
+geometry_file (default config/setups/go2/go2.yaml) and design_file (default config/design_config.yaml).
 
 @author: Matt Geisel, Aidan Carrier
 """
@@ -28,13 +29,13 @@ def generate_launch_description() -> LaunchDescription:
     Returns
     -------
     LaunchDescription
-        The launch arguments use_sim_time, namespace, geometry_file and parameters_file, and the container
-        that loads locomotion_reference::SwingLegControllerNode with geometry.yaml and swing.yaml.
+        The launch arguments use_sim_time, namespace, parameters_file, geometry_file and design_file, and the container
+        that loads locomotion_reference::SwingLegControllerNode with core_param.yaml, setups/go2/go2.yaml and design_config.yaml.
     """
 
 
     # pseudo-code:
-    # arguments: use_sim_time, namespace, geometry_file, parameters_file ( default config/swing.yaml )
+    # arguments: use_sim_time, namespace, parameters_file ( default config/core/core_param.yaml ), geometry_file, design_file
     # container swing_leg_controller_container ( rclcpp_components ) loading swing_leg_controller with those parameter files and use_sim_time
 
 
@@ -44,8 +45,9 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription( [
         DeclareLaunchArgument( "use_sim_time",    default_value = "true",                                            description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "namespace",       default_value = "",                                                description = "Namespace of the node and its relative topics." ),
-        DeclareLaunchArgument( "geometry_file",   default_value = os.path.join( config_directory, "geometry.yaml" ), description = "Robot geometry shared by every node (/** key)." ),
-        DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "swing.yaml" ),    description = "Parameters of swing_leg_controller." ),
+        DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "core", "core_param.yaml" ),     description = "Core parameters of swing_leg_controller." ),
+        DeclareLaunchArgument( "geometry_file",   default_value = os.path.join( config_directory, "setups", "go2", "go2.yaml" ), description = "Robot geometry shared by every node (/** key)." ),
+        DeclareLaunchArgument( "design_file",     default_value = os.path.join( config_directory, "design_config.yaml" ),        description = "Design selectors, loaded after the setup." ),
 
 
         # The node is a composable component, loaded into its own container; the standalone executable
@@ -63,8 +65,9 @@ def generate_launch_description() -> LaunchDescription:
                     name       = "swing_leg_controller",
                     namespace  = LaunchConfiguration( "namespace" ),
                     parameters = [
-                        LaunchConfiguration( "geometry_file" ),
                         LaunchConfiguration( "parameters_file" ),
+                        LaunchConfiguration( "geometry_file" ),
+                        LaunchConfiguration( "design_file" ),
                         { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) },
                     ],
                 ),

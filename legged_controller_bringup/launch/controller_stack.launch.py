@@ -6,10 +6,11 @@ wbc_node and execution_interface. It does not start Gazebo, the robot, ros2_cont
 
 Usage: ros2 launch legged_controller_bringup controller_stack.launch.py profile:=sim_blind
 
-A profile is a folder config/profiles/<profile>/ holding any of mpc.yaml (overlay on terrain_aware_legged_mpc
-config/mpc.yaml), wbc.yaml (overlay on terrain_aware_legged_wbc config/wbc.yaml), wbc_commissioning.yaml (replaces
-config/wbc_commissioning.yaml), execution_interface.yaml (overlay on execution_interface's config) and
-state_estimation.yaml (overlay on state_estimation's config, below the estimator's launch arguments), plus
+A profile is a preset folder config/presets/<profile>/ holding any of mpc.yaml (overlay on terrain_aware_legged_mpc
+config/core/core_param.yaml and design_config.yaml), wbc.yaml (overlay on terrain_aware_legged_wbc's core and design
+files), wbc_commissioning.yaml (replaces config/core/wbc_commissioning.yaml), footholds.yaml (starts foothold_planner
+with this overlay), execution_interface.yaml (overlay on execution_interface's core and design files) and
+state_estimation.yaml (overlay on state_estimation's core and design files, below the estimator's launch arguments), plus
 profile.yaml naming an optional base profile. A file the profile lacks comes from its base profile, then from the
 package's own config. An empty profile uses the package configs only, so wbc_node refuses to start on the .nan
 commissioning values until a filled file is given.
@@ -33,7 +34,7 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 
-PROFILES_DIRECTORY = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "profiles" )
+PROFILES_DIRECTORY = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "presets" )
 
 
 def get_profile_chain( profile : str ) -> list:
@@ -43,7 +44,7 @@ def get_profile_chain( profile : str ) -> list:
     Parameters
     ----------
     profile : str
-        Profile name, a folder of config/profiles; empty for none.
+        Profile name, a folder of config/presets; empty for none.
 
     Returns
     -------
@@ -126,13 +127,13 @@ def build_controller_stack( context : LaunchContext ) -> list:
     # Companion: ../pseudocode/controller_stack.md#build-controller-stack-pseudocode
     # pseudo-code:
     # chain = get_profile_chain( profile )
-    # estimator: state_estimation.launch.py with overlay_config_file = profile state_estimation.yaml ( or its own config )
-    # gait scheduler: its own launch file and config
+    # estimator: state_estimation.launch.py with overlay_config_file = profile state_estimation.yaml ( or its own design file, a no-op reload )
+    # gait scheduler: its own launch file and config, with gait_parameters_file as its overlay ( if any )
     # mpc: mpc.launch.py with odometry_topic and overlay_parameters_file = profile mpc.yaml ( or none )
     # wbc: wbc.launch.py with odometry_topic, overlay_parameters_file = profile wbc.yaml ( or none ),
     #      commissioning_file = profile wbc_commissioning.yaml ( or the package's .nan file )
     # scope each include so its launch arguments cannot become defaults for sibling includes
-    # execution_interface: its config, then profile execution_interface.yaml ( if any ), then use_sim_time
+    # execution_interface: its core and design files, then profile execution_interface.yaml ( if any ), then use_sim_time
 
 
     chain         = get_profile_chain( LaunchConfiguration( "profile" ).perform( context ) )
@@ -141,9 +142,10 @@ def build_controller_stack( context : LaunchContext ) -> list:
     share         = lambda package : get_package_share_directory( package )
     launch_file   = lambda package, name : PythonLaunchDescriptionSource( os.path.join( share( package ), "launch", name ) )
     wbc_config    = os.path.join( share( "terrain_aware_legged_wbc" ), "config" )
-    relay_config  = os.path.join( share( "execution_interface" ), "config", "execution_interface.yaml" )
+    relay_config  = [ os.path.join( share( "execution_interface" ), "config", "core", "core_param.yaml" ),
+                      os.path.join( share( "execution_interface" ), "config", "design_config.yaml" ) ]
     relay_overlay = get_profile_file( chain, "execution_interface.yaml", "" )
-    estimation_overlay = get_profile_file( chain, "state_estimation.yaml", os.path.join( share( "state_estimation" ), "config", "state_estimation.yaml" ) )
+    estimation_overlay = get_profile_file( chain, "state_estimation.yaml", os.path.join( share( "state_estimation" ), "config", "design_config.yaml" ) )
 
     estimation = IncludeLaunchDescription( launch_file( "state_estimation", "state_estimation.launch.py" ),
                                            launch_arguments = { "use_sim_time"        : use_sim_time,
@@ -155,7 +157,7 @@ def build_controller_stack( context : LaunchContext ) -> list:
     gait_parameters_file = LaunchConfiguration( "gait_parameters_file" ).perform( context )
     gait       = IncludeLaunchDescription( launch_file( "locomotion_reference", "gait_scheduler.launch.py" ),
                                            launch_arguments = { "use_sim_time" : use_sim_time,
-                                                                **( { "parameters_file" : gait_parameters_file } if gait_parameters_file else {} ) }.items() )
+                                                                **( { "overlay_parameters_file" : gait_parameters_file } if gait_parameters_file else {} ) }.items() )
     mpc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_mpc", "mpc.launch.py" ),
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
@@ -167,11 +169,11 @@ def build_controller_stack( context : LaunchContext ) -> list:
                                                                 "odometry_topic"          : odometry_topic,
                                                                 "overlay_parameters_file" : get_profile_file( chain, "wbc.yaml", "" ),
                                                                 "commissioning_file"      : get_profile_file( chain, "wbc_commissioning.yaml",
-                                                                                                              os.path.join( wbc_config, "wbc_commissioning.yaml" ) ) }.items() )
+                                                                                                              os.path.join( wbc_config, "core", "wbc_commissioning.yaml" ) ) }.items() )
     relay      = Node( package    = "execution_interface",
                        executable = "execution_interface",
                        output     = "screen",
-                       parameters = [ relay_config ] + ( [ relay_overlay ] if relay_overlay else [] )
+                       parameters = relay_config + ( [ relay_overlay ] if relay_overlay else [] )
                                     + [ { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) } ] )
     includes = [ estimation, gait ]
     foothold_overlay = get_profile_file( chain, "footholds.yaml", "" )
@@ -202,9 +204,9 @@ def generate_launch_description() -> LaunchDescription:
 
 
     return LaunchDescription( [
-        DeclareLaunchArgument( "profile",      default_value = "",      description = "Parameter profile, a folder of config/profiles (sim_blind, sim_blind_threads8); empty: package configs only." ),
+        DeclareLaunchArgument( "profile",      default_value = "",      description = "Parameter profile, a preset folder of config/presets (sim_blind, sim_blind_threads8); empty: package configs only." ),
         DeclareLaunchArgument( "use_sim_time", default_value = "true",  description = "Follow the simulation clock." ),
-        DeclareLaunchArgument( "gait_parameters_file", default_value = "", description = "gait_scheduler parameters in place of locomotion_reference config/gait.yaml; empty: that file." ),
+        DeclareLaunchArgument( "gait_parameters_file", default_value = "", description = "gait_scheduler overlay loaded after locomotion_reference's core and design files (gait.period, gait.preset); empty: none." ),
         DeclareLaunchArgument( "footholds_extra_parameters_file", default_value = "", description = "foothold_planner overlay loaded after the profile's footholds.yaml (sim: ground truth terrain topic); empty: none." ),
         DeclareLaunchArgument( "mpc_stand_up", default_value = "false", description = "true: the MPC stands the robot up from the lying pose on a /stand_up message ( mpc_node stand_up.enabled )." ),
         DeclareLaunchArgument( "mpc_gait_file", default_value = "", description = "OCS2 gait templates for mpc_node option C in place of go2_description gait.info; empty: that file." ),
