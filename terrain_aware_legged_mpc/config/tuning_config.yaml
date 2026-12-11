@@ -1,0 +1,17 @@
+# Tuning values of mpc_node: cost weights. Loaded after design_config.yaml (then a package preset, then a bringup
+# preset's mpc.yaml). Read once at startup: every mpc_node parameter is read-only while the node runs; restart to change.
+mpc_node:
+  ros__parameters:
+    # tracking cost l = 1/2 dx^T Q dx + 1/2 du^T R du: diagonals replace task.info's ( scaling applied, off-diagonal
+    # entries kept ). The values below are task.info's own diagonals (Legubiao baseline); without these keys the node uses task.info.
+    # Q order: [ vcom xyz, L/m xyz, base position xyz, base ZYX angles (yaw, pitch, roll), joints FL, RL, FR, RR (hip, thigh, calf) ]
+    Q_diagonal: [15.0, 15.0, 100.0, 10.0, 30.0, 30.0, 1000.0, 1000.0, 1500.0, 100.0, 300.0, 300.0, 5.0, 5.0, 2.5, 5.0, 5.0, 2.5, 5.0, 5.0, 2.5, 5.0, 5.0, 2.5]
+    # R order: [ contact forces FL, FR, RL, RR (xyz), foot velocities FL, RL, FR, RR (xyz) ]; the velocity block is mapped
+    # to joint velocities with the foot Jacobian at the nominal posture
+    R_diagonal: [0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
+
+    # swing-foot terrain clearance barrier (design_config.yaml terrain_clearance: true needs both; no default, tests use 0.1, 0.005)
+    # terrain_clearance_barrier_weight: .nan
+    # terrain_clearance_barrier_relaxation: .nan       # m
+
+    # touchdown_xy_weight: set by the preset config/presets/touchdown_xy/tuning_config.yaml

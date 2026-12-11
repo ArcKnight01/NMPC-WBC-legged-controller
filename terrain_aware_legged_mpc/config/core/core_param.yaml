@@ -16,9 +16,7 @@ mpc_node:
     foothold_height_bias_time_constant: 0.5        # s, first-order low-pass of the bias
     foothold_height_bias_limit: 0.15               # m, largest |bias|
 
-    # swing-foot terrain clearance (design_config.yaml terrain_clearance)
-    # terrain_clearance_barrier_weight: commissioning value, no default (tests use 0.1)
-    # terrain_clearance_barrier_relaxation: m, commissioning value, no default (tests use 0.005)
+    # swing-foot terrain clearance (design_config.yaml terrain_clearance): barrier values in config/tuning_config.yaml
 
     # input acceptance (sources: locomotion_reference footholds.yaml and state_estimation.yaml)
     clock_skew_tolerance: 0.02         # s; source stamps up to this far after the node clock count as fresh. Gazebo odometry led the

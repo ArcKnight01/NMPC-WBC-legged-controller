@@ -21,7 +21,7 @@ mpc_node:
     contact_schedule_source: gait_scheduler        # gait_scheduler (option A) | ocs2_gait_schedule (option C: OCS2 GaitSchedule, ocs2_gait template of gait_file)
     ocs2_gait: trot                                # option C template in go2_description config/ocs2/gait.info (same 0.5 s period and diagonal pairs as gait.yaml)
     # XY touchdown tracking (soft pre-jump cost at each in-horizon touchdown): off in this profile, because its
-    # weight has no verified value. Enable it with the preset config/presets/touchdown_xy/ after filling its weight.
+    # weight has no verified value. Enable it with the preset config/presets/touchdown_xy/ after filling its weight (its tuning_config.yaml).
     touchdown_xy_tracking: false
     terrain_clearance: false           # swing-foot clearance above the terrain plane (soft, middle 60 % of each swing); needs both barrier values
     observation_matching: latest       # latest: newest odometry with the newest joint state | stamp_matched: joint state at or before the odometry stamp

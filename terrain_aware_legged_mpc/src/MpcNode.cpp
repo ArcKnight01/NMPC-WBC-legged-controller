@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <stdexcept>
+#include <vector>
 #include <cstdlib>
 #include <functional>
 
@@ -76,8 +78,10 @@ namespace
 
     rcl_interfaces::msg::ParameterDescriptor describeParameter( const std::string & description )
     {
+        // every mpc_node parameter is read once at startup: read_only makes rqt and ros2 param set refuse it
         rcl_interfaces::msg::ParameterDescriptor descriptor;
         descriptor.description = description;
+        descriptor.read_only   = true;
         return descriptor;
     }
 
@@ -431,6 +435,28 @@ namespace terrain_aware_legged_mpc{
         ocs2::loadData::loadEigenMatrix( taskPath, "Q", stateWeight );
         ocs2::loadData::loadEigenMatrix( taskPath, "R", footSpaceInputWeight );
         ocs2::loadData::loadEigenMatrix( taskPath, "initialState", initialState );
+
+
+        // startup tuning: Q_diagonal and R_diagonal ( tuning_config.yaml ) replace the diagonals of task.info's Q and
+        // foot-space R ( scaling applied ); off-diagonal entries are kept. Default: task.info's own diagonals.
+        const auto toVector = []( const Eigen::VectorXd & diagonal ){ return std::vector<double>( diagonal.data(), diagonal.data() + diagonal.size() ); };
+        const std::vector<double> stateWeightDiagonal = declare_parameter( "Q_diagonal", toVector( stateWeight.diagonal() ),
+                                                                           describeParameter( "Diagonal of Q (24, state order of task.info); default task.info Q." ) );
+        const std::vector<double> inputWeightDiagonal = declare_parameter( "R_diagonal", toVector( footSpaceInputWeight.diagonal() ),
+                                                                           describeParameter( "Diagonal of the foot-space R (24: forces FL, FR, RL, RR, then foot velocities); default task.info R." ) );
+        if ( stateWeightDiagonal.size() != static_cast<std::size_t>( stateWeight.rows() ) || inputWeightDiagonal.size() != static_cast<std::size_t>( footSpaceInputWeight.rows() ) )
+        {
+            throw std::invalid_argument( "Q_diagonal and R_diagonal need 24 entries each" );
+        }
+        for ( std::size_t k = 0; k < stateWeightDiagonal.size(); k++ )
+        {
+            if ( !( std::isfinite( stateWeightDiagonal[ k ] ) && stateWeightDiagonal[ k ] >= 0.0 && std::isfinite( inputWeightDiagonal[ k ] ) && inputWeightDiagonal[ k ] > 0.0 ) )
+            {
+                throw std::invalid_argument( "Q_diagonal entries must be nonnegative and R_diagonal entries positive (finite), index " + std::to_string( k ) );
+            }
+            stateWeight( k, k )          = stateWeightDiagonal[ k ];
+            footSpaceInputWeight( k, k ) = inputWeightDiagonal[ k ];
+        }
 
         const Eigen::Matrix<double, 12, 12> footJointJacobian = computeFootJointJacobian( *pinocchioInterface, getConfigurationFromCentroidalState( initialState ) );
         const Eigen::MatrixXd               inputWeight       = computeInputWeightMatrix( footSpaceInputWeight.topLeftCorner( 12, 12 ),
