@@ -92,18 +92,49 @@ namespace terrain_aware_legged_mpc
         gaitStartTime   = 0.0;
 
 
+        // topic names ( subscribers.<name>.topic_name, publishers.<name>.topic_name; defaults: the names used before ) and
+        // publisher rates ( publishers.<name>.fps, Hz; 0 publishes every message ), read once at start
+        descriptor.description = "Topic of the odometry subscription.";
+        const std::string odometryTopicName = declare_parameter( "subscribers.odometry.topic_name", std::string( "odometry" ), descriptor );
+        descriptor.description = "Topic of the cmd_vel subscription.";
+        const std::string cmdVelTopicName = declare_parameter( "subscribers.cmd_vel.topic_name", std::string( "cmd_vel" ), descriptor );
+        descriptor.description = "Topic of the mpc_target_trajectories publisher.";
+        const std::string mpcTargetTrajectoriesTopicName = declare_parameter( "publishers.mpc_target_trajectories.topic_name", std::string( "mpc_target_trajectories" ), descriptor );
+        descriptor.description = "Most mpc_target_trajectories messages per second, Hz; 0 publishes every one.";
+        mpcTargetTrajectoriesFps = declare_parameter( "publishers.mpc_target_trajectories.fps", 0.0, descriptor );
+        if ( !( std::isfinite( mpcTargetTrajectoriesFps ) && mpcTargetTrajectoriesFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.mpc_target_trajectories.fps must be finite and nonnegative" );
+        }
+        descriptor.description = "Topic of the mpc_mode_schedule publisher.";
+        const std::string mpcModeScheduleTopicName = declare_parameter( "publishers.mpc_mode_schedule.topic_name", std::string( "mpc_mode_schedule" ), descriptor );
+        descriptor.description = "Most mpc_mode_schedule messages per second, Hz; 0 publishes every one.";
+        mpcModeScheduleFps = declare_parameter( "publishers.mpc_mode_schedule.fps", 0.0, descriptor );
+        if ( !( std::isfinite( mpcModeScheduleFps ) && mpcModeScheduleFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.mpc_mode_schedule.fps must be finite and nonnegative" );
+        }
+        descriptor.description = "Topic of the mpc_reference_path publisher.";
+        const std::string mpcReferencePathTopicName = declare_parameter( "publishers.mpc_reference_path.topic_name", std::string( "mpc_reference_path" ), descriptor );
+        descriptor.description = "Most mpc_reference_path messages per second, Hz; 0 publishes every one.";
+        mpcReferencePathFps = declare_parameter( "publishers.mpc_reference_path.fps", 0.0, descriptor );
+        if ( !( std::isfinite( mpcReferencePathFps ) && mpcReferencePathFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.mpc_reference_path.fps must be finite and nonnegative" );
+        }
+
         // odometry: best effort, so it matches both a reliable and a best-effort estimator; only the latest estimate is used
         // cmd_vel: reliable, as command publishers are; depth 10 as in swing_leg_controller
-        odometrySubscription = create_subscription<nav_msgs::msg::Odometry>( "odometry", rclcpp::SensorDataQoS().keep_last( 5 ),
+        odometrySubscription = create_subscription<nav_msgs::msg::Odometry>( odometryTopicName, rclcpp::SensorDataQoS().keep_last( 5 ),
             std::bind( &MpcReferenceNode::odometryCallback, this, std::placeholders::_1 ) );
-        cmdVelSubscription   = create_subscription<geometry_msgs::msg::Twist>( "cmd_vel", rclcpp::QoS( 10 ).reliable(),
+        cmdVelSubscription   = create_subscription<geometry_msgs::msg::Twist>( cmdVelTopicName, rclcpp::QoS( 10 ).reliable(),
             std::bind( &MpcReferenceNode::cmdVelCallback, this, std::placeholders::_1 ) );
 
 
         // the MPC keeps only the latest reference: reliable, depth 1, as OCS2's RosReferenceManager subscribes
-        mpcTargetTrajectoriesPublisher = create_publisher<ocs2_msgs::msg::MpcTargetTrajectories>( "mpc_target_trajectories", rclcpp::QoS( 1 ).reliable() );
-        mpcModeSchedulePublisher       = create_publisher<ocs2_msgs::msg::ModeSchedule>( "mpc_mode_schedule", rclcpp::QoS( 1 ).reliable() );
-        mpcReferencePathPublisher      = create_publisher<nav_msgs::msg::Path>( "mpc_reference_path", rclcpp::QoS( 1 ).reliable() );
+        mpcTargetTrajectoriesPublisher = create_publisher<ocs2_msgs::msg::MpcTargetTrajectories>( mpcTargetTrajectoriesTopicName, rclcpp::QoS( 1 ).reliable() );
+        mpcModeSchedulePublisher       = create_publisher<ocs2_msgs::msg::ModeSchedule>( mpcModeScheduleTopicName, rclcpp::QoS( 1 ).reliable() );
+        mpcReferencePathPublisher      = create_publisher<nav_msgs::msg::Path>( mpcReferencePathTopicName, rclcpp::QoS( 1 ).reliable() );
 
 
         // the node clock, not the wall clock, so that simulation time and bag replay set the rate
@@ -153,9 +184,27 @@ namespace terrain_aware_legged_mpc
                                                                                                       terrainReference, contactSchedule );
 
 
-        mpcTargetTrajectoriesPublisher->publish( convertReferenceTrajectoryToTargetTrajectoriesMessage( reference ) );
-        mpcModeSchedulePublisher->publish( convertModeScheduleToModeScheduleMessage( reference.modeSchedule ) );
-        mpcReferencePathPublisher->publish( convertReferenceTrajectoryToPathMessage( reference, odometryFrameId ) );
+        // publishers.mpc_target_trajectories.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        const double mpcTargetTrajectoriesClockTime = get_clock()->now().seconds();
+        if ( !( mpcTargetTrajectoriesFps > 0.0 && mpcTargetTrajectoriesClockTime >= lastMpcTargetTrajectoriesMessageTime && mpcTargetTrajectoriesClockTime - lastMpcTargetTrajectoriesMessageTime < 1.0 / mpcTargetTrajectoriesFps ) )
+        {
+            lastMpcTargetTrajectoriesMessageTime = mpcTargetTrajectoriesClockTime;
+            mpcTargetTrajectoriesPublisher->publish( convertReferenceTrajectoryToTargetTrajectoriesMessage( reference ) );
+        }
+        // publishers.mpc_mode_schedule.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        const double mpcModeScheduleClockTime = get_clock()->now().seconds();
+        if ( !( mpcModeScheduleFps > 0.0 && mpcModeScheduleClockTime >= lastMpcModeScheduleMessageTime && mpcModeScheduleClockTime - lastMpcModeScheduleMessageTime < 1.0 / mpcModeScheduleFps ) )
+        {
+            lastMpcModeScheduleMessageTime = mpcModeScheduleClockTime;
+            mpcModeSchedulePublisher->publish( convertModeScheduleToModeScheduleMessage( reference.modeSchedule ) );
+        }
+        // publishers.mpc_reference_path.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        const double mpcReferencePathClockTime = get_clock()->now().seconds();
+        if ( !( mpcReferencePathFps > 0.0 && mpcReferencePathClockTime >= lastMpcReferencePathMessageTime && mpcReferencePathClockTime - lastMpcReferencePathMessageTime < 1.0 / mpcReferencePathFps ) )
+        {
+            lastMpcReferencePathMessageTime = mpcReferencePathClockTime;
+            mpcReferencePathPublisher->publish( convertReferenceTrajectoryToPathMessage( reference, odometryFrameId ) );
+        }
     }
 
 
