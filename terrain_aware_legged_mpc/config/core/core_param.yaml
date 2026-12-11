@@ -26,6 +26,26 @@ mpc_node:
     terrain_timeout: 2.0               # s; age of the map behind the foothold plan (footholds.yaml terrain_timeout)
     odom_frame: odom                   # state_estimation.yaml odom_frame
 
+    # Subscribers and publishers: topic names relative to the node namespace (launch remappings still apply, e.g.
+    # odom -> odometry_topic); fps (Hz) caps the policy rate, 0 publishes every solve
+    subscribers:
+      odom:
+        topic_name: odom
+      joint_states:
+        topic_name: joint_states
+      cmd_vel:
+        topic_name: cmd_vel
+      gait_schedule:
+        topic_name: gait_scheduler/gait_schedule        # gait_source gait_schedule only
+      foothold_plan:
+        topic_name: foothold_planner/foothold_plan      # terrain_source foothold_plan only
+      stand_up:
+        topic_name: stand_up                            # stand_up.enabled only
+    publishers:
+      mpc_policy:
+        topic_name: mpc_policy
+        fps: 0.0
+
 # mpc_reference (terrain_aware_legged_mpc/mpc_reference_node).
 # The horizon, time step, height and joints match the OCS2 Go2 configuration (go2_description/config/ocs2/task.info
 # and reference.info); the gait matches swing_leg_controller/config/gait.yaml.
@@ -61,3 +81,20 @@ mpc_reference:
       front_left: 0.25
       rear_right: 0.5
       front_right: 0.75
+
+    # Subscribers and publishers: topic names relative to the node namespace; fps (Hz) caps each publisher, 0 publishes every reference
+    subscribers:
+      odometry:
+        topic_name: odometry
+      cmd_vel:
+        topic_name: cmd_vel
+    publishers:
+      mpc_target_trajectories:
+        topic_name: mpc_target_trajectories
+        fps: 0.0
+      mpc_mode_schedule:
+        topic_name: mpc_mode_schedule
+        fps: 0.0
+      mpc_reference_path:
+        topic_name: mpc_reference_path
+        fps: 0.0

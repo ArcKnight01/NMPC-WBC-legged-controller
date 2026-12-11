@@ -518,15 +518,30 @@ namespace terrain_aware_legged_mpc{
 
 
         // --- subscriptions, publisher and timer
-        odometrySubscription = create_subscription<nav_msgs::msg::Odometry>( "odom", stateQos, std::bind( &MpcNode::odometryCallback, this, std::placeholders::_1 ) );
-        jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( "joint_states", stateQos, std::bind( &MpcNode::jointStatesCallback, this, std::placeholders::_1 ) );
-        cmdVelSubscription = create_subscription<geometry_msgs::msg::Twist>( "cmd_vel", latestQos, std::bind( &MpcNode::cmdVelCallback, this, std::placeholders::_1 ) );
+        // topic names ( subscribers.<name>.topic_name, publishers.<name>.topic_name; defaults: the names used before ) and
+        // publisher rates ( publishers.<name>.fps, Hz; 0 publishes every message ), read once at start
+        const std::string odomTopicName = declare_parameter( "subscribers.odom.topic_name", std::string( "odom" ), describeParameter( "Topic of the odom subscriber." ) );
+        const std::string jointStatesTopicName = declare_parameter( "subscribers.joint_states.topic_name", std::string( "joint_states" ), describeParameter( "Topic of the joint_states subscriber." ) );
+        const std::string cmdVelTopicName = declare_parameter( "subscribers.cmd_vel.topic_name", std::string( "cmd_vel" ), describeParameter( "Topic of the cmd_vel subscriber." ) );
+        const std::string gaitScheduleTopicName = declare_parameter( "subscribers.gait_schedule.topic_name", std::string( "gait_scheduler/gait_schedule" ), describeParameter( "Topic of the gait_schedule subscriber." ) );
+        const std::string footholdPlanTopicName = declare_parameter( "subscribers.foothold_plan.topic_name", std::string( "foothold_planner/foothold_plan" ), describeParameter( "Topic of the foothold_plan subscriber." ) );
+        const std::string standUpTopicName = declare_parameter( "subscribers.stand_up.topic_name", std::string( "stand_up" ), describeParameter( "Topic of the stand_up subscriber." ) );
+        const std::string mpcPolicyTopicName = declare_parameter( "publishers.mpc_policy.topic_name", std::string( "mpc_policy" ), describeParameter( "Topic of the mpc_policy publisher." ) );
+        mpcPolicyFps = declare_parameter( "publishers.mpc_policy.fps", 0.0, describeParameter( "Most mpc_policy messages per second, Hz; 0 publishes every one." ) );
+        if ( !( std::isfinite( mpcPolicyFps ) && mpcPolicyFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.mpc_policy.fps must be finite and nonnegative" );
+        }
+
+        odometrySubscription = create_subscription<nav_msgs::msg::Odometry>( odomTopicName, stateQos, std::bind( &MpcNode::odometryCallback, this, std::placeholders::_1 ) );
+        jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( jointStatesTopicName, stateQos, std::bind( &MpcNode::jointStatesCallback, this, std::placeholders::_1 ) );
+        cmdVelSubscription = create_subscription<geometry_msgs::msg::Twist>( cmdVelTopicName, latestQos, std::bind( &MpcNode::cmdVelCallback, this, std::placeholders::_1 ) );
 
         // Contact schedule source: keep exactly one of the two options (and the matching line in mpcUpdate).
         // Option A: locomotion_reference's gait_scheduler, the schedule its foothold planner and swing controller also use
         if ( !isOcs2GaitScheduleUsed )
         {
-            gaitScheduleSubscription = create_subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>( "gait_scheduler/gait_schedule", latestQos, std::bind( &MpcNode::gaitScheduleCallback, this, std::placeholders::_1 ) );
+            gaitScheduleSubscription = create_subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>( gaitScheduleTopicName, latestQos, std::bind( &MpcNode::gaitScheduleCallback, this, std::placeholders::_1 ) );
         }
         // Option B: an OCS2 gait template ( event times 0..T, mode sequence ), as OCS2's gait keyboard publisher sends
         // modeScheduleSubscription = create_subscription<ocs2_msgs::msg::ModeSchedule>( "mpc_mode_schedule", latestQos, std::bind( &MpcNode::modeScheduleCallback, this, std::placeholders::_1 ) );
@@ -534,16 +549,16 @@ namespace terrain_aware_legged_mpc{
         // Terrain source T2: the foothold plan of locomotion_reference's foothold_planner
         if ( terrainSource == TerrainSource::FootholdPlan )
         {
-            footholdPlanSubscription = create_subscription<traversability_aware_legged_interfaces::msg::FootholdPlan>( "foothold_planner/foothold_plan", latestQos, std::bind( &MpcNode::footholdPlanCallback, this, std::placeholders::_1 ) );
+            footholdPlanSubscription = create_subscription<traversability_aware_legged_interfaces::msg::FootholdPlan>( footholdPlanTopicName, latestQos, std::bind( &MpcNode::footholdPlanCallback, this, std::placeholders::_1 ) );
         }
 
         if ( isStandUpEnabled )
         {
-            standUpSubscription = create_subscription<std_msgs::msg::Empty>( "stand_up", rclcpp::QoS( 1 ).reliable(),
+            standUpSubscription = create_subscription<std_msgs::msg::Empty>( standUpTopicName, rclcpp::QoS( 1 ).reliable(),
                                                                              [ this ]( std_msgs::msg::Empty::ConstSharedPtr ){ isStandUpTriggered = true; } );
         }
 
-        policyPublisher = create_publisher<ocs2_msgs::msg::MpcFlattenedController>( "mpc_policy", policyQos );
+        policyPublisher = create_publisher<ocs2_msgs::msg::MpcFlattenedController>( mpcPolicyTopicName, policyQos );
 
         mpcTimer = create_wall_timer( std::chrono::duration<double>( 1.0 / mpcRate ), std::bind( &MpcNode::mpcUpdate, this ) );
 
@@ -1074,7 +1089,13 @@ namespace terrain_aware_legged_mpc{
             policySequence++;
             lastSolveTime = time;
 
-            policyPublisher->publish( convertMpcPolicyToFlattenedControllerMessage( *latestPolicy, resetEpoch, policySequence ) );
+            // publishers.mpc_policy.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+            const double mpcPolicyClockTime = get_clock()->now().seconds();
+            if ( !( mpcPolicyFps > 0.0 && mpcPolicyClockTime >= lastMpcPolicyMessageTime && mpcPolicyClockTime - lastMpcPolicyMessageTime < 1.0 / mpcPolicyFps ) )
+            {
+                lastMpcPolicyMessageTime = mpcPolicyClockTime;
+                policyPublisher->publish( convertMpcPolicyToFlattenedControllerMessage( *latestPolicy, resetEpoch, policySequence ) );
+            }
         }
     }
 

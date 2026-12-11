@@ -1,4 +1,5 @@
 #pragma once
+#include <limits>
 #include <array>
 #include <memory>
 #include <string>
@@ -150,6 +151,12 @@ namespace terrain_aware_legged_mpc
             rclcpp::Publisher<ocs2_msgs::msg::MpcTargetTrajectories>::SharedPtr mpcTargetTrajectoriesPublisher;
             rclcpp::Publisher<ocs2_msgs::msg::ModeSchedule>::SharedPtr       mpcModeSchedulePublisher;
             rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr                mpcReferencePathPublisher;
+            double mpcTargetTrajectoriesFps = 0.0;    // publishers.mpc_target_trajectories.fps, Hz; 0: every message
+            double lastMpcTargetTrajectoriesMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
+            double mpcModeScheduleFps = 0.0;    // publishers.mpc_mode_schedule.fps, Hz; 0: every message
+            double lastMpcModeScheduleMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
+            double mpcReferencePathFps = 0.0;    // publishers.mpc_reference_path.fps, Hz; 0: every message
+            double lastMpcReferencePathMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
             rclcpp::TimerBase::SharedPtr                                     referenceTimer;
     };
 

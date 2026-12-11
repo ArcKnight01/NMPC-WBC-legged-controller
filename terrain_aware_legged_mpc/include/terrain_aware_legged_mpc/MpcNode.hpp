@@ -6,6 +6,7 @@
 #ifndef TERRAIN_AWARE_LEGGED_MPC__MPC_NODE_HPP_
 #define TERRAIN_AWARE_LEGGED_MPC__MPC_NODE_HPP_
 
+#include <limits>
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -63,6 +64,8 @@ namespace terrain_aware_legged_mpc{
             rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr standUpSubscription;                                                 // stand_up.enabled: the trigger
 
             rclcpp::Publisher<ocs2_msgs::msg::MpcFlattenedController>::SharedPtr policyPublisher;
+            double mpcPolicyFps = 0.0;    // publishers.mpc_policy.fps, Hz; 0: every message
+            double lastMpcPolicyMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
 
             rclcpp::TimerBase::SharedPtr mpcTimer;
 
