@@ -26,9 +26,4 @@ wbc_node:
     swing_force_residual: .nan             # N;     planned-swing f_i = 0 rows
     friction_force_residual: .nan          # N;     friction-pyramid rows (upper side)
 
-    # task weights w_r >= 0, applied once as sqrt( w_r ) on each task row (no weight has been approved).
-    # Labelled comparison only: task.info's reference row multipliers (swingLeg 100, baseAccel 1, contactForce 0.05)
-    # correspond to w = 10000, 1, 0.0025 under this convention.
-    base_acceleration_weight: .nan         # cost per (m/s^2)^2 and (rad/s^2)^2
-    swing_weight: .nan                     # cost per (m/s^2)^2
-    contact_force_weight: .nan             # cost per N^2
+    # the task weights are in config/tuning_config.yaml (live-tunable)

@@ -25,8 +25,4 @@ wbc_node:
     swing_force_residual: 1.0e-3           # N
     friction_force_residual: 1.0e-3        # N
 
-    # task weights: labelled comparison values, legubiao's task.info row multipliers (swingLeg 100, baseAccel 1,
-    # contactForce 0.05) squared, as computeWeightedTask applies sqrt( w ). Not approved weights (R19).
-    base_acceleration_weight: 1.0
-    swing_weight: 10000.0
-    contact_force_weight: 0.0025
+    # the task weights are in wbc_tuning.yaml

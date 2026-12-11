@@ -10,6 +10,7 @@
 // A rejected tick publishes its reason on ~/status and no torque.
 
 
+#include <set>
 #include <pinocchio/fwd.hpp>
 
 #include "terrain_aware_legged_wbc/WbcNode.hpp"
@@ -107,10 +108,12 @@ namespace terrain_aware_legged_wbc{
         }
 
 
-        rcl_interfaces::msg::ParameterDescriptor describeParameter( const std::string & description )
+        rcl_interfaces::msg::ParameterDescriptor describeParameter( const std::string & description, bool isLiveTunable = false )
         {
+            // core and design parameters are read once at startup: read_only makes rqt and ros2 param set refuse them
             rcl_interfaces::msg::ParameterDescriptor descriptor;
             descriptor.description = description;
+            descriptor.read_only   = !isLiveTunable;
             return descriptor;
         }
 
@@ -193,13 +196,13 @@ namespace terrain_aware_legged_wbc{
         // --- numerical parameters. Commissioning parameters have no default: every missing, non-finite or
         // out-of-range one is collected and reported together, so the node never starts on a guessed number.
         std::vector<std::string> invalidParameters;
-        const auto declarePositive = [ this, &invalidParameters ]( const std::string & name, double defaultValue, const std::string & description ){
-            const double value = declare_parameter( name, defaultValue, describeParameter( description ) );
+        const auto declarePositive = [ this, &invalidParameters ]( const std::string & name, double defaultValue, const std::string & description, bool isLiveTunable = false ){
+            const double value = declare_parameter( name, defaultValue, describeParameter( description, isLiveTunable ) );
             if ( !( value > 0.0 && std::isfinite( value ) ) ) invalidParameters.push_back( name );
             return value;
         };
-        const auto declareNonnegative = [ this, &invalidParameters ]( const std::string & name, double defaultValue, const std::string & description ){
-            const double value = declare_parameter( name, defaultValue, describeParameter( description ) );
+        const auto declareNonnegative = [ this, &invalidParameters ]( const std::string & name, double defaultValue, const std::string & description, bool isLiveTunable = false ){
+            const double value = declare_parameter( name, defaultValue, describeParameter( description, isLiveTunable ) );
             if ( !( value >= 0.0 && std::isfinite( value ) ) ) invalidParameters.push_back( name );
             return value;
         };
@@ -211,15 +214,15 @@ namespace terrain_aware_legged_wbc{
 
 
         // reference-controller values for the same friction pyramid and Cartesian swing PD law (task.info)
-        tickParameters.frictionCoefficient = declarePositive( "friction_coefficient", loadTaskValue( "frictionConeTask.frictionCoefficient" ), "Friction coefficient mu of the inner pyramid; default task.info frictionConeTask." );
-        tickParameters.taskSettings.kp     = declareNonnegative( "swing_kp", loadTaskValue( "swingLegTask.kp" ), "Swing-foot position gain, s^-2; default task.info swingLegTask.kp." );
-        tickParameters.taskSettings.kd     = declareNonnegative( "swing_kd", loadTaskValue( "swingLegTask.kd" ), "Swing-foot velocity gain, s^-1; default task.info swingLegTask.kd." );
+        tickParameters.frictionCoefficient = declarePositive( "friction_coefficient", loadTaskValue( "frictionConeTask.frictionCoefficient" ), "Friction coefficient mu of the inner pyramid; default task.info frictionConeTask.", true );
+        tickParameters.taskSettings.kp     = declareNonnegative( "swing_kp", loadTaskValue( "swingLegTask.kp" ), "Swing-foot position gain, s^-2; default task.info swingLegTask.kp.", true );
+        tickParameters.taskSettings.kd     = declareNonnegative( "swing_kd", loadTaskValue( "swingLegTask.kd" ), "Swing-foot velocity gain, s^-1; default task.info swingLegTask.kd.", true );
 
 
         // task weights: no approved value (task.info's row multipliers are the reference controller's convention)
-        tickParameters.taskSettings.baseWeight  = declareNonnegative( "base_acceleration_weight", MISSING_COMMISSIONING_VALUE, "Base acceleration task weight; commissioning value." );
-        tickParameters.taskSettings.swingWeight = declareNonnegative( "swing_weight", MISSING_COMMISSIONING_VALUE, "Swing-foot task weight; commissioning value." );
-        tickParameters.taskSettings.forceWeight = declareNonnegative( "contact_force_weight", MISSING_COMMISSIONING_VALUE, "Contact-force task weight; commissioning value." );
+        tickParameters.taskSettings.baseWeight  = declareNonnegative( "base_acceleration_weight", MISSING_COMMISSIONING_VALUE, "Base acceleration task weight; tuning value (tuning_config.yaml).", true );
+        tickParameters.taskSettings.swingWeight = declareNonnegative( "swing_weight", MISSING_COMMISSIONING_VALUE, "Swing-foot task weight; tuning value (tuning_config.yaml).", true );
+        tickParameters.taskSettings.forceWeight = declareNonnegative( "contact_force_weight", MISSING_COMMISSIONING_VALUE, "Contact-force task weight; tuning value (tuning_config.yaml).", true );
 
 
         // ages and timing
@@ -262,12 +265,47 @@ namespace terrain_aware_legged_wbc{
             std::string names;
             for ( const std::string & name : invalidParameters ) names += " " + name;
             throw std::invalid_argument( "wbc_node needs positive finite (weights and gains: nonnegative finite) startup values for:" + names +
-                                         " (see config/core/wbc_commissioning.yaml)" );
+                                         " (see config/core/wbc_commissioning.yaml and config/tuning_config.yaml)" );
         }
         if ( tolerances.minimumReciprocalCondition > 1.0 || tickParameters.maximumWorkingSetRecalculations <= 0 )
         {
             throw std::invalid_argument( "minimum_reciprocal_condition must be in (0, 1] and max_working_set_recalculations positive" );
         }
+
+
+        // --- live tuning (rqt_reconfigure, ros2 param set): the tuning parameters are range-checked here and written
+        // into tickParameters; the single-threaded container runs this between control ticks, so the next tick uses them
+        // and a rejected set leaves every value unchanged
+        tuningCallbackHandle = add_on_set_parameters_callback( [ this ]( const std::vector<rclcpp::Parameter> & parameters ){
+            rcl_interfaces::msg::SetParametersResult result;
+            result.successful = true;
+            const std::set<std::string> tuningNames{ "friction_coefficient", "swing_kp", "swing_kd", "base_acceleration_weight", "swing_weight", "contact_force_weight" };
+            for ( const rclcpp::Parameter & parameter : parameters )
+            {
+                if ( !tuningNames.count( parameter.get_name() ) ) continue;  // every other parameter is read-only or declared after this callback
+                const double value      = parameter.as_double();
+                const bool   isPositive = parameter.get_name() == "friction_coefficient";
+                if ( !( std::isfinite( value ) && ( isPositive ? value > 0.0 : value >= 0.0 ) ) )
+                {
+                    result.successful = false;
+                    result.reason     = parameter.get_name() + ( isPositive ? " must be positive and finite" : " must be nonnegative and finite" );
+                    return result;
+                }
+            }
+            for ( const rclcpp::Parameter & parameter : parameters )
+            {
+                const std::string & name = parameter.get_name();
+                if ( !tuningNames.count( name ) ) continue;
+                if ( name == "friction_coefficient" )     tickParameters.frictionCoefficient      = parameter.as_double();
+                if ( name == "swing_kp" )                 tickParameters.taskSettings.kp          = parameter.as_double();
+                if ( name == "swing_kd" )                 tickParameters.taskSettings.kd          = parameter.as_double();
+                if ( name == "base_acceleration_weight" ) tickParameters.taskSettings.baseWeight  = parameter.as_double();
+                if ( name == "swing_weight" )             tickParameters.taskSettings.swingWeight = parameter.as_double();
+                if ( name == "contact_force_weight" )     tickParameters.taskSettings.forceWeight = parameter.as_double();
+                RCLCPP_INFO( get_logger(), "tuning: %s = %g from the next control tick", name.c_str(), parameter.as_double() );
+            }
+            return result;
+        } );
 
 
         // --- frames and startup selections (structural; never switched at runtime)

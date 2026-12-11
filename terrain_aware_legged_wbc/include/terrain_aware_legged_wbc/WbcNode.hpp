@@ -160,6 +160,7 @@ namespace terrain_aware_legged_wbc{
             rclcpp::Publisher<std_msgs::msg::String>::SharedPtr                                       statusPublisher;
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            evaluatedPolicyInputPublisher;
             rclcpp::TimerBase::SharedPtr                                                              controlTimer;
+            rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr                         tuningCallbackHandle;
     };
 
 }  // namespace terrain_aware_legged_wbc

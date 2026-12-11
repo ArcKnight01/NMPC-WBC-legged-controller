@@ -6,7 +6,7 @@ includes it with a profile's files.
 Usage: ros2 launch terrain_aware_legged_wbc wbc.launch.py commissioning_file:=<filled copy of wbc_commissioning.yaml>
 
 Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
-design_file (default config/design_config.yaml), overlay_parameters_file (default empty: none; loaded after the design
+design_file (default config/design_config.yaml), tuning_file (default config/tuning_config.yaml), overlay_parameters_file (default empty: none; loaded after the design
 file), commissioning_file (default config/core/wbc_commissioning.yaml, whose .nan entries the node rejects until they are filled), odometry_topic (default
 state_estimation/odom, remapped onto the node's relative odom).
 
@@ -45,13 +45,13 @@ def build_wbc_container( context : LaunchContext ) -> list:
 
 
     # pseudo-code:
-    # parameters = [ parameters_file, design_file ] + ( [ overlay_parameters_file ] if it is not empty ) + [ commissioning_file, use_sim_time ]
+    # parameters = [ parameters_file, setup_file, design_file, tuning_file ] + ( [ overlay_parameters_file ] if it is not empty ) + [ commissioning_file, use_sim_time ]
     # ( later files override earlier ones )
     # container wbc_container ( rclcpp_components ) loading wbc_node with those parameters, odom remapped to odometry_topic
 
 
     overlay_parameters_file = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
-    parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "setup_file" ), LaunchConfiguration( "design_file" ) ]
+    parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "setup_file" ), LaunchConfiguration( "design_file" ), LaunchConfiguration( "tuning_file" ) ]
     if overlay_parameters_file:
         parameters.append( overlay_parameters_file )
     parameters.append( LaunchConfiguration( "commissioning_file" ) )
@@ -93,7 +93,7 @@ def generate_launch_description() -> LaunchDescription:
 
     # pseudo-code:
     # arguments: use_sim_time, namespace, parameters_file ( default config/core/core_param.yaml ), design_file, overlay_parameters_file,
-    #            commissioning_file, odometry_topic
+    #            tuning_file, commissioning_file, odometry_topic
     # container = build_wbc_container( context )        (when the launch runs)
 
 
@@ -106,8 +106,9 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "parameters_file",         default_value = os.path.join( config_directory, "core", "core_param.yaml" ), description = "Core parameters of wbc_node with a verified source." ),
         DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ), description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after the core file." ),
         DeclareLaunchArgument( "design_file",             default_value = os.path.join( config_directory, "design_config.yaml" ),    description = "Design selectors of wbc_node, loaded after parameters_file." ),
+        DeclareLaunchArgument( "tuning_file",             default_value = os.path.join( config_directory, "tuning_config.yaml" ),    description = "Tuning values of wbc_node (task weights, swing gains), loaded after design_file; live-tunable." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "",                                                        description = "Optional parameter file loaded after parameters_file (for example a bringup profile's wbc.yaml)." ),
-        DeclareLaunchArgument( "commissioning_file",      default_value = os.path.join( config_directory, "core", "wbc_commissioning.yaml" ), description = "Commissioning values of wbc_node (ages, tolerances, weights)." ),
+        DeclareLaunchArgument( "commissioning_file",      default_value = os.path.join( config_directory, "core", "wbc_commissioning.yaml" ), description = "Commissioning values of wbc_node (ages, tolerances)." ),
         DeclareLaunchArgument( "odometry_topic",          default_value = "state_estimation/odom",                                   description = "Odometry the node reads as odom." ),
 
 

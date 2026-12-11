@@ -1,0 +1,19 @@
+# Tuning values of wbc_node: weights and gains that are changed while the robot runs.
+# Loaded after design_config.yaml. Each one can also be set live (rqt_reconfigure, ros2 param set); the node range-checks
+# the new value and uses it from the next control tick. Every other wbc_node parameter is read-only.
+# The weights are .nan on purpose: no weight has been approved, and the node refuses to start until a value is given
+# (a bringup preset's wbc_tuning.yaml holds labelled comparison values).
+wbc_node:
+  ros__parameters:
+    # task weights w_r >= 0, applied once as sqrt( w_r ) on each task row.
+    # Labelled comparison only: task.info's reference row multipliers (swingLeg 100, baseAccel 1, contactForce 0.05)
+    # correspond to w = 10000, 1, 0.0025 under this convention.
+    base_acceleration_weight: .nan         # cost per (m/s^2)^2 and (rad/s^2)^2
+    swing_weight: .nan                     # cost per (m/s^2)^2
+    contact_force_weight: .nan             # cost per N^2
+
+    # swing-foot Cartesian PD gains and the friction coefficient: unset here, so the node reads task.info
+    # (swingLegTask.kp, swingLegTask.kd, frictionConeTask.frictionCoefficient). Uncomment to override.
+    # swing_kp: 350.0                      # s^-2
+    # swing_kd: 37.0                       # s^-1
+    # friction_coefficient: 0.3            # mu of the inner pyramid
