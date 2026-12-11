@@ -1,0 +1,6 @@
+# Tuning values of execution_interface. Loaded after design_config.yaml (then a bringup preset's
+# execution_interface.yaml). default_kd can be set live (rqt_reconfigure, ros2 param set): the node range-checks it
+# (nonnegative, finite) and sends it with the next command. Every other parameter is read-only.
+execution_interface:
+  ros__parameters:
+    default_kd: 5.5                 # N m s/rad; Legubiao quadruped_ros2_control baseline default_kd (go2_description config/gazebo.yaml); 0 = torque only

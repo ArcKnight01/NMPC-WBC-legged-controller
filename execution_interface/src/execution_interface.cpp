@@ -50,15 +50,21 @@ public:
         RCLCPP_INFO( get_logger(), "execution_interface started" );
 
         // How long the WBC may be silent before the torques are zeroed (s)
-        commandTimeout = declare_parameter( "command_timeout", 0.1 );
+        // every parameter is read once at startup ( read_only ), except default_kd ( tuning_config.yaml ), which can be
+        // set live: the callback below range-checks it and the next forwarded command carries it
+        rcl_interfaces::msg::ParameterDescriptor descriptor;
+        descriptor.read_only = true;
+        commandTimeout = declare_parameter( "command_timeout", 0.1, descriptor );
         // Joint damping kd of the hardware PD law, N m s/rad; 0 = torque only (kp is always sent as 0)
         if ( !std::isfinite( commandTimeout ) || commandTimeout <= 0.0 )
         {
             throw std::invalid_argument( "command_timeout must be finite and positive" );
         }
         // default_kd is the Legubiao quadruped_ros2_control baseline's name; joint_damping is read for one release when set
-        jointDamping   = declare_parameter( "default_kd", 0.0 );
-        const double deprecatedJointDamping = declare_parameter( "joint_damping", std::numeric_limits<double>::quiet_NaN() );
+        rcl_interfaces::msg::ParameterDescriptor tuningDescriptor;
+        tuningDescriptor.description = "Joint damping kd sent with every torque, N m s/rad; live-tunable (>= 0, finite).";
+        jointDamping   = declare_parameter( "default_kd", 0.0, tuningDescriptor );
+        const double deprecatedJointDamping = declare_parameter( "joint_damping", std::numeric_limits<double>::quiet_NaN(), descriptor );
         if ( std::isfinite( deprecatedJointDamping ) )
         {
             RCLCPP_WARN( get_logger(), "joint_damping is deprecated; use default_kd" );
@@ -70,7 +76,7 @@ public:
         }
         // Clock of the watchdog: steady (real elapsed time) or ros (the node clock: simulated time with use_sim_time,
         // which stops when the simulation stalls, so a stall the robot cannot feel does not zero the torques)
-        const std::string clockName = declare_parameter( "watchdog_clock", std::string( "steady" ) );
+        const std::string clockName = declare_parameter( "watchdog_clock", std::string( "steady" ), descriptor );
         if ( clockName != "steady" && clockName != "ros" )
         {
             throw std::invalid_argument( "watchdog_clock must be steady or ros" );
@@ -98,6 +104,26 @@ public:
         // Watchdog every 20 ms, on the same clock it measures the silence with
         watchdogTimer = ( clockName == "ros" ) ? rclcpp::create_timer( this, get_clock(), rclcpp::Duration( std::chrono::milliseconds( 20 ) ), [ this ]() { onWatchdog(); } ) :
                         create_wall_timer( std::chrono::milliseconds( 20 ), [ this ]() { onWatchdog(); } );
+
+
+        // Live tuning of default_kd: the single-threaded executor runs this between commands
+        tuningCallbackHandle = add_on_set_parameters_callback( [ this ]( const std::vector<rclcpp::Parameter> & parameters ){
+            rcl_interfaces::msg::SetParametersResult result;
+            result.successful = true;
+            for ( const rclcpp::Parameter & parameter : parameters )
+            {
+                if ( parameter.get_name() != "default_kd" ) continue;
+                if ( !( std::isfinite( parameter.as_double() ) && parameter.as_double() >= 0.0 ) )
+                {
+                    result.successful = false;
+                    result.reason     = "default_kd must be nonnegative and finite";
+                    return result;
+                }
+                jointDamping = parameter.as_double();
+                RCLCPP_INFO( get_logger(), "tuning: default_kd = %g from the next command", jointDamping );
+            }
+            return result;
+        } );
     }
 
 private:
@@ -105,6 +131,7 @@ private:
 
     double              commandTimeout;
     double              jointDamping;
+    rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr tuningCallbackHandle;
     rclcpp::Clock::SharedPtr watchdogClock;    // steady, or the node clock ( watchdog_clock )
     rclcpp::Time        lastCommandTime;
     bool                isZeroed = true;     // nothing has been forwarded yet

@@ -69,6 +69,8 @@ namespace locomotion_reference
             // core objects
             std::unique_ptr<RaibertHeuristics> raibertHeuristics;
             std::unique_ptr<FootholdSelector>  footholdSelector;
+            FootholdSelectorParameters         selectorParameters;     // selector.* ; the weights are live-tunable
+            rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr tuningCallbackHandle;
             std::shared_ptr<const TerrainMap>  terrain;
             std::shared_ptr<const TerrainMap>  emptyTerrain;     // used while the map is stale
 

@@ -9,7 +9,7 @@ Usage: ros2 launch legged_controller_bringup controller_stack.launch.py profile:
 A profile is a preset folder config/presets/<profile>/ holding any of mpc.yaml (overlay on terrain_aware_legged_mpc
 config/core/core_param.yaml and design_config.yaml), wbc.yaml (overlay on terrain_aware_legged_wbc's core and design
 files), wbc_commissioning.yaml (replaces config/core/wbc_commissioning.yaml), wbc_tuning.yaml (replaces config/tuning_config.yaml), footholds.yaml (starts foothold_planner
-with this overlay), execution_interface.yaml (overlay on execution_interface's core and design files) and
+with this overlay), execution_interface.yaml (overlay on execution_interface's core, design and tuning files) and
 state_estimation.yaml (overlay on state_estimation's core and design files, below the estimator's launch arguments), plus
 profile.yaml naming an optional base profile. A file the profile lacks comes from its base profile, then from the
 package's own config. An empty profile uses the package configs only, so wbc_node refuses to start on the .nan
@@ -134,7 +134,7 @@ def build_controller_stack( context : LaunchContext ) -> list:
     #      tuning_file = profile wbc_tuning.yaml ( or the package's tuning_config.yaml )
     #      commissioning_file = profile wbc_commissioning.yaml ( or the package's .nan file )
     # scope each include so its launch arguments cannot become defaults for sibling includes
-    # execution_interface: its core and design files, then profile execution_interface.yaml ( if any ), then use_sim_time
+    # execution_interface: its core, design and tuning files, then profile execution_interface.yaml ( if any ), then use_sim_time
 
 
     chain         = get_profile_chain( LaunchConfiguration( "profile" ).perform( context ) )
@@ -144,7 +144,8 @@ def build_controller_stack( context : LaunchContext ) -> list:
     launch_file   = lambda package, name : PythonLaunchDescriptionSource( os.path.join( share( package ), "launch", name ) )
     wbc_config    = os.path.join( share( "terrain_aware_legged_wbc" ), "config" )
     relay_config  = [ os.path.join( share( "execution_interface" ), "config", "core", "core_param.yaml" ),
-                      os.path.join( share( "execution_interface" ), "config", "design_config.yaml" ) ]
+                      os.path.join( share( "execution_interface" ), "config", "design_config.yaml" ),
+                      os.path.join( share( "execution_interface" ), "config", "tuning_config.yaml" ) ]
     relay_overlay = get_profile_file( chain, "execution_interface.yaml", "" )
     estimation_overlay = get_profile_file( chain, "state_estimation.yaml", os.path.join( share( "state_estimation" ), "config", "design_config.yaml" ) )
 

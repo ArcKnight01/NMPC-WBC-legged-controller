@@ -1,0 +1,12 @@
+# Tuning values of locomotion_reference: weights that are changed while the robot runs. Loaded after
+# design_config.yaml (then a bringup preset's footholds.yaml). Each can be set live (rqt_reconfigure, ros2 param set):
+# foothold_planner range-checks it (nonnegative, finite) and uses it from the next plan. Every other parameter is read-only.
+foothold_planner:
+  ros__parameters:
+    # FootholdSelector cost per candidate p (FootholdSelector.hpp)
+    selector:
+      distance_weight: 100.0        # cost per m^2 of distance from the nominal foothold
+      stickiness_weight: 50.0       # cost per m^2 of distance from the previous selection (during swing)
+      edge_weight: 20.0             # cost per m of spread above the threshold
+      traversability_weight: 1.0    # cost per unit of ( 1 - traversability )
+      variance_weight: 100.0        # cost per m^2 of height variance
