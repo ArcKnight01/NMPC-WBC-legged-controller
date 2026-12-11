@@ -17,9 +17,6 @@ state_estimation:
     odom_frame: odom
     foot_force_timeout: 0.05            # s; older force readings count as missing
     imu_decimation: 2                   # correction tick every N IMU periods; at 1 the Python node cannot keep up with the 1 kHz IMU
-    joint_position_noise: 0.01          # rad; sigma_q of R_KF (encoder and backlash; conservative)
-    joint_velocity_noise: 0.05          # rad/s; sigma_qdot of the slip covariance
-    slip_velocity_noise: 0.15           # m/s; sigma_slip, the stance-foot speed allowed before a foot counts as slipping
     slip_gate: 7.81                     # chi^2_3 at p = 0.05 on the slip statistic D^2
     imu_period: 0.001                   # s; 1 kHz IMU (gazebo.yaml controller_manager update_rate 1000)
     sensor_qos_depth: 1                 # sensor queue depth; 1 = newest sample only. At 50 the saturated node ran 50 ms behind (odom and measured contacts 50 ms old, 2026-12-06); at 1 they are 1-2 ms old
@@ -55,30 +52,7 @@ state_estimation:
     external_odometry_increment_rotation_max: 0.15   # rad per sample
     external_odometry_position_std: 0.2              # m, added to the message covariance
     external_odometry_rotation_std: 0.01             # rad, added to the message covariance
-    # Noise values tuned offline against Gazebo ground truth (tools/tune_noise.py,
-    # 2-fold cross-validated; see REPORT.md Phase 4). They suit the simulator;
-    # re-tune on hardware, where IMU noise and foot slip are larger.
-    noise:
-      # accel_noise and kinematics_noise re-tuned 2026-12-06 on the custom MPC+WBC trot bags (offline replay, 4 runs):
-      # the legubiao-run values (0.00625, 0.02) trusted the accelerometer through foot impacts, and the height drifted
-      # 4-10 cm RMS (up to 80 cm before a fall); these give 0.3-0.8 cm RMS with the same XY error.
-      accel_noise: 0.2                    # m/s^2/sqrt(Hz); was 0.00625 (tuned on legubiao runs), originally 0.1
-      gyro_noise: 0.000625                # rad/s/sqrt(Hz); tuned (was 0.01)
-      accel_bias_walk: 0.008              # tuned (was 0.001)
-      gyro_bias_walk: 0.0008              # tuned (was 0.0001)
-      foot_stance_walk: 0.000625          # m/sqrt(s); tuned in sim (was 0.01); raise for sand / real feet (slip)
-      foot_swing_walk: 100.0
-      position_walk: 0.0001
-      kinematics_noise: 0.005             # m; was 0.02 (tuned on legubiao runs), originally 0.01
-      foot_height_noise: 0.1              # m; legubiao task.info footHeightSensorNoise 0.01, used as a variance there
-      orientation_noise: 0.01             # rad per axis, IMU orientation measurement (orientation_source imu_*); raise on hardware
-      init_position: 0.01
-      init_velocity: 0.1
-      init_roll_pitch: 0.1
-      init_yaw: 0.01
-      init_foot: 0.02
-      init_accel_bias: 0.1
-      init_gyro_bias: 0.0046875           # tuned (was 0.3)
+    # the noise standard deviations (joint_*_noise, slip_velocity_noise, noise.*) are in ../tuning_config.yaml (live-tunable)
 
 # Parameters for the drive_robot test tool (scripted unitree_guide_controller commands).
 # The values equal the defaults in drive_robot_node.py, so running without this file
