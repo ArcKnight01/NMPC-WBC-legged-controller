@@ -38,7 +38,7 @@ std::optional<double> computeSignedDistance( const SignedDistanceField & field,
 
 <a id="computesigneddistancegradient-pseudocode"></a>
 
-[eq:perceptive-sdf-trilinear-gradient](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-trilinear-gradient) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSignedDistanceGradient()`](../src/SwingCollisionConstraints.cpp#L68) · Exact · selectable MPC option, off by default.
+[eq:perceptive-sdf-trilinear-gradient](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-trilinear-gradient) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSignedDistanceGradient()`](../src/SwingCollisionConstraints.cpp#L81) · Exact · selectable MPC option, off by default.
 
 
 $$
@@ -65,7 +65,7 @@ std::optional<Eigen::Vector3d> computeSignedDistanceGradient( const SignedDistan
 
 <a id="computespherecollisionvalue-pseudocode"></a>
 
-[eq:perceptive-link-sdf-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-link-sdf-clearance) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSphereCollisionValue()`](../src/SwingCollisionConstraints.cpp#L119) · Exact · selectable MPC option, off by default.
+[eq:perceptive-link-sdf-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-link-sdf-clearance) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSphereCollisionValue()`](../src/SwingCollisionConstraints.cpp#L145) · Exact · selectable MPC option, off by default.
 
 
 $$
@@ -91,7 +91,7 @@ double computeSphereCollisionValue( double signedDistance,
 
 <a id="computespherecollisionjacobian-pseudocode"></a>
 
-[eq:perceptive-sdf-clearance-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-clearance-jacobian) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSphereCollisionJacobian()`](../src/SwingCollisionConstraints.cpp#L135) · Exact · selectable MPC option, off by default.
+[eq:perceptive-sdf-clearance-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-clearance-jacobian) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSphereCollisionJacobian()`](../src/SwingCollisionConstraints.cpp#L161) · Exact · selectable MPC option, off by default.
 
 
 $$
@@ -116,7 +116,7 @@ Eigen::RowVectorXd computeSphereCollisionJacobian( const Eigen::Vector3d & dista
 
 <a id="computeswingphase-pseudocode"></a>
 
-[contract:mpc-swing-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-clearance) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSwingPhase()`](../src/SwingCollisionConstraints.cpp#L150) · Exact · selectable MPC option, off by default.
+[contract:mpc-swing-clearance](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-clearance) · no diagram box yet (Gap row in the lookup) · [`terrain_aware_legged_mpc::computeSwingPhase()`](../src/SwingCollisionConstraints.cpp#L176) · Exact · selectable MPC option, off by default.
 
 
 $$

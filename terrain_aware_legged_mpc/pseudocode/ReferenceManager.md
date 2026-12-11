@@ -1597,7 +1597,7 @@ std::optional<FootholdRegion> getTouchdownRegion( size_t leg, double time ) cons
 <a id="setsigneddistancefield-pseudocode"></a>
 <a id="getsigneddistancefield-pseudocode"></a>
 
-[eq:perceptive-sdf-trilinear](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-trilinear) · no diagram box yet (Gap row in the lookup) · [`setSignedDistanceField()`](../src/ReferenceManager.cpp#L1263), [`getSignedDistanceField()`](../src/ReferenceManager.cpp#L1278) · Exact · no node input sets the field yet, so the collision term stays inactive.
+[eq:perceptive-sdf-trilinear](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/07_perceptive_terrain_landing_clearance_and_traction.md#eq:perceptive-sdf-trilinear) · no diagram box yet (Gap row in the lookup) · [`setSignedDistanceField()`](../src/ReferenceManager.cpp#L1725), [`getSignedDistanceField()`](../src/ReferenceManager.cpp#L1740) · Exact · no node input sets the field yet, so the collision term stays inactive.
 
 ```cpp
 void setSignedDistanceField( std::shared_ptr<const SignedDistanceField> field )

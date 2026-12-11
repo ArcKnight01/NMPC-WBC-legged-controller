@@ -38,7 +38,7 @@ The MPC and WBC are two nodes, so $\mathbf x^*(t)$ and $\mathbf u^*(t)$ come fro
 
 <a id="computedesiredgeneralizedvelocity-pseudocode"></a>
 
-[eq:wbc-desired-generalized-velocity](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#eq:wbc-desired-generalized-velocity) · [`wbc_model` / `dvel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredgeneralizedvelocity) · [`terrain_aware_legged_wbc::computeDesiredGeneralizedVelocity()`](../src/WbcCost.cpp#L92) · Exact · live custom path.
+[eq:wbc-desired-generalized-velocity](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#eq:wbc-desired-generalized-velocity) · [`wbc_model` / `dvel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredgeneralizedvelocity) · [`terrain_aware_legged_wbc::computeDesiredGeneralizedVelocity()`](../src/WbcCost.cpp#L98) · Exact · live custom path.
 
 
 $$
@@ -72,7 +72,7 @@ The MPC state carries normalized momentum $\mathbf h_G/m$, not a base velocity, 
 
 <a id="computedesiredmodelterms-pseudocode"></a>
 
-[contract:wbc-desired-model](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#contract:wbc-desired-model) · [`wbc_model` / `dmt`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredmodelterms) · [`terrain_aware_legged_wbc::computeDesiredModelTerms()`](../src/WbcCost.cpp#L117) · Exact · live custom path.
+[contract:wbc-desired-model](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#contract:wbc-desired-model) · [`wbc_model` / `dmt`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredmodelterms) · [`terrain_aware_legged_wbc::computeDesiredModelTerms()`](../src/WbcCost.cpp#L123) · Exact · live custom path.
 
 
 $$
@@ -112,7 +112,7 @@ The desired model has its own Pinocchio data, so evaluating it never overwrites 
 
 <a id="computedesiredcentroidalmomentumratefromplannedcontactforces-pseudocode"></a>
 
-[eq:wbc-desired-momentum-rate](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-desired-momentum-rate) · [`wbc_desired_motion` / `dmr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredcentroidalmomentumratefromplannedcontactforces) · [`terrain_aware_legged_wbc::computeDesiredCentroidalMomentumRateFromPlannedContactForces()`](../src/WbcCost.cpp#L200) · Exact · live custom path.
+[eq:wbc-desired-momentum-rate](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-desired-momentum-rate) · [`wbc_desired_motion` / `dmr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredcentroidalmomentumratefromplannedcontactforces) · [`terrain_aware_legged_wbc::computeDesiredCentroidalMomentumRateFromPlannedContactForces()`](../src/WbcCost.cpp#L210) · Exact · live custom path.
 
 
 $$
@@ -149,7 +149,7 @@ A swing foot has $\mathbf f_i^* = \mathbf 0$ in the plan, so every foot can be s
 
 <a id="computedesiredjointacceleration-pseudocode"></a>
 
-[eq:wbc-joint-rate-difference](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-joint-rate-difference) · [`wbc_desired_motion` / `joint`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredjointacceleration) · [`terrain_aware_legged_wbc::computeDesiredJointAcceleration()`](../src/WbcCost.cpp#L216) · Exact · live after predecessor admission.
+[eq:wbc-joint-rate-difference](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-joint-rate-difference) · [`wbc_desired_motion` / `joint`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredjointacceleration) · [`terrain_aware_legged_wbc::computeDesiredJointAcceleration()`](../src/WbcCost.cpp#L234) · Exact · live after predecessor admission.
 
 
 **Analytical (continuous).**
@@ -189,7 +189,7 @@ A discontinuous policy change can produce a large difference. The proposed histo
 
 <a id="computedesiredbaseacceleration-pseudocode"></a>
 
-[eq:wbc-base-acceleration](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-base-acceleration) · [`wbc_desired_motion` / `dba`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredbaseacceleration) · [`terrain_aware_legged_wbc::computeDesiredBaseAcceleration()`](../src/WbcCost.cpp#L245) · Exact · live custom path.
+[eq:wbc-base-acceleration](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-base-acceleration) · [`wbc_desired_motion` / `dba`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedesiredbaseacceleration) · [`terrain_aware_legged_wbc::computeDesiredBaseAcceleration()`](../src/WbcCost.cpp#L255) · Exact · live custom path.
 
 
 $$
@@ -221,7 +221,7 @@ $\mathbf A_b$ is invertible, so the base acceleration that reproduces the planne
 
 <a id="buildbaseaccelerationtrackingtask-pseudocode"></a>
 
-[eq:wbc-base-acceleration-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-base-acceleration-task) · [`wbc_cost` / `t_b`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildbaseaccelerationtrackingtask) · [`terrain_aware_legged_wbc::buildBaseAccelerationTrackingTask()`](../src/WbcCost.cpp#L264) · Exact · live custom path.
+[eq:wbc-base-acceleration-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-base-acceleration-task) · [`wbc_cost` / `t_b`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildbaseaccelerationtrackingtask) · [`terrain_aware_legged_wbc::buildBaseAccelerationTrackingTask()`](../src/WbcCost.cpp#L274) · Exact · live custom path.
 
 
 $$
@@ -252,7 +252,7 @@ This is how the planned momentum, which the MPC optimized, reaches the torques.
 
 <a id="computeswingfootaccelerationcommand-pseudocode"></a>
 
-[eq:wbc-swing-acceleration-command](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-swing-acceleration-command) · [`wbc_cost` / `cpd`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingfootaccelerationcommand) · [`terrain_aware_legged_wbc::computeSwingFootAccelerationCommand()`](../src/WbcCost.cpp#L283) · Exact · live custom path.
+[eq:wbc-swing-acceleration-command](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-swing-acceleration-command) · [`wbc_cost` / `cpd`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeswingfootaccelerationcommand) · [`terrain_aware_legged_wbc::computeSwingFootAccelerationCommand()`](../src/WbcCost.cpp#L293) · Exact · live custom path.
 
 
 $$
@@ -283,7 +283,7 @@ For the legubiao reference gains $k_p=350$ and $k_d=37$, and with the task held 
 
 <a id="buildswingfootaccelerationtrackingtask-pseudocode"></a>
 
-[eq:wbc-swing-acceleration-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-swing-acceleration-task) · [`wbc_cost` / `t_sw`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildswingfootaccelerationtrackingtask) · [`terrain_aware_legged_wbc::buildSwingFootAccelerationTrackingTask()`](../src/WbcCost.cpp#L302) · Exact · live custom path.
+[eq:wbc-swing-acceleration-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-swing-acceleration-task) · [`wbc_cost` / `t_sw`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildswingfootaccelerationtrackingtask) · [`terrain_aware_legged_wbc::buildSwingFootAccelerationTrackingTask()`](../src/WbcCost.cpp#L312) · Exact · live custom path.
 
 
 $$
@@ -319,7 +319,7 @@ Stance feet are held by the hard no-acceleration constraint instead, so only swi
 
 <a id="buildcontactforcetrackingtask-pseudocode"></a>
 
-[eq:wbc-contact-force-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-contact-force-task) · [`wbc_cost` / `t_f`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildcontactforcetrackingtask) · [`terrain_aware_legged_wbc::buildContactForceTrackingTask()`](../src/WbcCost.cpp#L337) · Exact · live custom path.
+[eq:wbc-contact-force-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-contact-force-task) · [`wbc_cost` / `t_f`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildcontactforcetrackingtask) · [`terrain_aware_legged_wbc::buildContactForceTrackingTask()`](../src/WbcCost.cpp#L347) · Exact · live custom path.
 
 
 $$
@@ -350,7 +350,7 @@ A small weight keeps the forces near the plan without overriding the base and sw
 
 <a id="computeweightedtask-pseudocode"></a>
 
-[eq:wbc-weighted-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-weighted-task) · [`wbc_cost` / `wt`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeweightedtask) · [`terrain_aware_legged_wbc::computeWeightedTask()`](../src/WbcCost.cpp#L356) · Exact · live custom path.
+[eq:wbc-weighted-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-weighted-task) · [`wbc_cost` / `wt`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeweightedtask) · [`terrain_aware_legged_wbc::computeWeightedTask()`](../src/WbcCost.cpp#L366) · Exact · live custom path.
 
 
 $$

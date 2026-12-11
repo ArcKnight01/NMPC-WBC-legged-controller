@@ -242,7 +242,7 @@ The filter uses the latest stored joints at each IMU sample, a zero-order hold w
 
 <a id="foot-force-callback-pseudocode"></a>
 
-[contract:se-foot-force-message](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-foot-force-message) · [`se_corr` / `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-foot-force-callback) · [`state_estimation.state_estimation_node.StateEstimationNode.foot_force_callback()`](../state_estimation/state_estimation_node.py#L235) · Exact · estimator function.
+[contract:se-foot-force-message](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-foot-force-message) · [`se_corr` / `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-foot-force-callback) · [`state_estimation.state_estimation_node.StateEstimationNode.foot_force_callback()`](../state_estimation/state_estimation_node.py#L373) · Exact · estimator function.
 
 
 $$
@@ -340,7 +340,7 @@ The 15 N default sits between the measured swing (0.5 to 8 N) and stance (33 to 
 
 <a id="imu-callback-pseudocode"></a>
 
-[contract:se-imu-tick](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-imu-tick) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-imu-callback) · [`state_estimation.state_estimation_node.StateEstimationNode.imu_callback()`](../state_estimation/state_estimation_node.py#L301) · Exact · estimator function.
+[contract:se-imu-tick](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-imu-tick) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-imu-callback) · [`state_estimation.state_estimation_node.StateEstimationNode.imu_callback()`](../state_estimation/state_estimation_node.py#L448) · Exact · estimator function.
 
 
 $$
@@ -533,7 +533,7 @@ With $N_{\mathrm{dec}} > 1$ only every $N_{\mathrm{dec}}$-th sample is processed
 
 <a id="publish-odometry-pseudocode"></a>
 
-[alg:se-publish-odometry](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-publish-odometry) · [`se_fuse` / `pub`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-publish-odometry) · [`state_estimation.state_estimation_node.StateEstimationNode.publish_odometry()`](../state_estimation/state_estimation_node.py#L388) · Exact · custom estimator runtime.
+[alg:se-publish-odometry](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-publish-odometry) · [`se_fuse` / `pub`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-publish-odometry) · [`state_estimation.state_estimation_node.StateEstimationNode.publish_odometry()`](../state_estimation/state_estimation_node.py#L724) · Exact · custom estimator runtime.
 
 
 $$
@@ -591,7 +591,7 @@ The estimate carries the IMU stamp rather than the node clock, so processing lat
 
 <a id="publish-transform-pseudocode"></a>
 
-[alg:se-publish-transform](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-publish-transform) · [`se_fuse` / `pub`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-publish-transform) · [`state_estimation.state_estimation_node.StateEstimationNode.publish_transform()`](../state_estimation/state_estimation_node.py#L423) · Exact · custom estimator runtime.
+[alg:se-publish-transform](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-publish-transform) · [`se_fuse` / `pub`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-publish-transform) · [`state_estimation.state_estimation_node.StateEstimationNode.publish_transform()`](../state_estimation/state_estimation_node.py#L759) · Exact · custom estimator runtime.
 
 
 $$
@@ -662,7 +662,7 @@ The forward kinematics cannot run without joint angles, so IMU samples before th
 
 <a id="get-contact-flags-pseudocode"></a>
 
-[contract:se-force-freshness-gate](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-force-freshness-gate) · [`se_corr` · proposed force freshness and fallback after `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-contact-flags) · [`state_estimation.state_estimation_node.StateEstimationNode.__get_contact_flags()`](../state_estimation/state_estimation_node.py#L461) · Exact · estimator function.
+[contract:se-force-freshness-gate](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-force-freshness-gate) · [`se_corr` · proposed force freshness and fallback after `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-contact-flags) · [`state_estimation.state_estimation_node.StateEstimationNode.__get_contact_flags()`](../state_estimation/state_estimation_node.py#L797) · Exact · estimator function.
 
 The force callback records each accepted contact flag before publication throttling. For each foot, select the newest record at or before the IMU stamp and reject it if older than the force timeout. Apply the configured missing-force policy when any leg has no eligible record. Clear all histories on the existing node-clock rewind path.
 

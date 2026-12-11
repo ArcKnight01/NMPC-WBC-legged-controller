@@ -237,7 +237,7 @@ When any of the four heights is NaN, the height of the nearest valid cell among 
 
 <a id="getvariance-pseudocode"></a>
 
-[alg:locomotion-get-variance](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-get-variance) · [`foothold_terrain_queries` / `v`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getvariance) · [`locomotion_reference::TerrainMap::getVariance()`](../src/foothold_planner/TerrainMap.cpp#L173) · Exact · terrain query.
+[alg:locomotion-get-variance](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-get-variance) · [`foothold_terrain_queries` / `v`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getvariance) · [`locomotion_reference::TerrainMap::getVariance()`](../src/foothold_planner/TerrainMap.cpp#L198) · Exact · terrain query.
 
 
 $$
@@ -284,7 +284,7 @@ A missing layer is one whose size differs from the elevation layer's, including 
 
 <a id="gettraversability-pseudocode"></a>
 
-[alg:locomotion-get-traversability](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-get-traversability) · [`foothold_terrain_queries` / `t`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-gettraversability) · [`locomotion_reference::TerrainMap::getTraversability()`](../src/foothold_planner/TerrainMap.cpp#L199) · Exact · terrain query.
+[alg:locomotion-get-traversability](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-get-traversability) · [`foothold_terrain_queries` / `t`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-gettraversability) · [`locomotion_reference::TerrainMap::getTraversability()`](../src/foothold_planner/TerrainMap.cpp#L224) · Exact · terrain query.
 
 
 $$
@@ -479,7 +479,7 @@ The samples are at most half a cell apart, both ends included; the nodes do not 
 
 <a id="computesurfacenormal-pseudocode"></a>
 
-[alg:locomotion-compute-surface-normal](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-compute-surface-normal) · [`foothold_terrain_queries` / `n`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computesurfacenormal) · [`locomotion_reference::TerrainMap::computeSurfaceNormal()`](../src/foothold_planner/TerrainMap.cpp#L341) · Exact · terrain query.
+[alg:locomotion-compute-surface-normal](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-compute-surface-normal) · [`foothold_terrain_queries` / `n`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computesurfacenormal) · [`locomotion_reference::TerrainMap::computeSurfaceNormal()`](../src/foothold_planner/TerrainMap.cpp#L366) · Exact · terrain query.
 
 
 **Analytical (continuous).**
