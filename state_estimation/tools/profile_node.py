@@ -149,7 +149,7 @@ def main() -> None:
 
     rclpy.init( args = [ "--ros-args", *[ argument for path in DEFAULT_CONFIG for argument in ( "--params-file", path ) ], "-p", f"urdf_path:={DEFAULT_URDF}",
                          "-p", "use_sim_time:=true", "-p", f"imu_decimation:={decimation}",
-                         "-p", "output_topic:=/state_estimation/odom" ] )
+                         "-p", "publishers.odometry.topic_name:=/state_estimation/odom" ] )
     node                  = sen.StateEstimationNode()
     original_imu_callback = node.imu_callback
     original_publish      = node.publish_odometry
@@ -208,11 +208,11 @@ def main() -> None:
 
     # re-create the IMU subscription so it calls the wrapper (the original is bound at construction)
     for sub in list( node.subscriptions ):
-        if sub.topic_name == node.get_parameter( "imu_topic" ).value:
+        if sub.topic_name == node.get_parameter( "subscribers.imu.topic_name" ).value:
             node.destroy_subscription( sub )
 
     # depth 50: about 50 ms of the 1 kHz IMU stream may queue before the oldest message is dropped
-    node.create_subscription( Imu, node.get_parameter( "imu_topic" ).value, imu_callback, 50 )
+    node.create_subscription( Imu, node.get_parameter( "subscribers.imu.topic_name" ).value, imu_callback, 50 )
 
 
     executor = rclpy.executors.SingleThreadedExecutor()
