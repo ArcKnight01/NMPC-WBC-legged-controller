@@ -8,6 +8,7 @@
 #ifndef TERRAIN_AWARE_LEGGED_WBC__WBC_NODE_HPP_
 #define TERRAIN_AWARE_LEGGED_WBC__WBC_NODE_HPP_
 
+#include <limits>
 #include <traversability_aware_legged_interfaces/msg/joint_effort_command.hpp>
 #include <array>
 #include <deque>
@@ -63,6 +64,16 @@ namespace terrain_aware_legged_wbc{
             void jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr message );
             void measuredContactCallback( traversability_aware_legged_interfaces::msg::MeasuredFootContact::ConstSharedPtr message );
             void elevationMapCallback( grid_map_msgs::msg::GridMap::ConstSharedPtr message );
+
+            /**
+             * Run one control tick on the control timer and respond to a rejected tick.
+             *
+             * Calls dispatchControlTick() and returns when it publishes a torque or when rejected_tick_response is
+             * hold. With resend_last, publishes lastDispatch->command again only when it belongs to the current policy
+             * sequence, isLastTorqueResendable( true, now, lastDispatch->time, stateMaxAge ) holds, the policy source
+             * stamp is fresh, now does not exceed the end of the policy time trajectory and no mode-schedule event
+             * lies between lastDispatch->time and now.
+             */
             void controlTimerCallback();
 
             /** One control tick (the former timer body): true when a torque was published, false on a rejected tick. */
@@ -159,6 +170,10 @@ namespace terrain_aware_legged_wbc{
             rclcpp::Publisher<traversability_aware_legged_interfaces::msg::JointEffortCommand>::SharedPtr commandPublisher;
             rclcpp::Publisher<std_msgs::msg::String>::SharedPtr                                       statusPublisher;
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            evaluatedPolicyInputPublisher;
+            double statusFps = 0.0;    // publishers.status.fps, Hz; 0: every message
+            double lastStatusMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
+            double evaluatedPolicyInputFps = 0.0;    // publishers.evaluated_policy_input.fps, Hz; 0: every message
+            double lastEvaluatedPolicyInputMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
             rclcpp::TimerBase::SharedPtr                                                              controlTimer;
             rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr                         tuningCallbackHandle;
     };

@@ -32,3 +32,26 @@ wbc_node:
 
     max_working_set_recalculations: 20 # qpOASES nWSR; the reference WeightedWbc.cpp value (ocs2_quadruped_controller)
 
+    # Subscribers and publishers: topic names relative to the node namespace (launch remappings still apply, e.g.
+    # odom -> odometry_topic); fps (Hz) caps a diagnostic publisher, 0 publishes every message. The torque command has
+    # no fps: it is sent every control tick (update_rate)
+    subscribers:
+      mpc_policy:
+        topic_name: mpc_policy
+      odom:
+        topic_name: odom
+      joint_states:
+        topic_name: joint_states
+      measured_contact:
+        topic_name: state_estimation/measured_contact
+      elevation_map:
+        topic_name: elevation_mapping_node/elevation_map_raw   # contact_geometry terrain only
+    publishers:
+      joint_effort_command:
+        topic_name: ctrl_msgs/joint_effort_command
+      status:
+        topic_name: "~/status"
+        fps: 0.0
+      evaluated_policy_input:
+        topic_name: "~/evaluated_policy_input"                  # feedback_diagnostics only
+        fps: 0.0
