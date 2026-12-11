@@ -1,3 +1,4 @@
+# Bringup preset file: no base preset (per file, the first preset in the chain wins; files are not merged). Feeds the wbc_node tuning_file, in place of terrain_aware_legged_wbc config/tuning_config.yaml.
 # Tuning values of wbc_node for this preset; replaces terrain_aware_legged_wbc config/tuning_config.yaml.
 wbc_node:
   ros__parameters:

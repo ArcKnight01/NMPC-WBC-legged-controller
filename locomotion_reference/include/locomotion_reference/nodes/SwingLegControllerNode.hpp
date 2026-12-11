@@ -1,4 +1,5 @@
 #pragma once
+#include <limits>
 #include <array>
 #include <memory>
 #include <optional>
@@ -87,6 +88,8 @@ namespace locomotion_reference
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr                                   odometrySubscription;
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr                              jointStatesSubscription;
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                             jointPositionsPublisher;
+            double jointPositionsFps = 0.0;    // publishers.joint_positions.fps, Hz; 0: every message
+            double lastJointPositionsMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
             rclcpp::TimerBase::SharedPtr                                                               controlTimer;
 
             /**

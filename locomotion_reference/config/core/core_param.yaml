@@ -13,13 +13,24 @@ foothold_planner:
     cmd_vel_timeout: 0.5      # commanded twist: plan for standing still
     terrain_timeout: 2.0      # elevation map (5 Hz): plan on flat ground
 
-    # Topics, relative to the node namespace ("~/" is the node's own namespace)
-    gait_schedule_topic: gait_scheduler/gait_schedule
-    odometry_topic:      state_estimation/odom                      # twist in the base frame (state_estimation twist_frame: base)
-    cmd_vel_topic:       cmd_vel
-    terrain_topic:       elevation_mapping_node/elevation_map_raw   # has the elevation, variance and traversability layers
-    footholds_topic:     "~/footholds"                              # output (/foothold_planner/footholds): Float64MultiArray, [ x, y, z ] per leg, FL FR RL RR, odom frame
-    foothold_plan_topic: "~/foothold_plan"                          # output (/foothold_planner/foothold_plan): FootholdPlan, position, terrain normal and validity per leg, FL FR RL RR, odom frame
+    # Subscribers and publishers: topic names relative to the node namespace ("~/" is the node's own namespace);
+    # fps (Hz) caps a publisher's rate, 0 publishes every plan
+    subscribers:
+      gait_schedule:
+        topic_name: gait_scheduler/gait_schedule
+      odometry:
+        topic_name: state_estimation/odom                      # twist in the base frame (state_estimation twist_frame: base)
+      cmd_vel:
+        topic_name: cmd_vel
+      terrain:
+        topic_name: elevation_mapping_node/elevation_map_raw   # has the elevation, variance and traversability layers
+    publishers:
+      footholds:
+        topic_name: "~/footholds"                              # /foothold_planner/footholds: Float64MultiArray, [ x, y, z ] per leg, FL FR RL RR, odom frame
+        fps: 0.0
+      foothold_plan:
+        topic_name: "~/foothold_plan"                          # /foothold_planner/foothold_plan: FootholdPlan, position, terrain normal and validity per leg, FL FR RL RR, odom frame
+        fps: 0.0
 
     raibert:
       # Body height used for the Raibert gain sqrt( h / g ) (m): the Go2's comHeight in OCS2's reference.info
@@ -45,6 +56,8 @@ foothold_planner:
       clearance: 0.05             # m, d_c: foot-to-terrain gap at mid-swing, fading to zero at lift-off and touchdown
 
 # gait_scheduler (the key below must equal the node name). The named gait (gait.preset) is in design_config.yaml.
+# Mutability: startup only. GaitScheduler.cpp declares these parameters without read_only, so ros2 param set accepts
+# them, but the node reads them once and ignores later sets; only gait.preset (design_config.yaml) is live.
 gait_scheduler:
   ros__parameters:
     # Parameters for the Gait- defines how the robot will walk
@@ -61,10 +74,15 @@ gait_scheduler:
 
     # update_rate (gait schedule publications, Hz): legged_controller_bringup config/setups/go2/go2.yaml
 
-    # Output topic, relative to the node ("~/" resolves to /gait_scheduler/gait_schedule)
-    gait_schedule_topic: "~/gait_schedule"
+    # Publishers: topic name relative to the node ("~/" resolves to /gait_scheduler/gait_schedule) and rate (Hz; 0: every schedule)
+    publishers:
+      gait_schedule:
+        topic_name: "~/gait_schedule"
+        fps: 0.0
 
 # swing_leg_controller (the key below must equal the node name). The robot geometry comes from setups/go2/go2.yaml.
+# Mutability: startup only. SwingLegControllerNode.cpp declares its parameters without read_only and registers no
+# parameter callback, so ros2 param set accepts them but the node does not use the new value; restart to change.
 swing_leg_controller:
   ros__parameters:
     # update_rate (control steps, Hz), joints and feet: legged_controller_bringup config/setups/go2/go2.yaml
@@ -80,12 +98,21 @@ swing_leg_controller:
     # How old any input (schedule, footholds, odometry, joint states) may be before nothing is published (s)
     input_timeout: 0.1
 
-    # Topics, relative to the node namespace ("~/" is the node's own namespace)
-    gait_schedule_topic:   gait_scheduler/gait_schedule
-    footholds_topic:       foothold_planner/footholds
-    odometry_topic:        state_estimation/odom
-    joint_states_topic:    joint_states
-    joint_positions_topic: "~/joint_positions"     # output (/swing_leg_controller/joint_positions): 12 angles, rad, joint_names order
+    # Subscribers and publishers: topic names relative to the node namespace ("~/" is the node's own namespace);
+    # fps (Hz) caps the publisher's rate, 0 publishes every control step
+    subscribers:
+      gait_schedule:
+        topic_name: gait_scheduler/gait_schedule
+      footholds:
+        topic_name: foothold_planner/footholds
+      odometry:
+        topic_name: state_estimation/odom
+      joint_states:
+        topic_name: joint_states
+    publishers:
+      joint_positions:
+        topic_name: "~/joint_positions"     # /swing_leg_controller/joint_positions: 12 angles, rad, joint_names order
+        fps: 0.0
 
     # Robot model for the inverse kinematics (Pinocchio). Empty urdf_path: go2_description's urdf/robot.urdf
     urdf_path:   ""

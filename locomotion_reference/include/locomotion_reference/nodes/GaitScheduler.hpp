@@ -1,4 +1,5 @@
 #pragma once
+#include <limits>
 #include <vector>
 
 #include <rclcpp/rclcpp.hpp>
@@ -39,6 +40,8 @@ namespace locomotion_reference
             GaitParameters      gaitParameters;           // the gait in use: the preset, or ( duty factor, phi )
 
             rclcpp::Publisher<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitSchedulePublisher;
+            double gaitScheduleFps             = 0.0;                                         // publishers.gait_schedule.fps, Hz; 0: every schedule
+            double lastGaitScheduleMessageTime = -std::numeric_limits<double>::infinity();   // node clock, s
             rclcpp::TimerBase::SharedPtr                                                            scheduleTimer;
             rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr                       parameterCallback;
 

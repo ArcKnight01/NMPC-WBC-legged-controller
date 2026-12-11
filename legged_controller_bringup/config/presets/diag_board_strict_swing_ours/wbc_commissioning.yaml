@@ -1,3 +1,4 @@
+# Bringup preset file: no base preset (per file, the first preset in the chain wins; files are not merged). Feeds the wbc_node commissioning_file, in place of terrain_aware_legged_wbc config/core/wbc_commissioning.yaml.
 # Profile sim_blind: SIM TRIAL values (Gazebo, 2026-12-06). Not validated and not commissioning results: they are the
 # values the custom stack walked with in simulation (trot in place 5/5, waypoint square 4/4, NMPC 1fbd175). Replaces
 # terrain_aware_legged_wbc config/wbc_commissioning.yaml, which stays all .nan. Never use this profile on hardware.

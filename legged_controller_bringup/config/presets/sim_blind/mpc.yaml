@@ -1,3 +1,4 @@
+# Bringup preset file: no base preset (per file, the first preset in the chain wins; files are not merged). Feeds the mpc_node overlay_parameters_file, loaded last (after terrain_aware_legged_mpc core, setup, design, tuning and package preset files).
 # Profile sim_blind: SIM TRIAL values (Gazebo, 2026-12-06), not commissioning results. Overlay on
 # terrain_aware_legged_mpc config/mpc.yaml. Blind: no foothold plan and no elevation map are running, so the MPC
 # assumes flat ground. Used for the trot-in-place and waypoint-square runs of NMPC 1fbd175.

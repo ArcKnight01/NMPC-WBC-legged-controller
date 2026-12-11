@@ -111,16 +111,44 @@ namespace locomotion_reference
 
 
         descriptor.description = "Input topic of the gait schedule.";
-        const std::string gaitScheduleTopic = declare_parameter( "gait_schedule_topic", std::string( DEFAULT_GAIT_SCHEDULE_TOPIC ), descriptor );
+        std::string gaitScheduleTopic = declare_parameter( "subscribers.gait_schedule.topic_name", std::string( DEFAULT_GAIT_SCHEDULE_TOPIC ), descriptor );
+        descriptor.description = "Deprecated name of subscribers.gait_schedule.topic_name.";
+        const std::string deprecatedGaitScheduleTopic = declare_parameter( "gait_schedule_topic", std::string(), descriptor );
+        if ( !deprecatedGaitScheduleTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "gait_schedule_topic is deprecated; use subscribers.gait_schedule.topic_name" );
+            gaitScheduleTopic = deprecatedGaitScheduleTopic;
+        }
 
         descriptor.description = "Input topic of the odometry: pose in the odom frame, twist in the base frame.";
-        const std::string odometryTopic = declare_parameter( "odometry_topic", std::string( DEFAULT_ODOMETRY_TOPIC ), descriptor );
+        std::string odometryTopic = declare_parameter( "subscribers.odometry.topic_name", std::string( DEFAULT_ODOMETRY_TOPIC ), descriptor );
+        descriptor.description = "Deprecated name of subscribers.odometry.topic_name.";
+        const std::string deprecatedOdometryTopic = declare_parameter( "odometry_topic", std::string(), descriptor );
+        if ( !deprecatedOdometryTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "odometry_topic is deprecated; use subscribers.odometry.topic_name" );
+            odometryTopic = deprecatedOdometryTopic;
+        }
 
         descriptor.description = "Input topic of the commanded base twist, body frame.";
-        const std::string cmdVelTopic = declare_parameter( "cmd_vel_topic", std::string( DEFAULT_CMD_VEL_TOPIC ), descriptor );
+        std::string cmdVelTopic = declare_parameter( "subscribers.cmd_vel.topic_name", std::string( DEFAULT_CMD_VEL_TOPIC ), descriptor );
+        descriptor.description = "Deprecated name of subscribers.cmd_vel.topic_name.";
+        const std::string deprecatedCmdVelTopic = declare_parameter( "cmd_vel_topic", std::string(), descriptor );
+        if ( !deprecatedCmdVelTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "cmd_vel_topic is deprecated; use subscribers.cmd_vel.topic_name" );
+            cmdVelTopic = deprecatedCmdVelTopic;
+        }
 
         descriptor.description = "Input topic of the elevation map (elevation, variance and traversability layers).";
-        const std::string terrainTopic = declare_parameter( "terrain_topic", std::string( DEFAULT_TERRAIN_TOPIC ), descriptor );
+        std::string terrainTopic = declare_parameter( "subscribers.terrain.topic_name", std::string( DEFAULT_TERRAIN_TOPIC ), descriptor );
+        descriptor.description = "Deprecated name of subscribers.terrain.topic_name.";
+        const std::string deprecatedTerrainTopic = declare_parameter( "terrain_topic", std::string(), descriptor );
+        if ( !deprecatedTerrainTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "terrain_topic is deprecated; use subscribers.terrain.topic_name" );
+            terrainTopic = deprecatedTerrainTopic;
+        }
 
         traversabilityLayer = declare_parameter( "traversability_layer", std::string( "traversability" ), descriptor );
         if ( traversabilityLayer.empty() || traversabilityLayer == "elevation" || traversabilityLayer == "variance" )
@@ -129,10 +157,36 @@ namespace locomotion_reference
         }
 
         descriptor.description = "Output topic of the footholds: [ x, y, z ] per leg, FL FR RL RR, odom frame.";
-        const std::string footholdsTopic = declare_parameter( "footholds_topic", std::string( DEFAULT_FOOTHOLDS_TOPIC ), descriptor );
+        std::string footholdsTopic = declare_parameter( "publishers.footholds.topic_name", std::string( DEFAULT_FOOTHOLDS_TOPIC ), descriptor );
+        descriptor.description = "Most footholds messages per second, Hz; 0 publishes every one.";
+        footholdsFps = declare_parameter( "publishers.footholds.fps", 0.0, descriptor );
+        if ( !( std::isfinite( footholdsFps ) && footholdsFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.footholds.fps must be finite and nonnegative" );
+        }
+        descriptor.description = "Deprecated name of publishers.footholds.topic_name.";
+        const std::string deprecatedFootholdsTopic = declare_parameter( "footholds_topic", std::string(), descriptor );
+        if ( !deprecatedFootholdsTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "footholds_topic is deprecated; use publishers.footholds.topic_name" );
+            footholdsTopic = deprecatedFootholdsTopic;
+        }
 
         descriptor.description = "Output topic of the foothold plan: touchdown position, terrain normal and validity per leg, FL FR RL RR, odom frame.";
-        const std::string footholdPlanTopic = declare_parameter( "foothold_plan_topic", std::string( DEFAULT_FOOTHOLD_PLAN_TOPIC ), descriptor );
+        std::string footholdPlanTopic = declare_parameter( "publishers.foothold_plan.topic_name", std::string( DEFAULT_FOOTHOLD_PLAN_TOPIC ), descriptor );
+        descriptor.description = "Most foothold_plan messages per second, Hz; 0 publishes every one.";
+        footholdPlanFps = declare_parameter( "publishers.foothold_plan.fps", 0.0, descriptor );
+        if ( !( std::isfinite( footholdPlanFps ) && footholdPlanFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.foothold_plan.fps must be finite and nonnegative" );
+        }
+        descriptor.description = "Deprecated name of publishers.foothold_plan.topic_name.";
+        const std::string deprecatedFootholdPlanTopic = declare_parameter( "foothold_plan_topic", std::string(), descriptor );
+        if ( !deprecatedFootholdPlanTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "foothold_plan_topic is deprecated; use publishers.foothold_plan.topic_name" );
+            footholdPlanTopic = deprecatedFootholdPlanTopic;
+        }
 
 
         // Raibert heuristic: hip (nominal foot) offsets relative to the body center, and the nominal body height
@@ -492,7 +546,13 @@ namespace locomotion_reference
 
 
         // 3. Publish: a 4 x 3 table, row = leg (FL FR RL RR), column = x y z, flattened row by row
-        footholdsPublisher->publish( convertFootholdsToFootholdsMessage( latestFootholds ) );
+        // publishers.footholds.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        const double footholdsClockTime = get_clock()->now().seconds();
+        if ( !( footholdsFps > 0.0 && footholdsClockTime >= lastFootholdsMessageTime && footholdsClockTime - lastFootholdsMessageTime < 1.0 / footholdsFps ) )
+        {
+            lastFootholdsMessageTime = footholdsClockTime;
+            footholdsPublisher->publish( convertFootholdsToFootholdsMessage( latestFootholds ) );
+        }
 
 
         // 4. Publish the foothold plan: position, terrain normal and validity per leg, stamped now, in the odometry's
@@ -530,7 +590,13 @@ namespace locomotion_reference
                 }
             }
         }
-        footholdPlanPublisher->publish( plan );
+        // publishers.foothold_plan.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
+        const double footholdPlanClockTime = get_clock()->now().seconds();
+        if ( !( footholdPlanFps > 0.0 && footholdPlanClockTime >= lastFootholdPlanMessageTime && footholdPlanClockTime - lastFootholdPlanMessageTime < 1.0 / footholdPlanFps ) )
+        {
+            lastFootholdPlanMessageTime = footholdPlanClockTime;
+            footholdPlanPublisher->publish( plan );
+        }
     }
 }
 

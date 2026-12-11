@@ -4,6 +4,7 @@
 
 #include "locomotion_reference/nodes/GaitScheduler.hpp"
 
+#include <cmath>
 #include <limits>
 #include <functional>
 #include <boost/uuid/random_generator.hpp>
@@ -72,8 +73,22 @@ namespace locomotion_reference
             publishPeriod = deprecatedPublishPeriod;
         }
 
+        // publishers: topic name and rate ( fps, Hz; 0 publishes every schedule ); gait_schedule_topic is read for one release when set
         descriptor.description = "Output topic of the gait schedule.";
-        const std::string gaitScheduleTopic = declare_parameter( "gait_schedule_topic", std::string( DEFAULT_GAIT_SCHEDULE_TOPIC ), descriptor );
+        std::string gaitScheduleTopic = declare_parameter( "publishers.gait_schedule.topic_name", std::string( DEFAULT_GAIT_SCHEDULE_TOPIC ), descriptor );
+        descriptor.description = "Most gait schedule messages per second, Hz; 0 publishes every schedule.";
+        gaitScheduleFps = declare_parameter( "publishers.gait_schedule.fps", 0.0, descriptor );
+        descriptor.description = "Deprecated name of publishers.gait_schedule.topic_name.";
+        const std::string deprecatedGaitScheduleTopic = declare_parameter( "gait_schedule_topic", std::string(), descriptor );
+        if ( !deprecatedGaitScheduleTopic.empty() )
+        {
+            RCLCPP_WARN( get_logger(), "gait_schedule_topic is deprecated; use publishers.gait_schedule.topic_name" );
+            gaitScheduleTopic = deprecatedGaitScheduleTopic;
+        }
+        if ( !( std::isfinite( gaitScheduleFps ) && gaitScheduleFps >= 0.0 ) )
+        {
+            throw std::invalid_argument( "publishers.gait_schedule.fps must be finite and nonnegative" );
+        }
 
 
         // The gait: a named preset, or the configured duty factor and offsets (getGaitPreset throws on an unknown name)
@@ -175,6 +190,13 @@ namespace locomotion_reference
         {
             message.phase_ids.push_back( firstPhase + k );
         }
+        // fps > 0: skip a schedule within 1 / fps s of the last published one ( a clock reset publishes at once )
+        const double clockTime = get_clock()->now().seconds();
+        if ( gaitScheduleFps > 0.0 && clockTime >= lastGaitScheduleMessageTime && clockTime - lastGaitScheduleMessageTime < 1.0 / gaitScheduleFps )
+        {
+            return;
+        }
+        lastGaitScheduleMessageTime = clockTime;
         gaitSchedulePublisher->publish( message );
     }
 }
