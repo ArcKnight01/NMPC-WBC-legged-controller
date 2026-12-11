@@ -150,7 +150,7 @@ When any foot is stale the node either assumes all feet in stance or skips the s
 
 <a id="is-foot-in-stance-with-hysteresis-pseudocode"></a>
 
-[alg:se-is-foot-in-stance-with-hysteresis](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-in-stance-with-hysteresis) · [`se_corr` / `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-in-stance-with-hysteresis) · [`state_estimation.contact.is_foot_in_stance_with_hysteresis()`](../state_estimation/contact.py#L113) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-is-foot-in-stance-with-hysteresis](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-in-stance-with-hysteresis) · [`se_corr` / `ccl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-in-stance-with-hysteresis) · [`state_estimation.contact.is_foot_in_stance_with_hysteresis()`](../state_estimation/contact.py#L112) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -219,7 +219,7 @@ Per-sample form for the node; [`bias_experiments.compute_hysteresis_contact_flag
 
 <a id="compute-predicted-foot-velocities-world-pseudocode"></a>
 
-[alg:se-compute-predicted-foot-velocities-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-predicted-foot-velocities-world) · [`se_corr` / `fvp`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-foot-velocities-world) · [`state_estimation.contact.compute_predicted_foot_velocities_world()`](../state_estimation/contact.py#L162) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-predicted-foot-velocities-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-predicted-foot-velocities-world) · [`se_corr` / `fvp`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-foot-velocities-world) · [`state_estimation.contact.compute_predicted_foot_velocities_world()`](../state_estimation/contact.py#L161) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -285,7 +285,7 @@ def compute_predicted_foot_velocities_world( velocity              : np.ndarray,
 
 <a id="compute-slip-statistics-pseudocode"></a>
 
-[alg:se-compute-slip-statistics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-slip-statistics) · [`se_corr` / `slip`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-slip-statistics) · [`state_estimation.contact.compute_slip_statistics()`](../state_estimation/contact.py#L209) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-slip-statistics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-slip-statistics) · [`se_corr` / `slip`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-slip-statistics) · [`state_estimation.contact.compute_slip_statistics()`](../state_estimation/contact.py#L277) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -340,7 +340,7 @@ The reference does not define $\mathbf S_i$ (open review question). Source: `02_
 
 <a id="is-foot-slipping-pseudocode"></a>
 
-[alg:se-is-foot-slipping](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-slipping) · [`se_corr` / `slip`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-slipping) · [`state_estimation.contact.is_foot_slipping()`](../state_estimation/contact.py#L245) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-is-foot-slipping](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-slipping) · [`se_corr` / `slip`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-slipping) · [`state_estimation.contact.is_foot_slipping()`](../state_estimation/contact.py#L312) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -395,7 +395,7 @@ Whether a slipping foot is dropped from the update or has its noise inflated is 
 
 <a id="compute-contact-confidence-pseudocode"></a>
 
-[alg:se-compute-contact-confidence](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-contact-confidence) · [`se_corr` / `conf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-contact-confidence) · [`state_estimation.contact.compute_contact_confidence()`](../state_estimation/contact.py#L280) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-contact-confidence](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-contact-confidence) · [`se_corr` / `conf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-contact-confidence) · [`state_estimation.contact.compute_contact_confidence()`](../state_estimation/contact.py#L347) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -459,7 +459,7 @@ Proposed form: the reference and the diagram give no formula for \"Compute Conta
 
 <a id="compute-terrain-adjusted-confidence-pseudocode"></a>
 
-[alg:se-compute-terrain-adjusted-confidence](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-terrain-adjusted-confidence) · [`se_corr` / `tconf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-terrain-adjusted-confidence) · [`state_estimation.contact.compute_terrain_adjusted_confidence()`](../state_estimation/contact.py#L320) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-terrain-adjusted-confidence](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-terrain-adjusted-confidence) · [`se_corr` / `tconf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-terrain-adjusted-confidence) · [`state_estimation.contact.compute_terrain_adjusted_confidence()`](../state_estimation/contact.py#L387) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -516,7 +516,7 @@ Proposed form; the diagram's covariance scale $s_{\Sigma,i}$ is left out until i
 
 <a id="is-stance-contact-valid-pseudocode"></a>
 
-[alg:se-is-stance-contact-valid](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-stance-contact-valid) · [`se_corr` / `conf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-stance-contact-valid) · [`state_estimation.contact.is_stance_contact_valid()`](../state_estimation/contact.py#L357) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-is-stance-contact-valid](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-stance-contact-valid) · [`se_corr` / `conf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-stance-contact-valid) · [`state_estimation.contact.is_stance_contact_valid()`](../state_estimation/contact.py#L424) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -571,7 +571,7 @@ The diagram routes $\mathbf c_{\mathrm{valid}}$ into \"Predict Measurements\" an
 
 <a id="is-foot-touching-down-pseudocode"></a>
 
-[alg:se-is-foot-touching-down](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-touching-down) · [`se_corr` · proposed touchdown branch after contact classification](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-touching-down) · [`state_estimation.contact.is_foot_touching_down()`](../state_estimation/contact.py#L392) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-is-foot-touching-down](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-is-foot-touching-down) · [`se_corr` · proposed touchdown branch after contact classification](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-foot-touching-down) · [`state_estimation.contact.is_foot_touching_down()`](../state_estimation/contact.py#L459) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -623,7 +623,7 @@ Feeds [`ekf_core.update_state_at_touchdown`](ekf_core.md). Source: `02_contact_a
 
 <a id="compute-contact-mode-pseudocode"></a>
 
-[eq:se-measured-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#eq:se-measured-contact-mode) · [`se_fuse` · proposed measured contact encode before rigid-state output](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-contact-mode) · [`state_estimation.contact.compute_contact_mode()`](../state_estimation/contact.py#L424) · Exact · proposed inactive aggregate contact (implemented 2026-12-06, not wired).
+[eq:se-measured-contact-mode](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#eq:se-measured-contact-mode) · [`se_fuse` · proposed measured contact encode before rigid-state output](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-contact-mode) · [`state_estimation.contact.compute_contact_mode()`](../state_estimation/contact.py#L491) · Exact · proposed inactive aggregate contact (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.

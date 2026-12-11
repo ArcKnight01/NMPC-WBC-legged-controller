@@ -10,7 +10,7 @@ Proposed module: every function is implemented (2026-12-06) as a direct transcri
 
 <a id="is-odometry-time-aligned-pseudocode"></a>
 
-[alg:se-is-odometry-time-aligned](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-is-odometry-time-aligned) · [`se_fuse` / `ts`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-odometry-time-aligned) · [`state_estimation.odometry_fusion.is_odometry_time_aligned()`](../state_estimation/odometry_fusion.py#L41) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-is-odometry-time-aligned](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-is-odometry-time-aligned) · [`se_fuse` / `ts`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-odometry-time-aligned) · [`state_estimation.odometry_fusion.is_odometry_time_aligned()`](../state_estimation/odometry_fusion.py#L72) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -66,7 +66,7 @@ Proposed form; the diagram block \"Align Timestamps\" has no equation. Implement
 
 <a id="compute-interpolated-odometry-pose-pseudocode"></a>
 
-[alg:se-compute-interpolated-odometry-pose](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-interpolated-odometry-pose) · [`se_fuse` / `ts`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-interpolated-odometry-pose) · [`state_estimation.odometry_fusion.compute_interpolated_odometry_pose()`](../state_estimation/odometry_fusion.py#L77) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-interpolated-odometry-pose](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-interpolated-odometry-pose) · [`se_fuse` / `ts`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-interpolated-odometry-pose) · [`state_estimation.odometry_fusion.compute_interpolated_odometry_pose()`](../state_estimation/odometry_fusion.py#L108) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -192,7 +192,7 @@ def compute_odometry_anchor_transform( base_position       : np.ndarray,
 
 <a id="compute-odometry-pose-in-world-pseudocode"></a>
 
-[alg:se-compute-odometry-pose-in-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-pose-in-world) · [`se_fuse` / `ft`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-pose-in-world) · [`state_estimation.odometry_fusion.compute_odometry_pose_in_world()`](../state_estimation/odometry_fusion.py#L122) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-odometry-pose-in-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-pose-in-world) · [`se_fuse` / `ft`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-pose-in-world) · [`state_estimation.odometry_fusion.compute_odometry_pose_in_world()`](../state_estimation/odometry_fusion.py#L269) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -353,7 +353,7 @@ def select_external_odometry_covariance( message_covariance : np.ndarray, positi
 
 <a id="compute-odometry-covariance-in-world-pseudocode"></a>
 
-[alg:se-compute-odometry-covariance-in-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-covariance-in-world) · [`se_fuse` / `ft`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-covariance-in-world) · [`state_estimation.odometry_fusion.compute_odometry_covariance_in_world()`](../state_estimation/odometry_fusion.py#L163) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-odometry-covariance-in-world](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-covariance-in-world) · [`se_fuse` / `ft`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-covariance-in-world) · [`state_estimation.odometry_fusion.compute_odometry_covariance_in_world()`](../state_estimation/odometry_fusion.py#L310) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -419,7 +419,7 @@ Derived here (a fixed-axis error $\boldsymbol\phi$ equals the right error $\math
 
 <a id="compute-odometry-residual-pseudocode"></a>
 
-[alg:se-compute-odometry-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-residual) · [`se_fuse` / `res`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-residual) · [`state_estimation.odometry_fusion.compute_odometry_residual()`](../state_estimation/odometry_fusion.py#L209) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-odometry-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-residual) · [`se_fuse` / `res`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-residual) · [`state_estimation.odometry_fusion.compute_odometry_residual()`](../state_estimation/odometry_fusion.py#L356) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -479,7 +479,7 @@ Source: `03_odometry_fusion_and_output.md`, \"Odometry fusion (proposed)\". Impl
 
 <a id="compute-odometry-jacobian-pseudocode"></a>
 
-[alg:se-compute-odometry-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-jacobian) · [`se_fuse` / `res`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-jacobian) · [`state_estimation.odometry_fusion.compute_odometry_jacobian()`](../state_estimation/odometry_fusion.py#L249) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-odometry-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-jacobian) · [`se_fuse` / `res`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-jacobian) · [`state_estimation.odometry_fusion.compute_odometry_jacobian()`](../state_estimation/odometry_fusion.py#L396) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -531,7 +531,7 @@ To first order, as for the full orientation measurement; the reference writes $\
 
 <a id="compute-covariance-intersection-information-pseudocode"></a>
 
-[alg:se-compute-covariance-intersection-information](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-information) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-information) · [`state_estimation.odometry_fusion.compute_covariance_intersection_information()`](../state_estimation/odometry_fusion.py#L281) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-covariance-intersection-information](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-information) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-information) · [`state_estimation.odometry_fusion.compute_covariance_intersection_information()`](../state_estimation/odometry_fusion.py#L428) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -587,7 +587,7 @@ Source: `03_odometry_fusion_and_output.md`, \"Odometry fusion (proposed)\". Impl
 
 <a id="compute-covariance-intersection-error-pseudocode"></a>
 
-[alg:se-compute-covariance-intersection-error](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-error) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-error) · [`state_estimation.odometry_fusion.compute_covariance_intersection_error()`](../state_estimation/odometry_fusion.py#L317) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-covariance-intersection-error](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-error) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-error) · [`state_estimation.odometry_fusion.compute_covariance_intersection_error()`](../state_estimation/odometry_fusion.py#L464) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -649,7 +649,7 @@ Equivalent Kalman form with $\mathbf P/\omega$ and $\mathbf R_{\mathrm{odo}}/(1-
 
 <a id="compute-covariance-intersection-weight-pseudocode"></a>
 
-[alg:se-compute-covariance-intersection-weight](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-weight) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-weight) · [`state_estimation.odometry_fusion.compute_covariance_intersection_weight()`](../state_estimation/odometry_fusion.py#L359) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-covariance-intersection-weight](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-covariance-intersection-weight) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-covariance-intersection-weight) · [`state_estimation.odometry_fusion.compute_covariance_intersection_weight()`](../state_estimation/odometry_fusion.py#L506) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -745,7 +745,7 @@ Both criteria are convex in $\omega$ (golden-section search or a few Newton step
 
 <a id="compute-odometry-mahalanobis-distance-pseudocode"></a>
 
-[alg:se-compute-odometry-mahalanobis-distance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-mahalanobis-distance) · [`se_fuse` / `gate`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-mahalanobis-distance) · [`state_estimation.odometry_fusion.compute_odometry_mahalanobis_distance()`](../state_estimation/odometry_fusion.py#L429) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-odometry-mahalanobis-distance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-compute-odometry-mahalanobis-distance) · [`se_fuse` / `gate`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-odometry-mahalanobis-distance) · [`state_estimation.odometry_fusion.compute_odometry_mahalanobis_distance()`](../state_estimation/odometry_fusion.py#L576) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -807,7 +807,7 @@ $\mathbf S$ assumes independent errors, which covariance intersection does not (
 
 <a id="is-odometry-accepted-pseudocode"></a>
 
-[alg:se-is-odometry-accepted](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-is-odometry-accepted) · [`se_fuse` / `gate`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-odometry-accepted) · [`state_estimation.odometry_fusion.is_odometry_accepted()`](../state_estimation/odometry_fusion.py#L471) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-is-odometry-accepted](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-is-odometry-accepted) · [`se_fuse` / `gate`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-is-odometry-accepted) · [`state_estimation.odometry_fusion.is_odometry_accepted()`](../state_estimation/odometry_fusion.py#L618) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -860,7 +860,7 @@ Source: diagram block \"Gate & Fall Back\". Implemented choice (review): inclusi
 
 <a id="update-state-with-odometry-pseudocode"></a>
 
-[alg:se-update-state-with-odometry](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-update-state-with-odometry) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-odometry) · [`state_estimation.odometry_fusion.update_state_with_odometry()`](../state_estimation/odometry_fusion.py#L504) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-update-state-with-odometry](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#alg:se-update-state-with-odometry) · [`se_fuse` / `ci`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-odometry) · [`state_estimation.odometry_fusion.update_state_with_odometry()`](../state_estimation/odometry_fusion.py#L651) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.

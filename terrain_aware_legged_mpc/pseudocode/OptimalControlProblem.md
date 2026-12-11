@@ -10,7 +10,7 @@ Every term has two interchangeable implementations, picked per term by `ProblemI
 
 <a id="setpredictionmodel-pseudocode"></a>
 
-[contract:mpc-dynamics-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-dynamics-selection) · [`mpc_ocp` / `pm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setpredictionmodel) · [`terrain_aware_legged_mpc::setPredictionModel()`](../src/OptimalControlProblem.cpp#L250) · Exact · live selectable implementations.
+[contract:mpc-dynamics-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-dynamics-selection) · [`mpc_ocp` / `pm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setpredictionmodel) · [`terrain_aware_legged_mpc::setPredictionModel()`](../src/OptimalControlProblem.cpp#L480) · Exact · live selectable implementations.
 
 
 $$
@@ -45,7 +45,7 @@ With `recompileLibrariesCppAd` false a changed URDF or mass silently loads the o
 
 <a id="settrackingcost-pseudocode"></a>
 
-[contract:mpc-cost-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-cost-selection) · [`mpc_ocp` / `cst`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-settrackingcost) · [`terrain_aware_legged_mpc::setTrackingCost()`](../src/OptimalControlProblem.cpp#L278) · Exact · live selectable implementations.
+[contract:mpc-cost-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-cost-selection) · [`mpc_ocp` / `cst`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-settrackingcost) · [`terrain_aware_legged_mpc::setTrackingCost()`](../src/OptimalControlProblem.cpp#L508) · Exact · live selectable implementations.
 
 
 $$
@@ -81,7 +81,7 @@ Both classes build $\mathbf u_{\mathrm{nom}}$ from the planned contact flags ($-
 
 <a id="buildfootkinematics-pseudocode"></a>
 
-[contract:mpc-foot-kinematics-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-foot-kinematics-adapter) · [`mpc_ocp` / `fkad`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildfootkinematics) · [`terrain_aware_legged_mpc::buildFootKinematics()`](../src/OptimalControlProblem.cpp#L311) · Exact · live library adapter.
+[contract:mpc-foot-kinematics-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-foot-kinematics-adapter) · [`mpc_ocp` / `fkad`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildfootkinematics) · [`terrain_aware_legged_mpc::buildFootKinematics()`](../src/OptimalControlProblem.cpp#L541) · Exact · live library adapter.
 
 
 $$
@@ -124,7 +124,7 @@ The CppAD counterpart of `computeFootPositions` (`PredictionModel.md` block 2): 
 
 <a id="setfrictionconeconstraint-pseudocode"></a>
 
-[contract:mpc-friction-registration](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-friction-registration) · [`mpc_ocp` · proposed friction registration beside `con`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setfrictionconeconstraint) · [`terrain_aware_legged_mpc::setFrictionConeConstraint()`](../src/OptimalControlProblem.cpp#L355) · Exact · live selectable soft constraint adapter.
+[contract:mpc-friction-registration](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-friction-registration) · [`mpc_ocp` · proposed friction registration beside `con`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setfrictionconeconstraint) · [`terrain_aware_legged_mpc::setFrictionConeConstraint()`](../src/OptimalControlProblem.cpp#L585) · Exact · live selectable soft constraint adapter.
 
 
 $$
@@ -170,7 +170,7 @@ The OCS2 class evaluates the cone with the normal fixed to z of W; the building-
 
 <a id="setcontactconstraints-pseudocode"></a>
 
-[contract:mpc-contact-equality-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-contact-equality-selection) · [`mpc_ocp` / `con`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setcontactconstraints) · [`terrain_aware_legged_mpc::setContactConstraints()`](../src/OptimalControlProblem.cpp#L401) · Exact · live selectable implementations.
+[contract:mpc-contact-equality-selection](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-contact-equality-selection) · [`mpc_ocp` / `con`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setcontactconstraints) · [`terrain_aware_legged_mpc::setContactConstraints()`](../src/OptimalControlProblem.cpp#L631) · Exact · live selectable implementations.
 
 
 $$
@@ -223,7 +223,7 @@ Each term asks the reference manager for $c_i(t)$, so a foot contributes 3 equal
 
 <a id="setprecomputation-pseudocode"></a>
 
-[contract:mpc-precomputation-registration](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-precomputation-registration) · [`mpc_ocp` · proposed installation adjacent to `pre`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setprecomputation) · [`terrain_aware_legged_mpc::setPreComputation()`](../src/OptimalControlProblem.cpp#L463) · Exact · live library adapter.
+[contract:mpc-precomputation-registration](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/05_ocs2_problem_setup.md#contract:mpc-precomputation-registration) · [`mpc_ocp` · proposed installation adjacent to `pre`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-setprecomputation) · [`terrain_aware_legged_mpc::setPreComputation()`](../src/OptimalControlProblem.cpp#L693) · Exact · live library adapter.
 
 
 $$

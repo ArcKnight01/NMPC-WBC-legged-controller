@@ -181,7 +181,7 @@ Solver instance lifecycle, options, numeric regularization, budget and deadline 
 
 <a id="isqpsolutionvalid-pseudocode"></a>
 
-[contract:wbc-qp-admission](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-qp-admission) · [`wbc_qp` / `val`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-isqpsolutionvalid) · [`terrain_aware_legged_wbc::isQpSolutionValid()`](../src/WbcQpAssembly.cpp#L269) · Exact · live custom path.
+[contract:wbc-qp-admission](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#contract:wbc-qp-admission) · [`wbc_qp` / `val`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-isqpsolutionvalid) · [`terrain_aware_legged_wbc::isQpSolutionValid()`](../src/WbcQpAssembly.cpp#L270) · Exact · live custom path.
 
 
 Declaration-only existing signature:
@@ -210,7 +210,7 @@ Apply the qpOASES infinity convention when identifying inactive sides. Empty ine
 
 <a id="getfeedforwardtorque-pseudocode"></a>
 
-[eq:wbc-torque-slice](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-torque-slice) · [`wbc_qp` / `tx`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getfeedforwardtorque) · [`terrain_aware_legged_wbc::getFeedforwardTorque()`](../src/WbcQpAssembly.cpp#L300) · Exact · live custom path.
+[eq:wbc-torque-slice](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-torque-slice) · [`wbc_qp` / `tx`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-getfeedforwardtorque) · [`terrain_aware_legged_wbc::getFeedforwardTorque()`](../src/WbcQpAssembly.cpp#L301) · Exact · live custom path.
 
 
 $$

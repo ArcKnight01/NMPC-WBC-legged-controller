@@ -84,7 +84,7 @@ $[\boldsymbol\omega]_\times^\top = -[\boldsymbol\omega]_\times$; every Jacobian 
 
 <a id="compute-so3-exp-pseudocode"></a>
 
-[contract:se-rotation-exp](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-rotation-exp) · [`se_pred` / `rot`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-so3-exp) · [`state_estimation.ekf_core.compute_so3_exp()`](../state_estimation/ekf_core.py#L203) · Exact · estimator function.
+[contract:se-rotation-exp](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-rotation-exp) · [`se_pred` / `rot`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-so3-exp) · [`state_estimation.ekf_core.compute_so3_exp()`](../state_estimation/ekf_core.py#L205) · Exact · estimator function.
 
 
 $$
@@ -147,7 +147,7 @@ It rotates by $\theta$ about the axis $\boldsymbol\phi/\theta$; [block 4](#4-map
 
 <a id="compute-so3-log-pseudocode"></a>
 
-[contract:se-rotation-log](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-rotation-log) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-so3-log) · [`state_estimation.ekf_core.compute_so3_log()`](../state_estimation/ekf_core.py#L237) · Exact · estimator function.
+[contract:se-rotation-log](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-rotation-log) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-so3-log) · [`state_estimation.ekf_core.compute_so3_log()`](../state_estimation/ekf_core.py#L239) · Exact · estimator function.
 
 
 $$
@@ -259,7 +259,7 @@ Applied after every rotation injection ([block 22](#22-inject-the-error-state-co
 
 <a id="compute-rotation-from-quaternion-pseudocode"></a>
 
-[contract:se-quaternion-to-rotation](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-quaternion-to-rotation) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-rotation-from-quaternion) · [`state_estimation.ekf_core.compute_rotation_from_quaternion()`](../state_estimation/ekf_core.py#L298) · Exact · estimator function.
+[contract:se-quaternion-to-rotation](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#contract:se-quaternion-to-rotation) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-rotation-from-quaternion) · [`state_estimation.ekf_core.compute_rotation_from_quaternion()`](../state_estimation/ekf_core.py#L300) · Exact · estimator function.
 
 
 $$
@@ -313,7 +313,7 @@ The core stores quaternions scalar first (Solà 2017); ROS messages are $(x, y, 
 
 <a id="compute-quaternion-from-rotation-pseudocode"></a>
 
-[contract:se-rotation-to-quaternion](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-rotation-to-quaternion) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-quaternion-from-rotation) · [`state_estimation.ekf_core.compute_quaternion_from_rotation()`](../state_estimation/ekf_core.py#L329) · Exact · estimator function.
+[contract:se-rotation-to-quaternion](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-rotation-to-quaternion) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-quaternion-from-rotation) · [`state_estimation.ekf_core.compute_quaternion_from_rotation()`](../state_estimation/ekf_core.py#L331) · Exact · estimator function.
 
 
 When $\operatorname{tr}\mathbf R > 0$:
@@ -444,7 +444,7 @@ The layout is fixed by the `IDX_*` constants; the target design orders the error
 
 <a id="get-initial-state-pseudocode"></a>
 
-[alg:se-get-initial-state](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-get-initial-state) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-initial-state) · [`state_estimation.ekf_core.get_initial_state()`](../state_estimation/ekf_core.py#L406) · Exact · custom estimator runtime.
+[alg:se-get-initial-state](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-get-initial-state) · [`se_pred` / `init`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-initial-state) · [`state_estimation.ekf_core.get_initial_state()`](../state_estimation/ekf_core.py#L408) · Exact · custom estimator runtime.
 
 
 $$
@@ -535,7 +535,7 @@ The world origin is directly under the base with the mean foot height at zero, a
 
 <a id="get-reinitialized-state-pseudocode"></a>
 
-[alg:se-get-reinitialized-state](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-get-reinitialized-state) · [`se_corr` / `rein`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-reinitialized-state) · [`state_estimation.ekf_core.get_reinitialized_state()`](../state_estimation/ekf_core.py#L458) · Exact · custom estimator runtime.
+[alg:se-get-reinitialized-state](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-get-reinitialized-state) · [`se_corr` / `rein`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-reinitialized-state) · [`state_estimation.ekf_core.get_reinitialized_state()`](../state_estimation/ekf_core.py#L460) · Exact · custom estimator runtime.
 
 
 With $\hat{\mathbf p}_0$, $\hat{\mathbf d}_{i,0}$, $\hat{\mathbf R}_0$, $\hat{\mathbf v}_0 = \mathbf 0$ and $\mathbf P_0$ from [block 9](#9-build-the-initial-state) evaluated at $(\mathbf R_m, \mathbf s_i)$:
@@ -625,7 +625,7 @@ The node applies it on every sample once no foot has been in stance for longer t
 
 <a id="compute-process-jacobian-pseudocode"></a>
 
-[alg:se-compute-process-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-process-jacobian) · [`se_pred` / `lin`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-process-jacobian) · [`state_estimation.ekf_core.compute_process_jacobian()`](../state_estimation/ekf_core.py#L516) · Exact · custom estimator runtime.
+[alg:se-compute-process-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-process-jacobian) · [`se_pred` / `lin`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-process-jacobian) · [`state_estimation.ekf_core.compute_process_jacobian()`](../state_estimation/ekf_core.py#L518) · Exact · custom estimator runtime.
 
 
 **Analytical (continuous).** With $\hat{\mathbf a} = \tilde{\mathbf a} - \hat{\mathbf b}_a$ and $\hat{\boldsymbol\omega} = \tilde{\boldsymbol\omega} - \hat{\mathbf b}_g$, and noise left to [block 12](#12-build-the-process-noise-covariance):
@@ -736,7 +736,7 @@ The rotation error is on the right, $\mathbf R = \hat{\mathbf R}\,\mathrm{Exp}(\
 
 <a id="compute-process-noise-pseudocode"></a>
 
-[alg:se-compute-process-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-process-noise) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-process-noise) · [`state_estimation.ekf_core.compute_process_noise()`](../state_estimation/ekf_core.py#L564) · Exact · custom estimator runtime.
+[alg:se-compute-process-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-process-noise) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-process-noise) · [`state_estimation.ekf_core.compute_process_noise()`](../state_estimation/ekf_core.py#L566) · Exact · custom estimator runtime.
 
 
 **Analytical (continuous).** White-noise spectral density per error block, with the foot block chosen by contact:
@@ -808,7 +808,7 @@ Dropping the noise-input matrix $\mathbf G$ is exact for the isotropic $\sigma_a
 
 <a id="compute-predicted-covariance-pseudocode"></a>
 
-[alg:se-compute-predicted-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-predicted-covariance) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-covariance) · [`state_estimation.ekf_core.compute_predicted_covariance()`](../state_estimation/ekf_core.py#L605) · Exact · custom estimator runtime.
+[alg:se-compute-predicted-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-predicted-covariance) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-covariance) · [`state_estimation.ekf_core.compute_predicted_covariance()`](../state_estimation/ekf_core.py#L607) · Exact · custom estimator runtime.
 
 
 **Analytical (continuous).**
@@ -871,7 +871,7 @@ The symmetrization removes the floating-point asymmetry that would otherwise bui
 
 <a id="apply-imu-prediction-pseudocode"></a>
 
-[alg:se-apply-imu-prediction](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-apply-imu-prediction) · [`se_pred` / `nasm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-imu-prediction) · [`state_estimation.ekf_core.apply_imu_prediction()`](../state_estimation/ekf_core.py#L764) · Exact · custom estimator runtime.
+[alg:se-apply-imu-prediction](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-apply-imu-prediction) · [`se_pred` / `nasm`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-imu-prediction) · [`state_estimation.ekf_core.apply_imu_prediction()`](../state_estimation/ekf_core.py#L766) · Exact · custom estimator runtime.
 
 
 **Analytical (continuous).**
@@ -997,7 +997,7 @@ $\mathbf F$ and $\mathbf Q$ come from [block 11](#11-linearize-the-imu-propagati
 
 <a id="compute-rolled-foot-positions-pseudocode"></a>
 
-[alg:se-compute-rolled-foot-positions](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-rolled-foot-positions) · [`se_pred` / `anc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-rolled-foot-positions) · [`state_estimation.ekf_core.compute_rolled_foot_positions()`](../state_estimation/ekf_core.py#L828) · Exact · optional rolling-foot path.
+[alg:se-compute-rolled-foot-positions](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-rolled-foot-positions) · [`se_pred` / `anc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-rolled-foot-positions) · [`state_estimation.ekf_core.compute_rolled_foot_positions()`](../state_estimation/ekf_core.py#L830) · Exact · optional rolling-foot path.
 
 
 $$
@@ -1054,7 +1054,7 @@ $\mathbf v_{c,i} = \boldsymbol\omega_{f,i} \times (r\,\hat{\mathbf R}^\top\mathb
 
 <a id="apply-rolling-foot-motion-pseudocode"></a>
 
-[alg:se-apply-rolling-foot-motion](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-apply-rolling-foot-motion) · [`se_pred` · proposed rolling-foot branch beside `anc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-rolling-foot-motion) · [`state_estimation.ekf_core.apply_rolling_foot_motion()`](../state_estimation/ekf_core.py#L866) · Exact · optional rolling-foot path.
+[alg:se-apply-rolling-foot-motion](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-apply-rolling-foot-motion) · [`se_pred` · proposed rolling-foot branch beside `anc`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-rolling-foot-motion) · [`state_estimation.ekf_core.apply_rolling_foot_motion()`](../state_estimation/ekf_core.py#L868) · Exact · optional rolling-foot path.
 
 
 $$
@@ -1120,7 +1120,7 @@ The covariance prediction does not model this motion; [overview.md](../docs/over
 
 <a id="compute-predicted-foot-positions-body-pseudocode"></a>
 
-[eq:se-foot-measurement](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-foot-measurement) · [`se_corr` / `mp`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-foot-positions-body) · [`state_estimation.ekf_core.compute_predicted_foot_positions_body()`](../state_estimation/ekf_core.py#L914) · Exact · custom estimator runtime.
+[eq:se-foot-measurement](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-foot-measurement) · [`se_corr` / `mp`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-predicted-foot-positions-body) · [`state_estimation.ekf_core.compute_predicted_foot_positions_body()`](../state_estimation/ekf_core.py#L916) · Exact · custom estimator runtime.
 
 
 $$
@@ -1164,7 +1164,7 @@ This is the measurement model of Bloesch et al.: each foot seen from the base.
 
 <a id="compute-measurement-jacobian-pseudocode"></a>
 
-[alg:se-compute-measurement-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-measurement-jacobian) · [`se_corr` / `mj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-measurement-jacobian) · [`state_estimation.ekf_core.compute_measurement_jacobian()`](../state_estimation/ekf_core.py#L939) · Exact · custom estimator runtime.
+[alg:se-compute-measurement-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-measurement-jacobian) · [`se_corr` / `mj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-measurement-jacobian) · [`state_estimation.ekf_core.compute_measurement_jacobian()`](../state_estimation/ekf_core.py#L941) · Exact · custom estimator runtime.
 
 
 Inserting $\mathbf R = \hat{\mathbf R}\,\mathrm{Exp}(\delta\boldsymbol\theta)$, $\mathbf p = \hat{\mathbf p} + \delta\mathbf p$, $\mathbf d_i = \hat{\mathbf d}_i + \delta\mathbf d_i$ and keeping first-order terms:
@@ -1231,7 +1231,7 @@ The $[\hat{\mathbf s}_i]_\times$ term follows from $\mathrm{Exp}(-\delta\boldsym
 
 <a id="compute-kinematics-residual-pseudocode"></a>
 
-[alg:se-compute-kinematics-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-kinematics-residual) · [`se_corr` / `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kinematics-residual) · [`state_estimation.ekf_core.compute_kinematics_residual()`](../state_estimation/ekf_core.py#L977) · Exact · custom estimator runtime.
+[alg:se-compute-kinematics-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-kinematics-residual) · [`se_corr` / `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kinematics-residual) · [`state_estimation.ekf_core.compute_kinematics_residual()`](../state_estimation/ekf_core.py#L979) · Exact · custom estimator runtime.
 
 
 $$
@@ -1277,7 +1277,7 @@ All four feet are used every step; a swing foot's large process noise makes its 
 
 <a id="compute-kalman-gain-pseudocode"></a>
 
-[eq:se-kalman-gain](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-kalman-gain) · [`se_corr` / `gain`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kalman-gain) · [`state_estimation.ekf_core.compute_kalman_gain()`](../state_estimation/ekf_core.py#L1004) · Exact · custom estimator runtime.
+[eq:se-kalman-gain](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-kalman-gain) · [`se_corr` / `gain`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kalman-gain) · [`state_estimation.ekf_core.compute_kalman_gain()`](../state_estimation/ekf_core.py#L1006) · Exact · custom estimator runtime.
 
 
 $$
@@ -1335,7 +1335,7 @@ The code forms $\mathbf S^{-1}$ explicitly; the pseudo-code names $\mathbf K = \
 
 <a id="compute-joseph-covariance-pseudocode"></a>
 
-[eq:se-joseph-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-joseph-covariance) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-joseph-covariance) · [`state_estimation.ekf_core.compute_joseph_covariance()`](../state_estimation/ekf_core.py#L1039) · Exact · custom estimator runtime.
+[eq:se-joseph-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-joseph-covariance) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-joseph-covariance) · [`state_estimation.ekf_core.compute_joseph_covariance()`](../state_estimation/ekf_core.py#L1041) · Exact · custom estimator runtime.
 
 
 $$
@@ -1388,7 +1388,7 @@ Unlike $(\mathbf I - \mathbf K\mathbf H)\mathbf P$, the Joseph form stays symmet
 
 <a id="update-state-with-error-pseudocode"></a>
 
-[alg:se-update-state-with-error](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-error) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-error) · [`state_estimation.ekf_core.update_state_with_error()`](../state_estimation/ekf_core.py#L1073) · Exact · custom estimator runtime.
+[alg:se-update-state-with-error](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-error) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-error) · [`state_estimation.ekf_core.update_state_with_error()`](../state_estimation/ekf_core.py#L1075) · Exact · custom estimator runtime.
 
 
 $$
@@ -1467,7 +1467,7 @@ No reset Jacobian is applied ($\mathbf G = \mathbf I$ instead of $\mathbf P^+ = 
 
 <a id="update-state-with-kinematics-pseudocode"></a>
 
-[alg:se-update-state-with-kinematics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-kinematics) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-kinematics) · [`state_estimation.ekf_core.update_state_with_kinematics()`](../state_estimation/ekf_core.py#L1109) · Exact · custom estimator runtime.
+[alg:se-update-state-with-kinematics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-kinematics) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-kinematics) · [`state_estimation.ekf_core.update_state_with_kinematics()`](../state_estimation/ekf_core.py#L1111) · Exact · custom estimator runtime.
 
 
 With $\mathbf r$ from [block 19](#19-compute-the-foot-position-residual), $\mathbf H$ from [block 18](#18-linearize-the-foot-position-measurement), and $\boxplus$ the injection of [block 22](#22-inject-the-error-state-correction):
@@ -1544,7 +1544,7 @@ The algebra is that of [block 28](#28-correct-the-state-with-one-measurement), w
 
 <a id="compute-tilt-residual-pseudocode"></a>
 
-[alg:se-compute-tilt-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-tilt-residual) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-tilt-residual) · [`state_estimation.ekf_core.compute_tilt_residual()`](../state_estimation/ekf_core.py#L1403) · Exact · custom estimator runtime.
+[alg:se-compute-tilt-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-tilt-residual) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-tilt-residual) · [`state_estimation.ekf_core.compute_tilt_residual()`](../state_estimation/ekf_core.py#L1406) · Exact · custom estimator runtime.
 
 
 $$
@@ -1590,7 +1590,7 @@ A rotation of either matrix about the world $z$ axis leaves $\mathbf R^\top\math
 
 <a id="compute-tilt-jacobian-pseudocode"></a>
 
-[alg:se-compute-tilt-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-tilt-jacobian) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-tilt-jacobian) · [`state_estimation.ekf_core.compute_tilt_jacobian()`](../state_estimation/ekf_core.py#L1430) · Exact · custom estimator runtime.
+[alg:se-compute-tilt-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-tilt-jacobian) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-tilt-jacobian) · [`state_estimation.ekf_core.compute_tilt_jacobian()`](../state_estimation/ekf_core.py#L1433) · Exact · custom estimator runtime.
 
 
 $$
@@ -1647,7 +1647,7 @@ The null space of $[\hat{\mathbf u}]_\times$ is $\hat{\mathbf u}$ itself, a rota
 
 <a id="compute-orientation-residual-pseudocode"></a>
 
-[eq:se-attitude-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-attitude-residual) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-orientation-residual) · [`state_estimation.ekf_core.compute_orientation_residual()`](../state_estimation/ekf_core.py#L1460) · Exact · custom estimator runtime.
+[eq:se-attitude-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-attitude-residual) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-orientation-residual) · [`state_estimation.ekf_core.compute_orientation_residual()`](../state_estimation/ekf_core.py#L1463) · Exact · custom estimator runtime.
 
 
 $$
@@ -1693,7 +1693,7 @@ With $\mathbf R_m = \hat{\mathbf R}\,\mathrm{Exp}(\delta\boldsymbol\theta)$ the 
 
 <a id="compute-orientation-jacobian-pseudocode"></a>
 
-[alg:se-compute-orientation-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-orientation-jacobian) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-orientation-jacobian) · [`state_estimation.ekf_core.compute_orientation_jacobian()`](../state_estimation/ekf_core.py#L1487) · Exact · custom estimator runtime.
+[alg:se-compute-orientation-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-orientation-jacobian) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-orientation-jacobian) · [`state_estimation.ekf_core.compute_orientation_jacobian()`](../state_estimation/ekf_core.py#L1490) · Exact · custom estimator runtime.
 
 
 $$
@@ -1736,7 +1736,7 @@ It uses $\mathbf H_\theta = \mathbf I_3$ without the right-Jacobian correction $
 
 <a id="update-state-with-measurement-pseudocode"></a>
 
-[alg:se-update-state-with-measurement](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-measurement) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-measurement) · [`state_estimation.ekf_core.update_state_with_measurement()`](../state_estimation/ekf_core.py#L1511) · Exact · custom estimator runtime.
+[alg:se-update-state-with-measurement](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-measurement) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-measurement) · [`state_estimation.ekf_core.update_state_with_measurement()`](../state_estimation/ekf_core.py#L1514) · Exact · custom estimator runtime.
 
 
 $$
@@ -1803,7 +1803,7 @@ It composes [block 20](#20-compute-the-kalman-gain), [block 21](#21-update-the-c
 
 <a id="update-state-with-imu-orientation-pseudocode"></a>
 
-[alg:se-update-state-with-imu-orientation](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-imu-orientation) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-imu-orientation) · [`state_estimation.ekf_core.update_state_with_imu_orientation()`](../state_estimation/ekf_core.py#L1646) · Exact · custom estimator runtime.
+[alg:se-update-state-with-imu-orientation](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-imu-orientation) · [`se_corr` / `oru`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-imu-orientation) · [`state_estimation.ekf_core.update_state_with_imu_orientation()`](../state_estimation/ekf_core.py#L1649) · Exact · custom estimator runtime.
 
 
 $$
@@ -1883,7 +1883,7 @@ def update_state_with_imu_orientation( state             : EkfState,
 
 <a id="update-state-estimate-pseudocode"></a>
 
-[alg:se-update-state-estimate](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-estimate) · [`se_corr` · proposed predict-correct driver spanning `se_pred` and `se_corr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-estimate) · [`state_estimation.ekf_core.update_state_estimate()`](../state_estimation/ekf_core.py#L1893) · Exact · custom estimator runtime.
+[alg:se-update-state-estimate](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-estimate) · [`se_corr` · proposed predict-correct driver spanning `se_pred` and `se_corr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-estimate) · [`state_estimation.ekf_core.update_state_estimate()`](../state_estimation/ekf_core.py#L1896) · Exact · custom estimator runtime.
 
 
 $$
@@ -1977,7 +1977,7 @@ The steps are [block 14](#14-propagate-the-state-with-one-imu-sample), [block 23
 
 <a id="get-body-linear-velocity-pseudocode"></a>
 
-[contract:se-base-linear-velocity](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-base-linear-velocity) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-body-linear-velocity) · [`state_estimation.ekf_core.get_body_linear_velocity()`](../state_estimation/ekf_core.py#L1958) · Exact · estimator function.
+[contract:se-base-linear-velocity](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-base-linear-velocity) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-body-linear-velocity) · [`state_estimation.ekf_core.get_body_linear_velocity()`](../state_estimation/ekf_core.py#L2180) · Exact · estimator function.
 
 
 $$
@@ -2021,7 +2021,7 @@ It is the REP 105 linear twist of [odometry_output.md](odometry_output.md).
 
 <a id="get-body-angular-velocity-pseudocode"></a>
 
-[contract:se-base-angular-velocity](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-base-angular-velocity) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-body-angular-velocity) · [`state_estimation.ekf_core.get_body_angular_velocity()`](../state_estimation/ekf_core.py#L1983) · Exact · estimator function.
+[contract:se-base-angular-velocity](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-base-angular-velocity) · [`se_fuse` / `conv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-body-angular-velocity) · [`state_estimation.ekf_core.get_body_angular_velocity()`](../state_estimation/ekf_core.py#L2205) · Exact · estimator function.
 
 
 $$
@@ -2067,7 +2067,7 @@ It uses the raw latest sample, so the published angular velocity carries the gyr
 
 <a id="compute-noise-input-matrix-pseudocode"></a>
 
-[alg:se-compute-noise-input-matrix](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-noise-input-matrix) · [`se_pred` / `lin`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-noise-input-matrix) · [`state_estimation.ekf_core.compute_noise_input_matrix()`](../state_estimation/ekf_core.py#L638) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-noise-input-matrix](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-noise-input-matrix) · [`se_pred` / `lin`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-noise-input-matrix) · [`state_estimation.ekf_core.compute_noise_input_matrix()`](../state_estimation/ekf_core.py#L640) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2142,7 +2142,7 @@ With isotropic noise $\mathbf G_c\mathbf Q_c\mathbf G_c^\top$ equals the current
 
 <a id="compute-continuous-noise-covariance-pseudocode"></a>
 
-[alg:se-compute-continuous-noise-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-continuous-noise-covariance) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-continuous-noise-covariance) · [`state_estimation.ekf_core.compute_continuous_noise_covariance()`](../state_estimation/ekf_core.py#L689) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-continuous-noise-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-continuous-noise-covariance) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-continuous-noise-covariance) · [`state_estimation.ekf_core.compute_continuous_noise_covariance()`](../state_estimation/ekf_core.py#L691) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2200,7 +2200,7 @@ Source: `01_inertial_prediction.md`, \"Covariance propagation\" ($\mathbf Q_{d_i
 
 <a id="compute-discrete-process-noise-pseudocode"></a>
 
-[alg:se-compute-discrete-process-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-discrete-process-noise) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-discrete-process-noise) · [`state_estimation.ekf_core.compute_discrete_process_noise()`](../state_estimation/ekf_core.py#L727) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-discrete-process-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/01_inertial_prediction.md#alg:se-compute-discrete-process-noise) · [`se_pred` / `cov`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-discrete-process-noise) · [`state_estimation.ekf_core.compute_discrete_process_noise()`](../state_estimation/ekf_core.py#L729) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2262,7 +2262,7 @@ First order shown; Van Loan's method gives the exact form. Source: `00_foundatio
 
 <a id="compute-kinematics-measurement-noise-pseudocode"></a>
 
-[alg:se-compute-kinematics-measurement-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-kinematics-measurement-noise) · [`se_corr` · proposed encoder covariance before the stance correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kinematics-measurement-noise) · [`state_estimation.ekf_core.compute_kinematics_measurement_noise()`](../state_estimation/ekf_core.py#L1150) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-kinematics-measurement-noise](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-kinematics-measurement-noise) · [`se_corr` · proposed encoder covariance before the stance correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-kinematics-measurement-noise) · [`state_estimation.ekf_core.compute_kinematics_measurement_noise()`](../state_estimation/ekf_core.py#L1152) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2327,7 +2327,7 @@ Replaces the constant $\sigma_{kin}^2\mathbf I_{12}$ of [block 23](#23-correct-t
 
 <a id="get-stance-measurement-indices-pseudocode"></a>
 
-[alg:se-get-stance-measurement-indices](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-get-stance-measurement-indices) · [`se_corr` · proposed stance-row selection before `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-stance-measurement-indices) · [`state_estimation.ekf_core.get_stance_measurement_indices()`](../state_estimation/ekf_core.py#L1194) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-get-stance-measurement-indices](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-get-stance-measurement-indices) · [`se_corr` · proposed stance-row selection before `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-get-stance-measurement-indices) · [`state_estimation.ekf_core.get_stance_measurement_indices()`](../state_estimation/ekf_core.py#L1197) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2377,7 +2377,7 @@ Source: `02_contact_and_kinematic_correction.md`, \"Kinematic measurement\" (res
 
 <a id="update-state-with-stance-kinematics-pseudocode"></a>
 
-[alg:se-update-state-with-stance-kinematics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-stance-kinematics) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-stance-kinematics) · [`state_estimation.ekf_core.update_state_with_stance_kinematics()`](../state_estimation/ekf_core.py#L1224) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-update-state-with-stance-kinematics](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-with-stance-kinematics) · [`se_corr` / `inj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-stance-kinematics) · [`state_estimation.ekf_core.update_state_with_stance_kinematics()`](../state_estimation/ekf_core.py#L1227) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2465,7 +2465,7 @@ The current update measures all four feet and relies on $\sigma_{sw}$ to decoupl
 
 <a id="compute-reset-jacobian-pseudocode"></a>
 
-[alg:se-compute-reset-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-reset-jacobian) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-reset-jacobian) · [`state_estimation.ekf_core.compute_reset_jacobian()`](../state_estimation/ekf_core.py#L1292) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-reset-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-reset-jacobian) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-reset-jacobian) · [`state_estimation.ekf_core.compute_reset_jacobian()`](../state_estimation/ekf_core.py#L1295) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2519,7 +2519,7 @@ Source: `00_foundations/04_estimation_basics.md`, \"Reset Jacobian\". Implemente
 
 <a id="compute-reset-covariance-pseudocode"></a>
 
-[alg:se-compute-reset-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-reset-covariance) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-reset-covariance) · [`state_estimation.ekf_core.compute_reset_covariance()`](../state_estimation/ekf_core.py#L1326) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-reset-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-reset-covariance) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-reset-covariance) · [`state_estimation.ekf_core.compute_reset_covariance()`](../state_estimation/ekf_core.py#L1329) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2571,7 +2571,7 @@ Source: `02_contact_and_kinematic_correction.md`, \"Kalman correction\" (error r
 
 <a id="apply-error-reset-pseudocode"></a>
 
-[alg:se-apply-error-reset](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-apply-error-reset) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-error-reset) · [`state_estimation.ekf_core.apply_error_reset()`](../state_estimation/ekf_core.py#L1358) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-apply-error-reset](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-apply-error-reset) · [`se_corr` / `jos`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-error-reset) · [`state_estimation.ekf_core.apply_error_reset()`](../state_estimation/ekf_core.py#L1361) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2632,7 +2632,7 @@ Today `update_state_with_error` keeps $\mathbf P$ ($\mathbf G = \mathbf I$). Sou
 
 <a id="compute-touchdown-foot-position-pseudocode"></a>
 
-[alg:se-compute-touchdown-foot-position](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-touchdown-foot-position) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-touchdown-foot-position) · [`state_estimation.ekf_core.compute_touchdown_foot_position()`](../state_estimation/ekf_core.py#L1702) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-touchdown-foot-position](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-touchdown-foot-position) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-touchdown-foot-position) · [`state_estimation.ekf_core.compute_touchdown_foot_position()`](../state_estimation/ekf_core.py#L1705) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2684,7 +2684,7 @@ Source: `02_contact_and_kinematic_correction.md`, \"Touchdown and flight handlin
 
 <a id="compute-touchdown-covariance-pseudocode"></a>
 
-[alg:se-compute-touchdown-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-touchdown-covariance) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-touchdown-covariance) · [`state_estimation.ekf_core.compute_touchdown_covariance()`](../state_estimation/ekf_core.py#L1734) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-compute-touchdown-covariance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-compute-touchdown-covariance) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-touchdown-covariance) · [`state_estimation.ekf_core.compute_touchdown_covariance()`](../state_estimation/ekf_core.py#L1737) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2771,7 +2771,7 @@ Derived here from the reference's sentence (\"rebuilt from the state covariance\
 
 <a id="update-state-at-touchdown-pseudocode"></a>
 
-[alg:se-update-state-at-touchdown](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-at-touchdown) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-at-touchdown) · [`state_estimation.ekf_core.update_state_at_touchdown()`](../state_estimation/ekf_core.py#L1797) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-update-state-at-touchdown](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-update-state-at-touchdown) · [`se_corr` · proposed touchdown branch before correction](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-at-touchdown) · [`state_estimation.ekf_core.update_state_at_touchdown()`](../state_estimation/ekf_core.py#L1800) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2845,7 +2845,7 @@ Today re-anchoring is implicit (the swing noise lets the four-foot update pull t
 
 <a id="apply-flight-hold-pseudocode"></a>
 
-[alg:se-apply-flight-hold](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-apply-flight-hold) · [`se_corr` · proposed flight branch beside `rein`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-flight-hold) · [`state_estimation.ekf_core.apply_flight_hold()`](../state_estimation/ekf_core.py#L1851) · Exact · proposed inactive (implemented 2026-12-06, not wired).
+[alg:se-apply-flight-hold](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#alg:se-apply-flight-hold) · [`se_corr` · proposed flight branch beside `rein`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-apply-flight-hold) · [`state_estimation.ekf_core.apply_flight_hold()`](../state_estimation/ekf_core.py#L1854) · Exact · proposed inactive (implemented 2026-12-06, not wired).
 
 
 **Status:** proposed; implemented 2026-12-06, not wired (no node, launch or existing call path calls it); needs review.
@@ -2903,7 +2903,7 @@ Distinct from the implemented rebuild (`get_reinitialized_state`: zero velocity,
 
 <a id="compute-foot-height-residual-pseudocode"></a>
 
-[eq:se-stance-height-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-stance-height-residual) · [`se_corr` · proposed stance-height residual beside `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-height-residual) · [`state_estimation.ekf_core.compute_foot_height_residual()`](../state_estimation/ekf_core.py#L1547) · Exact · conditional live estimator path.
+[eq:se-stance-height-residual](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-stance-height-residual) · [`se_corr` · proposed stance-height residual beside `inn`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-height-residual) · [`state_estimation.ekf_core.compute_foot_height_residual()`](../state_estimation/ekf_core.py#L1550) · Exact · conditional live estimator path.
 
 
 **Status:** implemented (fall audit 2026-12-06, F2), needs review; off by default (`foot_height_measurement`).
@@ -2953,7 +2953,7 @@ legubiao's linear Kalman filter measures the same quantity (`feet_heights_` = 0,
 
 <a id="compute-foot-height-jacobian-pseudocode"></a>
 
-[eq:se-stance-height-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-stance-height-jacobian) · [`se_corr` · proposed stance-height Jacobian beside `mj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-height-jacobian) · [`state_estimation.ekf_core.compute_foot_height_jacobian()`](../state_estimation/ekf_core.py#L1576) · Exact · conditional live estimator path.
+[eq:se-stance-height-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-stance-height-jacobian) · [`se_corr` · proposed stance-height Jacobian beside `mj`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-compute-foot-height-jacobian) · [`state_estimation.ekf_core.compute_foot_height_jacobian()`](../state_estimation/ekf_core.py#L1579) · Exact · conditional live estimator path.
 
 
 **Status:** implemented (fall audit 2026-12-06, F2), needs review; off by default (`foot_height_measurement`).
@@ -3005,7 +3005,7 @@ The foot-position error is additive in the world frame (`update_state_with_error
 
 <a id="update-state-with-foot-heights-pseudocode"></a>
 
-[contract:se-stance-height-update](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-stance-height-update) · [`se_corr` · proposed optional stance-height correction after stance kinematics](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-foot-heights) · [`state_estimation.ekf_core.update_state_with_foot_heights()`](../state_estimation/ekf_core.py#L1607) · Exact · conditional live estimator path.
+[contract:se-stance-height-update](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#contract:se-stance-height-update) · [`se_corr` · proposed optional stance-height correction after stance kinematics](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-update-state-with-foot-heights) · [`state_estimation.ekf_core.update_state_with_foot_heights()`](../state_estimation/ekf_core.py#L1610) · Exact · conditional live estimator path.
 
 
 **Status:** implemented (fall audit 2026-12-06, F2), needs review; off by default (`foot_height_measurement`).

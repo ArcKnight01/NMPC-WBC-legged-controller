@@ -254,7 +254,7 @@ Passed to qpOASES as variable bounds `lb`, `ub` rather than 24 constraint rows, 
 
 <a id="computeouterfrictionpyramidmatrix-pseudocode"></a>
 
-[eq:wbc-outer-pyramid](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/proposed/01_legubiao_weighted_wbc.md#eq:wbc-outer-pyramid) · [`wbc_con` · proposed alternative beside `pyr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeouterfrictionpyramidmatrix) · [`terrain_aware_legged_wbc::computeOuterFrictionPyramidMatrix()`](../src/WbcConstraints.cpp#L262) · Exact · live selectable alternative, reference matrix up to row permutation.
+[eq:wbc-outer-pyramid](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/proposed/01_legubiao_weighted_wbc.md#eq:wbc-outer-pyramid) · [`wbc_con` · proposed alternative beside `pyr`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeouterfrictionpyramidmatrix) · [`terrain_aware_legged_wbc::computeOuterFrictionPyramidMatrix()`](../src/WbcConstraints.cpp#L272) · Exact · live selectable alternative, reference matrix up to row permutation.
 
 
 **Status:** implemented (fall audit 2026-12-06, F6; review R07), selected by `friction_pyramid`; `inner` stays the default.

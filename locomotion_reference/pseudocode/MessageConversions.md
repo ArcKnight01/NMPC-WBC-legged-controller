@@ -391,7 +391,7 @@ The inverse of block 6; the caller checks the size first.
 
 <a id="convertjointstatemessagetojointvector-pseudocode"></a>
 
-[contract:locomotion-joint-state-admission](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-joint-state-admission) · [`swing_ik` · proposed measured joint order before `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertjointstatemessagetojointvector) · [`locomotion_reference::convertJointStateMessageToJointVector()`](../src/nodes/MessageConversions.cpp#L267) · Exact · first-party message boundary.
+[contract:locomotion-joint-state-admission](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-joint-state-admission) · [`swing_ik` · proposed measured joint order before `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertjointstatemessagetojointvector) · [`locomotion_reference::convertJointStateMessageToJointVector()`](../src/nodes/MessageConversions.cpp#L268) · Exact · first-party message boundary.
 
 
 $$
@@ -450,7 +450,7 @@ std::optional<JointVector> convertJointStateMessageToJointVector( const sensor_m
 
 <a id="convertjointvectortojointpositionsmessage-pseudocode"></a>
 
-[contract:locomotion-joint-target-message](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-joint-target-message) · [`swing_ik` · proposed custom joint target output after `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertjointvectortojointpositionsmessage) · [`locomotion_reference::convertJointVectorToJointPositionsMessage()`](../src/nodes/MessageConversions.cpp#L309) · Exact · first-party message boundary.
+[contract:locomotion-joint-target-message](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/03_swing_trajectory.md#contract:locomotion-joint-target-message) · [`swing_ik` · proposed custom joint target output after `ik`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convertjointvectortojointpositionsmessage) · [`locomotion_reference::convertJointVectorToJointPositionsMessage()`](../src/nodes/MessageConversions.cpp#L310) · Exact · first-party message boundary.
 
 
 $$
