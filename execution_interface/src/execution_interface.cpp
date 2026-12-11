@@ -92,13 +92,26 @@ public:
         // );
 
         // Publisher of Torques to Robot
-        torquePublisher   = create_publisher<std_msgs::msg::Float64MultiArray>( "/effort_controller/commands", 10 );
+        // topic names ( publishers.<name>.topic_name, subscribers.<name>.topic_name; defaults: the names used before ), read
+        // once at start. The publishers carry hardware commands sent with every WBC command, so they have no fps
+        descriptor.description = "Topic of the effort_command publisher.";
+        const std::string effortCommandTopicName = declare_parameter( "publishers.effort_command.topic_name", std::string( "/effort_controller/commands" ), descriptor );
+        descriptor.description = "Topic of the velocity_command publisher.";
+        const std::string velocityCommandTopicName = declare_parameter( "publishers.velocity_command.topic_name", std::string( "/velocity_controller/commands" ), descriptor );
+        descriptor.description = "Topic of the kp_command publisher.";
+        const std::string kpCommandTopicName = declare_parameter( "publishers.kp_command.topic_name", std::string( "/kp_controller/commands" ), descriptor );
+        descriptor.description = "Topic of the kd_command publisher.";
+        const std::string kdCommandTopicName = declare_parameter( "publishers.kd_command.topic_name", std::string( "/kd_controller/commands" ), descriptor );
+        descriptor.description = "Topic of the joint_effort_command subscriber.";
+        const std::string jointEffortCommandTopicName = declare_parameter( "subscribers.joint_effort_command.topic_name", std::string( "ctrl_msgs/joint_effort_command" ), descriptor );
+
+        torquePublisher   = create_publisher<std_msgs::msg::Float64MultiArray>( effortCommandTopicName, 10 );
         // Publishers of the hardware PD terms (forward command controllers on the velocity, kp and kd interfaces)
-        velocityPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( "/velocity_controller/commands", 10 );
-        kpPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( "/kp_controller/commands", 10 );
-        kdPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( "/kd_controller/commands", 10 );
+        velocityPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( velocityCommandTopicName, 10 );
+        kpPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( kpCommandTopicName, 10 );
+        kdPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( kdCommandTopicName, 10 );
         wbcSubscriber = create_subscription<traversability_aware_legged_interfaces::msg::JointEffortCommand>(
-            "ctrl_msgs/joint_effort_command", rclcpp::QoS( 1 ).best_effort(),
+            jointEffortCommandTopicName, rclcpp::QoS( 1 ).best_effort(),
             [ this ]( const traversability_aware_legged_interfaces::msg::JointEffortCommand::SharedPtr msg ) { onWBCCommand( msg ); } );
 
         // Watchdog every 20 ms, on the same clock it measures the silence with
@@ -167,6 +180,9 @@ private:
     /**
      * Publish the hardware PD terms that go with one torque command.
      *
+     * Publishes velocities on velocityPublisher, NUM_JOINTS zeros on kpPublisher and NUM_JOINTS copies of
+     * jointDamping (default_kd) on kdPublisher (topics from publishers.<velocity|kp|kd>_command.topic_name).
+     *
      * @param velocities  Joint velocity targets qdot_cmd, rad/s, 12 values in the controller's joint order.
      */
     void publishJointGains( const std::vector<double> & velocities )
@@ -184,7 +200,16 @@ private:
         kdPublisher->publish( makeArray( std::vector<double>( NUM_JOINTS, jointDamping ) ) );
     }
 
-    /** Forward torque and damping reference from the same admitted WBC sample. */
+    /**
+     * Forward torque and damping reference from the same admitted WBC sample.
+     *
+     * Ignores the whole command (throttled warning, nothing published, watchdog not refreshed) when any of the
+     * NUM_JOINTS torques or joint-rate references is nonfinite. Otherwise calls publishJointGains( joint_rate_reference ),
+     * publishes torque on torquePublisher, sets lastCommandTime to the watchdog clock now and clears isZeroed.
+     *
+     * @param msg  One WBC sample from the joint_effort_command subscriber: torque, N m, and joint_rate_reference,
+     *             rad/s, 12 values each in the configured joint order.
+     */
     void onWBCCommand( const traversability_aware_legged_interfaces::msg::JointEffortCommand::SharedPtr msg )
     {
         for ( std::size_t joint = 0; joint < NUM_JOINTS; ++joint )
@@ -209,6 +234,7 @@ private:
      * @param lastCommandTime  Time of the last forwarded command, on the same clock.
      * @param commandTimeout   s, command_timeout.
      * @return                 now - lastCommandTime > commandTimeout.
+     *                         Also true when now < lastCommandTime (clock rewind).
      */
     static bool isCommandTimedOut( const rclcpp::Time & now, const rclcpp::Time & lastCommandTime, double commandTimeout )
     {
@@ -225,6 +251,10 @@ private:
 
     /**
      * Zero the torques once when the WBC has been silent for longer than command_timeout.
+     *
+     * Returns without publishing when isZeroed is already set or isCommandTimedOut( watchdog clock now,
+     * lastCommandTime, commandTimeout ) is false. Otherwise calls publishJointGains with NUM_JOINTS zero rates,
+     * publishes NUM_JOINTS zero torques on torquePublisher, sets isZeroed and logs a warning.
      */
     void onWatchdog()
     {
