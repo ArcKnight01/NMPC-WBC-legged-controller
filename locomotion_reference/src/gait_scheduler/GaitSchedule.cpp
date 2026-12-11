@@ -85,7 +85,7 @@ namespace locomotion_reference
     {
 
 
-        // Reference: 08.01 leg phase and planned contact
+        // Reference: eq:locomotion-leg-phase, eq:locomotion-planned-contact
         // Companion: ../../pseudocode/GaitSchedule.md#computelegcontact-pseudocode
         // pseudo-code:
         // x     = t / T - delta_i
@@ -130,7 +130,7 @@ namespace locomotion_reference
     {
 
 
-        // Reference: 08.01 touchdown and lift-off times, as phases of one period
+        // Reference: eq:locomotion-touchdown-times, eq:locomotion-lift-off-times (as phases of one period)
         // Companion: ../../pseudocode/GaitSchedule.md#computeeventphases-pseudocode
         // pseudo-code:
         // if beta = 1: no event
