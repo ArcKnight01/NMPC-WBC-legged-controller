@@ -7,3 +7,17 @@
 execution_interface:
   ros__parameters:
     command_timeout: 0.1               # s; WBC silence before the torques are zeroed
+
+    # Subscriber and publishers: topic names (the publishers are hardware commands, sent with every WBC command: no fps)
+    subscribers:
+      joint_effort_command:
+        topic_name: ctrl_msgs/joint_effort_command
+    publishers:
+      effort_command:
+        topic_name: /effort_controller/commands
+      velocity_command:
+        topic_name: /velocity_controller/commands
+      kp_command:
+        topic_name: /kp_controller/commands
+      kd_command:
+        topic_name: /kd_controller/commands
