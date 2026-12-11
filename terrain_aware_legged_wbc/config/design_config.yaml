@@ -1,0 +1,18 @@
+# Design selectors of terrain_aware_legged_wbc's wbc_node (docs/coding-standards/config-format.md section 5), read once
+# at startup; nothing here switches at runtime. Loaded after config/core/core_param.yaml.
+wbc_node:
+  ros__parameters:
+    # startup selections (alternatives preserved; see the WBC companion)
+    contact_switch_handling: continuous  # strict: reject ticks across a contact switch | continuous: qddot* = 0 without a predecessor,
+                                       # interpolate and dispatch across switches (fall audit 2026-12-06 F3, sim: removed ~900 rejected ticks per run)
+    control_clock: steady              # steady: wall timer (hardware) | ros: node clock, simulated time with use_sim_time (F4; R10; sim profiles)
+    friction_pyramid: outer            # inner: mu / sqrt 2 per face, inside the MPC's cone | outer: mu per face, legubiao's, admits the MPC's cone (F6; R07)
+    rejected_tick_response: hold       # hold: send nothing on a rejected tick | resend_last: re-send the last torque while it is younger than state_max_age (R26)
+    qp_regularisation: none            # none | qpoases: qpOASES enableRegularisation for a singular reduced Hessian (R21)
+    joint_state_duplicate_stamps: reject  # reject | replace: a joint state repeating the previous stamp replaces it (~16 % in Gazebo)
+    contact_geometry: terrain          # terrain: frozen elevation normal at the measured touchdown | world_up: comparison, R_WC = I
+    contact_frame_fallback: world_up   # terrain only, a planned stance leg without measured support, fresh contact, map or normal:
+                                       # world_up: R_WC = I for that leg, the tick is solved | reject: the tick is rejected (no torque;
+                                       # 0.1 s of rejections zeroed the torques at the hand-off, run 20261209_184325)
+    sample_time: aligned_state         # aligned_state: newest common measured-state stamp | current_tick: node clock at the tick
+    feedback_diagnostics: true         # publish u_ff + K (x_meas - x_nom) on ~/evaluated_policy_input; never dispatched

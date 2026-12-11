@@ -1,5 +1,8 @@
-# Parameters of the foothold_planner node (the key below must equal the node name).
-# The robot geometry comes from geometry.yaml, loaded alongside this file by foothold_planner.launch.py.
+# Core parameters of locomotion_reference: foothold_planner, gait_scheduler and swing_leg_controller, one block per node
+# (docs/coding-standards/config-format.md). Load order in each launch file: this file, setups/go2/go2.yaml (robot
+# geometry), ../design_config.yaml, then any preset or overlay.
+
+# foothold_planner (the key below must equal the node name). The robot geometry comes from setups/go2/go2.yaml.
 foothold_planner:
   ros__parameters:
     # Time between foothold updates (s): 100 Hz
@@ -46,3 +49,58 @@ foothold_planner:
       minimum_height: 0.08        # m, h_min: flat-ground apex (the task file's swingHeight)
       maximum_height: 0.20        # m, h_max
       clearance: 0.05             # m, d_c: foot-to-terrain gap at mid-swing, fading to zero at lift-off and touchdown
+
+# gait_scheduler (the key below must equal the node name). The named gait (gait.preset) is in design_config.yaml.
+gait_scheduler:
+  ros__parameters:
+    # Parameters for the Gait- defines how the robot will walk
+    gait:
+      # The period, or how long it takes to go one full gait cycle
+      period: 0.5         # was 0.6 (2026-12-07): faster touchdowns, 4 Hz per diagonal pair
+
+      # Fraction of the cycle each foot is on the ground; 0.5 is a trot (two feet down at all times)
+      duty_factor: 0.5
+
+      # phi_i: offset angles for each leg (FL, FR, RL, RR)
+      phi: [0.0, 0.5, 0.5, 0.0]
+
+
+    # Time between gait schedule publications (s): 100 Hz, at least as fast as foothold_planner plans
+    publish_period: 0.01
+
+    # Output topic, relative to the node ("~/" resolves to /gait_scheduler/gait_schedule)
+    gait_schedule_topic: "~/gait_schedule"
+
+# swing_leg_controller (the key below must equal the node name). The joint order (joint_names) comes from setups/go2/go2.yaml.
+swing_leg_controller:
+  ros__parameters:
+    # Time between control steps (s): 200 Hz, the rate of the walking controller
+    control_period: 0.005
+
+    # Fraction of the swing the foot trajectory takes, after which the foot holds the foothold:
+    # swingTimeFraction in OCS2's task.info
+    swing_time_fraction: 0.85
+
+    swing:
+      # How high the foot rises at mid-swing (m): the Go2's swingHeight in OCS2's task.info
+      height: 0.08
+
+    # How old any input (schedule, footholds, odometry, joint states) may be before nothing is published (s)
+    input_timeout: 0.1
+
+    # Topics, relative to the node namespace ("~/" is the node's own namespace)
+    gait_schedule_topic:   gait_scheduler/gait_schedule
+    footholds_topic:       foothold_planner/footholds
+    odometry_topic:        state_estimation/odom
+    joint_states_topic:    joint_states
+    joint_positions_topic: "~/joint_positions"     # output (/swing_leg_controller/joint_positions): 12 angles, rad, joint_names order
+
+    # Robot model for the inverse kinematics (Pinocchio). Empty urdf_path: go2_description's urdf/robot.urdf
+    urdf_path:   ""
+    foot_frames: [ "FL_foot", "FR_foot", "RL_foot", "RR_foot" ]
+
+    ik:
+      maximum_iterations: 20   # damped least squares Newton iterations per leg and step
+      tolerance: 0.00001       # m, stop when the foot is this close to the target
+      damping: 0.001           # m, damping of the least squares step near singularities
+      warn_residual: 0.01      # m, warn when a foot target is further than this out of reach

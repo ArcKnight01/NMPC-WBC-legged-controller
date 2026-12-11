@@ -43,13 +43,14 @@ def generate_launch_description() -> LaunchDescription:
     # default URDF          = go2_description URDF, or "" if the package is not installed
     # declare the launch arguments
     # start ground_truth, foot_force_bridge and state_estimation, each under its condition,
-    # with the EKF parameters from config_file, then overlay_config_file ( default: config_file again, so no change ),
+    # with the EKF parameters from config_file, design_file, then overlay_config_file ( default: config_file again, so no change ),
     # overridden by the launch arguments
 
 
     share                    = get_package_share_directory( "state_estimation" )
-    config                   = os.path.join( share, "config", "state_estimation.yaml" )
-    foot_force_bridge_config = os.path.join( share, "config", "foot_force_bridge.yaml" )
+    config                   = os.path.join( share, "config", "core", "core_param.yaml" )
+    design                   = os.path.join( share, "config", "design_config.yaml" )
+    foot_force_bridge_config = os.path.join( share, "config", "bridges", "foot_force_bridge.yaml" )
     try:
         default_urdf = os.path.join( get_package_share_directory( DESCRIPTION_PACKAGE ), URDF_RELATIVE_PATH )
     except PackageNotFoundError:
@@ -79,7 +80,10 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument( "world_name", default_value = "empty", description = "Gazebo world name (the SDF <world name>) whose pose topic the ground truth node reads" ),
             DeclareLaunchArgument( "config_file",
                                    default_value = config,
-                                   description   = "Parameter file for the EKF node" ),
+                                   description   = "Core parameter file for the EKF node" ),
+            DeclareLaunchArgument( "design_file",
+                                   default_value = design,
+                                   description   = "Design selector file for the EKF node, loaded after config_file" ),
             DeclareLaunchArgument( "overlay_config_file",
                                    default_value = LaunchConfiguration( "config_file" ),
                                    description   = "Parameter file loaded after config_file (for example a bringup profile's state_estimation.yaml); default config_file, no change" ),
@@ -126,6 +130,7 @@ def generate_launch_description() -> LaunchDescription:
                 condition  = IfCondition( LaunchConfiguration( "run_estimator" ) ),
                 parameters = [
                     LaunchConfiguration( "config_file" ),
+                    LaunchConfiguration( "design_file" ),
                     LaunchConfiguration( "overlay_config_file" ),
                     {
                         "urdf_path"           : LaunchConfiguration( "urdf_path" ),

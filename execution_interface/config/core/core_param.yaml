@@ -1,0 +1,10 @@
+# Core parameters of the execution_interface node (docs/coding-standards/config-format.md). The design selector
+# (watchdog_clock) is in ../design_config.yaml; the ros2_control controllers it commands are in setups/go2/go2.yaml.
+# The node: joint damping of the hardware law tau = tau_cmd + kp ( q_cmd - q ) + kd ( qdot_cmd - qdot ), sent with every
+# torque (kp 0, kd joint_damping, qdot_cmd the WBC's planned joint rate). 5.5 N m s/rad is legubiao's
+# ocs2_quadruped_controller default_kd (go2_description config/gazebo.yaml), the reference OCS2 + WBC stack.
+# 0 = torque only.
+execution_interface:
+  ros__parameters:
+    command_timeout: 0.1               # s; WBC silence before the torques are zeroed
+    joint_damping: 5.5                 # N m s/rad

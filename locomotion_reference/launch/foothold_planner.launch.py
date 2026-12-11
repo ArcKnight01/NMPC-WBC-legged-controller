@@ -5,7 +5,9 @@ Starts foothold_planner, which plans each leg's next touchdown point on the elev
 
 Usage: ros2 launch locomotion_reference foothold_planner.launch.py
 
-Arguments: use_sim_time (default true), namespace (default empty), geometry_file (default config/geometry.yaml) and parameters_file (default config/footholds.yaml).
+Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
+geometry_file (default config/setups/go2/go2.yaml), design_file (default config/design_config.yaml), overlay_parameters_file
+and extra_overlay_parameters_file (default empty).
 
 @author: Matt Geisel, Aidan Carrier
 """
@@ -29,12 +31,12 @@ def generate_launch_description() -> LaunchDescription:
     -------
     LaunchDescription
         The launch arguments use_sim_time, namespace, geometry_file and parameters_file, and the container
-        that loads locomotion_reference::FootholdPlanner with geometry.yaml and footholds.yaml.
+        that loads locomotion_reference::FootholdPlanner with core_param.yaml, setups/go2/go2.yaml, design_config.yaml and the overlays.
     """
 
 
     # pseudo-code:
-    # arguments: use_sim_time, namespace, geometry_file, parameters_file ( default config/footholds.yaml ), overlay_parameters_file, extra_overlay_parameters_file
+    # arguments: use_sim_time, namespace, parameters_file ( default config/core/core_param.yaml ), geometry_file, design_file, overlay_parameters_file, extra_overlay_parameters_file
     # container foothold_planner_container ( rclcpp_components ) loading foothold_planner with those parameter files and use_sim_time
 
 
@@ -59,8 +61,9 @@ def generate_launch_description() -> LaunchDescription:
                         name       = "foothold_planner",
                         namespace  = LaunchConfiguration( "namespace" ),
                         parameters = [
-                            LaunchConfiguration( "geometry_file" ),
                             LaunchConfiguration( "parameters_file" ),
+                            LaunchConfiguration( "geometry_file" ),
+                            LaunchConfiguration( "design_file" ),
                             *overlays,
                             { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) },
                         ],
@@ -72,8 +75,9 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription( [
         DeclareLaunchArgument( "use_sim_time",    default_value = "true",                                             description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "namespace",       default_value = "",                                                 description = "Namespace of the node and its relative topics." ),
-        DeclareLaunchArgument( "geometry_file",   default_value = os.path.join( config_directory, "geometry.yaml" ),  description = "Robot geometry shared by every node (/** key)." ),
-        DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "footholds.yaml" ), description = "Parameters of foothold_planner." ),
+        DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "core", "core_param.yaml" ),     description = "Core parameters of foothold_planner." ),
+        DeclareLaunchArgument( "geometry_file",   default_value = os.path.join( config_directory, "setups", "go2", "go2.yaml" ), description = "Robot geometry shared by every node (/** key)." ),
+        DeclareLaunchArgument( "design_file",     default_value = os.path.join( config_directory, "design_config.yaml" ),        description = "Design selectors, loaded after the setup." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "", description = "Optional foothold planner profile overlay." ),
         DeclareLaunchArgument( "extra_overlay_parameters_file", default_value = "", description = "Optional second overlay, loaded after overlay_parameters_file (sim: ground truth terrain topic)." ),
         OpaqueFunction( function = build_container ),

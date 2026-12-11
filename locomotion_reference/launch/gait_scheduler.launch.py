@@ -5,7 +5,9 @@ Starts gait_scheduler, which publishes the trot's contact schedule, in its own c
 
 Usage: ros2 launch locomotion_reference gait_scheduler.launch.py
 
-Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/gait.yaml).
+Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
+design_file (default config/design_config.yaml) and overlay_parameters_file (default empty: none; for example a gait
+period or preset written by the fixed-route test).
 
 @author: Matt Geisel, Aidan Carrier
 """
@@ -14,7 +16,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer
 from launch_ros.descriptions import ComposableNode
@@ -28,13 +30,13 @@ def generate_launch_description() -> LaunchDescription:
     Returns
     -------
     LaunchDescription
-        The launch arguments use_sim_time, namespace and parameters_file, and the container
-        that loads locomotion_reference::GaitScheduler with gait.yaml.
+        The launch arguments use_sim_time, namespace, parameters_file, design_file and overlay_parameters_file, and the
+        container that loads locomotion_reference::GaitScheduler with core_param.yaml, design_config.yaml and the overlay.
     """
 
 
     # pseudo-code:
-    # arguments: use_sim_time, namespace, parameters_file ( default config/gait.yaml )
+    # arguments: use_sim_time, namespace, parameters_file ( default config/core/core_param.yaml ), design_file, overlay_parameters_file
     # container gait_scheduler_container ( rclcpp_components ) loading gait_scheduler with those parameter files and use_sim_time
 
 
@@ -44,9 +46,17 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription( [
         DeclareLaunchArgument( "use_sim_time",    default_value = "true",                                        description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "namespace",       default_value = "",                                            description = "Namespace of the node and its relative topics." ),
-        DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "gait.yaml" ), description = "Parameters of gait_scheduler." ),
+        DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "core", "core_param.yaml" ), description = "Core parameters of gait_scheduler." ),
+        DeclareLaunchArgument( "design_file",     default_value = os.path.join( config_directory, "design_config.yaml" ),    description = "Design selectors (gait.preset), loaded after parameters_file." ),
+        DeclareLaunchArgument( "overlay_parameters_file", default_value = "", description = "Optional overlay loaded last (gait.period, gait.preset); empty: none." ),
+        OpaqueFunction( function = lambda context : [ build_container( context ) ] ),
+    ] )
 
 
+def build_container( context ):
+    """The gait_scheduler container, with the overlay appended when overlay_parameters_file is not empty."""
+    overlay = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
+    return (
         # The node is a composable component, loaded into its own container; the standalone executable
         # ( ros2 run locomotion_reference gait_scheduler ) runs the same class
         ComposableNodeContainer(
@@ -63,9 +73,11 @@ def generate_launch_description() -> LaunchDescription:
                     namespace  = LaunchConfiguration( "namespace" ),
                     parameters = [
                         LaunchConfiguration( "parameters_file" ),
+                        LaunchConfiguration( "design_file" ),
+                        *( [ overlay ] if overlay else [] ),
                         { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) },
                     ],
                 ),
             ],
-        ),
-    ] )
+        )
+    )

@@ -1,4 +1,5 @@
-"""Start the MPC reference node in a component container, with its settings from config/mpc_reference.yaml."""
+"""Start the MPC reference node in a component container, with its settings from config/core/core_param.yaml and
+config/design_config.yaml (block mpc_reference). The contact_schedule_source argument overrides the design file."""
 
 import os
 
@@ -12,7 +13,9 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
-    default_config_file     = os.path.join( get_package_share_directory( "terrain_aware_legged_mpc" ), "config", "mpc_reference.yaml" )
+    config_directory        = os.path.join( get_package_share_directory( "terrain_aware_legged_mpc" ), "config" )
+    default_config_file     = os.path.join( config_directory, "core", "core_param.yaml" )
+    default_design_file     = os.path.join( config_directory, "design_config.yaml" )
     config_file             = LaunchConfiguration( "config_file" )
     use_sim_time            = LaunchConfiguration( "use_sim_time" )
     odometry_topic          = LaunchConfiguration( "odometry_topic" )
@@ -26,6 +29,7 @@ def generate_launch_description():
         name       = "mpc_reference",
         parameters = [
             config_file,
+            LaunchConfiguration( "design_file" ),
             {
                 "use_sim_time"            : ParameterValue( use_sim_time, value_type = bool ),
                 "contact_schedule_source" : contact_schedule_source,
@@ -52,7 +56,8 @@ def generate_launch_description():
 
 
     return LaunchDescription( [
-        DeclareLaunchArgument( "config_file", default_value = default_config_file, description = "Parameter file of the node." ),
+        DeclareLaunchArgument( "config_file", default_value = default_config_file, description = "Core parameter file of the node." ),
+        DeclareLaunchArgument( "design_file", default_value = default_design_file, description = "Design selector file, loaded after config_file." ),
         DeclareLaunchArgument( "use_sim_time", default_value = "true", description = "Use the /clock of Gazebo or of a bag replayed with --clock." ),
         DeclareLaunchArgument( "odometry_topic", default_value = "/state_estimation/odom",
                                description = "Base estimate (nav_msgs/Odometry): /state_estimation/odom from state_estimation, or /odom from the OCS2 controller's estimator." ),

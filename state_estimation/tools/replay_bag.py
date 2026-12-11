@@ -6,7 +6,7 @@ Replay a recorded run through the ROS-independent filter and evaluate it.
 
 Usage
 -----
-python3 tools/replay_bag.py <bag_dir> <run_name> [--config config/state_estimation.yaml]
+python3 tools/replay_bag.py <bag_dir> <run_name> [--config config/core/core_param.yaml config/design_config.yaml]
                             [--set noise.accel_noise=0.2 ...] [--out results]
 
 Parameters come from the node's YAML config (the same file the launch file
@@ -36,21 +36,22 @@ from state_estimation.robot_model.go2_constants import DESCRIPTION_PACKAGE, URDF
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 
 PKG_DIR        = os.path.join( os.path.dirname( __file__ ), ".." )
-DEFAULT_CONFIG = os.path.join( PKG_DIR, "config", "state_estimation.yaml" )
+DEFAULT_CONFIG = [ os.path.join( PKG_DIR, "config", "core", "core_param.yaml" ), os.path.join( PKG_DIR, "config", "design_config.yaml" ) ]
 try:
     DEFAULT_URDF = os.path.join( get_package_share_directory( DESCRIPTION_PACKAGE ), URDF_RELATIVE_PATH )   # the sourced workspace's Go2 URDF
 except PackageNotFoundError:
     DEFAULT_URDF = ""   # go2_description not sourced: pass --urdf
 
 
-def get_node_parameters( config_path : str, overrides : list[ str ] | None = None ) -> dict:
+def get_node_parameters( config_path : str | list[ str ], overrides : list[ str ] | None = None ) -> dict:
     """
     Read the node's ros__parameters (flattened, 'noise.x' keys) and apply key=value overrides.
 
     Parameters
     ----------
-    config_path : str
-        Path of the node's YAML config (state_estimation: ros__parameters: ...).
+    config_path : str | list[ str ]
+        Path of the node's YAML config (state_estimation: ros__parameters: ...), or several paths loaded in order,
+        later files overriding earlier ones key by key (core_param.yaml, then design_config.yaml).
     overrides : list[ str ], optional
         "key=value" strings; each value is parsed as YAML and replaces or adds the flattened key.
 
@@ -62,13 +63,19 @@ def get_node_parameters( config_path : str, overrides : list[ str ] | None = Non
 
 
     # pseudo-code:
-    # params = yaml( config )[ state_estimation ][ ros__parameters ]
+    # params = yaml( config )[ state_estimation ][ ros__parameters ], each config in order, later keys replacing earlier ones
     # flat = params without "noise" + { "noise.k" : v for k, v in params[ noise ] }
     # for each "key=value" override:  flat[ key ] = yaml( value )
 
 
-    with open( config_path ) as f:
-        params = yaml.safe_load( f )[ "state_estimation" ][ "ros__parameters" ]
+    params = {}
+    for path in ( [ config_path ] if isinstance( config_path, str ) else config_path ):
+        with open( path ) as f:
+            file_params = ( yaml.safe_load( f ).get( "state_estimation" ) or {} ).get( "ros__parameters", {} )
+        noise = { **params.get( "noise", {} ), **file_params.get( "noise", {} ) }
+        params.update( file_params )
+        if noise:
+            params[ "noise" ] = noise
     flat = { k : v for k, v in params.items() if k != "noise" }
     flat.update( { f"noise.{k}" : v for k, v in params.get( "noise", {} ).items() } )
 
@@ -163,7 +170,7 @@ def main() -> None:
     parser = argparse.ArgumentParser( description = __doc__, formatter_class = argparse.RawDescriptionHelpFormatter )
     parser.add_argument( "bag" )
     parser.add_argument( "run_name" )
-    parser.add_argument( "--config", default = DEFAULT_CONFIG )
+    parser.add_argument( "--config", nargs = "+", default = DEFAULT_CONFIG )
     parser.add_argument( "--set", nargs = "*", default = [] )
     parser.add_argument( "--out", default = os.path.join( PKG_DIR, "results" ) )
     parser.add_argument( "--urdf", default = DEFAULT_URDF )
@@ -175,7 +182,7 @@ def main() -> None:
     inputs   = build_replay_inputs( run, load_leg_kinematics_model( args.urdf ) )
     estimate = run_replay( inputs, get_noise( params ), **get_replay_options( params ) )
     row      = run_evaluation( run, estimate, args.run_name, args.out, f"{args.run_name}: offline replay vs ground truth",
-                               { "estimate" : "replay", "config" : os.path.basename( args.config ) } )
+                               { "estimate" : "replay", "config" : " + ".join( os.path.basename( path ) for path in args.config ) } )
     for key, value in row.items():
 
         print( f"{key}: {value}" )

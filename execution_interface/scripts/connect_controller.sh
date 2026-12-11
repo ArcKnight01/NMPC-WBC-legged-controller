@@ -14,9 +14,9 @@ if ! command -v ros2 >/dev/null 2>&1; then
 fi
 
 # Set the directory of the config: next to the script in the source tree, else the installed share directory
-CONFIG="${SCRIPT_DIR}/../config/execution_interface.yaml"
+CONFIG="${SCRIPT_DIR}/../config/setups/go2/go2.yaml"
 if [ ! -f "${CONFIG}" ]; then
-    CONFIG="$(ros2 pkg prefix execution_interface)/share/execution_interface/config/execution_interface.yaml"
+    CONFIG="$(ros2 pkg prefix execution_interface)/share/execution_interface/config/setups/go2/go2.yaml"
 fi
 
 # If Gazebo isn't running, this will keep running forever

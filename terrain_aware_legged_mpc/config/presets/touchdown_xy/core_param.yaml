@@ -1,10 +1,6 @@
-# Overlay for mpc.yaml that enables the MPC-owned XY touchdown tracking (a soft cost on the foot-centre XY residual at
-# each in-horizon touchdown event of the foothold plan). Pass it as overlay_parameters_file to mpc.launch.py.
-#
+# Preset touchdown_xy: the weight of the XY touchdown tracking cost (design_config.yaml of this preset enables it).
 # The weight has no verified value: it is .nan here, and mpc_node refuses to start until it is a positive finite
 # number chosen in commissioning. Soft tracking does not make the touchdown match the plan exactly.
 mpc_node:
   ros__parameters:
-    terrain_source: foothold_plan      # required by touchdown tracking
-    touchdown_xy_tracking: true
     touchdown_xy_weight: .nan          # cost per m^2 of foot-centre XY residual; commissioning value

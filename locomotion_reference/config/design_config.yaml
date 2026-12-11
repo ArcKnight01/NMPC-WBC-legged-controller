@@ -1,0 +1,8 @@
+# Design selectors of locomotion_reference (docs/coding-standards/config-format.md section 5). Loaded after
+# config/core/core_param.yaml and setups/go2/go2.yaml.
+gait_scheduler:
+  ros__parameters:
+    gait:
+      # Named gait (stand, walk, trot, pace or bound) overriding duty_factor and phi; empty uses them. Switch at run time with
+      # ros2 param set /gait_scheduler gait.preset walk
+      preset: ""

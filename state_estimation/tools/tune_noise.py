@@ -213,7 +213,7 @@ def main() -> None:
     parser = argparse.ArgumentParser( description = __doc__, formatter_class = argparse.RawDescriptionHelpFormatter )
     parser.add_argument( "--train", nargs = "+", required = True )
     parser.add_argument( "--check", nargs = "*", default = [] )
-    parser.add_argument( "--config", default = DEFAULT_CONFIG )
+    parser.add_argument( "--config", nargs = "+", default = DEFAULT_CONFIG )
     parser.add_argument( "--set", nargs = "*", default = [], help = "parameter overrides, e.g. noise.gyro_noise=0.02" )
     parser.add_argument( "--passes", type = int, default = 2, help = "0 = only score the given parameters" )
     parser.add_argument( "--jobs", type = int, default = 4 )
