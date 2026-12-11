@@ -4,7 +4,7 @@ Starts mpc_node, which solves the Go2 MPC on a timer and publishes the policy on
 Usage: ros2 launch terrain_aware_legged_mpc mpc.launch.py
 
 Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
-design_file (default config/design_config.yaml), preset (default empty; for example touchdown_xy: the files of
+design_file (default config/design_config.yaml), tuning_file (default config/tuning_config.yaml), preset (default empty; for example touchdown_xy: the files of
 config/presets/<preset>/), overlay_parameters_file (default empty: none; a bringup preset's mpc.yaml, loaded last),
 odometry_topic (default state_estimation/odom, remapped onto the node's relative odom), stand_up (default false; true sets
 stand_up.enabled: the MPC holds the pose and stands up on a /stand_up message).
@@ -41,19 +41,19 @@ def build_mpc_container( context : LaunchContext ) -> list:
 
 
     # pseudo-code:
-    # parameters = [ parameters_file, design_file ] + ( presets/<preset>/ core_param.yaml, design_config.yaml if preset )
+    # parameters = [ parameters_file, setup_file, design_file, tuning_file ] + ( presets/<preset>/ core_param.yaml, design_config.yaml, tuning_config.yaml if preset )
     #              + ( [ overlay_parameters_file ] if it is not empty ) + [ stand_up.enabled if stand_up ] + [ use_sim_time ]
     # container mpc_container ( rclcpp_components ) loading mpc_node with those parameters, odom remapped to odometry_topic
 
 
     overlay_parameters_file = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
-    parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "setup_file" ), LaunchConfiguration( "design_file" ) ]
+    parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "setup_file" ), LaunchConfiguration( "design_file" ), LaunchConfiguration( "tuning_file" ) ]
     preset                  = LaunchConfiguration( "preset" ).perform( context )
     if preset:
         preset_directory = os.path.join( get_package_share_directory( "terrain_aware_legged_mpc" ), "config", "presets", preset )
         if not os.path.isdir( preset_directory ):
             raise RuntimeError( f"Unknown mpc preset '{preset}': no {preset_directory}" )
-        parameters += [ os.path.join( preset_directory, name ) for name in ( "core_param.yaml", "design_config.yaml" )
+        parameters += [ os.path.join( preset_directory, name ) for name in ( "core_param.yaml", "design_config.yaml", "tuning_config.yaml" )
                         if os.path.isfile( os.path.join( preset_directory, name ) ) ]
     if overlay_parameters_file:
         parameters.append( overlay_parameters_file )
@@ -114,6 +114,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "parameters_file", default_value = os.path.join( config_directory, "core", "core_param.yaml" ), description = "Core parameters of mpc_node." ),
         DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ), description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after the core file." ),
         DeclareLaunchArgument( "design_file",     default_value = os.path.join( config_directory, "design_config.yaml" ), description = "Design selectors of mpc_node, loaded after parameters_file." ),
+        DeclareLaunchArgument( "tuning_file",     default_value = os.path.join( config_directory, "tuning_config.yaml" ), description = "Tuning values of mpc_node (Q, R diagonals, barrier weights), loaded after design_file; read at startup." ),
         DeclareLaunchArgument( "preset",          default_value = "",                                           description = "Package preset, a folder of config/presets (touchdown_xy); empty: none." ),
         DeclareLaunchArgument( "gait_file",       default_value = "",                                           description = "OCS2 gait templates for option C; empty: the parameter files / the node default (go2_description gait.info)." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "",                                   description = "Optional parameter file loaded last (a bringup preset's mpc.yaml)." ),
