@@ -87,12 +87,14 @@ namespace terrain_aware_legged_wbc{
      *     friction   = buildPlannedStanceFrictionPyramidConstraint( outer ? computeOuterFrictionPyramidMatrix( mu ) : computeFrictionPyramidMatrix( mu ), R_WC, flags )
      *     bounds     = buildTorqueLimitBounds( tau_max )
      *
-     * @param measured  M, b, J, Jdot qdot at the measured state.
-     * @param flags     Planned contact flags at the sample, FL, FR, RL, RR.
-     * @param frames    R_WC,i per foot (identity for world_up, frozen terrain frame otherwise).
-     * @param friction  mu, dimensionless.
-     * @param limits    N m, tau_max per joint, controller joint order.
-     * @return          Equalities, friction rows and variable bounds.
+     * @param measured                M, b, J, Jdot qdot at the measured state.
+     * @param flags                   Planned contact flags at the sample, FL, FR, RL, RR.
+     * @param frames                  R_WC,i per foot (identity for world_up, frozen terrain frame otherwise).
+     * @param friction                mu, dimensionless.
+     * @param isOuterFrictionPyramid  True selects the outer pyramid computeOuterFrictionPyramidMatrix( mu ) (encloses the
+     *                                Coulomb cone); false selects the inner pyramid computeFrictionPyramidMatrix( mu ).
+     * @param limits                  N m, tau_max per joint, controller joint order.
+     * @return                        Equalities, friction rows and variable bounds.
      */
     WbcConstraintsResult buildWbcConstraints( const MeasuredModelTerms &             measured,
                                               const ContactFlags &                   flags,
