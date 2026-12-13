@@ -308,3 +308,50 @@ TEST( TerrainMap, SurfaceNormalOfAnUnknownAreaIsNothing )
     // outside the map
     EXPECT_FALSE( terrain.computeSurfaceNormal( Eigen::Vector2d( 5.0, -3.0 ) ).has_value() );
 }
+
+
+TEST( TerrainEstimate, BuildingBlocksByHand )
+{
+    // f_u = 0.25, f_v = 0.5: ( 0.75 * 0.5, 0.25 * 0.5, 0.75 * 0.5, 0.25 * 0.5 )
+    EXPECT_TRUE( locomotion_reference::computeBilinearWeights( 0.25, 0.5 ).isApprox( Eigen::Vector4d( 0.375, 0.125, 0.375, 0.125 ) ) );
+
+    // a missing value with zero weight is ignored; with positive weight the result is missing
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_NEAR( *locomotion_reference::computeSupportVariance( Eigen::Vector4d( 0.5, 0.5, 0, 0 ), Eigen::Vector4d( 0.01, 0.03, nan, nan ) ), 0.02, 1e-12 );
+    EXPECT_FALSE( locomotion_reference::computeSupportVariance( Eigen::Vector4d( 0.5, 0.5, 0, 0 ), Eigen::Vector4d( 0.01, nan, 0, 0 ) ) );
+    EXPECT_NEAR( *locomotion_reference::computeSupportTraversability( Eigen::Vector4d( 0.5, 0.5, 0, 0 ), Eigen::Vector4d( 1.0, 0.2, 0.0, 0.0 ) ), 0.2, 1e-12 );
+    EXPECT_FALSE( locomotion_reference::computeSupportTraversability( Eigen::Vector4d( 1, 0, 0, 0 ), Eigen::Vector4d( nan, 1, 1, 1 ) ) );
+}
+
+
+TEST( TerrainEstimate, VarianceAndScoreShareTheHeightSupport )
+{
+    // 3 x 3 cells of 1 m from the origin, flat; cell ( 1, 1 ) lethal (score 0), variance 0.01 except 0.05 at ( 1, 1 ).
+    // At ( 0.4, 0.4 ) the height is interpolated over cells ( 0..1, 0..1 ) with w = ( 0.36, 0.24, 0.24, 0.16 ):
+    // tau = 0 (the lethal cell carries weight; the containing cell ( 0, 0 ) alone scored 1 before),
+    // P = 0.84 * 0.01 + 0.16 * 0.05 = 0.0164.
+    Eigen::MatrixXf elevation = Eigen::MatrixXf::Zero( 3, 3 );
+    Eigen::MatrixXf variance  = Eigen::MatrixXf::Constant( 3, 3, 0.01f );
+    Eigen::MatrixXf traversability = Eigen::MatrixXf::Ones( 3, 3 );
+    variance( 1, 1 )       = 0.05f;
+    traversability( 1, 1 ) = 0.0f;
+    const locomotion_reference::TerrainMap map( Eigen::Vector2d::Zero(), 1.0, elevation, variance, traversability );
+
+    const locomotion_reference::TerrainEstimate estimate = map.queryTerrainEstimate( Eigen::Vector2d( 0.4, 0.4 ) );
+    EXPECT_EQ( estimate.provenance, locomotion_reference::TerrainProvenance::interpolated );
+    EXPECT_NEAR( *estimate.height, 0.0, 1e-9 );
+    EXPECT_NEAR( *estimate.traversability, 0.0, 1e-9 );
+    EXPECT_NEAR( *estimate.variance, 0.0164, 1e-6 );
+    EXPECT_NEAR( *map.getTraversability( Eigen::Vector2d( 0.4, 0.4 ) ), 1.0, 1e-9 );   // the containing-cell query, unchanged
+
+    // ( 1, 0 ) unknown height: the block is invalid, the nearest valid cell ( 0, 0 ) supplies all three values
+    elevation( 1, 0 ) = std::numeric_limits<float>::quiet_NaN();
+    const locomotion_reference::TerrainMap holed( Eigen::Vector2d::Zero(), 1.0, elevation, variance, traversability );
+    const locomotion_reference::TerrainEstimate nearest = holed.queryTerrainEstimate( Eigen::Vector2d( 0.4, 0.4 ) );
+    EXPECT_EQ( nearest.provenance, locomotion_reference::TerrainProvenance::nearest_cell );
+    EXPECT_NEAR( *nearest.traversability, 1.0, 1e-9 );
+    EXPECT_NEAR( *nearest.variance, 0.01, 1e-7 );
+
+    // outside: nothing
+    EXPECT_EQ( map.queryTerrainEstimate( Eigen::Vector2d( 10.0, 0.0 ) ).provenance, locomotion_reference::TerrainProvenance::none );
+}

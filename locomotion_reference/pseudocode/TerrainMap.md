@@ -152,84 +152,13 @@ std::optional<double> TerrainMap::computeElevation( const Eigen::Vector2d & posi
 
 
     // pseudo-code:
-    // ( u, v )   = ( position - origin ) / resolution, clamped to the outermost cell centres
-    // ( i, j )   = lower corner of the 2 x 2 block of cell centres around ( u, v ), ( fu, fv ) = fractions inside it
-    // if all four heights are valid:
-    //     z = ( 1 - fu )( 1 - fv ) z_ij + fu ( 1 - fv ) z_i+1,j + ( 1 - fu ) fv z_i,j+1 + fu fv z_i+1,j+1
-    // else:
-    //     z = height of the nearest valid cell among the containing cell and its 8 neighbours
+    // z = queryTerrainEstimate( position ).height        (one support rule for height, variance and traversability)
 
 
-    if ( !isInside( position ) )
-    {
-        return std::nullopt;
-    }
-
-
-    const int    rows          = getRows();
-    const int    cols          = getColumns();
-    const double rowCoordinate = ( position.x() - origin.x() ) / resolution;
-    const double colCoordinate = ( position.y() - origin.y() ) / resolution;
-
-
-    // bilinear interpolation; positions in the half cell beyond the outermost centres take the edge value
-    const double clampedRow    = std::clamp( rowCoordinate, 0.0, static_cast<double>( rows - 1 ) );
-    const double clampedCol    = std::clamp( colCoordinate, 0.0, static_cast<double>( cols - 1 ) );
-    const int    lowerRow      = std::min( static_cast<int>( std::floor( clampedRow ) ), std::max( rows - 2, 0 ) );
-    const int    lowerCol      = std::min( static_cast<int>( std::floor( clampedCol ) ), std::max( cols - 2, 0 ) );
-    const int    upperRow      = std::min( lowerRow + 1, rows - 1 );
-    const int    upperCol      = std::min( lowerCol + 1, cols - 1 );
-    const double rowFraction   = clampedRow - lowerRow;
-    const double colFraction   = clampedCol - lowerCol;
-
-    const double heightLowerLower = elevation( lowerRow, lowerCol );
-    const double heightUpperLower = elevation( upperRow, lowerCol );
-    const double heightLowerUpper = elevation( lowerRow, upperCol );
-    const double heightUpperUpper = elevation( upperRow, upperCol );
-
-    if ( std::isfinite( heightLowerLower ) && std::isfinite( heightUpperLower )
-        && std::isfinite( heightLowerUpper ) && std::isfinite( heightUpperUpper ) )
-    {
-        return ( 1.0 - rowFraction ) * ( 1.0 - colFraction ) * heightLowerLower
-             + rowFraction           * ( 1.0 - colFraction ) * heightUpperLower
-             + ( 1.0 - rowFraction ) * colFraction           * heightLowerUpper
-             + rowFraction           * colFraction           * heightUpperUpper;
-    }
-
-
-    // some neighbours unknown: nearest valid cell within one cell of the containing cell
-    const int containingRow = std::clamp( static_cast<int>( std::lround( rowCoordinate ) ), 0, rows - 1 );
-    const int containingCol = std::clamp( static_cast<int>( std::lround( colCoordinate ) ), 0, cols - 1 );
-
-    std::optional<double> nearestHeight;
-    double                nearestSquaredDistance = 0.0;
-
-    for ( int i = std::max( containingRow - 1, 0 ); i <= std::min( containingRow + 1, rows - 1 ); ++i )
-    {
-        for ( int j = std::max( containingCol - 1, 0 ); j <= std::min( containingCol + 1, cols - 1 ); ++j )
-        {
-            const double height = elevation( i, j );
-
-            if ( !std::isfinite( height ) )
-            {
-                continue;
-            }
-
-            const Eigen::Vector2d cellCentre      = origin + resolution * Eigen::Vector2d( i, j );
-            const double          squaredDistance = ( cellCentre - position ).squaredNorm();
-
-            if ( !nearestHeight || squaredDistance < nearestSquaredDistance )
-            {
-                nearestHeight          = height;
-                nearestSquaredDistance = squaredDistance;
-            }
-        }
-    }
-
-
-    return nearestHeight;
+    return queryTerrainEstimate( position ).height;
 }
 ```
+
 
 When any of the four heights is NaN, the height of the nearest valid cell among the containing cell and its eight neighbours is returned instead.
 
@@ -666,6 +595,48 @@ int TerrainMap::getColumns() const
 ```
 
 Read from the elevation layer.
+
+## 15. One support for height, variance and traversability (item 10)
+
+<a id="computebilinearweights-pseudocode"></a>
+
+[eq:locomotion-bilinear-weights](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#eq:locomotion-bilinear-weights) · [`computeBilinearWeights()`](../src/foothold_planner/TerrainMap.cpp) · Exact.
+
+```text
+w = ( (1-fu)(1-fv), fu(1-fv), (1-fu)fv, fu fv )
+```
+
+<a id="computesupportvariance-pseudocode"></a>
+
+[eq:locomotion-support-variance](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#eq:locomotion-support-variance) · [`computeSupportVariance()`](../src/foothold_planner/TerrainMap.cpp) · Exact.
+
+```text
+nothing if any P_k with w_k > 0 is missing;  else P = sum_k w_k P_k
+```
+
+<a id="computesupporttraversability-pseudocode"></a>
+
+[eq:locomotion-support-traversability](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#eq:locomotion-support-traversability) · [`computeSupportTraversability()`](../src/foothold_planner/TerrainMap.cpp) · Exact.
+
+```text
+nothing if any tau_k with w_k > 0 is missing;  else tau = min over w_k > 0 of tau_k
+```
+
+<a id="queryterrainestimate-pseudocode"></a>
+
+[alg:locomotion-query-terrain-estimate](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-query-terrain-estimate) · [`TerrainMap::queryTerrainEstimate()`](../src/foothold_planner/TerrainMap.cpp) · Exact.
+
+```text
+( u, v )   = ( position - origin ) / resolution, clamped to the outermost cell centres
+( i, j )   = lower corner of the 2 x 2 block of cell centres around ( u, v ), ( fu, fv ) = fractions inside it
+if all four heights are valid:  S = the block, w = computeBilinearWeights( fu, fv ), provenance interpolated
+else:  S = { nearest valid cell among the containing cell and its 8 neighbours }, w = ( 1 ), provenance nearest_cell
+       (none: return an empty estimate)
+z = sum_k w_k z_k;  P = computeSupportVariance( w, P_S );  tau = computeSupportTraversability( w, tau_S )
+(a missing variance or traversability layer gives no P or tau)
+```
+
+The variance is the weighted mean, not the smaller $\sum w_k^2 P_k$: interpolation never makes a foothold look more certain than its cells. `getVariance` and `getTraversability` (containing cell) are kept for the strict foothold path.
 
 ## Sources
 

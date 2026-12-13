@@ -6,6 +6,59 @@
 namespace locomotion_reference
 {
 
+    // How a terrain estimate was obtained (item 10): from the 2 x 2 bilinear block, from the nearest valid cell, or not at all.
+    enum class TerrainProvenance { none, interpolated, nearest_cell };
+
+
+    /**
+     * Height, variance and traversability at one position, all from the same supporting cells
+     * (alg:locomotion-query-terrain-estimate). A field is std::nullopt when its layer is missing on the support.
+     */
+    struct TerrainEstimate
+    {
+        std::optional<double> height;           // m, world z
+        std::optional<double> variance;         // m^2: weighted mean of the support variances
+        std::optional<double> traversability;   // worst supporting cell
+        TerrainProvenance     provenance = TerrainProvenance::none;
+    };
+
+
+    /**
+     * Compute the bilinear weights of the four cells of a 2 x 2 block.
+     *
+     * Reference: eq:locomotion-bilinear-weights (08.02)
+     *
+     * @param rowFraction  f_u in [0, 1].
+     * @param colFraction  f_v in [0, 1].
+     * @return             ( (1-fu)(1-fv), fu(1-fv), (1-fu)fv, fu fv ) for cells ( i, j ), ( i+1, j ), ( i, j+1 ), ( i+1, j+1 ).
+     */
+    Eigen::Vector4d computeBilinearWeights( double rowFraction, double colFraction );
+
+
+    /**
+     * Compute the variance of a terrain estimate from its support: the weighted mean of the cell variances.
+     *
+     * Reference: eq:locomotion-support-variance (08.02)
+     *
+     * @param weights    w_k >= 0, summing to 1.
+     * @param variances  P_k, m^2, NaN where missing.
+     * @return           sum_k w_k P_k, or std::nullopt when a cell with w_k > 0 has no variance.
+     */
+    std::optional<double> computeSupportVariance( const Eigen::VectorXd & weights, const Eigen::VectorXd & variances );
+
+
+    /**
+     * Compute the traversability of a terrain estimate from its support: the worst cell that carries weight.
+     *
+     * Reference: eq:locomotion-support-traversability (08.02)
+     *
+     * @param weights          w_k >= 0.
+     * @param traversabilities tau_k, NaN where missing.
+     * @return                 min over w_k > 0 of tau_k, or std::nullopt when such a cell has no score.
+     */
+    std::optional<double> computeSupportTraversability( const Eigen::VectorXd & weights, const Eigen::VectorXd & traversabilities );
+
+
     /**
      * A ROS-free, axis-aligned height map in the world (odom) frame.
      *
@@ -61,13 +114,26 @@ namespace locomotion_reference
 
 
             /**
-             * Compute the terrain height at a position: bilinear interpolation of the four surrounding valid cells;
-             * falls back to the nearest valid cell within one cell when some neighbours are NaN.
+             * Compute the terrain height at a position: the height of queryTerrainEstimate (bilinear interpolation of the
+             * four surrounding valid cells; the nearest valid cell within one cell when some neighbours are NaN).
              *
              * @param position  World x, y, m.
              * @return          Height, m, or std::nullopt when outside the map or no valid cell is near.
              */
             std::optional<double> computeElevation( const Eigen::Vector2d & position ) const;
+
+
+            /**
+             * Query height, variance and traversability at a position from one support (item 10): the 2 x 2 bilinear
+             * block when its four heights are valid, else the nearest valid cell among the containing cell and its 8
+             * neighbours. computeElevation returns this estimate's height.
+             *
+             * Reference: alg:locomotion-query-terrain-estimate (08.02)
+             *
+             * @param position  World x, y, m.
+             * @return          The estimate; provenance none (all fields empty) outside the map or with no valid cell near.
+             */
+            TerrainEstimate queryTerrainEstimate( const Eigen::Vector2d & position ) const;
 
 
             /**

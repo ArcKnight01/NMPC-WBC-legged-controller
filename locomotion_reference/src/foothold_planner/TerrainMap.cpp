@@ -9,6 +9,8 @@ height, roughness and clearance questions at arbitrary world positions
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <vector>
 
 
 namespace locomotion_reference
@@ -84,6 +86,67 @@ namespace locomotion_reference
     }
 
 
+    Eigen::Vector4d computeBilinearWeights( double rowFraction, double colFraction )
+    {
+
+
+        // Reference: eq:locomotion-bilinear-weights
+        // Companion: ../../pseudocode/TerrainMap.md#computebilinearweights-pseudocode
+        // pseudo-code:
+        // w = ( (1-fu)(1-fv), fu(1-fv), (1-fu)fv, fu fv )
+
+
+        return Eigen::Vector4d( ( 1.0 - rowFraction ) * ( 1.0 - colFraction ), rowFraction * ( 1.0 - colFraction ),
+                                ( 1.0 - rowFraction ) * colFraction, rowFraction * colFraction );
+    }
+
+
+    std::optional<double> computeSupportVariance( const Eigen::VectorXd & weights, const Eigen::VectorXd & variances )
+    {
+
+
+        // Reference: eq:locomotion-support-variance
+        // Companion: ../../pseudocode/TerrainMap.md#computesupportvariance-pseudocode
+        // pseudo-code:
+        // nothing if any P_k with w_k > 0 is missing;  else P = sum_k w_k P_k
+
+
+        double variance = 0.0;
+        for ( Eigen::Index k = 0; k < weights.size(); ++k )
+        {
+            if ( weights( k ) <= 0.0 ) continue;
+            if ( !std::isfinite( variances( k ) ) ) return std::nullopt;
+            variance += weights( k ) * variances( k );
+        }
+
+
+        return variance;
+    }
+
+
+    std::optional<double> computeSupportTraversability( const Eigen::VectorXd & weights, const Eigen::VectorXd & traversabilities )
+    {
+
+
+        // Reference: eq:locomotion-support-traversability
+        // Companion: ../../pseudocode/TerrainMap.md#computesupporttraversability-pseudocode
+        // pseudo-code:
+        // nothing if any tau_k with w_k > 0 is missing;  else tau = min over w_k > 0 of tau_k
+
+
+        std::optional<double> traversability;
+        for ( Eigen::Index k = 0; k < weights.size(); ++k )
+        {
+            if ( weights( k ) <= 0.0 ) continue;
+            if ( !std::isfinite( traversabilities( k ) ) ) return std::nullopt;
+            traversability = traversability ? std::min( *traversability, traversabilities( k ) ) : traversabilities( k );
+        }
+
+
+        return traversability;
+    }
+
+
     std::optional<double> TerrainMap::computeElevation( const Eigen::Vector2d & position ) const
     {
 
@@ -91,17 +154,34 @@ namespace locomotion_reference
         // Reference: alg:locomotion-compute-elevation
         // Companion: ../../pseudocode/TerrainMap.md#computeelevation-pseudocode
         // pseudo-code:
+        // z = queryTerrainEstimate( position ).height        (one support rule for height, variance and traversability)
+
+
+        return queryTerrainEstimate( position ).height;
+    }
+
+
+    TerrainEstimate TerrainMap::queryTerrainEstimate( const Eigen::Vector2d & position ) const
+    {
+
+
+        // Reference: alg:locomotion-query-terrain-estimate
+        // Companion: ../../pseudocode/TerrainMap.md#queryterrainestimate-pseudocode
+        // pseudo-code:
         // ( u, v )   = ( position - origin ) / resolution, clamped to the outermost cell centres
         // ( i, j )   = lower corner of the 2 x 2 block of cell centres around ( u, v ), ( fu, fv ) = fractions inside it
-        // if all four heights are valid:
-        //     z = ( 1 - fu )( 1 - fv ) z_ij + fu ( 1 - fv ) z_i+1,j + ( 1 - fu ) fv z_i,j+1 + fu fv z_i+1,j+1
-        // else:
-        //     z = height of the nearest valid cell among the containing cell and its 8 neighbours
+        // if all four heights are valid:  S = the block, w = computeBilinearWeights( fu, fv ), provenance interpolated
+        // else:  S = { nearest valid cell among the containing cell and its 8 neighbours }, w = ( 1 ), provenance nearest_cell
+        //        (none: return an empty estimate)
+        // z = sum_k w_k z_k;  P = computeSupportVariance( w, P_S );  tau = computeSupportTraversability( w, tau_S )
+        // (a missing variance or traversability layer gives no P or tau)
 
+
+        TerrainEstimate estimate;
 
         if ( !isInside( position ) )
         {
-            return std::nullopt;
+            return estimate;
         }
 
 
@@ -111,62 +191,89 @@ namespace locomotion_reference
         const double colCoordinate = ( position.y() - origin.y() ) / resolution;
 
 
-        // bilinear interpolation; positions in the half cell beyond the outermost centres take the edge value
-        const double clampedRow    = std::clamp( rowCoordinate, 0.0, static_cast<double>( rows - 1 ) );
-        const double clampedCol    = std::clamp( colCoordinate, 0.0, static_cast<double>( cols - 1 ) );
-        const int    lowerRow      = std::min( static_cast<int>( std::floor( clampedRow ) ), std::max( rows - 2, 0 ) );
-        const int    lowerCol      = std::min( static_cast<int>( std::floor( clampedCol ) ), std::max( cols - 2, 0 ) );
-        const int    upperRow      = std::min( lowerRow + 1, rows - 1 );
-        const int    upperCol      = std::min( lowerCol + 1, cols - 1 );
-        const double rowFraction   = clampedRow - lowerRow;
-        const double colFraction   = clampedCol - lowerCol;
+        // the support: the bilinear block (positions in the half cell beyond the outermost centres take the edge value)
+        const double clampedRow  = std::clamp( rowCoordinate, 0.0, static_cast<double>( rows - 1 ) );
+        const double clampedCol  = std::clamp( colCoordinate, 0.0, static_cast<double>( cols - 1 ) );
+        const int    lowerRow    = std::min( static_cast<int>( std::floor( clampedRow ) ), std::max( rows - 2, 0 ) );
+        const int    lowerCol    = std::min( static_cast<int>( std::floor( clampedCol ) ), std::max( cols - 2, 0 ) );
+        const int    upperRow    = std::min( lowerRow + 1, rows - 1 );
+        const int    upperCol    = std::min( lowerCol + 1, cols - 1 );
 
-        const double heightLowerLower = elevation( lowerRow, lowerCol );
-        const double heightUpperLower = elevation( upperRow, lowerCol );
-        const double heightLowerUpper = elevation( lowerRow, upperCol );
-        const double heightUpperUpper = elevation( upperRow, upperCol );
+        std::vector<Eigen::Vector2i> support = { { lowerRow, lowerCol }, { upperRow, lowerCol }, { lowerRow, upperCol }, { upperRow, upperCol } };
+        Eigen::VectorXd              weights = computeBilinearWeights( clampedRow - lowerRow, clampedCol - lowerCol );
 
-        if ( std::isfinite( heightLowerLower ) && std::isfinite( heightUpperLower )
-            && std::isfinite( heightLowerUpper ) && std::isfinite( heightUpperUpper ) )
+        bool isBlockValid = true;
+        for ( const Eigen::Vector2i & cell : support )
         {
-            return ( 1.0 - rowFraction ) * ( 1.0 - colFraction ) * heightLowerLower
-                 + rowFraction           * ( 1.0 - colFraction ) * heightUpperLower
-                 + ( 1.0 - rowFraction ) * colFraction           * heightLowerUpper
-                 + rowFraction           * colFraction           * heightUpperUpper;
+            isBlockValid = isBlockValid && std::isfinite( elevation( cell( 0 ), cell( 1 ) ) );
         }
 
-
-        // some neighbours unknown: nearest valid cell within one cell of the containing cell
-        const int containingRow = std::clamp( static_cast<int>( std::lround( rowCoordinate ) ), 0, rows - 1 );
-        const int containingCol = std::clamp( static_cast<int>( std::lround( colCoordinate ) ), 0, cols - 1 );
-
-        std::optional<double> nearestHeight;
-        double                nearestSquaredDistance = 0.0;
-
-        for ( int i = std::max( containingRow - 1, 0 ); i <= std::min( containingRow + 1, rows - 1 ); ++i )
+        if ( isBlockValid )
         {
-            for ( int j = std::max( containingCol - 1, 0 ); j <= std::min( containingCol + 1, cols - 1 ); ++j )
+            estimate.provenance = TerrainProvenance::interpolated;
+        }
+        else
+        {
+            // some neighbours unknown: nearest valid cell within one cell of the containing cell
+            const int containingRow = std::clamp( static_cast<int>( std::lround( rowCoordinate ) ), 0, rows - 1 );
+            const int containingCol = std::clamp( static_cast<int>( std::lround( colCoordinate ) ), 0, cols - 1 );
+
+            std::optional<Eigen::Vector2i> nearestCell;
+            double                         nearestSquaredDistance = 0.0;
+
+            for ( int i = std::max( containingRow - 1, 0 ); i <= std::min( containingRow + 1, rows - 1 ); ++i )
             {
-                const double height = elevation( i, j );
-
-                if ( !std::isfinite( height ) )
+                for ( int j = std::max( containingCol - 1, 0 ); j <= std::min( containingCol + 1, cols - 1 ); ++j )
                 {
-                    continue;
-                }
+                    if ( !std::isfinite( elevation( i, j ) ) )
+                    {
+                        continue;
+                    }
 
-                const Eigen::Vector2d cellCentre      = origin + resolution * Eigen::Vector2d( i, j );
-                const double          squaredDistance = ( cellCentre - position ).squaredNorm();
+                    const Eigen::Vector2d cellCentre      = origin + resolution * Eigen::Vector2d( i, j );
+                    const double          squaredDistance = ( cellCentre - position ).squaredNorm();
 
-                if ( !nearestHeight || squaredDistance < nearestSquaredDistance )
-                {
-                    nearestHeight          = height;
-                    nearestSquaredDistance = squaredDistance;
+                    if ( !nearestCell || squaredDistance < nearestSquaredDistance )
+                    {
+                        nearestCell            = Eigen::Vector2i( i, j );
+                        nearestSquaredDistance = squaredDistance;
+                    }
                 }
             }
+
+            if ( !nearestCell )
+            {
+                return estimate;
+            }
+
+            support             = { *nearestCell };
+            weights             = Eigen::VectorXd::Ones( 1 );
+            estimate.provenance = TerrainProvenance::nearest_cell;
         }
 
 
-        return nearestHeight;
+        // the three values on the same support
+        const Eigen::Index n = static_cast<Eigen::Index>( support.size() );
+        const float        nan = std::numeric_limits<float>::quiet_NaN();
+        const bool         hasVariance       = variance.rows() == elevation.rows() && variance.cols() == elevation.cols();
+        const bool         hasTraversability = traversability.rows() == elevation.rows() && traversability.cols() == elevation.cols();
+        Eigen::VectorXd    heights( n ), variances( n ), traversabilities( n );
+
+        for ( Eigen::Index k = 0; k < n; ++k )
+        {
+            const int i = support[ k ]( 0 );
+            const int j = support[ k ]( 1 );
+            heights( k )          = elevation( i, j );
+            variances( k )        = hasVariance       ? variance( i, j )       : nan;
+            traversabilities( k ) = hasTraversability ? traversability( i, j ) : nan;
+        }
+
+        estimate.height         = weights.dot( heights );
+        estimate.variance       = computeSupportVariance( weights, variances );
+        estimate.traversability = computeSupportTraversability( weights, traversabilities );
+
+
+        return estimate;
     }
 
 
