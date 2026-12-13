@@ -151,7 +151,7 @@ TEST( FootholdSelector, FlatMapKeepsTheNominalFootholdAndSetsItsHeight )
     EXPECT_NEAR( result.position.x(), nominal.x(), POSITION_TOLERANCE );
     EXPECT_NEAR( result.position.y(), nominal.y(), POSITION_TOLERANCE );
     EXPECT_NEAR( result.position.z(), 0.32, HEIGHT_TOLERANCE );
-    EXPECT_NEAR( result.cost, 0.0, HEIGHT_TOLERANCE );
+    EXPECT_NEAR( result.cost, 2.0, HEIGHT_TOLERANCE );    // no traversability or variance layer: w_t q_missing + w_v P_missing = 1 + 1
     EXPECT_NEAR( result.normal.x(), 0.0, NORMAL_TOLERANCE );
     EXPECT_NEAR( result.normal.y(), 0.0, NORMAL_TOLERANCE );
     EXPECT_NEAR( result.normal.z(), 1.0, NORMAL_TOLERANCE );
@@ -310,7 +310,7 @@ TEST( FootholdSelector, HighVarianceAndLowTraversabilityAreAvoided )
     EXPECT_TRUE( varianceResult.isFromMap );
     EXPECT_NEAR( varianceResult.position.x(), 0.55, POSITION_TOLERANCE );
     EXPECT_NEAR( varianceResult.position.y(), 0.70, POSITION_TOLERANCE );
-    EXPECT_NEAR( varianceResult.cost, 0.25, HEIGHT_TOLERANCE );
+    EXPECT_NEAR( varianceResult.cost, 1.25, HEIGHT_TOLERANCE );    // 0.25 + w_t q_missing = 1: this map has no traversability layer
 
 
     // the same with traversability 0 (cost 1) instead
@@ -528,4 +528,41 @@ TEST( SelectSwingApexHeight, UnknownPlantedGivesTheMinimumElseTheTerrainCheck )
     EXPECT_DOUBLE_EQ( locomotion_reference::selectSwingApexHeight( terrain, start, end, 0.08, 0.25, 0.02, 0.0 ),
                       locomotion_reference::computeSwingApexHeight( terrain, start, end, 0.08, 0.25, 0.02, 0.0 ) );
     EXPECT_GT( locomotion_reference::selectSwingApexHeight( terrain, start, end, 0.08, 0.25, 0.02, 0.0 ), 0.12 );
+}
+
+
+TEST( FootholdSelector, MissingTraversabilityIsNotCheaperThanKnownTerrain )
+{
+    // nominal ( 0.50, 0.70 ) lies in a band of missing traversability ( cells with centre x <= 0.50 m, NaN ); the rest has 1.
+    // Missing costs w_t q_missing = 1, the next cell over 100 * 0.05^2 = 0.25 with a score of 1: the selector moves to it.
+    // (Before item 05 a missing score added nothing, so the nominal cell, cost 0, won.) No variance layer: + w_v P_missing
+    // = 1 on every candidate, which moves no choice.
+    const locomotion_reference::FootholdSelector selector( locomotion_reference::FootholdSelectorParameters{} );
+    const Eigen::MatrixXf                        elevation = Eigen::MatrixXf::Zero( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+    Eigen::MatrixXf                              traversability = Eigen::MatrixXf::Ones( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+    traversability.topRows( 11 ).setConstant( UNKNOWN );
+    const locomotion_reference::TerrainMap       map( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, elevation, Eigen::MatrixXf(), traversability );
+
+    const locomotion_reference::FootholdResult result = selector.solveFoothold( Eigen::Vector2d( 0.50, 0.70 ), map, std::nullopt, -1.0 );
+
+    EXPECT_NEAR( result.position.x(), 0.55, POSITION_TOLERANCE );
+    EXPECT_NEAR( result.cost, 0.25 + 1.0, HEIGHT_TOLERANCE );
+    EXPECT_TRUE( result.isProvisional );    // the chosen cell has no variance
+}
+
+
+TEST( FootholdSelector, ProvisionalOnlyWhenTheChosenCellLacksData )
+{
+    const locomotion_reference::FootholdSelector selector( locomotion_reference::FootholdSelectorParameters{} );
+    const Eigen::MatrixXf                        zeros = Eigen::MatrixXf::Zero( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+    const Eigen::MatrixXf                        ones  = Eigen::MatrixXf::Ones( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+
+    // every layer present: verified
+    const locomotion_reference::TerrainMap full( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, zeros, zeros, ones );
+    EXPECT_FALSE( selector.solveFoothold( Eigen::Vector2d( 0.50, 0.70 ), full, std::nullopt, -1.0 ).isProvisional );
+
+    // outside the map: the fallback is provisional
+    const locomotion_reference::FootholdResult fallback = selector.solveFoothold( Eigen::Vector2d( 5.0, 5.0 ), full, std::nullopt, -1.0 );
+    EXPECT_FALSE( fallback.isFromMap );
+    EXPECT_TRUE( fallback.isProvisional );
 }

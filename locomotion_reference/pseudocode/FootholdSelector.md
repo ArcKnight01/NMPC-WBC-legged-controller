@@ -41,7 +41,16 @@ With `parameters.requireTraversability`, admit only candidates with finite raw e
 
 
 $$
-J(\mathbf p) = w_d\|\mathbf p - \mathbf n\|^2 + w_s\|\mathbf p - \mathbf s\|^2 + w_e\max\big(0, \sigma(\mathbf p) - \sigma_0\big) + w_t\big(1 - \tau(\mathbf p)\big) + w_v\,\sigma_z^2(\mathbf p)
+J(\mathbf p) = w_d\|\mathbf p - \mathbf n\|^2 + w_s\|\mathbf p - \mathbf s\|^2 + w_e\max\big(0, \sigma(\mathbf p) - \sigma_0\big) + w_t\,q_\tau(\mathbf p) + w_v\,\tilde\sigma_z^2(\mathbf p)
+$$
+
+$$
+q_\tau(\mathbf p) = \begin{cases} 1 - \tau(\mathbf p), & \tau(\mathbf p) \text{ known} \\ q_{\mathrm{missing}}, & \text{otherwise} \end{cases}, \qquad
+\tilde\sigma_z^2(\mathbf p) = \begin{cases} \sigma_z^2(\mathbf p), & \text{known} \\ P_{\mathrm{missing}}, & \text{otherwise} \end{cases}
+$$
+
+$$
+\pi = \big[\, \tau(\mathbf p^*) \text{ or } \sigma_z^2(\mathbf p^*) \text{ missing} \,\big] \ \vee\ \big[\text{no candidate known}\big]
 $$
 
 $$
@@ -76,12 +85,13 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
     //     cost( p ) = w_d |p - nominal|^2
     //               + w_s |p - previous|^2                                   when previous is given
     //               + w_e max( 0, spread( p, edgeRadius ) - threshold )      when the spread is known
-    //               + w_t ( 1 - traversability( p ) )                         when known
-    //               + w_v variance( p )                                       when known
+    //               + w_t ( 1 - traversability( p ) )   when known, else w_t q_missing   (missing never lowers the cost)
+    //               + w_v variance( p )                 when known, else w_v P_missing
     // best = argmin cost, ties keep the earlier candidate (the nominal point comes first)
     // result = ( best.x, best.y, z( best ) + footHeightOffset ), or ( nominal, fallbackHeight + footHeightOffset ) when no candidate is known
     // normal = computeSurfaceNormal( best ), or +z when it is unknown or no candidate is known
     // isUnknown = no candidate has a known elevation z( p )                  (known but rejected by traversability is not unknown)
+    // isProvisional = traversability( best ) or variance( best ) missing, or no candidate known (fallback)
 
 
     // In strict mode the score and the touchdown height describe the same raw cell.
@@ -123,17 +133,11 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
         {
             return std::nullopt;
         }
-        if ( traversability )
-        {
-            cost += parameters.traversabilityWeight * ( 1.0 - *traversability );
-        }
+        cost += parameters.traversabilityWeight * ( traversability ? 1.0 - *traversability : parameters.missingTraversabilityScore );
 
         const std::optional<double> variance = terrain.getVariance( candidate );
 
-        if ( variance )
-        {
-            cost += parameters.varianceWeight * *variance;
-        }
+        cost += parameters.varianceWeight * ( variance ? *variance : parameters.missingVariance );
 
         return cost;
     };
@@ -206,6 +210,7 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
         result.isFromMap = true;
         result.isUnknown = false;
         result.cost      = bestCost;
+        result.isProvisional = !terrain.getTraversability( bestPosition ) || !terrain.getVariance( bestPosition );
     }
     else
     {
@@ -214,6 +219,7 @@ FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &         
         result.isFromMap = false;
         result.isUnknown = !hasKnownCandidate;
         result.cost      = 0.0;
+        result.isProvisional = true;
     }
 
 

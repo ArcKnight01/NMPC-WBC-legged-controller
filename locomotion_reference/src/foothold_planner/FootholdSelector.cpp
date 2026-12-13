@@ -55,12 +55,13 @@ namespace locomotion_reference
         //     cost( p ) = w_d |p - nominal|^2
         //               + w_s |p - previous|^2                                   when previous is given
         //               + w_e max( 0, spread( p, edgeRadius ) - threshold )      when the spread is known
-        //               + w_t ( 1 - traversability( p ) )                         when known
-        //               + w_v variance( p )                                       when known
+        //               + w_t ( 1 - traversability( p ) )   when known, else w_t q_missing   (missing never lowers the cost)
+        //               + w_v variance( p )                 when known, else w_v P_missing
         // best = argmin cost, ties keep the earlier candidate (the nominal point comes first)
         // result = ( best.x, best.y, z( best ) + footHeightOffset ), or ( nominal, fallbackHeight + footHeightOffset ) when no candidate is known
         // normal = computeSurfaceNormal( best ), or +z when it is unknown or no candidate is known
         // isUnknown = no candidate has a known elevation z( p )                  (known but rejected by traversability is not unknown)
+        // isProvisional = traversability( best ) or variance( best ) missing, or no candidate known (fallback)
 
 
         // In strict mode the score and the touchdown height describe the same raw cell.
@@ -102,17 +103,11 @@ namespace locomotion_reference
             {
                 return std::nullopt;
             }
-            if ( traversability )
-            {
-                cost += parameters.traversabilityWeight * ( 1.0 - *traversability );
-            }
+            cost += parameters.traversabilityWeight * ( traversability ? 1.0 - *traversability : parameters.missingTraversabilityScore );
 
             const std::optional<double> variance = terrain.getVariance( candidate );
 
-            if ( variance )
-            {
-                cost += parameters.varianceWeight * *variance;
-            }
+            cost += parameters.varianceWeight * ( variance ? *variance : parameters.missingVariance );
 
             return cost;
         };
@@ -185,6 +180,7 @@ namespace locomotion_reference
             result.isFromMap = true;
             result.isUnknown = false;
             result.cost      = bestCost;
+            result.isProvisional = !terrain.getTraversability( bestPosition ) || !terrain.getVariance( bestPosition );
         }
         else
         {
@@ -193,6 +189,7 @@ namespace locomotion_reference
             result.isFromMap = false;
             result.isUnknown = !hasKnownCandidate;
             result.cost      = 0.0;
+            result.isProvisional = true;
         }
 
 

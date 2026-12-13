@@ -248,6 +248,16 @@ namespace locomotion_reference
         selectorParameters.varianceWeight = declare_parameter( "selector.variance_weight", DEFAULT_SELECTOR_VARIANCE_WEIGHT, descriptor );
         descriptor.read_only = true;
 
+        descriptor.description = "q_missing: ( 1 - traversability ) charged where a candidate has no traversability (1: as bad as a score of 0; missing data never lowers the cost).";
+        selectorParameters.missingTraversabilityScore = declare_parameter( "selector.missing_traversability_score", 1.0, descriptor );
+        descriptor.description = "P_missing, m^2: height variance charged where a candidate has no variance.";
+        selectorParameters.missingVariance = declare_parameter( "selector.missing_variance", 0.01, descriptor );
+        if ( !( std::isfinite( selectorParameters.missingTraversabilityScore ) && selectorParameters.missingTraversabilityScore >= 0.0
+             && std::isfinite( selectorParameters.missingVariance ) && selectorParameters.missingVariance >= 0.0 ) )
+        {
+            throw std::invalid_argument( "selector.missing_traversability_score and selector.missing_variance must be finite and nonnegative" );
+        }
+
         descriptor.description = "Added to the terrain height: the foot frame's height above the contact point, m.";
         selectorParameters.footHeightOffset = declare_parameter( "selector.foot_height_offset", DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET, descriptor );
         footHeightOffset = selectorParameters.footHeightOffset;     // also the delta of the swing apex check

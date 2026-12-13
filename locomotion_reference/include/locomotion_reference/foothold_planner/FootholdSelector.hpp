@@ -21,6 +21,8 @@ namespace locomotion_reference
         double traversabilityWeight  = 1.0;     // cost per unit of ( 1 - traversability )
         double varianceWeight        = 100.0;   // cost per m^2 of height variance
         bool   requireTraversability = false;  // reject unknown or lethal score cells
+        double missingTraversabilityScore = 1.0;   // q_missing: ( 1 - traversability ) charged where the score is missing (1: as bad as 0)
+        double missingVariance       = 0.01;    // P_missing, m^2: variance charged where the variance is missing
         double footHeightOffset      = 0.0;     // m, added to the terrain height: the foot frame's height above the contact point (set in footholds.yaml)
     };
 
@@ -35,6 +37,7 @@ namespace locomotion_reference
         bool            isUnknown;  // true when no candidate had a known height (no map data); false when known candidates were rejected
         bool            isFromMap;  // false when the map had no data and the fallback height was used
         double          cost;       // score of the chosen candidate; 0 when not from the map
+        bool            isProvisional = true;  // true when the chosen cell lacks traversability or variance, or for the fallback: not a verified contact
     };
 
 
@@ -58,8 +61,8 @@ namespace locomotion_reference
              *     distanceWeight * |p - nominal|^2
              *   + stickinessWeight * |p - previous|^2           (only when previousSelection is given)
              *   + edgeWeight * max( 0, spread( p, edgeRadius ) - edgeSpreadThreshold )
-             *   + traversabilityWeight * ( 1 - traversability( p ) )     (when available)
-             *   + varianceWeight * variance( p )                         (when available)
+             *   + traversabilityWeight * ( 1 - traversability( p ) )     (missing: missingTraversabilityScore)
+             *   + varianceWeight * variance( p )                         (missing: missingVariance)
              * skip candidates whose elevation is unknown, and return the cheapest, with
              *     z = elevation( p ) + footHeightOffset,  normal = terrain surface normal at p (+z when unknown).
              * When no candidate has a valid elevation (empty map, unmapped area), return the nominal x, y with

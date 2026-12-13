@@ -45,6 +45,8 @@ foothold_planner:
       search_radius: 0.10           # m, candidates within this distance of the nominal foothold
       edge_radius: 0.05             # m, neighbourhood used to detect step edges
       edge_spread_threshold: 0.015  # m, height spread above which a candidate counts as near an edge
+      missing_traversability_score: 1.0   # q_missing: a candidate with no traversability costs as much as a score of 0 (missing never lowers the cost)
+      missing_variance: 0.01        # P_missing, m^2: variance charged where a candidate has no variance (conservative, not measured)
       foot_height_offset: 0.02      # m, added to the terrain height: the Go2 foot frame is the centre of its 0.02 m collision sphere (measured in Gazebo: 0.020 m above the surface; OCS2 task.info footRadius)
 
     # Swing apex sent with each foothold (Foothold.swing_apex_height; 08.03 alg:locomotion-select-swing-apex-height): the apex of the
