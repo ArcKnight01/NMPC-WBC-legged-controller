@@ -9,6 +9,7 @@ handoff to the OCS2 reference manager
 #include <cmath>
 #include <limits>
 
+#include "locomotion_reference/foothold_planner/TerrainMap.hpp"
 #include "locomotion_reference/swing_leg_controller/SwingTrajectory.hpp"
 
 
@@ -608,6 +609,25 @@ namespace terrain_aware_legged_mpc
     }
 
 
+    Eigen::Vector2d computeWeightedTerrainAttitude( const Eigen::Vector2d & pitchRoll, double pitchAlignmentWeight, double rollAlignmentWeight )
+    {
+
+
+        // Reference: eq:mpc-terrain-attitude-weighting
+        // Companion: ../pseudocode/ReferenceManager.md#computeweightedterrainattitude-pseudocode
+        // pseudo-code:
+        // pitch_ref = alpha_theta * pitch
+        // roll_ref  = alpha_phi * roll
+
+
+        const double referencePitch = pitchAlignmentWeight * pitchRoll( 0 );
+        const double referenceRoll  = rollAlignmentWeight * pitchRoll( 1 );
+
+
+        return Eigen::Vector2d( referencePitch, referenceRoll );
+    }
+
+
     Eigen::Vector3d computeTerrainNormal( const TerrainPlane & terrainPlane )
     {
 
@@ -776,6 +796,8 @@ namespace terrain_aware_legged_mpc
     {
 
 
+        // Reference: eq:mpc-twist-planar-projection
+        // Companion: ../pseudocode/ReferenceManager.md#getplanarvelocitycommand-pseudocode
         // pseudo-code:
         // v_cmd        = ( v_x, v_y )
         // yaw_rate_cmd = omega_z
@@ -800,11 +822,12 @@ namespace terrain_aware_legged_mpc
     std::vector<BaseReferenceSample> buildBaseReferenceTrajectory( const BaseEstimate &        baseEstimate,
                                                                    const VelocityCommand &     velocityCommand,
                                                                    const TerrainPlane &        terrainPlane,
-                                                                   const ReferenceParameters & parameters )
+                                                                   const ReferenceParameters & parameters,
+                                                                   const TerrainPreview &      terrainPreview )
     {
 
 
-        // Reference: contract:mpc-base-trajectory
+        // Reference: contract:mpc-base-trajectory, eq:mpc-terrain-preview-footprint, eq:mpc-terrain-preview-correction
         // Companion: ../pseudocode/ReferenceManager.md#buildbasereferencetrajectory-pseudocode
         // pseudo-code:
         // p_ref_xy[ 0 ] = estimated base XY
@@ -817,6 +840,11 @@ namespace terrain_aware_legged_mpc
         //     z_ref[ k ]           = computeBaseReferenceHeight( h[ k ], z_nom )
         //     ( pitch, roll )[ k ] = computeTerrainAlignedPitchRoll( plane, yaw_ref[ k ] )
         //     vz_ref[ k ]          = b * v_ref,x[ k ] + c * v_ref,y[ k ]
+        //     at later knots with an admitted preview, sample the nominal footprint and fit its heading-frame plane
+        //     blend bounded height and tilt differences into the support reference and rate-limit the correction
+        //     use zero as the desired correction where any footprint sample is unknown
+        //     add the backward difference of the height correction to vz_ref
+        //     ( pitch, roll )[ k ] = computeWeightedTerrainAttitude( ( pitch, roll )[ k ] + tilt correction, alpha_theta, alpha_phi )
         //     sample[ k ] = ( t[ k ], ( p_ref_xy[ k ], z_ref[ k ] ), yaw_ref[ k ], pitch, roll, v_ref[ k ], vz_ref[ k ] )
         //
         //     p_ref_xy[ k + 1 ] = advancePlanarReferencePosition( p_ref_xy[ k ], v_ref[ k ], dt )
@@ -826,6 +854,12 @@ namespace terrain_aware_legged_mpc
         Eigen::Vector2d referencePosition = baseEstimate.position.head<2>();
         double          referenceYaw      = baseEstimate.orientation( 0 );
 
+        const bool isPreviewUsed = terrainPreview.map && terrainPreview.halfExtent.allFinite()
+                                && ( terrainPreview.halfExtent.array() > 0.0 ).all() && parameters.timeStep > 0.0
+                                && ( !velocityCommand.planarVelocity.isZero( 0.0 ) || velocityCommand.yawRate != 0.0 );
+        const Eigen::Vector3d correctionLimit( 0.08, 0.20, 0.20 );  // m, rad, rad
+        const Eigen::Vector3d correctionStepLimit = parameters.timeStep * Eigen::Vector3d( 0.15, 0.50, 0.50 );
+        Eigen::Vector3d previewCorrection = Eigen::Vector3d::Zero();
 
         std::vector<BaseReferenceSample> baseTrajectory;
         for ( int k = 0; k <= parameters.numberOfSteps; k++ )
@@ -837,8 +871,62 @@ namespace terrain_aware_legged_mpc
             const Eigen::Vector2d pitchRoll         = computeTerrainAlignedPitchRoll( terrainPlane, referenceYaw );
             const double          verticalVelocity  = terrainPlane.slopeX * referenceVelocity( 0 ) + terrainPlane.slopeY * referenceVelocity( 1 );
 
-            baseTrajectory.push_back( { sampleTime, Eigen::Vector3d( referencePosition( 0 ), referencePosition( 1 ), referenceHeight ),
-                                        referenceYaw, pitchRoll( 0 ), pitchRoll( 1 ), referenceVelocity, verticalVelocity } );
+            double previewVerticalVelocity = 0.0;
+            if ( isPreviewUsed && k > 0 )
+            {
+                const double halfLength = terrainPreview.halfExtent.x();
+                const double halfWidth  = terrainPreview.halfExtent.y();
+                const std::array<Eigen::Vector2d, 4> footprintOffsets = {
+                    Eigen::Vector2d( halfLength, halfWidth ), Eigen::Vector2d( halfLength, -halfWidth ),
+                    Eigen::Vector2d( -halfLength, halfWidth ), Eigen::Vector2d( -halfLength, -halfWidth )
+                };
+                const Eigen::Matrix2d headingRotation = Eigen::Rotation2Dd( referenceYaw ).toRotationMatrix();
+                std::array<double, 4> elevations;
+                bool isFootprintKnown = true;
+                for ( std::size_t corner = 0; corner < footprintOffsets.size(); ++corner )
+                {
+                    const Eigen::Vector2d samplePosition = referencePosition + headingRotation * footprintOffsets[ corner ];
+                    const std::optional<double> elevation = terrainPreview.map->getRawElevation( samplePosition )
+                        ? terrainPreview.map->computeElevation( samplePosition ) : std::nullopt;
+                    if ( !elevation )
+                    {
+                        isFootprintKnown = false;
+                        break;
+                    }
+                    elevations[ corner ] = *elevation;
+                }
+
+                Eigen::Vector3d desiredCorrection = Eigen::Vector3d::Zero();
+                if ( isFootprintKnown )
+                {
+                    const double frontHeight = 0.5 * ( elevations[ 0 ] + elevations[ 1 ] );
+                    const double rearHeight  = 0.5 * ( elevations[ 2 ] + elevations[ 3 ] );
+                    const double leftHeight  = 0.5 * ( elevations[ 0 ] + elevations[ 2 ] );
+                    const double rightHeight = 0.5 * ( elevations[ 1 ] + elevations[ 3 ] );
+                    const double previewHeight = computeBaseReferenceHeight( 0.5 * ( frontHeight + rearHeight ) + terrainPreview.heightBias,
+                                                                              parameters.nominalBaseClearance );
+                    const TerrainPlane headingPlane{ 0.0, ( frontHeight - rearHeight ) / ( 2.0 * halfLength ),
+                                                           ( leftHeight - rightHeight ) / ( 2.0 * halfWidth ) };
+                    const Eigen::Vector2d previewPitchRoll = computeTerrainAlignedPitchRoll( headingPlane, 0.0 );
+                    const Eigen::Vector3d referenceDifference( previewHeight - referenceHeight, previewPitchRoll.x() - pitchRoll.x(),
+                                                                                                previewPitchRoll.y() - pitchRoll.y() );
+                    const double horizonFraction = static_cast<double>( k ) / parameters.numberOfSteps;
+                    desiredCorrection = ( 0.5 * horizonFraction * horizonFraction )
+                                        * referenceDifference.cwiseMax( -correctionLimit ).cwiseMin( correctionLimit );
+                }
+
+                const Eigen::Vector3d correctionChange = ( desiredCorrection - previewCorrection )
+                                                             .cwiseMax( -correctionStepLimit ).cwiseMin( correctionStepLimit );
+                previewCorrection += correctionChange;
+                previewVerticalVelocity = correctionChange.x() / parameters.timeStep;
+            }
+
+            const Eigen::Vector2d referencePitchRoll = computeWeightedTerrainAttitude( pitchRoll + previewCorrection.tail<2>(),
+                                                                                       parameters.pitchAlignmentWeight, parameters.rollAlignmentWeight );
+            baseTrajectory.push_back( { sampleTime, Eigen::Vector3d( referencePosition( 0 ), referencePosition( 1 ),
+                                                                     referenceHeight + previewCorrection.x() ),
+                                        referenceYaw, referencePitchRoll( 0 ), referencePitchRoll( 1 ),
+                                        referenceVelocity, verticalVelocity + previewVerticalVelocity } );
 
             referencePosition = advancePlanarReferencePosition( referencePosition, referenceVelocity, parameters.timeStep );
             referenceYaw      = advanceReferenceYaw( referenceYaw, velocityCommand.yawRate, parameters.timeStep );
@@ -1232,11 +1320,12 @@ namespace terrain_aware_legged_mpc
 
 
     MpcReferences buildMpcReferences( const BaseEstimate &           baseEstimate,
-                                      const VelocityCommand &        velocityCommand,
+                                      const SpatialVelocityCommand & velocityCommand,
                                       const ocs2::ModeSchedule &     modeSchedule,
                                       const std::vector<Foothold> &  footholds,
                                       const TerrainPlane &           terrainPlane,
-                                      const ReferenceParameters &    parameters )
+                                      const ReferenceParameters &    parameters,
+                                      const TerrainPreview &         terrainPreview )
     {
 
 
@@ -1247,13 +1336,16 @@ namespace terrain_aware_legged_mpc
         //
         // modeSchedule comes from buildOcs2ModeSchedule (option A) or buildModeScheduleFromOcs2GaitTemplate (option B)
         // plane comes from computeTerrainPlaneFromFootPositions (terrain source T1 or T2), or ( 0, 0, 0 ) for flat ground
-        // baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, velocityCommand, plane, parameters )
+        // planarCommand      = getPlanarVelocityCommand( velocityCommand )
+        // baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, planarCommand, plane, parameters, terrainPreview )
         // targetTrajectories = buildOcs2TargetTrajectories( baseTrajectory, modeSchedule, parameters )
         //
         // references = ( targetTrajectories, modeSchedule, footholds )
 
 
-        const std::vector<BaseReferenceSample> baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, velocityCommand, terrainPlane, parameters );
+        const VelocityCommand                 planarCommand      = getPlanarVelocityCommand( velocityCommand );
+        const std::vector<BaseReferenceSample> baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, planarCommand, terrainPlane,
+                                                                                                    parameters, terrainPreview );
         const ocs2::TargetTrajectories         targetTrajectories = buildOcs2TargetTrajectories( baseTrajectory, modeSchedule, parameters );
 
 

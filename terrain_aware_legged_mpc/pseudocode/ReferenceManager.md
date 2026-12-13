@@ -378,6 +378,31 @@ Eigen::Vector2d computeTerrainAlignedPitchRoll( const TerrainPlane & terrainPlan
 
 With these angles the z column of $\mathbf R_z(\psi)\mathbf R_y(\theta)\mathbf R_x(\phi)$ equals the normal of block 4f (`TestReferenceManager`).
 
+## 4e2. Compute the weighted terrain attitude
+
+<a id="computeweightedterrainattitude-pseudocode"></a>
+
+[eq:mpc-terrain-attitude-weighting](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/01_references_and_observation.md#eq:mpc-terrain-attitude-weighting) · [`terrain_aware_legged_mpc::computeWeightedTerrainAttitude()`](../src/ReferenceManager.cpp#L612) · Exact · terrain reference.
+
+
+$$
+\theta_{\mathrm{ref}} = \alpha_\theta\,\theta, \qquad \phi_{\mathrm{ref}} = \alpha_\phi\,\phi, \qquad \alpha_\theta,\alpha_\phi \in [0, 1]
+$$
+
+- Inputs: $(\theta, \phi)$ (rad), the terrain-aligned pitch and roll; $\alpha_\theta$, $\alpha_\phi$, the alignment weights (`terrain_attitude.pitch_weight`, `terrain_attitude.roll_weight`).
+- Outputs: $(\theta_{\mathrm{ref}}, \phi_{\mathrm{ref}})$ (rad), the reference pitch and roll.
+
+```cpp
+Eigen::Vector2d computeWeightedTerrainAttitude( const Eigen::Vector2d & pitchRoll, double pitchAlignmentWeight, double rollAlignmentWeight )
+{
+
+
+    // pseudo-code:
+    // pitch_ref = alpha_theta * pitch               (1: pitch with the terrain, 0: level)
+    // roll_ref  = alpha_phi * roll                  (1: roll with the terrain, 0: level)
+}
+```
+
 ## 4f. Compute the terrain normal
 
 <a id="computeterrainnormal-pseudocode"></a>
@@ -677,11 +702,13 @@ Both primitives stay; block 10 keeps its own loop because it also stores $\mathb
 
 ## 8b. Project the spatial command to planar
 
+<a id="getplanarvelocitycommand-pseudocode"></a>
+
 $$
 \mathbf v_{\mathrm{cmd}} = (v_x, v_y), \qquad \omega_{\mathrm{cmd},z} = \omega_z
 $$
 
-- Inputs: $(\mathbf v, \boldsymbol\omega)$, the six-component commanded twist (command frame not yet decided).
+- Inputs: $(\mathbf v, \boldsymbol\omega)$, the six components as received. Linear x and y use the level heading frame, and angular z supplies the yaw rate.
 - Outputs: $(\mathbf v_{\mathrm{cmd}}, \omega_{\mathrm{cmd},z})$, the planar command.
 
 ```cpp
@@ -697,7 +724,7 @@ VelocityCommand getPlanarVelocityCommand( const SpatialVelocityCommand & spatial
 }
 ```
 
-Planar stays the default; the spatial quantities are retained and projected only where the planar reference needs them.
+The live node validates the projected components and passes the complete command to reference assembly. The reference assembly uses the projection before building the existing base trajectory.
 
 ## 8c. Advance the desired full base pose (proposed, not defined)
 
@@ -766,7 +793,8 @@ $$
 std::vector<BaseReferenceSample> buildBaseReferenceTrajectory( const BaseEstimate &        baseEstimate,
                                                                const VelocityCommand &     velocityCommand,
                                                                const TerrainPlane &        terrainPlane,
-                                                               const ReferenceParameters & parameters )
+                                                               const ReferenceParameters & parameters,
+                                                               const TerrainPreview &      terrainPreview )
 {
 
 
@@ -781,6 +809,16 @@ std::vector<BaseReferenceSample> buildBaseReferenceTrajectory( const BaseEstimat
     //     z_ref[ k ]           = computeBaseReferenceHeight( h[ k ], z_nom )
     //     ( pitch, roll )[ k ] = computeTerrainAlignedPitchRoll( plane, yaw_ref[ k ] )
     //     vz_ref[ k ]          = b * v_ref,x[ k ] + c * v_ref,y[ k ]        (moving along the plane)
+    //     keep zero preview correction at the first knot
+    //     at later knots with a moving or turning command and an admitted map:
+    //         sample the four nominal footprint corners at referencePosition and referenceYaw
+    //         if all four samples are known:
+    //             mean and signed differences give preview height and grades
+    //             desired correction = horizon weight × bounded difference from the support reference
+    //         else: desired correction = zero
+    //         limit the correction change from the previous knot and add it to z, pitch and roll
+    //         add the backward difference of the height correction to vz_ref
+    //     ( pitch, roll )[ k ] = computeWeightedTerrainAttitude( ( pitch, roll )[ k ] + tilt correction, alpha_theta, alpha_phi )
     //     sample[ k ] = ( t[ k ], ( p_ref_xy[ k ], z_ref[ k ] ), yaw_ref[ k ], pitch, roll, v_ref[ k ], vz_ref[ k ] )
     //
     //     p_ref_xy[ k + 1 ] = advancePlanarReferencePosition( p_ref_xy[ k ], v_ref[ k ], dt )
@@ -790,7 +828,7 @@ std::vector<BaseReferenceSample> buildBaseReferenceTrajectory( const BaseEstimat
 }
 ```
 
-Starts from the estimated base pose, so the reference is anchored on where the robot is now; the base follows the plane, not each step edge.
+The first knot stays anchored to the support-plane reference. Later knots use the bounded elevation-map correction when supplied. See `eq:mpc-terrain-preview-footprint` and `eq:mpc-terrain-preview-correction`.
 
 ## 10a. Compute the terrain vertical reference velocity
 
@@ -1331,16 +1369,17 @@ $$
 \mathcal R = \big(\mathcal T,\ \mathcal M,\ \{(\mathbf p_i^{\mathrm{foot}}, \mathbf n_i)\}\big)
 $$
 
-- Inputs: the base estimate; the command; $\mathcal M$, the planned mode schedule from block 3 (option A) or block 4 (option B); the planned footholds $\mathbf p_i^{\mathrm{foot}}$ (m) and unit normals $\mathbf n_i$, in W; the terrain plane (block 4c); the reference parameters.
+- Inputs: the base estimate; the full linear and angular command vectors (m/s and rad/s), projected by `getPlanarVelocityCommand` for the current trajectory (`eq:mpc-twist-planar-projection`); $\mathcal M$, the planned mode schedule from block 3 (option A) or block 4 (option B); the planned footholds $\mathbf p_i^{\mathrm{foot}}$ (m) and unit normals $\mathbf n_i$, in W; the terrain plane (block 4c); the reference parameters.
 - Outputs: $\mathcal R$, the cost references ($\mathcal T$) and constraint references ($\mathcal M$, footholds) of the optimal control problem.
 
 ```cpp
 MpcReferences buildMpcReferences( const BaseEstimate &           baseEstimate,
-                                  const VelocityCommand &        velocityCommand,
+                                  const SpatialVelocityCommand & velocityCommand,
                                   const ocs2::ModeSchedule &     modeSchedule,
                                   const std::vector<Foothold> &  footholds,
                                   const TerrainPlane &           terrainPlane,
-                                  const ReferenceParameters &    parameters )
+                                  const ReferenceParameters &    parameters,
+                                  const TerrainPreview &         terrainPreview )
 {
 
 
@@ -1349,7 +1388,8 @@ MpcReferences buildMpcReferences( const BaseEstimate &           baseEstimate,
     //
     // modeSchedule comes from buildOcs2ModeSchedule (option A) or buildModeScheduleFromOcs2GaitTemplate (option B)
     // plane comes from computeTerrainPlaneFromFootPositions (terrain source T1 or T2), or ( 0, 0, 0 ) for flat ground
-    // baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, velocityCommand, plane, parameters )
+    // planarCommand     = getPlanarVelocityCommand( velocityCommand )
+    // baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, planarCommand, plane, parameters, terrainPreview )
     // targetTrajectories = buildOcs2TargetTrajectories( baseTrajectory, modeSchedule, parameters )
     //
     // references = ( targetTrajectories, modeSchedule, footholds )

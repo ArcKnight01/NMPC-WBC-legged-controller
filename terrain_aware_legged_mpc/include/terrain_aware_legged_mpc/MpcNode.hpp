@@ -16,6 +16,7 @@
 #include <vector>
 
 #include <geometry_msgs/msg/twist.hpp>
+#include <grid_map_msgs/msg/grid_map.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <ocs2_centroidal_model/CentroidalModelInfo.h>
 #include <ocs2_centroidal_model/CentroidalModelRbdConversions.h>
@@ -32,6 +33,8 @@
 #include <traversability_aware_legged_interfaces/msg/foothold_plan.hpp>
 #include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
 
+#include "locomotion_reference/foothold_planner/TerrainMap.hpp"
+
 #include "terrain_aware_legged_mpc/MpcSolver.hpp"
 #include "terrain_aware_legged_mpc/OptimalControlProblem.hpp"
 #include "terrain_aware_legged_mpc/ReferenceManager.hpp"
@@ -46,6 +49,7 @@ namespace terrain_aware_legged_mpc{
             void odometryCallback( nav_msgs::msg::Odometry::ConstSharedPtr message );
             void jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr message );
             void cmdVelCallback( geometry_msgs::msg::Twist::ConstSharedPtr message );
+            void terrainPreviewCallback( grid_map_msgs::msg::GridMap::ConstSharedPtr message );
             // Contact schedule: both callbacks exist; the constructor subscribes to one of them (option A or B)
             void gaitScheduleCallback( traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr message );
             void modeScheduleCallback( ocs2_msgs::msg::ModeSchedule::ConstSharedPtr message );
@@ -58,6 +62,7 @@ namespace terrain_aware_legged_mpc{
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometrySubscription;
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr jointStatesSubscription;
             rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmdVelSubscription;
+            rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr terrainPreviewSubscription;
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;    // option A
             rclcpp::Subscription<ocs2_msgs::msg::ModeSchedule>::SharedPtr modeScheduleSubscription;                                  // option B
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr footholdPlanSubscription;    // terrain source T2
@@ -88,7 +93,10 @@ namespace terrain_aware_legged_mpc{
             // latest inputs, stored by the callbacks
             nav_msgs::msg::Odometry::ConstSharedPtr                  latestOdometry;
             sensor_msgs::msg::JointState::ConstSharedPtr             latestJointStates;
-            std::optional<VelocityCommand>                           latestVelocityCommand;
+            std::optional<SpatialVelocityCommand>                    latestVelocityCommand;
+            std::optional<locomotion_reference::TerrainMap>          latestTerrainPreview;
+            double                                                   terrainPreviewTime = 0.0;
+            Eigen::Vector2d                                          terrainPreviewHalfExtent = Eigen::Vector2d::Zero();
             std::optional<PlannedContactSchedule>                    latestPlannedContactSchedule;    // option A
             std::optional<ocs2::legged_robot::ModeSequenceTemplate>  latestModeSequenceTemplate;      // option B
             std::shared_ptr<ocs2::legged_robot::GaitSchedule>        gaitSchedule;                    // OCS2 gait schedule, also read by option C

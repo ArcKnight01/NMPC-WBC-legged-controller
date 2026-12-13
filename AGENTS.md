@@ -56,3 +56,13 @@ Read `code_format.md` §7 ("Rules for AI agents") and `engineering-workflow.md` 
   - "controller options"
   - "exact ground truth height", "odometry position"
   - Never "stock", "custom stack" or "boardF1".
+
+## Issue register
+
+- Update the repository-root ISSUES.md when a handoff, audit, or implementation
+  pass discovers, changes, or resolves an issue in this repository.
+- Keep a stable issue ID. Use headings in the form “### [Open] ID · Title”,
+  with Open, Decision, Blocked, or Resolved as the status. Record the evidence,
+  next action or owner choice, and verification needed for closure. Link the
+  relevant handoff or source. Check the current revision before carrying a
+  finding forward.

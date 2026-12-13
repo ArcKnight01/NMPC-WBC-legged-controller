@@ -141,7 +141,7 @@ namespace
         {
             const double              time = k * MPC_PERIOD;
             const BaseEstimate        base{ time, state.segment<3>( 6 ), state.segment<3>( 9 ) };
-            const MpcReferences       references = buildMpcReferences( base, VelocityCommand{ Eigen::Vector2d::Zero(), 0.0 }, scheduleAt( time ), {},
+            const MpcReferences       references = buildMpcReferences( base, SpatialVelocityCommand{ Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero() }, scheduleAt( time ), {},
                                                                        TerrainPlane{ 0.0, 0.0, 0.0 }, built.referenceParameters );
             const ocs2::SystemObservation observation = buildOcs2SystemObservation( time, state, { true, true, true, true }, lastInput );
             if ( k == 0 )

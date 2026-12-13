@@ -48,6 +48,10 @@
 
 Check the current input snapshot and assemble the estimated observation and selected references. Submit the observation and reference data to the solver. Publish an optimized policy only when the solve produces a new policy.
 
+Receive all six `cmd_vel` components and check finiteness of the three used by the planar reference. The stale-command zero policy clears both three-vectors. Pass the full command to `buildMpcReferences`, where the current trajectory projects it (`eq:mpc-twist-planar-projection`).
+
+Subscribe to the preview map in map-based foothold mode when `terrain_preview.enabled` is true. On arrival, clear the old snapshot, retain only the elevation layer in the odometry frame, and store the source stamp. Pass its snapshot and the nominal stance envelope and map height bias to reference assembly during normal locomotion when the map passes the existing terrain age check. The first reference knot comes from the support plane. Later knots can receive bounded height and attitude corrections (`eq:mpc-terrain-preview-footprint`, `eq:mpc-terrain-preview-correction`). Keep the original plane for swing and contact geometry.
+
 Only the odometry, joint-state, command and schedule checks reject a tick. A foothold plan (`terrain_source: foothold_plan`, T2) degrades the terrain reference instead, because a skipped solve lets the WBC's policy expire and the robot falls:
 
 - Plan rejected (wrong frame, stale plan or map, other gait session or revision, or none received yet): this tick has no footholds and uses the measured-stance-feet plane (T1). The node logs a throttled warning.

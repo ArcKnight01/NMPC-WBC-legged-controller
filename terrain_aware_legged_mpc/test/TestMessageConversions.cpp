@@ -3,12 +3,57 @@ Unit tests of the ROS message conversions of the MPC node (MessageConversions): 
 */
 
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 
 #include <gtest/gtest.h>
 
 #include "terrain_aware_legged_mpc/MessageConversions.hpp"
+
+
+// eq:mpc-twist-planar-projection
+TEST( MessageConversions, FullTwistReachesReferenceAssemblyWithPlanarBehavior )
+{
+    using namespace terrain_aware_legged_mpc;
+
+    geometry_msgs::msg::Twist message;
+    message.linear.x  = 0.4;
+    message.linear.y  = -0.2;
+    message.linear.z  = 0.8;
+    message.angular.x = 0.5;
+    message.angular.y = -0.3;
+    message.angular.z = 0.7;
+
+    const SpatialVelocityCommand velocityCommand = convertTwistMessageToSpatialVelocityCommand( message );
+    EXPECT_EQ( velocityCommand.linearVelocity, Eigen::Vector3d( 0.4, -0.2, 0.8 ) );
+    EXPECT_EQ( velocityCommand.angularVelocity, Eigen::Vector3d( 0.5, -0.3, 0.7 ) );
+
+    const BaseEstimate        baseEstimate{ 1.0, Eigen::Vector3d( 0.2, -0.1, 0.4 ), Eigen::Vector3d( 0.3, 0.0, 0.0 ) };
+    const TerrainPlane        terrainPlane{ 0.1, 0.2, -0.15 };
+    const ReferenceParameters parameters{ 0.1, 3, 0.35, 15.0, Eigen::Vector3d( 0.0, 0.0, -9.81 ),
+                                          Eigen::Matrix<double, 12, 1>::Zero() };
+    const ocs2::ModeSchedule  modeSchedule( {}, { 15 } );
+    const VelocityCommand     planarCommand = convertTwistMessageToVelocityCommand( message );
+    const auto planarTrajectory = buildBaseReferenceTrajectory( baseEstimate, planarCommand, terrainPlane, parameters );
+    const auto expected         = buildOcs2TargetTrajectories( planarTrajectory, modeSchedule, parameters );
+
+    const auto references = buildMpcReferences( baseEstimate, velocityCommand, modeSchedule, {}, terrainPlane, parameters );
+
+    // Ignored channels did not participate in admission or reference generation on the planar path.
+    message.linear.z = message.angular.x = message.angular.y = std::numeric_limits<double>::quiet_NaN();
+    const auto referencesWithUnknownAxes = buildMpcReferences( baseEstimate, convertTwistMessageToSpatialVelocityCommand( message ),
+                                                                modeSchedule, {}, terrainPlane, parameters );
+    EXPECT_EQ( references.targetTrajectories.timeTrajectory, expected.timeTrajectory );
+    EXPECT_EQ( referencesWithUnknownAxes.targetTrajectories.timeTrajectory, expected.timeTrajectory );
+    ASSERT_EQ( references.targetTrajectories.stateTrajectory.size(), expected.stateTrajectory.size() );
+    ASSERT_EQ( referencesWithUnknownAxes.targetTrajectories.stateTrajectory.size(), expected.stateTrajectory.size() );
+    for ( std::size_t k = 0; k < expected.stateTrajectory.size(); ++k )
+    {
+        EXPECT_EQ( references.targetTrajectories.stateTrajectory[ k ], expected.stateTrajectory[ k ] );
+        EXPECT_EQ( referencesWithUnknownAxes.targetTrajectories.stateTrajectory[ k ], expected.stateTrajectory[ k ] );
+    }
+}
 
 
 TEST( MessageConversions, JointStateReordersAndRejectsMissingData )

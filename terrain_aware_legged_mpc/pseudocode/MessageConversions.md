@@ -166,7 +166,7 @@ SpatialVelocityCommand convertTwistMessageToSpatialVelocityCommand( const geomet
 }
 ```
 
-The command frame is not decided yet (heading frame as in block 7, or the tilted base frame B), so no rotation is applied.
+The live node carries the six unmodified components into reference assembly. The active projection interprets linear x and y in the heading frame and angular z as yaw rate. The frame for the other components remains an open design choice.
 
 ## 8. Convert the gait schedule
 

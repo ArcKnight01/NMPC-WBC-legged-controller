@@ -15,3 +15,10 @@ mpc_node:
     # terrain_clearance_barrier_relaxation: .nan       # m
 
     # touchdown_xy_weight: set by the preset config/presets/touchdown_xy/tuning_config.yaml
+
+    # terrain attitude weighting ( eq:mpc-terrain-attitude-weighting ): scales the terrain-aligned reference pitch and
+    # roll at every knot. 1 aligns the base with the terrain (the previous behaviour), 0 holds it level. Gravity stays
+    # vertical, so rolling with a cross slope moves the centre of mass toward the downhill feet.
+    terrain_attitude:
+      pitch_weight: 1.0
+      roll_weight: 1.0

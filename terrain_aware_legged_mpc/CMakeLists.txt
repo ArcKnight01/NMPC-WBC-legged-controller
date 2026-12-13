@@ -14,6 +14,8 @@ find_package(ament_cmake_python REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(grid_map_msgs REQUIRED)
+find_package(grid_map_ros REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
@@ -55,7 +57,7 @@ target_include_directories(mpc_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 ament_target_dependencies(mpc_core ${OCS2_DEPENDS})
-target_link_libraries(mpc_core Eigen3::Eigen pinocchio::pinocchio locomotion_reference::swing_leg_controller_core)
+target_link_libraries(mpc_core Eigen3::Eigen pinocchio::pinocchio locomotion_reference::swing_leg_controller_core locomotion_reference::foothold_planner_core)
 
 # --- C++ ROS 2 component: the node and the message conversions it uses
 add_library(mpc_node_component SHARED src/MpcNode.cpp src/MessageConversions.cpp)
@@ -63,9 +65,9 @@ target_include_directories(mpc_node_component PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 ament_target_dependencies(mpc_node_component
-  rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs std_msgs builtin_interfaces rcl_interfaces
+  rclcpp rclcpp_components geometry_msgs grid_map_msgs grid_map_ros nav_msgs sensor_msgs std_msgs builtin_interfaces rcl_interfaces
   ament_index_cpp ocs2_msgs traversability_aware_legged_interfaces ${OCS2_DEPENDS})
-target_link_libraries(mpc_node_component mpc_core Eigen3::Eigen)
+target_link_libraries(mpc_node_component mpc_core Eigen3::Eigen locomotion_reference::message_conversions)
 rclcpp_components_register_node(mpc_node_component
   PLUGIN "terrain_aware_legged_mpc::MpcNode"
   EXECUTABLE mpc_node)
@@ -153,7 +155,7 @@ endif()
 #   endif()
 
 ament_export_targets(export_mpc_node_component HAS_LIBRARY_TARGET)
-ament_export_dependencies(rclcpp rclcpp_components geometry_msgs nav_msgs sensor_msgs std_msgs
+ament_export_dependencies(rclcpp rclcpp_components geometry_msgs grid_map_msgs grid_map_ros nav_msgs sensor_msgs std_msgs
   builtin_interfaces rcl_interfaces ament_index_cpp ocs2_msgs traversability_aware_legged_interfaces Eigen3 ${OCS2_DEPENDS})
 
 ament_package()

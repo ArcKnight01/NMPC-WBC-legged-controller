@@ -27,6 +27,8 @@
 #include <ocs2_legged_robot/reference_manager/SwitchedModelReferenceManager.h>
 #include <ocs2_oc/synchronized_module/ReferenceManagerInterface.h>
 
+namespace locomotion_reference { class TerrainMap; }
+
 
 // get planned contact schedule
 // adapt contact schedule to ocs2 modeSchedule
@@ -197,9 +199,9 @@ namespace terrain_aware_legged_mpc{
 
 
     /**
-     * The commanded base twist with all six components, from cmd_vel (proposed spatial reference).
-     * The command frame is still to be decided (heading frame, as for VelocityCommand, or the tilted base
-     * frame B); until then the components are kept exactly as received.
+     * The commanded base twist with all six components from cmd_vel, kept exactly as received.
+     * The active projection uses level heading-frame linear x and y and yaw rate.
+     * A frame convention for the remaining components is pending.
      */
     struct SpatialVelocityCommand{
         Eigen::Vector3d linearVelocity;     // m/s, ( v_x, v_y, v_z ), command frame
@@ -241,6 +243,14 @@ namespace terrain_aware_legged_mpc{
     };
 
 
+    /** Optional elevation-map preview of the centred nominal stance rectangle. */
+    struct TerrainPreview{
+        const locomotion_reference::TerrainMap * map = nullptr;
+        Eigen::Vector2d halfExtent = Eigen::Vector2d::Zero();    // m, longitudinal and lateral half-extents
+        double heightBias = 0.0;                               // m, estimator minus map elevation
+    };
+
+
     /** The lift-off and touch-down heights of every foot for every phase of a mode schedule, as OCS2's swing planner reads them. */
     struct SwingHeightSequences{
         std::array<std::vector<double>, 4> liftOffHeights;      // m, W, [ foot ][ phase ], terrain surface (foot frame minus foot radius)
@@ -266,6 +276,8 @@ namespace terrain_aware_legged_mpc{
         double                       robotMass;                 // kg, m
         Eigen::Vector3d              gravity;                   // m/s^2, W, ( 0, 0, -9.81 )
         Eigen::Matrix<double, 12, 1> standingJointPositions;    // rad, order FL, FR, RL, RR
+        double                       pitchAlignmentWeight = 1.0;    // alpha_theta in [ 0, 1 ]: 1 pitches with the terrain, 0 holds level
+        double                       rollAlignmentWeight  = 1.0;    // alpha_phi in [ 0, 1 ]: 1 rolls with the terrain, 0 holds level
     };
 
 
@@ -641,6 +653,20 @@ namespace terrain_aware_legged_mpc{
     Eigen::Vector2d computeTerrainAlignedPitchRoll( const TerrainPlane & terrainPlane, double yaw );
 
     /**
+     * Scale a terrain-aligned pitch and roll by one weight per axis (eq:mpc-terrain-attitude-weighting).
+     *
+     * pseudo-code:
+     *     pitch_ref = alpha_theta * pitch
+     *     roll_ref  = alpha_phi * roll
+     *
+     * @param pitchRoll             rad, the terrain-aligned ( pitch, roll ).
+     * @param pitchAlignmentWeight  alpha_theta in [ 0, 1 ].
+     * @param rollAlignmentWeight   alpha_phi in [ 0, 1 ].
+     * @return                      rad, the weighted ( pitch, roll ).
+     */
+    Eigen::Vector2d computeWeightedTerrainAttitude( const Eigen::Vector2d & pitchRoll, double pitchAlignmentWeight, double rollAlignmentWeight );
+
+    /**
      * Compute the unit normal of the terrain plane.
      *
      * pseudo-code:
@@ -852,12 +878,14 @@ namespace terrain_aware_legged_mpc{
      * @param velocityCommand  Commanded planar velocity and yaw rate.
      * @param terrainPlane     The terrain plane under the support feet.
      * @param parameters       Reference parameters (dt, N, z_nom).
+     * @param terrainPreview   Optional admitted map and nominal stance geometry.
      * @return                 N + 1 samples, k = 0, ..., N.
      */
     std::vector<BaseReferenceSample> buildBaseReferenceTrajectory( const BaseEstimate &        baseEstimate,
                                                                    const VelocityCommand &     velocityCommand,
                                                                    const TerrainPlane &        terrainPlane,
-                                                                   const ReferenceParameters & parameters );
+                                                                   const ReferenceParameters & parameters,
+                                                                   const TerrainPreview &      terrainPreview = {} );
 
 
     // 2b. MPC stand-up (09.01 "MPC stand-up")
@@ -1145,25 +1173,28 @@ namespace terrain_aware_legged_mpc{
      *
      *     modeSchedule comes from buildOcs2ModeSchedule (option A) or buildModeScheduleFromOcs2GaitTemplate (option B)
      *     plane comes from computeTerrainPlaneFromFootPositions (terrain source T1 or T2), or ( 0, 0, 0 ) for flat ground
-     *     baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, velocityCommand, plane, parameters )
+     *     planarCommand      = getPlanarVelocityCommand( velocityCommand )
+     *     baseTrajectory     = buildBaseReferenceTrajectory( baseEstimate, planarCommand, plane, parameters, terrainPreview )
      *     targetTrajectories = buildOcs2TargetTrajectories( baseTrajectory, modeSchedule, parameters )
      *
      *     references = ( targetTrajectories, modeSchedule, footholds )
      *
      * @param baseEstimate            Estimated base pose and stamp t_0.
-     * @param velocityCommand         Commanded planar velocity and yaw rate.
+     * @param velocityCommand         Full twist in received component order. The active base reference uses its planar projection.
      * @param modeSchedule            Planned mode schedule over the horizon, from either contact schedule option.
      * @param footholds               Planned footholds and surface normals in W, from the foothold planner.
      * @param terrainPlane            The terrain plane under the support feet.
      * @param parameters              Reference parameters.
+     * @param terrainPreview          Optional terrain preview for the base reference.
      * @return                        The cost and constraint references of the optimal control problem.
      */
     MpcReferences buildMpcReferences( const BaseEstimate &           baseEstimate,
-                                      const VelocityCommand &        velocityCommand,
+                                      const SpatialVelocityCommand & velocityCommand,
                                       const ocs2::ModeSchedule &     modeSchedule,
                                       const std::vector<Foothold> &  footholds,
                                       const TerrainPlane &           terrainPlane,
-                                      const ReferenceParameters &    parameters );
+                                      const ReferenceParameters &    parameters,
+                                      const TerrainPreview &         terrainPreview = {} );
 
     /**
      * Set the references of the OCS2 reference manager, which buffers them until the next solve.

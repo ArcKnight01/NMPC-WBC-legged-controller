@@ -3,11 +3,13 @@ Unit tests of the MPC reference generation (ReferenceManager), against values wo
 */
 
 #include <cmath>
+#include <limits>
 
 #include <gtest/gtest.h>
 
 #include <ocs2_robotic_tools/common/RotationTransforms.h>
 
+#include "locomotion_reference/foothold_planner/TerrainMap.hpp"
 #include "terrain_aware_legged_mpc/CentroidalObservation.hpp"
 #include "terrain_aware_legged_mpc/ReferenceManager.hpp"
 
@@ -117,6 +119,79 @@ TEST( BaseReference, StraightCommandAdvancesLinearly )
     EXPECT_NEAR( trajectory.back().position( 1 ), 2.5, 1e-12 );
     EXPECT_NEAR( trajectory.back().position( 2 ), 0.35, 1e-12 );
     EXPECT_NEAR( trajectory.back().planarVelocity( 1 ), 0.5, 1e-12 );
+}
+
+// eq:mpc-terrain-preview-footprint, eq:mpc-terrain-preview-correction
+TEST( BaseReference, TerrainPreviewUsesFootprintHeightAndHeadingGrade )
+{
+    using namespace terrain_aware_legged_mpc;
+    const ReferenceParameters parameters = buildExampleParameters();
+    const TerrainPlane supportPlane{ 0.0, 0.0, 0.0 };
+    const BaseEstimate estimate{ 5.0, Eigen::Vector3d( 0.0, 0.0, 0.35 ), Eigen::Vector3d::Zero() };
+    const SpatialVelocityCommand command{ Eigen::Vector3d( 0.3, 0.0, 0.0 ), Eigen::Vector3d::Zero() };
+    const Eigen::Vector2d mapOrigin( -1.0, -1.0 );
+    constexpr double RESOLUTION = 0.05;
+    Eigen::MatrixXf elevation( 41, 41 );
+    for ( int row = 0; row < elevation.rows(); ++row )
+    {
+        elevation.row( row ).setConstant( 0.2 * ( mapOrigin.x() + row * RESOLUTION ) );
+    }
+    const locomotion_reference::TerrainMap map( mapOrigin, RESOLUTION, elevation, {}, {} );
+    const TerrainPreview preview{ &map, Eigen::Vector2d( 0.2, 0.1 ), 0.02 };
+    constexpr std::size_t STANCE = 15;
+    const ocs2::ModeSchedule schedule( {}, { STANCE } );
+    const auto references = buildMpcReferences( estimate, command, schedule, {}, supportPlane, parameters, preview );
+    ASSERT_EQ( references.targetTrajectories.stateTrajectory.size(), 11u );
+    const auto & states = references.targetTrajectories.stateTrajectory;
+    EXPECT_NEAR( states.front()( 8 ), 0.35, 1e-12 );
+    EXPECT_NEAR( states.front()( 10 ), 0.0, 1e-12 );
+    EXPECT_NEAR( states.back()( 8 ), 0.39, 1e-7 );
+    EXPECT_NEAR( states.back()( 10 ), -0.5 * std::atan( 0.2 ), 1e-7 );
+    EXPECT_NEAR( states.back()( 11 ), 0.0, 1e-7 );
+    for ( std::size_t k = 1; k < states.size(); ++k )
+    {
+        EXPECT_NEAR( states[ k ]( 2 ), ( states[ k ]( 8 ) - states[ k - 1 ]( 8 ) ) / parameters.timeStep, 1e-12 );
+        EXPECT_LE( std::abs( states[ k ]( 2 ) ), 0.15 + 1e-12 );
+    }
+
+    const BaseEstimate acrossSlope{ 5.0, Eigen::Vector3d( 0.0, 0.0, 0.35 ), Eigen::Vector3d( M_PI / 2.0, 0.0, 0.0 ) };
+    const VelocityCommand lateralCommand{ Eigen::Vector2d( 0.0, -0.3 ), 0.0 };
+    const auto lateral = buildBaseReferenceTrajectory( acrossSlope, lateralCommand, supportPlane, parameters, preview );
+    EXPECT_NEAR( lateral.back().position.z(), 0.39, 1e-7 );
+    EXPECT_NEAR( lateral.back().pitch, 0.0, 1e-7 );
+    EXPECT_NEAR( lateral.back().roll, -0.5 * std::atan( 0.2 ), 1e-7 );
+}
+
+
+TEST( BaseReference, TerrainPreviewFallsBackForAnUnobservedFootprintOrStandstill )
+{
+    using namespace terrain_aware_legged_mpc;
+    const ReferenceParameters parameters = buildExampleParameters();
+    const TerrainPlane supportPlane{ 0.04, 0.1, -0.12 };
+    const BaseEstimate estimate{ 5.0, Eigen::Vector3d( 0.0, 0.0, 0.35 ), Eigen::Vector3d::Zero() };
+    const Eigen::Vector2d mapOrigin( -1.0, -1.0 );
+    const VelocityCommand command{ Eigen::Vector2d( 0.3, 0.0 ), 0.0 };
+    Eigen::MatrixXf elevation = Eigen::MatrixXf::Constant( 41, 41, 0.4f );
+    elevation.rightCols( 20 ).setConstant( std::numeric_limits<float>::quiet_NaN() );
+    const locomotion_reference::TerrainMap unknownMap( mapOrigin, 0.05, elevation, {}, {} );
+    const locomotion_reference::TerrainMap knownMap( mapOrigin, 0.05, Eigen::MatrixXf::Constant( 41, 41, 0.4f ), {}, {} );
+    const TerrainPreview unknownPreview{ &unknownMap, Eigen::Vector2d( 0.2, 0.1 ), 0.0 };
+    const TerrainPreview knownPreview{ &knownMap, Eigen::Vector2d( 0.2, 0.1 ), 0.0 };
+    const auto baseline = buildBaseReferenceTrajectory( estimate, command, supportPlane, parameters );
+    const auto unknown  = buildBaseReferenceTrajectory( estimate, command, supportPlane, parameters, unknownPreview );
+    ASSERT_EQ( unknown.size(), baseline.size() );
+    for ( std::size_t k = 0; k < baseline.size(); ++k )
+    {
+        EXPECT_EQ( unknown[ k ].position, baseline[ k ].position );
+        EXPECT_DOUBLE_EQ( unknown[ k ].pitch, baseline[ k ].pitch );
+        EXPECT_DOUBLE_EQ( unknown[ k ].roll, baseline[ k ].roll );
+        EXPECT_DOUBLE_EQ( unknown[ k ].verticalVelocity, baseline[ k ].verticalVelocity );
+    }
+
+    const VelocityCommand stationaryCommand{ Eigen::Vector2d::Zero(), 0.0 };
+    const auto stationary = buildBaseReferenceTrajectory( estimate, stationaryCommand, supportPlane, parameters, knownPreview );
+    EXPECT_DOUBLE_EQ( stationary.back().position.z(), stationary.front().position.z() );
+    EXPECT_DOUBLE_EQ( stationary.back().pitch, stationary.front().pitch );
 }
 
 
@@ -666,4 +741,42 @@ TEST( SwingSegment, LiftOffTimesAndFootholdApexOnATrot )
     ASSERT_EQ( segments[ 1 ].size(), 2u );
     EXPECT_DOUBLE_EQ( segments[ 1 ][ 0 ].liftOffTime, 0.25 );
     EXPECT_DOUBLE_EQ( segments[ 1 ][ 1 ].apexHeight, 0.08 );
+}
+
+
+TEST( ReferenceManager, WeightedTerrainAttitudeScalesEachAxis )
+{
+    // eq:mpc-terrain-attitude-weighting: pitch_ref = alpha_theta * pitch, roll_ref = alpha_phi * roll
+    const Eigen::Vector2d pitchRoll( -0.2, 0.1 );
+    const Eigen::Vector2d aligned = terrain_aware_legged_mpc::computeWeightedTerrainAttitude( pitchRoll, 1.0, 1.0 );
+    const Eigen::Vector2d level   = terrain_aware_legged_mpc::computeWeightedTerrainAttitude( pitchRoll, 0.0, 0.0 );
+    const Eigen::Vector2d partial = terrain_aware_legged_mpc::computeWeightedTerrainAttitude( pitchRoll, 0.8, 0.25 );
+    EXPECT_NEAR( ( aligned - pitchRoll ).norm(), 0.0, 1e-15 );
+    EXPECT_NEAR( level.norm(), 0.0, 1e-15 );
+    EXPECT_NEAR( partial( 0 ), -0.16, 1e-15 );
+    EXPECT_NEAR( partial( 1 ), 0.025, 1e-15 );
+}
+
+
+TEST( ReferenceManager, BaseTrajectoryAppliesAttitudeWeights )
+{
+    // a plane rising along +x and +y: the weighted trajectory's pitch and roll are the aligned ones times the weights
+    terrain_aware_legged_mpc::ReferenceParameters parameters = buildExampleParameters();
+    terrain_aware_legged_mpc::BaseEstimate estimate{};
+    estimate.time = 0.0;
+    estimate.position = Eigen::Vector3d::Zero();
+    estimate.orientation = Eigen::Vector3d::Zero();
+    const terrain_aware_legged_mpc::VelocityCommand command{ Eigen::Vector2d( 0.5, 0.0 ), 0.0 };
+    const terrain_aware_legged_mpc::TerrainPlane plane{ 0.0, 0.2, 0.1 };
+    const auto aligned = terrain_aware_legged_mpc::buildBaseReferenceTrajectory( estimate, command, plane, parameters, {} );
+    parameters.pitchAlignmentWeight = 0.5;
+    parameters.rollAlignmentWeight  = 0.0;
+    const auto weighted = terrain_aware_legged_mpc::buildBaseReferenceTrajectory( estimate, command, plane, parameters, {} );
+    ASSERT_EQ( aligned.size(), weighted.size() );
+    for ( std::size_t k = 0; k < aligned.size(); ++k )
+    {
+        EXPECT_NEAR( weighted[ k ].pitch, 0.5 * aligned[ k ].pitch, 1e-12 );
+        EXPECT_NEAR( weighted[ k ].roll, 0.0, 1e-12 );
+        EXPECT_NEAR( weighted[ k ].position.z(), aligned[ k ].position.z(), 1e-12 );
+    }
 }

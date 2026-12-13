@@ -25,6 +25,7 @@
 #include <pinocchio/fwd.hpp>
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
+#include <grid_map_ros/GridMapRosConverter.hpp>
 #include <ocs2_centroidal_model/FactoryFunctions.h>
 #include <ocs2_core/misc/LoadData.h>
 #include <ocs2_legged_robot/common/ModelSettings.h>
@@ -34,6 +35,8 @@
 #include <ocs2_sqp/SqpSettings.h>
 #include <rcl_interfaces/msg/parameter_descriptor.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
+
+#include "locomotion_reference/nodes/MessageConversions.hpp"
 
 #include "terrain_aware_legged_mpc/CentroidalObservation.hpp"
 #include "terrain_aware_legged_mpc/CostManager.hpp"
@@ -506,6 +509,17 @@ namespace terrain_aware_legged_mpc{
         referenceParameters.gravity                = Eigen::Vector3d( 0.0, 0.0, GRAVITY );
         referenceParameters.standingJointPositions = standingJointPositions;
 
+        // --- terrain attitude weighting ( eq:mpc-terrain-attitude-weighting ): 1 aligns the base with the terrain, 0 holds it level
+        referenceParameters.pitchAlignmentWeight = declare_parameter( "terrain_attitude.pitch_weight", 1.0,
+            describeParameter( "Pitch alignment weight alpha_theta in [ 0, 1 ]: scales the terrain-aligned reference pitch." ) );
+        referenceParameters.rollAlignmentWeight  = declare_parameter( "terrain_attitude.roll_weight", 1.0,
+            describeParameter( "Roll alignment weight alpha_phi in [ 0, 1 ]: scales the terrain-aligned reference roll." ) );
+        if ( !( referenceParameters.pitchAlignmentWeight >= 0.0 && referenceParameters.pitchAlignmentWeight <= 1.0 )
+             || !( referenceParameters.rollAlignmentWeight >= 0.0 && referenceParameters.rollAlignmentWeight <= 1.0 ) )
+        {
+            throw std::invalid_argument( "terrain_attitude.pitch_weight and terrain_attitude.roll_weight must lie in [ 0, 1 ]" );
+        }
+
 
         // --- MPC stand-up (09.01 "MPC stand-up"): off unless stand_up.enabled; T_up from stand_up.duration
         isStandUpEnabled = declare_parameter( "stand_up.enabled", false,
@@ -536,6 +550,23 @@ namespace terrain_aware_legged_mpc{
         odometrySubscription = create_subscription<nav_msgs::msg::Odometry>( odomTopicName, stateQos, std::bind( &MpcNode::odometryCallback, this, std::placeholders::_1 ) );
         jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( jointStatesTopicName, stateQos, std::bind( &MpcNode::jointStatesCallback, this, std::placeholders::_1 ) );
         cmdVelSubscription = create_subscription<geometry_msgs::msg::Twist>( cmdVelTopicName, latestQos, std::bind( &MpcNode::cmdVelCallback, this, std::placeholders::_1 ) );
+
+        const bool isTerrainPreviewEnabled = declare_parameter( "terrain_preview.enabled", true,
+            describeParameter( "Use elevation-map preview for height and tilt in map-based foothold mode." ) );
+        const std::string terrainPreviewTopic = declare_parameter( "subscribers.terrain_preview.topic_name",
+            std::string( "/elevation_mapping_node/elevation_map_raw" ), describeParameter( "Elevation map for the base reference preview." ) );
+        if ( isTerrainPreviewEnabled && terrainSource == TerrainSource::FootholdPlan && !isFootholdHeightFromStanceFeet )
+        {
+            Eigen::VectorXd nominalConfiguration = Eigen::VectorXd::Zero( centroidalModelInfo.generalizedCoordinatesNum );
+            nominalConfiguration.tail( standingJointPositions.size() ) = standingJointPositions;
+            const auto nominalFeet = computeFootPositions( *pinocchioInterface, nominalConfiguration );
+            for ( const Eigen::Vector3d & nominalFoot : nominalFeet )
+            {
+                terrainPreviewHalfExtent = terrainPreviewHalfExtent.cwiseMax( nominalFoot.head<2>().cwiseAbs() );
+            }
+            terrainPreviewSubscription = create_subscription<grid_map_msgs::msg::GridMap>(
+                terrainPreviewTopic, rclcpp::QoS( 1 ).reliable(), std::bind( &MpcNode::terrainPreviewCallback, this, std::placeholders::_1 ) );
+        }
 
         // Contact schedule source: keep exactly one of the two options (and the matching line in mpcUpdate).
         // Option A: locomotion_reference's gait_scheduler, the schedule its foothold planner and swing controller also use
@@ -605,7 +636,53 @@ namespace terrain_aware_legged_mpc{
     void MpcNode::cmdVelCallback( geometry_msgs::msg::Twist::ConstSharedPtr message )
     {
         commandReceipt        = now().seconds();        // a Twist has no stamp: its age is the receipt age
-        latestVelocityCommand = convertTwistMessageToVelocityCommand( *message );
+        latestVelocityCommand = convertTwistMessageToSpatialVelocityCommand( *message );
+    }
+
+    void MpcNode::terrainPreviewCallback( grid_map_msgs::msg::GridMap::ConstSharedPtr message )
+    {
+        // Reference: eq:mpc-terrain-preview-footprint
+        // Companion: ../pseudocode/mpc_pseudo.md#mpcupdate-pseudocode
+        // pseudo-code:
+        // clear the old snapshot; require consistent geometry, elevation storage and odometry frame
+        // store the source stamp for freshness checks at the solve
+        latestTerrainPreview.reset();
+        const auto elevationLayer = std::find( message->layers.begin(), message->layers.end(), "elevation" );
+        const double resolution = message->info.resolution;
+        if ( message->header.frame_id != odomFrame || !std::isfinite( resolution ) || resolution <= 0.0
+          || !std::isfinite( message->info.pose.position.x ) || !std::isfinite( message->info.pose.position.y )
+          || elevationLayer == message->layers.end() || message->layers.size() != message->data.size() )
+        {
+            return;
+        }
+
+        // GridMapRosConverter indexes both layout dimensions and maps the raw buffer by their sizes.
+        const double cellsAlongX = std::round( message->info.length_x / resolution );
+        const double cellsAlongY = std::round( message->info.length_y / resolution );
+        if ( !( cellsAlongX >= 1.0 && cellsAlongX <= std::numeric_limits<int>::max()
+             && cellsAlongY >= 1.0 && cellsAlongY <= std::numeric_limits<int>::max() ) )
+        {
+            return;
+        }
+        const auto & elevation = message->data[ elevationLayer - message->layers.begin() ];
+        const auto & dimensions = elevation.layout.dim;
+        if ( dimensions.size() != 2 || dimensions[ 0 ].label != "column_index" || dimensions[ 1 ].label != "row_index"
+          || dimensions[ 0 ].size != cellsAlongY || dimensions[ 1 ].size != cellsAlongX
+          || elevation.layout.data_offset != 0 || elevation.data.size() != static_cast<std::size_t>( cellsAlongX ) * static_cast<std::size_t>( cellsAlongY )
+          || message->outer_start_index >= cellsAlongX || message->inner_start_index >= cellsAlongY )
+        {
+            return;
+        }
+
+        grid_map::GridMap gridMap;
+        if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { "elevation" }, false, false )
+          || !gridMap.exists( "elevation" ) )
+        {
+            return;
+        }
+
+        latestTerrainPreview = locomotion_reference::convertGridMapToTerrainMap( gridMap );
+        terrainPreviewTime = convertTimeToSeconds( message->header.stamp );
     }
 
     // Contact schedule, option A: planned contact schedule from gait_scheduler
@@ -752,7 +829,7 @@ namespace terrain_aware_legged_mpc{
         //     modeSchedule = holdStanceModeUntil( modeSchedule, t_a + T_up )               while standing up
         //     z_a          = z_est - computeTerrainHeightAtPosition( plane, p_est_xy ),  q_a = q_meas   until the trigger
         //
-        // references  = buildMpcReferences( base estimate, convertTwistMessageToVelocityCommand( cmd_vel ), modeSchedule,
+        // references  = buildMpcReferences( base estimate, latestVelocityCommand, modeSchedule,
         //                                   footholds, plane, parameters )
         // references.targetTrajectories = applyStandUpToTargetTrajectories( targets, ( t_a, T_up, z_a, q_a ), parameters )   while standing up
         // setOcs2References( referenceManager, references )
@@ -770,6 +847,7 @@ namespace terrain_aware_legged_mpc{
             latestJointStates.reset();
             jointStateHistory.clear();
             latestVelocityCommand.reset();
+            latestTerrainPreview.reset();
             latestPlannedContactSchedule.reset();
             gaitRecord.reset();
             footholdRecord.reset();
@@ -812,7 +890,8 @@ namespace terrain_aware_legged_mpc{
                                              isFresh( convertTimeToSeconds( latestJointStates->header.stamp ), inputTimeout ) &&
                                              latestOdometry->header.frame_id == odomFrame && latestOdometry->child_frame_id == baseFrame &&
                                              std::abs( quaternionNormSquared - 1.0 ) <= Eigen::NumTraits<double>::dummy_precision();
-        const bool   isCommandFinite       = latestVelocityCommand->planarVelocity.allFinite() && std::isfinite( latestVelocityCommand->yawRate );
+        const VelocityCommand planarCommand = getPlanarVelocityCommand( *latestVelocityCommand );
+        const bool   isCommandFinite       = planarCommand.planarVelocity.allFinite() && std::isfinite( planarCommand.yawRate );
         if ( !isStateAccepted || !isCommandFinite )
         {
             RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected MPC state, command or schedule time/frame" );
@@ -828,8 +907,8 @@ namespace terrain_aware_legged_mpc{
                 RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 1000, "Rejected MPC tick: cmd_vel older than cmd_vel_timeout" );
                 return;
             }
-            latestVelocityCommand->planarVelocity.setZero();
-            latestVelocityCommand->yawRate = 0.0;
+            latestVelocityCommand->linearVelocity.setZero();
+            latestVelocityCommand->angularVelocity.setZero();
         }
 
 
@@ -1052,7 +1131,10 @@ namespace terrain_aware_legged_mpc{
 
         // references: where we want the robot to go
         const BaseEstimate  baseEstimate{ time, estimatedState.segment<3>( 6 ), estimatedState.segment<3>( 9 ) };
-        MpcReferences       references = buildMpcReferences( baseEstimate, *latestVelocityCommand, modeSchedule, footholds, terrainPlane, referenceParameters );
+        const bool isTerrainPreviewFresh = latestTerrainPreview && !isStandingUp && isFresh( terrainPreviewTime, terrainTimeout );
+        const TerrainPreview terrainPreview{ isTerrainPreviewFresh ? &*latestTerrainPreview : nullptr, terrainPreviewHalfExtent, footholdBias };
+        MpcReferences       references = buildMpcReferences( baseEstimate, *latestVelocityCommand, modeSchedule, footholds, terrainPlane,
+                                                           referenceParameters, terrainPreview );
         if ( isStandingUp )
         {
             references.targetTrajectories = applyStandUpToTargetTrajectories( references.targetTrajectories, standUp, referenceParameters );

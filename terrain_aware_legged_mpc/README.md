@@ -42,7 +42,8 @@ Frames: W is the world frame (z up, gravity-aligned); its ROS TF2 frame ID is `o
 
 - Subscribes to `odom` (`nav_msgs/msg/Odometry`) for the base estimate (pose in W, twist in the base frame).
 - Subscribes to `joint_states` (`sensor_msgs/msg/JointState`) for joint positions and velocities.
-- Subscribes to `cmd_vel` (`geometry_msgs/msg/Twist`) for the velocity command.
+- Subscribes to `cmd_vel` (`geometry_msgs/msg/Twist`) and passes all six components to reference assembly. The active trajectory uses heading-frame linear x and y and angular z. The fitted terrain plane supplies base height, vertical velocity, pitch, and roll.
+- Subscribes to `/elevation_mapping_node/elevation_map_raw` (`grid_map_msgs/msg/GridMap`) when terrain preview is enabled in the map-based foothold mode. The preview applies rate-limited corrections to horizon height, vertical velocity, pitch, and roll from terrain under the nominal stance rectangle. Set `terrain_preview.enabled: false` to use the support plane alone. The map topic is configurable through `subscribers.terrain_preview.topic_name`.
 - Subscribes to `stand_up` (`std_msgs/msg/Empty`, resolves to `/stand_up`) only with `stand_up.enabled`: the MPC stand-up trigger (09.01 "MPC stand-up").
 - Subscribes to one contact schedule source, chosen in the `MpcNode` constructor by commenting out the other:
   - option A (active): `gait_scheduler/gait_schedule` (`traversability_aware_legged_interfaces/msg/GaitSchedule`), the schedule that `locomotion_reference`'s foothold planner and swing controller also use;
