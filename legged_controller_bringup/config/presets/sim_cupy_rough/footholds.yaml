@@ -6,4 +6,4 @@ foothold_planner:
         topic_name: elevation_mapping_node/elevation_map_terrain
     traversability_layer: geometric_traversability
     selector:
-      require_traversability: true
+      require_traversability: false   # owner decision 2026-12-13 (was true): a zero or missing score is charged by w_t, not rejected
