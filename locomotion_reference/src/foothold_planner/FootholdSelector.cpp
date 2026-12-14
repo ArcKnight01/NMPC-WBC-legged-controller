@@ -51,22 +51,33 @@ namespace locomotion_reference
         // pseudo-code:
         // candidates = { nominal }  plus every cell centre c with |c - nominal| <= searchRadius
         // for each candidate p with a known elevation z( p ):
-        //     if requireTraversability: use raw cell elevation and require a positive score in that cell
+        //     estimate( p ) = queryTerrainEstimate( p ): height, variance, traversability on one support
+        //                     (requireTraversability: the raw containing cell for all three, and a positive score required)
         //     cost( p ) = w_d |p - nominal|^2
         //               + w_s |p - previous|^2                                   when previous is given
         //               + w_e max( 0, spread( p, edgeRadius ) - threshold )      when the spread is known
-        //               + w_t ( 1 - traversability( p ) )                         when known
-        //               + w_v variance( p )                                       when known
+        //               + w_t ( 1 - traversability( p ) )   when known, else w_t q_missing   (missing never lowers the cost)
+        //               + w_v variance( p )                 when known, else w_v P_missing
         // best = argmin cost, ties keep the earlier candidate (the nominal point comes first)
         // result = ( best.x, best.y, z( best ) + footHeightOffset ), or ( nominal, fallbackHeight + footHeightOffset ) when no candidate is known
         // normal = computeSurfaceNormal( best ), or +z when it is unknown or no candidate is known
         // isUnknown = no candidate has a known elevation z( p )                  (known but rejected by traversability is not unknown)
+        // isProvisional = traversability( best ) or variance( best ) missing, or no candidate known (fallback)
 
 
-        // In strict mode the score and the touchdown height describe the same raw cell.
-        const auto getCandidateElevation = [ & ]( const Eigen::Vector2d & candidate )
+        // One support for height, variance and score: the raw containing cell in strict mode, else queryTerrainEstimate.
+        const auto getCandidateEstimate = [ & ]( const Eigen::Vector2d & candidate )
         {
-            return parameters.requireTraversability ? terrain.getRawElevation( candidate ) : terrain.computeElevation( candidate );
+            if ( !parameters.requireTraversability )
+            {
+                return terrain.queryTerrainEstimate( candidate );
+            }
+            TerrainEstimate estimate;
+            estimate.height         = terrain.getRawElevation( candidate );
+            estimate.variance       = terrain.getVariance( candidate );
+            estimate.traversability = terrain.getTraversability( candidate );
+            estimate.provenance     = estimate.height ? TerrainProvenance::nearest_cell : TerrainProvenance::none;
+            return estimate;
         };
 
 
@@ -76,7 +87,9 @@ namespace locomotion_reference
         // score one candidate; nothing when its elevation is unknown
         auto computeCandidateCost = [ & ]( const Eigen::Vector2d & candidate ) -> std::optional<double>
         {
-            if ( !getCandidateElevation( candidate ) )
+            const TerrainEstimate estimate = getCandidateEstimate( candidate );
+
+            if ( !estimate.height )
             {
                 return std::nullopt;
             }
@@ -96,23 +109,17 @@ namespace locomotion_reference
                 cost += parameters.edgeWeight * std::max( 0.0, *spread - parameters.edgeSpreadThreshold );
             }
 
-            const std::optional<double> traversability = terrain.getTraversability( candidate );
+            const std::optional<double> traversability = estimate.traversability;
 
             if ( parameters.requireTraversability && ( !traversability || *traversability <= 0.0 ) )
             {
                 return std::nullopt;
             }
-            if ( traversability )
-            {
-                cost += parameters.traversabilityWeight * ( 1.0 - *traversability );
-            }
+            cost += parameters.traversabilityWeight * ( traversability ? 1.0 - *traversability : parameters.missingTraversabilityScore );
 
-            const std::optional<double> variance = terrain.getVariance( candidate );
+            const std::optional<double> variance = estimate.variance;
 
-            if ( variance )
-            {
-                cost += parameters.varianceWeight * *variance;
-            }
+            cost += parameters.varianceWeight * ( variance ? *variance : parameters.missingVariance );
 
             return cost;
         };
@@ -178,13 +185,15 @@ namespace locomotion_reference
 
         if ( hasBest )
         {
-            const double bestHeight = *getCandidateElevation( bestPosition );
+            const TerrainEstimate bestEstimate = getCandidateEstimate( bestPosition );
+            const double          bestHeight   = *bestEstimate.height;
 
             result.position  = Eigen::Vector3d( bestPosition.x(), bestPosition.y(), bestHeight + parameters.footHeightOffset );
             result.normal    = terrain.computeSurfaceNormal( bestPosition ).value_or( Eigen::Vector3d::UnitZ() );
             result.isFromMap = true;
             result.isUnknown = false;
             result.cost      = bestCost;
+            result.isProvisional = !bestEstimate.traversability || !bestEstimate.variance;
         }
         else
         {
@@ -193,6 +202,7 @@ namespace locomotion_reference
             result.isFromMap = false;
             result.isUnknown = !hasKnownCandidate;
             result.cost      = 0.0;
+            result.isProvisional = true;
         }
 
 
