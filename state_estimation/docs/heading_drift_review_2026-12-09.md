@@ -219,8 +219,8 @@ No estimator fix was reverted. The commit history shows:
 Other references:
 
 - traversability `docs/audits/go2_sensor_state_estimation.audit.md`: the IMU orientation leaks ground-truth yaw to the Legubiao quadruped_ros2_control baseline in the legacy mode.
-- `simulated_imu_and_go2_specs_2026-12-07.handoff.md`.
-- `docs/audits/codex_review_2026-12-07/nmpc_wbc_swing_estimation.audit.md`.
+- traversability `src/traversability_gazebo/docs/simulated_imu_and_go2_specs_2026-12-07.md`.
+- traversability `docs/audits/AUDIT.md` (Source CX-wbc; open rows in `state_estimation/docs/state_estimation.audit.md`).
 - [`state_estimation_math_and_sensor_fusion_review_2026-12-09.md`](../../docs/handoffs/state_estimation_math_and_sensor_fusion_review_2026-12-09.md).
 - [`inertial_prediction.md`](inertial_prediction.md) (unobservable states).
 - [`state_estimation_reference_math_2026-12-09.md`](state_estimation_reference_math_2026-12-09.md) §5 (design decisions).
