@@ -1,0 +1,6 @@
+# Defaults of traversability go2.launch.py's state estimator choices (used with odometry_source state_estimation). Only
+# defaults: a launch argument of the same name overrides its key. Allowed values: traversability
+# config/design/compatibility.yaml.
+
+external_odometry: lio            # lio (FAST-LIO fused in our state estimator) | vio (vio_odometry_topic) | none
+odometry_tf: odom_to_tf           # odom -> base: odom_to_tf (odom_to_tf_ros2 from /state_estimation/odom) | estimator (publish_tf)
