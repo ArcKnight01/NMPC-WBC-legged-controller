@@ -120,3 +120,16 @@ RViz.
   the course features (mesa, ditch, basin, humps) shaded, so failures line up with terrain.
 - **Gait timing:** the gait schedule vs contact, giving duty factor and phase lag.
 - **Success table:** completed / fell / timeout over the repeats, per stack and path.
+
+### Goal-run maps and time series (2026-12-13)
+
+- `goal_trajectory_analysis.py <bag> [<bag> ...]`: ground-truth terrain contours, goal poses, the last planned path, and
+  the estimated and ground-truth odometry; per-goal closest approach by ground truth (`goals.csv`).
+- `map_analysis.py <bag>`: the last elevation map and costmap in the bag (`final_maps.png`): elevation, exact ground
+  truth height, elevation error (median offset removed), variance where the elevation is known, footprint cost and the
+  worst terrain class over headings; `map_stats.csv`.
+- `time_series_analysis.py <bag>`: true, estimated and commanded body velocity with a 1 s shaking measure
+  (`velocity.png`), estimate error in the true body frame and heading error (`estimate_error.png`), roll, pitch and height
+  (`attitude_height.png`), invalid or unknown footholds and the highest swing apex (`footholds.png`); `time_stats.csv`.
+
+Ground truth in all three is for evaluation only.
