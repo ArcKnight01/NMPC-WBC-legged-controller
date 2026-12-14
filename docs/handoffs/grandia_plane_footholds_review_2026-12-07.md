@@ -55,4 +55,4 @@ Ours: `SwingCollisionConstraints` implements the SDF constraint but is off (`swi
 
 - `docs/references/pdfs/grandia2023perceptive.pdf`: eq. 1-3 (III-A, III-B), eq. 12-13 (IV-E), eq. 21 (convex foothold constraints), IV-F (local convex approximation).
 - Equations already in `EECE555x_Project_Diagrams/equations_reference/`: 09.07 section 7 (convex foothold regions and SDF), `06_terrain_processing/alternatives/06_grandia_sdf_from_elevation_map.md`.
-- Code review that found `support_region` unfed: `docs/reviews/review_2026-12-07.md`.
+- Code review that found `support_region` unfed: `docs/audits/elevation_mapping_custom_review_2026-12-07.audit.md`.

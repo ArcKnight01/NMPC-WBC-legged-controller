@@ -74,3 +74,6 @@ __pycache__/
 *.avi
 *.mov
 *.webm
+
+# editor settings (per user; the old settings.json pointed at a folder that no longer exists)
+.vscode/

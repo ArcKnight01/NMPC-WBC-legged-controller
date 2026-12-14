@@ -27,12 +27,14 @@ Python reference implementations of forward and inverse kinematics and dynamics 
 
 ## Run
 
+From the traversability root:
+
 ```bash
-source /opt/ros/jazzy/setup.bash && source ~/Repos/ROS2/EECE555x_Projects/traversability/install/setup.bash
+source /opt/ros/jazzy/setup.bash && source install/setup.bash
 ```
 
 ```bash
-cd ~/Repos/ROS2/EECE555x_Projects/traversability/src/NMPC-WBC-legged-controller/docs/references/kinematics_dynamics && python3 fk_reference.py && python3 ik_reference.py && python3 id_reference.py && python3 fd_reference.py
+cd src/NMPC-WBC-legged-controller/docs/references/kinematics_dynamics && python3 fk_reference.py && python3 ik_reference.py && python3 id_reference.py && python3 fd_reference.py
 ```
 
 Each file accepts `--urdf PATH`; the default is the installed `go2_description/urdf/robot.urdf`. Self-check results, Dec 5th, 2026 (Pinocchio 4.1.0):

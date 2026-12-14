@@ -157,7 +157,7 @@ The bag was replayed through the estimator. The table gives the yaw error from w
 
 ### 3.5 Before the chatter existed
 
-The archived traversability handoff [`terrain_waypoint_comparison_handoff.md`](https://gitlab.com/eece5554_rsn_project/traversability/-/blob/devel/docs/handoffs/archive/terrain_waypoint_comparison_handoff.md) recorded the pre-merge drift.
+The archived traversability handoff [`terrain_waypoint_comparison.handoff.md`](https://gitlab.com/eece5554_rsn_project/traversability/-/blob/devel/docs/handoffs/archive/terrain_waypoint_comparison.handoff.md) recorded the pre-merge drift.
 
 - **Flat ground (§4.3 A2).** The yaw error was +0.34 rad live against −0.06 rad in replay.
 - **Stumbles.** The replay also lost yaw during stumbles.
@@ -218,9 +218,9 @@ No estimator fix was reverted. The commit history shows:
 
 Other references:
 
-- traversability `docs/go2_sensor_state_estimation_audit.md`: the IMU orientation leaks ground-truth yaw to the Legubiao quadruped_ros2_control baseline in the legacy mode.
-- `simulated_imu_and_go2_specs_handoff_2026-12-07.md`.
-- `codex_review_2026-12-07/nmpc_wbc_swing_estimation.md`.
+- traversability `docs/audits/go2_sensor_state_estimation.audit.md`: the IMU orientation leaks ground-truth yaw to the Legubiao quadruped_ros2_control baseline in the legacy mode.
+- `simulated_imu_and_go2_specs_2026-12-07.handoff.md`.
+- `docs/audits/codex_review_2026-12-07/nmpc_wbc_swing_estimation.audit.md`.
 - [`state_estimation_math_and_sensor_fusion_review_2026-12-09.md`](../../docs/handoffs/state_estimation_math_and_sensor_fusion_review_2026-12-09.md).
 - [`inertial_prediction.md`](inertial_prediction.md) (unobservable states).
 - [`state_estimation_reference_math_2026-12-09.md`](state_estimation_reference_math_2026-12-09.md) §5 (design decisions).

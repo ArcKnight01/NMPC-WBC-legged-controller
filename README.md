@@ -134,7 +134,7 @@ colcon build --symlink-install --packages-up-to state_estimation
 NMPC-WBC-legged-controller/
 ├── docs/
 │   ├── changelog/            (changelog.md: one entry per change)
-│   ├── claude-prompts.md
+│   ├── docs/notes/agents/claude-prompts.md
 │   ├── coding-standards/     (copy of ArcKnight01/coding-standards: code, README, design-doc, diagram and devops format guides)
 │   ├── diagrams/             (system_level/, high_level/, components/, low_level/, exports/; archive/ holds superseded diagrams)
 │   ├── notes/                (ocs2-options-underactuated.md: OCS2 options mapped to Underactuated Robotics)
@@ -165,7 +165,7 @@ NMPC-WBC-legged-controller/
 - [`terrain_aware_legged_mpc/README.md`](terrain_aware_legged_mpc/README.md): Package README of the terrain-aware NMPC (OCP formulation, OCS2 integration with SQP / HPIPM, optimized policy generation); [`package.xml`](terrain_aware_legged_mpc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_mpc/CMakeLists.txt) alongside.
 - [`terrain_aware_legged_wbc/README.md`](terrain_aware_legged_wbc/README.md): Package README of the terrain-aware NMPC and whole-body controller; [`package.xml`](terrain_aware_legged_wbc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_wbc/CMakeLists.txt) alongside.
 - [`interfaces/traversability_aware_legged_interfaces/msg/RigidBodyState.msg`](interfaces/traversability_aware_legged_interfaces/msg/RigidBodyState.msg): Placeholder rigid-body state message (`float64[36] state`, legged_control's `rbdState` layout); package [`README.md`](interfaces/traversability_aware_legged_interfaces/README.md), [`package.xml`](interfaces/traversability_aware_legged_interfaces/package.xml) and [`CMakeLists.txt`](interfaces/traversability_aware_legged_interfaces/CMakeLists.txt) alongside.
-- [`docs/claude-prompts.md`](docs/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.
+- [`docs/notes/agents/claude-prompts.md`](../../docs/notes/agents/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.
 - [`docs/coding-standards/code_format.md`](docs/coding-standards/code_format.md): Code format for Python, C++ and ROS 2; [`example_format.py`](docs/coding-standards/example_format.py) is a short example. The other guides there cover READMEs, design documents, diagrams and DevOps.
 - [`docs/diagrams/system_level/go2_system_level.svg`](docs/diagrams/system_level/go2_system_level.svg): System-level Go2 diagram, one box per component with only the data passed between them; `.drawio` source alongside.
 - [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses (shown above); `.drawio` source alongside.

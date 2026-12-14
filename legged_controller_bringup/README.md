@@ -23,7 +23,7 @@ Part of the [NMPC-WBC-legged-controller](../README.md#installation) repository; 
 ## Build
 
 ```bash
-cd ~/Repos/ROS2/EECE555x_Projects/traversability
+# from the traversability root
 colcon build --packages-select legged_controller_bringup
 source install/setup.bash
 ```
