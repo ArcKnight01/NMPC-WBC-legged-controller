@@ -218,6 +218,17 @@ This repository is licensed under the [MIT License](LICENSE).
 ## Notes
 
 - The diagrams show the target design; the notes under the high-level diagram above list where the running stack differs.
+- Each package keeps its open work in `<package>/docs/<package>.handoff.md` and its open review findings in
+  `<package>/docs/<package>.audit.md` (traversability's `docs/handoffs/README.md` and `docs/audits/AUDIT.md` index both repositories).
+
+Conventions shared by state estimation, the locomotion reference, the MPC and the WBC:
+
+- **Frames.** `odom` is the world frame W (z up, drifting, REP 105); `base` is the body frame B. Footholds and the terrain map are planned in the level heading frame (yaw-only rotation of the base).
+- **Leg order.** FL, FR, RL, RR everywhere. Joints per leg: hip, thigh, calf (12 joints).
+- **Contact mask.** One integer per phase: bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR, 1 = stance. It equals the OCS2 mode number, so the `GaitSchedule` message and the MPC's mode schedule share it.
+- **Rigid-body state (36),** the format of legged_control, quadruped_ros2_control and our `RigidBodyState.msg`: ( θ ZYX yaw-pitch-roll, p, q_j (12), ω in W, v in W, q̇_j (12) ).
+- **MPC (OCS2 centroidal) state and input (24 each):** x = ( h_G/m linear and angular (6), p (3), θ ZYX (3), q_j (12) ); u = ( contact forces, 3 per foot (12), joint velocities (12) ).
+- **Foot frame.** The Go2 foot frame is the centre of the 0.02 m foot sphere, so a foothold height is terrain height + 0.02 m.
 
 ## Related Repositories
 

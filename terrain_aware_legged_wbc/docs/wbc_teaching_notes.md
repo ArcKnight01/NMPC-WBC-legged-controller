@@ -1,5 +1,7 @@
 # WBC Handoff: `terrain_aware_legged_wbc` (Unitree Go2)
 
+> **Status (2026-12-14):** record, moved here from `docs/handoffs/` when the handoffs were consolidated per package. Kept for §3 (floating-base tutorial with the one-leg hopper example), §4.9 (the alternative decision vector) and the §9.13 disagreement table. Open work from it is now in [`terrain_aware_legged_wbc.handoff.md`](terrain_aware_legged_wbc.handoff.md); it was written when the package was a stub, so §2 and most §9 decisions are settled in the code (42-variable weighted QP, pyramid and frame options, torque bounds, `rejected_tick_response`).
+
 > **Status (2026-12-07):** resolved — historical teaching handoff; terrain_aware_legged_wbc implemented.
 
 This document is a self-contained briefing for a ChatGPT voice agent ("Jarvis") who will talk the WBC through with the project owner, Aidan. Aidan is strong on MPC and weaker on whole-body control, in particular on where the constraints come from and how the rigid-body dynamics enter the QP. The goals of the conversation are, in order:

@@ -20,3 +20,13 @@ and checked against the code then. The session handoffs it replaces were deleted
 | Estimator code audit C1, C2, C5-C11, P1-P3; should a rejected jump re-anchor? | Decision |  | [`state_estimation_code_audit_2026-12-09.md`](state_estimation_code_audit_2026-12-09.md) |
 | Calibrate `foot_force_release_threshold` (still -1, off) | Open |  | `state_estimation/state_estimation_node.py:232` |
 | Duplicate `/joint_states` stamps (about 40%); publisher not identified | Open | [CTRL-02](../../../../ISSUES.md#ctrl-02) | `joint_state_duplicate_stamps: reject|replace` |
+| Finite-difference tests of the live F, H and reset; NIS logging (code audit T2) | Open |  | `docs/state_estimation_code_audit_2026-12-09.md:461` |
+| Error reset after the update (code audit M3): `ekf_core.py` now calls it; re-verify | Open |  | `state_estimation/ekf_core.py:1270-1291,1394` |
+| Choose the filter architecture only after a same-replay comparison | Decision | [EST-03](../../../../ISSUES.md#est-03) | `math_and_sensor_fusion_review_2026-12-09.md` §3 |
+
+## Records
+
+Measurements, designs and derivations kept from the session handoffs. Each has a dated status banner; parts are out of date.
+- [`math_and_sensor_fusion_review_2026-12-09.md`](math_and_sensor_fusion_review_2026-12-09.md): from Allan coefficients to Q and R (exact discrete Q_d, Kalibr √3 factor, Gauss-Markov bias, foot R) and candidate architectures.
+- [`heading_drift_review_2026-12-09.md`](heading_drift_review_2026-12-09.md): heading drift traced to gyro z chatter of the simulated IMU; fixes and decisions D1-D6 (for review).
+- [`state_estimation_code_audit_2026-12-09.md`](state_estimation_code_audit_2026-12-09.md): estimator code audit (C, M, P, T findings).

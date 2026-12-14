@@ -2,7 +2,7 @@
 
 **Status (2026-12-09): audit only.** No code, parameter, diagram or equation was changed. Audited revision: `NMPC-WBC-legged-controller` branch `devel` at `e47ddec`, updated for the memory fix `91778f6` (executor `single_threaded` by default, `at_or_before` joint history capped at 512). That fix changes no equation; it changes which samples reach the filter under load (S1, finding L8). Line numbers refer to `state_estimation_node.py` after `91778f6`.py` lines after about 130 by up to 13 and changes no filter step audited here. Effective parameters: [`config/state_estimation.yaml`](../config/state_estimation.yaml); the only bringup overlay is `sim_blind_robust_foot_height`, which sets `foot_height_measurement: true` ([profile](../../legged_controller_bringup/config/profiles/sim_blind_robust_foot_height/state_estimation.yaml)). A LaTeX/PDF version is Appendix A of [`latex/state_estimation_math.pdf`](latex/state_estimation_math.pdf).
 
-Companion reading: the [mathematics and sensor-fusion review](../../docs/handoffs/state_estimation_math_and_sensor_fusion_review_2026-12-09.md), the [filter-restoration handoff](../../docs/handoffs/state_estimation_filter_restoration_2026-12-09.md), the earlier [code-versus-design review](code_vs_design_review.md) and the [reference mathematics](state_estimation_reference_math_2026-12-09.md) written alongside this audit.
+Companion reading: the [mathematics and sensor-fusion review](math_and_sensor_fusion_review_2026-12-09.md), the [filter-restoration handoff](state_estimation.handoff.md), the earlier [code-versus-design review](code_vs_design_review.md) and the [reference mathematics](state_estimation_reference_math_2026-12-09.md) written alongside this audit.
 
 ## 1. Purpose, method and verdict legend
 

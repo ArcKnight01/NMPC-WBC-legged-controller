@@ -1,5 +1,7 @@
 # Review: foothold contact planes after grandia2023perceptive
 
+> **Status (2026-12-14):** record, moved here from `docs/handoffs/` when the handoffs were consolidated per package. Kept for the comparison with grandia2023perceptive, proposed changes 1-4, body and leg collisions and the test list (for review, not started). Open work from it is now in [`locomotion_reference.handoff.md`](locomotion_reference.handoff.md); item 6 (planner footprint) is done.
+
 Status (2026-12-07): **for review, not started.** Implement after the sim test matrix of the start-up map initializer, `allow_unknown_start` and the frontier subgoal is in. Every item below changes approved math, so each needs the owner's approval first, and then the five passes (equations in `EECE555x_Project_Diagrams/equations_reference/`, pseudocode stubs, check, code, check).
 
 ## Intent

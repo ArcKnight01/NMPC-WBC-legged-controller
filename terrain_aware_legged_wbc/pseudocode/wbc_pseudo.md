@@ -1,6 +1,6 @@
 # WBC control-tick design
 
-Phase 1 design at controller `82f3d92` and diagram source `9a72510`. The [engineering review](../../docs/handoffs/Go2_WBC_Engineering_Review_Handoff.md) records the audit and approval gates. The custom WBC has numerical helpers and ROS scaffolding. `WbcNode`'s policy, odometry, joint-state and timer callbacks are empty. MPC publishes `mpc_policy` with the existing flattened-controller converter. The execution relay checks torque array length and finiteness, then sends effort. Its one-shot zero-on-silence watchdog is an existing relay behavior. The supervisor response to a failed control tick remains open.
+Phase 1 design at controller `82f3d92` and diagram source `9a72510`. The [engineering review (its open items are in the package handoff)](../docs/terrain_aware_legged_wbc.handoff.md) records the audit and approval gates. The custom WBC has numerical helpers and ROS scaffolding. `WbcNode`'s policy, odometry, joint-state and timer callbacks are empty. MPC publishes `mpc_policy` with the existing flattened-controller converter. The execution relay checks torque array length and finiteness, then sends effort. Its one-shot zero-on-silence watchdog is an existing relay behavior. The supervisor response to a failed control tick remains open.
 
 ## WBC-I1 Acquire one coherent tick snapshot
 

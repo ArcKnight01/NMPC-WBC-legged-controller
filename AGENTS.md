@@ -3,7 +3,7 @@
 ## Reference folders (read before starting)
 - `docs/coding-standards/` first, the most important: `engineering-workflow.md`, `code_format.md`, `companion-doc-format.md`, `readme-format.md`. Follow them for every change.
 - `docs/references/`: papers (`pdfs/`, e.g. grandia2023perceptive) and the Go2 equation reference and algorithms companion PDFs.
-- `docs/handoffs/` and `docs/handoffs/archive/`: what other sessions did and why.
+- Each package's living handoff and audit: `<package>/docs/<package>.handoff.md` (work left, owner decisions, runs needed) and `<package>.audit.md` (open review findings); traversability's `docs/handoffs/README.md` and `docs/audits/AUDIT.md` index them. Check a claim (done, stub, wired) against the code before relying on it.
 - `docs/changelog/changelog.md`: what changed, by commit.
 
 ## AI notes: first-principles, modular building-block design
