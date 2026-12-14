@@ -10,5 +10,5 @@
 #   odom_frame        odom (our estimator) or world (ground-truth odometry), for mpc_node and wbc_node
 #   foothold_planner  whether footholds.yaml starts foothold_planner (off when the run starts its own, or has no map)
 #   terrain           flat_ground: config/run_overlays/flat_ground_{mpc,wbc}.yaml, the earlier sim_flat_robust values
-# The 18 earlier profiles are in config/archive/presets/.
+# The 18 earlier profiles were deleted on 2026-12-14 (git history keeps them).
 base: ""

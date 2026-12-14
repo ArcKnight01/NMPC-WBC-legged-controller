@@ -60,7 +60,7 @@ There is one profile, [`default`](config/presets/default/) (simulation trial val
 - our swing curve with the foothold plan's terrain-aware apex, which won the 2026-12-10 course-tour A/B on our estimator against OCS2's swing spline (2/27 waypoints, stuck);
 - the fall-audit fixes of `sim_blind_robust` (continuous contact switches, ROS control clock, execution-interface timing) and the `sim_blind` WBC commissioning and tuning values.
 
-The odometry frame, the foothold planner and flat-ground terrain, which used to need separate profiles, are the run settings above. The 18 earlier profiles are kept unchanged in [`config/archive/presets/`](config/archive/presets/); they are not installed as profiles.
+The odometry frame, the foothold planner and flat-ground terrain, which used to need separate profiles, are the run settings above. The 18 earlier profiles were deleted on 2026-12-14; git history keeps them.
 
 ## Launch Files
 
@@ -78,8 +78,7 @@ legged_controller_bringup/
 │   ├── presets/
 │   │   └── default/              (profile.yaml, mpc.yaml, wbc.yaml, wbc_tuning.yaml, wbc_commissioning.yaml,
 │   │                              footholds.yaml, execution_interface.yaml)
-│   ├── run_overlays/             (flat_ground_mpc.yaml, flat_ground_wbc.yaml)
-│   └── archive/presets/          (the 18 earlier profiles)
+│   └── run_overlays/             (flat_ground_mpc.yaml, flat_ground_wbc.yaml)
 ├── launch/
 │   └── controller_stack.launch.py
 ├── CMakeLists.txt

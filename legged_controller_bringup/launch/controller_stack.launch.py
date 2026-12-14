@@ -15,7 +15,7 @@ profile.yaml naming an optional base profile. A file the profile lacks comes fro
 package's own config. An empty profile uses the package configs only, so wbc_node refuses to start on the .nan
 commissioning values until a filled file is given.
 
-Arguments: profile (default default, the one profile; the earlier ones are in config/archive/presets/), use_sim_time
+Arguments: profile (default default, the one profile; the earlier ones were deleted on 2026-12-14), use_sim_time
 (default true), world_name (default empty, the Gazebo world whose pose topic the ground truth node reads), publish_tf
 (default false). Three run settings that used to be separate profiles: odom_frame (default empty: the profile's; odom
 for our estimator, world for ground-truth odometry; set on mpc_node and wbc_node), foothold_planner (default auto: start
