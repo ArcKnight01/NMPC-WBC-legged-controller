@@ -4,7 +4,7 @@ Created on Sun Dec 06 14:00:00 2026
 Starts the custom Go2 controller stack with one named parameter profile: state_estimation, gait_scheduler, mpc_node,
 wbc_node and execution_interface. It does not start Gazebo, the robot, ros2_control or the controller switch.
 
-Usage: ros2 launch legged_controller_bringup controller_stack.launch.py profile:=sim_blind
+Usage: ros2 launch legged_controller_bringup controller_stack.launch.py [profile:=default] [odom_frame:=world] [terrain:=flat_ground]
 
 A profile is a preset folder config/presets/<profile>/ holding any of mpc.yaml (overlay on terrain_aware_legged_mpc
 config/core/core_param.yaml and design_config.yaml), wbc.yaml (overlay on terrain_aware_legged_wbc's core and design
@@ -15,8 +15,13 @@ profile.yaml naming an optional base profile. A file the profile lacks comes fro
 package's own config. An empty profile uses the package configs only, so wbc_node refuses to start on the .nan
 commissioning values until a filled file is given.
 
-Arguments: profile (default empty), use_sim_time (default true), world_name (default empty, the Gazebo world whose
-pose topic the ground truth node reads), publish_tf (default false).
+Arguments: profile (default default, the one profile; the earlier ones are in config/archive/presets/), use_sim_time
+(default true), world_name (default empty, the Gazebo world whose pose topic the ground truth node reads), publish_tf
+(default false). Three run settings that used to be separate profiles: odom_frame (default empty: the profile's; odom
+for our estimator, world for ground-truth odometry; set on mpc_node and wbc_node), foothold_planner (default auto: start
+it when the profile has footholds.yaml; false: never, for runs that start their own or have no map; true: required)
+and terrain (default empty: the profile's; flat_ground: config/run_overlays/flat_ground_mpc.yaml and
+flat_ground_wbc.yaml after the profile's mpc.yaml and wbc.yaml).
 
 @author: Aidan Carrier
 """
@@ -35,6 +40,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 PROFILES_DIRECTORY = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "presets" )
+RUN_OVERLAYS_DIRECTORY = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "run_overlays" )
 
 
 def get_profile_chain( profile : str ) -> list:
@@ -129,10 +135,14 @@ def build_controller_stack( context : LaunchContext ) -> list:
     # chain = get_profile_chain( profile )
     # estimator: state_estimation.launch.py with overlay_config_file = profile state_estimation.yaml ( or its own design file, a no-op reload )
     # gait scheduler: its own launch file and config, with gait_parameters_file as its overlay ( if any )
-    # mpc: mpc.launch.py with odometry_topic and overlay_parameters_file = profile mpc.yaml ( or none )
-    # wbc: wbc.launch.py with odometry_topic, overlay_parameters_file = profile wbc.yaml ( or none ),
+    # mpc: mpc.launch.py with odometry_topic, odom_frame and overlay_parameters_file = profile mpc.yaml ( or none ),
+    #      extra_overlay_parameters_file = run_overlays/flat_ground_mpc.yaml if terrain is flat_ground ( else none )
+    # wbc: wbc.launch.py with odometry_topic, odom_frame, overlay_parameters_file = profile wbc.yaml ( or none ),
+    #      extra_overlay_parameters_file = run_overlays/flat_ground_wbc.yaml if terrain is flat_ground ( else none ),
     #      tuning_file = profile wbc_tuning.yaml ( or the package's tuning_config.yaml )
     #      commissioning_file = profile wbc_commissioning.yaml ( or the package's .nan file )
+    # foothold planner: started with profile footholds.yaml if foothold_planner is true, or auto and the profile has it
+    #                   ( true without footholds.yaml is an error )
     # scope each include so its launch arguments cannot become defaults for sibling includes
     # execution_interface: its core, design and tuning files, then profile execution_interface.yaml ( if any ), then use_sim_time
 
@@ -140,6 +150,11 @@ def build_controller_stack( context : LaunchContext ) -> list:
     chain         = get_profile_chain( LaunchConfiguration( "profile" ).perform( context ) )
     use_sim_time  = LaunchConfiguration( "use_sim_time" ).perform( context )
     odometry_topic = LaunchConfiguration( "odometry_topic" ).perform( context )
+    odom_frame    = LaunchConfiguration( "odom_frame" ).perform( context )
+    terrain       = LaunchConfiguration( "terrain" ).perform( context )
+    if terrain not in ( "", "flat_ground" ):
+        raise RuntimeError( f"terrain must be empty or flat_ground, not {terrain!r}" )
+    run_overlay   = lambda node : os.path.join( RUN_OVERLAYS_DIRECTORY, f"flat_ground_{node}.yaml" ) if terrain == "flat_ground" else ""
     share         = lambda package : get_package_share_directory( package )
     launch_file   = lambda package, name : PythonLaunchDescriptionSource( os.path.join( share( package ), "launch", name ) )
     wbc_config    = os.path.join( share( "terrain_aware_legged_wbc" ), "config" )
@@ -164,12 +179,16 @@ def build_controller_stack( context : LaunchContext ) -> list:
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
                                                                 "overlay_parameters_file" : get_profile_file( chain, "mpc.yaml", "" ),
+                                                                "extra_overlay_parameters_file" : run_overlay( "mpc" ),
+                                                                "odom_frame"              : odom_frame,
                                                                 "gait_file"               : LaunchConfiguration( "mpc_gait_file" ).perform( context ),
                                                                 "stand_up"                : LaunchConfiguration( "mpc_stand_up" ).perform( context ) }.items() )
     wbc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_wbc", "wbc.launch.py" ),
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
                                                                 "overlay_parameters_file" : get_profile_file( chain, "wbc.yaml", "" ),
+                                                                "extra_overlay_parameters_file" : run_overlay( "wbc" ),
+                                                                "odom_frame"              : odom_frame,
                                                                 "tuning_file"             : get_profile_file( chain, "wbc_tuning.yaml",
                                                                                                               os.path.join( wbc_config, "tuning_config.yaml" ) ),
                                                                 "commissioning_file"      : get_profile_file( chain, "wbc_commissioning.yaml",
@@ -181,7 +200,12 @@ def build_controller_stack( context : LaunchContext ) -> list:
                                     + [ { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) } ] )
     includes = [ estimation, gait ]
     foothold_overlay = get_profile_file( chain, "footholds.yaml", "" )
-    if foothold_overlay:
+    foothold_planner = LaunchConfiguration( "foothold_planner" ).perform( context )
+    if foothold_planner not in ( "auto", "true", "false" ):
+        raise RuntimeError( f"foothold_planner must be auto, true or false, not {foothold_planner!r}" )
+    if foothold_planner == "true" and not foothold_overlay:
+        raise RuntimeError( "foothold_planner:=true needs a profile with footholds.yaml" )
+    if foothold_overlay and foothold_planner != "false":
         includes.append( IncludeLaunchDescription( launch_file( "locomotion_reference", "foothold_planner.launch.py" ),
             launch_arguments = { "use_sim_time" : use_sim_time, "overlay_parameters_file" : foothold_overlay,
                                  "extra_overlay_parameters_file" : LaunchConfiguration( "footholds_extra_parameters_file" ).perform( context ) }.items() ) )
@@ -203,12 +227,15 @@ def generate_launch_description() -> LaunchDescription:
     # Reference: contract:controller-launch-entry
     # Companion: ../pseudocode/controller_stack.md#generate-launch-description-pseudocode
     # pseudo-code:
-    # arguments: profile, use_sim_time, world_name, publish_tf
+    # arguments: profile ( default default ), odom_frame, foothold_planner, terrain, use_sim_time, world_name, publish_tf
     # actions = build_controller_stack( context )        (when the launch runs)
 
 
     return LaunchDescription( [
-        DeclareLaunchArgument( "profile",      default_value = "",      description = "Parameter profile, a preset folder of config/presets (sim_blind, sim_blind_threads8); empty: package configs only." ),
+        DeclareLaunchArgument( "profile",      default_value = "default", description = "Parameter profile, a preset folder of config/presets (default); empty: package configs only." ),
+        DeclareLaunchArgument( "odom_frame",   default_value = "",      description = "odom_frame of mpc_node and wbc_node: odom (our estimator) or world (ground truth); empty: the profile's." ),
+        DeclareLaunchArgument( "foothold_planner", default_value = "auto", description = "auto: start foothold_planner when the profile has footholds.yaml; false: never (the run starts its own, or has no map); true: required." ),
+        DeclareLaunchArgument( "terrain",      default_value = "",      description = "empty: the profile's MPC and WBC terrain settings; flat_ground: add config/run_overlays/flat_ground_{mpc,wbc}.yaml (no map, no foothold plan)." ),
         DeclareLaunchArgument( "use_sim_time", default_value = "true",  description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "gait_parameters_file", default_value = "", description = "gait_scheduler overlay loaded after locomotion_reference's core and design files (gait.period, gait.preset); empty: none." ),
         DeclareLaunchArgument( "footholds_extra_parameters_file", default_value = "", description = "foothold_planner overlay loaded after the profile's footholds.yaml (sim: ground truth terrain topic); empty: none." ),

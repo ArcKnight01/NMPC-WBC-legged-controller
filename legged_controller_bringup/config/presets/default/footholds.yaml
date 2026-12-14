@@ -1,0 +1,9 @@
+# Profile default: copied unchanged from sim_cupy_rough/footholds.yaml (the file sim_cupy_rough's chain resolved on 2026-12-14). Every file is here; nothing is inherited.
+foothold_planner:
+  ros__parameters:
+    subscribers:
+      terrain:
+        topic_name: elevation_mapping_node/elevation_map_terrain
+    traversability_layer: geometric_traversability
+    selector:
+      require_traversability: false   # owner decision 2026-12-13 (was true): a zero or missing score is charged by w_t, not rejected

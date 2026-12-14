@@ -33,28 +33,34 @@ source install/setup.bash
 With Gazebo, the Go2 and ros2_control already running (the launch does not start them, and it does not switch controllers):
 
 ```bash
-ros2 launch legged_controller_bringup controller_stack.launch.py profile:=sim_blind world_name:=empty
+ros2 launch legged_controller_bringup controller_stack.launch.py world_name:=empty
 ```
 
-Arguments: `profile` (default empty: each package's own config, so `wbc_node` refuses to start on the `.nan` commissioning values), `use_sim_time` (default `true`), `world_name` (Gazebo world for the ground truth node, default `empty`), `publish_tf` (default `false`).
+Arguments:
+
+- `profile` (default `default`): a folder of `config/presets/`; empty uses each package's own config, so `wbc_node` refuses to start on the `.nan` commissioning values.
+- `odom_frame` (default empty: the profile's `odom`): `world` for ground-truth odometry; set last on `mpc_node` and `wbc_node`.
+- `foothold_planner` (default `auto`: start it when the profile has `footholds.yaml`): `false` when the run starts its own or has no map; `true` requires it.
+- `terrain` (default empty: the profile's): `flat_ground` adds [`config/run_overlays/flat_ground_mpc.yaml`](config/run_overlays/flat_ground_mpc.yaml) and [`flat_ground_wbc.yaml`](config/run_overlays/flat_ground_wbc.yaml) for runs with no elevation map.
+- `use_sim_time` (default `true`), `world_name` (Gazebo world for the ground truth node, default `empty`), `publish_tf` (default `false`), `odometry_topic`, `external_odometry_topic`, `gait_parameters_file`, `mpc_gait_file`, `mpc_stand_up`, `footholds_extra_parameters_file`.
 
 ## Configuration
 
-A profile is a folder `config/profiles/<profile>/`. Each file in it is optional:
+A profile is a folder `config/presets/<profile>/`. Each file in it is optional:
 
-- `mpc.yaml`: overlay on `terrain_aware_legged_mpc/config/mpc.yaml`.
-- `wbc.yaml`: overlay on `terrain_aware_legged_wbc/config/wbc.yaml`.
-- `wbc_commissioning.yaml`: replaces `terrain_aware_legged_wbc/config/wbc_commissioning.yaml`, which stays all `.nan`.
-- `execution_interface.yaml`: overlay on `execution_interface/config/execution_interface.yaml`.
+- `mpc.yaml`, `wbc.yaml`: overlays on the MPC and WBC parameter files.
+- `wbc_tuning.yaml`, `wbc_commissioning.yaml`: replace the WBC's tuning file and its all-`.nan` commissioning file.
+- `footholds.yaml`: starts `foothold_planner` with this overlay (subject to `foothold_planner`).
+- `execution_interface.yaml`, `state_estimation.yaml`: overlays on those packages' files.
 - `profile.yaml`: `base`, a profile whose files are used where this one has none.
 
-A file the profile lacks comes from its base profile, then from the package's own config. To add a configuration, add a folder with only the files that differ, and name a base if it extends another profile.
+There is one profile, [`default`](config/presets/default/) (simulation trial values; never on hardware). It is the earlier `sim_cupy_rough` with every file of its chain copied in, so nothing is inherited:
 
-Profiles (simulation trial values from the 2026-12-06 runs; never on hardware):
+- the profile the launch defaults already gave our state estimator with the CuPy and our elevation map;
+- our swing curve with the foothold plan's terrain-aware apex, which won the 2026-12-10 course-tour A/B on our estimator against OCS2's swing spline (2/27 waypoints, stuck);
+- the fall-audit fixes of `sim_blind_robust` (continuous contact switches, ROS control clock, execution-interface timing) and the `sim_blind` WBC commissioning and tuning values.
 
-- [`sim_blind`](config/profiles/sim_blind/): Gazebo with no elevation map and no foothold plan; flat-ground MPC, 4 SQP threads, the trial WBC ages and weights. Our MPC-WBC controller implementation trotted in place 5 of 5 runs and finished the 2 m waypoint square with it.
-- [`sim_terrain_robust_map`](config/profiles/sim_terrain_robust_map/): `sim_terrain_robust` (robust WBC, foothold_plan MPC, our estimator; terrain-course loop 16/16 on the exact ground truth height, 2026-12-06) plus a `footholds.yaml` on the mapper's `elevation_map_raw`, so it runs beside a mapper and path_planner. With traversability `foothold_height_source:=gt` the foothold planner reads `/ground_truth/elevation_map` instead.
-- [`sim_blind_threads8`](config/profiles/sim_blind_threads8/): `sim_blind` with 8 SQP threads: faster solves (21 against 36.5 ms), but the CPU reached 91 °C with Gazebo on a 50 s run.
+The odometry frame, the foothold planner and flat-ground terrain, which used to need separate profiles, are the run settings above. The 18 earlier profiles are kept unchanged in [`config/archive/presets/`](config/archive/presets/); they are not installed as profiles.
 
 ## Launch Files
 
@@ -69,9 +75,11 @@ Profiles (simulation trial values from the 2026-12-06 runs; never on hardware):
 ```text
 legged_controller_bringup/
 ├── config/
-│   └── profiles/
-│       ├── sim_blind/            (profile.yaml, mpc.yaml, wbc.yaml, wbc_commissioning.yaml)
-│       └── sim_blind_threads8/   (profile.yaml, mpc.yaml)
+│   ├── presets/
+│   │   └── default/              (profile.yaml, mpc.yaml, wbc.yaml, wbc_tuning.yaml, wbc_commissioning.yaml,
+│   │                              footholds.yaml, execution_interface.yaml)
+│   ├── run_overlays/             (flat_ground_mpc.yaml, flat_ground_wbc.yaml)
+│   └── archive/presets/          (the 18 earlier profiles)
 ├── launch/
 │   └── controller_stack.launch.py
 ├── CMakeLists.txt
@@ -82,7 +90,8 @@ legged_controller_bringup/
 ## Key Files
 
 - [`launch/controller_stack.launch.py`](launch/controller_stack.launch.py): profile lookup (`get_profile_chain`, `get_profile_file`) and the stack's launch actions.
-- [`config/profiles/sim_blind/wbc_commissioning.yaml`](config/profiles/sim_blind/wbc_commissioning.yaml): the trial WBC ages, tolerances and weights our MPC-WBC controller implementation walked with in simulation.
+- [`config/presets/default/profile.yaml`](config/presets/default/profile.yaml): why these settings, and what the run settings replace.
+- [`config/presets/default/wbc_commissioning.yaml`](config/presets/default/wbc_commissioning.yaml): the trial WBC ages, tolerances and weights our MPC-WBC controller implementation walked with in simulation.
 
 ## Authors and Contributors
 

@@ -1,0 +1,5 @@
+# Profile default: copied unchanged from sim_blind_robust/execution_interface.yaml (the file sim_cupy_rough's chain resolved on 2026-12-14). Every file is here; nothing is inherited.
+# Profile sim_blind_robust: SIM TRIAL value (Gazebo, 2026-12-06). Overlay on execution_interface config/execution_interface.yaml.
+execution_interface:
+  ros__parameters:
+    watchdog_clock: ros                # F5: measure WBC silence in simulated time; a simulation stall no longer limps the robot

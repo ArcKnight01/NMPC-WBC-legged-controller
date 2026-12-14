@@ -1,0 +1,7 @@
+# Run overlay, loaded after the profile's wbc.yaml when controller_stack.launch.py terrain:=flat_ground. The WBC
+# values sim_flat_robust ran with: contact normals straight up (no terrain normals without a foothold plan) and
+# legubiao's outer friction pyramid (fall-audit F6).
+wbc_node:
+  ros__parameters:
+    contact_geometry: world_up
+    friction_pyramid: outer

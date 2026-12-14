@@ -7,7 +7,8 @@ Usage: ros2 launch terrain_aware_legged_wbc wbc.launch.py commissioning_file:=<f
 
 Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
 design_file (default config/design_config.yaml), tuning_file (default config/tuning_config.yaml), overlay_parameters_file (default empty: none; loaded after the design
-file), commissioning_file (default config/core/wbc_commissioning.yaml, whose .nan entries the node rejects until they are filled), odometry_topic (default
+file), extra_overlay_parameters_file (default empty; a run overlay after it), odom_frame (default empty: the files'),
+commissioning_file (default config/core/wbc_commissioning.yaml, whose .nan entries the node rejects until they are filled), odometry_topic (default
 state_estimation/odom, remapped onto the node's relative odom).
 
 The torque output is the only effort writer this file starts. Do not start it alongside another node that commands
@@ -45,7 +46,8 @@ def build_wbc_container( context : LaunchContext ) -> list:
 
 
     # pseudo-code:
-    # parameters = [ parameters_file, setup_file, design_file, tuning_file ] + ( [ overlay_parameters_file ] if it is not empty ) + [ commissioning_file, use_sim_time ]
+    # parameters = [ parameters_file, setup_file, design_file, tuning_file ] + ( [ overlay_parameters_file ] if it is not empty )
+    #              + ( [ extra_overlay_parameters_file ] if not empty ) + ( [ odom_frame ] if not empty ) + [ commissioning_file, use_sim_time ]
     # ( later files override earlier ones )
     # container wbc_container ( rclcpp_components ) loading wbc_node with those parameters, odom remapped to odometry_topic
 
@@ -54,6 +56,12 @@ def build_wbc_container( context : LaunchContext ) -> list:
     parameters              = [ LaunchConfiguration( "parameters_file" ), LaunchConfiguration( "setup_file" ), LaunchConfiguration( "design_file" ), LaunchConfiguration( "tuning_file" ) ]
     if overlay_parameters_file:
         parameters.append( overlay_parameters_file )
+    extra_overlay_parameters_file = LaunchConfiguration( "extra_overlay_parameters_file" ).perform( context )
+    if extra_overlay_parameters_file:   # a run overlay after the profile's file (bringup config/run_overlays/)
+        parameters.append( extra_overlay_parameters_file )
+    odom_frame = LaunchConfiguration( "odom_frame" ).perform( context )
+    if odom_frame:                      # the run's odometry frame: odom (our estimator) or world (ground truth)
+        parameters.append( { "odom_frame" : odom_frame } )
     parameters.append( LaunchConfiguration( "commissioning_file" ) )
     parameters.append( { "use_sim_time" : ParameterValue( LaunchConfiguration( "use_sim_time" ), value_type = bool ) } )
 
@@ -109,6 +117,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "tuning_file",             default_value = os.path.join( config_directory, "tuning_config.yaml" ),    description = "Tuning values of wbc_node (task weights, swing gains), loaded after design_file; live-tunable." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "",                                                        description = "Optional parameter file loaded after parameters_file (for example a bringup profile's wbc.yaml)." ),
         DeclareLaunchArgument( "commissioning_file",      default_value = os.path.join( config_directory, "core", "wbc_commissioning.yaml" ), description = "Commissioning values of wbc_node (ages, tolerances)." ),
+        DeclareLaunchArgument( "extra_overlay_parameters_file", default_value = "", description = "Optional run overlay loaded after overlay_parameters_file (bringup config/run_overlays/flat_ground_*.yaml); empty: none." ),
+        DeclareLaunchArgument( "odom_frame", default_value = "", description = "odom_frame set last (odom: our estimator, world: ground truth); empty: the parameter files'." ),
         DeclareLaunchArgument( "odometry_topic",          default_value = "state_estimation/odom",                                   description = "Odometry the node reads as odom." ),
 
 

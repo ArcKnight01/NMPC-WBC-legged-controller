@@ -6,6 +6,7 @@ Usage: ros2 launch terrain_aware_legged_mpc mpc.launch.py
 Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
 design_file (default config/design_config.yaml), tuning_file (default config/tuning_config.yaml), preset (default empty; for example touchdown_xy: the files of
 config/presets/<preset>/), overlay_parameters_file (default empty: none; a bringup preset's mpc.yaml, loaded last),
+extra_overlay_parameters_file (default empty; a run overlay after it), odom_frame (default empty: the files'; set last),
 odometry_topic (default state_estimation/odom, remapped onto the node's relative odom), stand_up (default false; true sets
 stand_up.enabled: the MPC holds the pose and stands up on a /stand_up message).
 
@@ -42,7 +43,8 @@ def build_mpc_container( context : LaunchContext ) -> list:
 
     # pseudo-code:
     # parameters = [ parameters_file, setup_file, design_file, tuning_file ] + ( presets/<preset>/ core_param.yaml, design_config.yaml, tuning_config.yaml if preset )
-    #              + ( [ overlay_parameters_file ] if it is not empty ) + [ stand_up.enabled if stand_up ] + [ use_sim_time ]
+    #              + ( [ overlay_parameters_file ] if it is not empty ) + ( [ extra_overlay_parameters_file ] if not empty )
+    #              + ( [ odom_frame ] if not empty ) + [ stand_up.enabled if stand_up ] + [ use_sim_time ]
     # container mpc_container ( rclcpp_components ) loading mpc_node with those parameters, odom remapped to odometry_topic
 
 
@@ -57,6 +59,12 @@ def build_mpc_container( context : LaunchContext ) -> list:
                         if os.path.isfile( os.path.join( preset_directory, name ) ) ]
     if overlay_parameters_file:
         parameters.append( overlay_parameters_file )
+    extra_overlay_parameters_file = LaunchConfiguration( "extra_overlay_parameters_file" ).perform( context )
+    if extra_overlay_parameters_file:   # a run overlay after the profile's file (bringup config/run_overlays/)
+        parameters.append( extra_overlay_parameters_file )
+    odom_frame = LaunchConfiguration( "odom_frame" ).perform( context )
+    if odom_frame:                      # the run's odometry frame: odom (our estimator) or world (ground truth)
+        parameters.append( { "odom_frame" : odom_frame } )
     gait_file = LaunchConfiguration( "gait_file" ).perform( context )
     if gait_file:   # OCS2 gait templates (option C) in place of go2_description gait.info
         parameters.append( { "gait_file" : gait_file } )
@@ -118,6 +126,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "preset",          default_value = "",                                           description = "Package preset, a folder of config/presets (touchdown_xy); empty: none." ),
         DeclareLaunchArgument( "gait_file",       default_value = "",                                           description = "OCS2 gait templates for option C; empty: the parameter files / the node default (go2_description gait.info)." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "",                                   description = "Optional parameter file loaded last (a bringup preset's mpc.yaml)." ),
+        DeclareLaunchArgument( "extra_overlay_parameters_file", default_value = "", description = "Optional run overlay loaded after overlay_parameters_file (bringup config/run_overlays/flat_ground_*.yaml); empty: none." ),
+        DeclareLaunchArgument( "odom_frame", default_value = "", description = "odom_frame set last (odom: our estimator, world: ground truth); empty: the parameter files'." ),
         DeclareLaunchArgument( "odometry_topic",  default_value = "state_estimation/odom",                      description = "Odometry the node reads as odom." ),
         DeclareLaunchArgument( "stand_up",        default_value = "false",                                      description = "true: MPC stand-up ( stand_up.enabled ): hold the pose, stand up on a stand_up message." ),
 
