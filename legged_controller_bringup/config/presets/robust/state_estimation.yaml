@@ -1,0 +1,8 @@
+# Profile robust: our state estimator with the settings of the Dec 6 terrain-course loop (NMPC b978d2b,
+# analysis/data/loop_terrain_custom_20261206_202916: 16/16 waypoints, yaw error under 1 deg). Overlay on
+# state_estimation's core, design and tuning files; see profile.yaml.
+state_estimation:
+  ros__parameters:
+    orientation_source: filter          # as Dec 6; default: imu_tilt (since ae10458, 2026-12-09)
+    imu_decimation_mode: count          # as Dec 6; default: stamp (since 0805671, 2026-12-09)
+    imu_propagation: at_tick            # as Dec 6 (one propagation per correction tick); default: every_sample (0805671)
