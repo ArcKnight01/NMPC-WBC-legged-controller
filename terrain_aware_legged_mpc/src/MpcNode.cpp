@@ -127,6 +127,12 @@ namespace
     const std::vector<std::string> DEFAULT_FOOT_NAMES  = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };
 
 
+    /**
+     * Build a read-only parameter descriptor, since every mpc_node parameter is read once at startup.
+     *
+     * @param description  Text shown by ros2 param describe and rqt.
+     * @return             Descriptor with the description and read_only set.
+     */
     rcl_interfaces::msg::ParameterDescriptor describeParameter( const std::string & description )
     {
 
@@ -649,7 +655,7 @@ namespace terrain_aware_legged_mpc{
 
     // Subscribers:
 
-    // State Vector (36,) from state estimation
+    // Base pose and twist from state estimation
     void MpcNode::odometryCallback( nav_msgs::msg::Odometry::ConstSharedPtr message )
     {
         latestOdometry = message;
@@ -1236,7 +1242,7 @@ namespace terrain_aware_legged_mpc{
         }
     }
 
-    //TODO add support for recieving the normal forces (check if this is already in ocs2_msgs::msg::)
+    //TODO add support for receiving the normal forces (check if this is already in ocs2_msgs::msg::)
 
 
 }  // namespace terrain_aware_legged_mpc

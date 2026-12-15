@@ -265,7 +265,7 @@ namespace terrain_aware_legged_mpc{
              * Store the reference manager, the cone parameters and the foot index.
              *
              * @param referenceManager  Source of the contact flags and contact normals; kept by pointer, not owned.
-             * @param parameters        Friction coefficient and cone regularization.
+             * @param parameters        Friction coefficient mu (1) and cone regularization epsilon^2 (N^2).
              * @param contactIndex      i, foot index, order FL, FR, RL, RR.
              */
             BuildingBlockFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager, const ConstraintParameters & parameters,
@@ -301,7 +301,7 @@ namespace terrain_aware_legged_mpc{
              * @param state           x, centroidal state, shape (24,).
              * @param input           u, forces of FL, FR, RL, RR (N, W) then joint velocities (rad/s), shape (24,).
              * @param preComputation  Unused; the building blocks need no shared precomputation.
-             * @return                h_i, shape (1,).
+             * @return                h_i, N, shape (1,).
              */
             ocs2::vector_t getValue( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::vector_t & input,
                                      const ocs2::PreComputation & preComputation ) const override;
@@ -342,7 +342,7 @@ namespace terrain_aware_legged_mpc{
             /// Source of the contact flags and contact normals; not owned.
             const TerrainAwareReferenceManager * referenceManager;
 
-            /// Friction coefficient and cone regularization.
+            /// Friction coefficient mu (1) and cone regularization epsilon^2 (N^2).
             ConstraintParameters                 parameters;
 
             /// i, foot index, order FL, FR, RL, RR.

@@ -104,7 +104,7 @@ namespace terrain_aware_legged_mpc{
     /**
      * Which of two interchangeable implementations of one step runs: OCS2's single call, or our building blocks, which
      * spell out the intermediate steps of the equation reference and the diagrams. Both compute the same quantity; each
-     * pair is listed in docs/ocs2_equivalence_audit.md and selected in one place, MpcNode's constructor.
+     * pair is listed in ../../docs/ocs2_equivalence_audit.md and selected by a ROS parameter declared in MpcNode's constructor.
      */
     enum class Implementation{
 
@@ -219,10 +219,10 @@ namespace terrain_aware_legged_mpc{
         /// Unit surface normal, W.
         Eigen::Vector3d normal;
 
-        /// The foothold lies on the terrain map; false when the planner fell back to flat ground (no map under the foot).
+        /// The foothold may serve as a reference: true from the map or after fillUnknownFootholds; false when the planner rejected it or MpcNode found it unusable.
         bool            isValid;
 
-        /// Time of the accepted touchdown event of this foothold, s; none: no XY touchdown cost.
+        /// Time of the matched touchdown event, s; none: no XY touchdown cost, and the swing-height rule takes the first swing after t_0.
         std::optional<double> touchdownTime = std::nullopt;
 
         /// The planner had no map data here; position holds the nominal x, y.
@@ -1014,6 +1014,11 @@ namespace terrain_aware_legged_mpc{
     /**
      * Build the desired base trajectory over the horizon from the estimate, the command and the terrain plane.
      *
+     * With an admitted terrain preview and a nonzero command, knots k > 0 also blend a bounded, rate-limited correction
+     * of height, pitch and roll toward the heading-frame plane of the nominal stance footprint on the elevation map, and
+     * every knot's pitch and roll are scaled by alpha_theta and alpha_phi (computeWeightedTerrainAttitude). The
+     * pseudocode below omits both steps; the definition's pseudocode lists them.
+     *
      * pseudo-code:
      *     p_ref_xy[ 0 ] = estimated base XY
      *     yaw_ref[ 0 ]  = estimated base yaw
@@ -1035,8 +1040,8 @@ namespace terrain_aware_legged_mpc{
      * @param baseEstimate     Estimated base pose and stamp t_0.
      * @param velocityCommand  Commanded planar velocity and yaw rate.
      * @param terrainPlane     The terrain plane under the support feet.
-     * @param parameters       Reference parameters (dt, N, z_nom).
-     * @param terrainPreview   Optional admitted map and nominal stance geometry.
+     * @param parameters       Reference parameters (dt, N, z_nom, alpha_theta, alpha_phi).
+     * @param terrainPreview   Optional admitted map, nominal stance half-extents and estimator-map height bias; null map: no correction.
      * @return                 N + 1 samples, k = 0, ..., N.
      */
     std::vector<BaseReferenceSample> buildBaseReferenceTrajectory( const BaseEstimate &        baseEstimate,
@@ -1484,11 +1489,15 @@ namespace terrain_aware_legged_mpc{
 
 
     /**
-     * Extends OCS2's switched-model reference manager with terrain-aware swing heights: the same mode schedule handling,
-     * and the swing planner updated from buildSwingHeightSequences instead of a flat terrain height of 0.
+     * Extends OCS2's switched-model reference manager with terrain-aware swing heights, planned mode schedules and the
+     * terrain references read by the building-block constraints during a solve.
      *
-     * Swing ownership is unchanged: the MPC's swing references stay OCS2's swing planner, and locomotion_reference's
-     * swing leg controller keeps producing joint positions for the WBC.
+     * The node thread writes the terrain references, swing settings and SDF under terrainReferencesMutex; the solver
+     * thread reads them through the const getters and refreshes the mode schedule, swing planner, swing segments and
+     * touchdown times in modifyReferences before each solve. Until the first setTerrainReferences the plane is flat and
+     * the swing planner uses OCS2's flat-ground heights. The vertical swing reference is OCS2's swing planner spline, or
+     * our swing curve when SwingTrajectorySource::LocomotionReference is selected; locomotion_reference's swing leg
+     * controller still produces the joint positions for the WBC.
      *
      * @see ../../pseudocode/ReferenceManager.md
      */
@@ -1718,7 +1727,7 @@ namespace terrain_aware_legged_mpc{
             /// Swing height h_sw, m.
             double                         nominalSwingHeight    = 0.0;
 
-            /// Our swing curve's swings of the current solve (modifyReferences).
+            /// Our swing curve's swings of the current solve, written and read in the solver thread; empty unless LocomotionReference.
             std::array<std::vector<SwingSegment>, 4> swingSegments;
 
             /// A planned mode schedule has been set; written by the node thread, read by the solver.

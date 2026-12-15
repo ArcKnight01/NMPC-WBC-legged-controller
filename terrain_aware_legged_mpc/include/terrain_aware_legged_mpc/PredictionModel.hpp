@@ -43,8 +43,10 @@ namespace terrain_aware_legged_mpc{
      *     pinocchio::forwardKinematics( model, data, q )
      *     p_i = data.oMf[ foot frame i ].translation        (i = FL, FR, RL, RR)
      *
-     * The single foot forward kinematics of the MPC: the touchdown residual (computeTouchdownResidual, evaluated
-     * at the touchdown time) and the swing-foot cost (computeSwingFootCost) consume its output. Inside the OCS2
+     * The single double-valued foot forward kinematics of the MPC. It supplies the moment arms of
+     * buildStateDerivative and the foot height of the position-feedback terms in BuildingBlockZeroVelocityConstraint
+     * and BuildingBlockNormalVelocityConstraint (BuildingBlockTerms.hpp). The code also calls
+     * pinocchio::updateFramePlacements, without which data.oMf would hold stale frame placements. Inside the OCS2
      * problem the same quantity, with derivatives, comes from buildFootKinematics (OptimalControlProblem.hpp).
      *
      * @param pinocchioInterface        The robot model.

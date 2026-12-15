@@ -1,3 +1,12 @@
+/**
+ * @file MotionReference.hpp
+ * @brief Declarations of the knot-based motion reference of the MpcReferenceNode path: knot times, yaw and planar
+ *        motion extrapolation, posture blending, gravity-compensating forces and the mode schedule from sampled
+ *        contact flags.
+ *
+ * Note: this path is not wired into the running controller; the live reference path is ReferenceManager.
+ */
+
 #pragma once
 #include <vector>
 
@@ -15,7 +24,8 @@ namespace terrain_aware_legged_mpc
      * @param startTime  Time of the first knot (the estimate time), s.
      * @param horizon    Length of the reference, s, positive.
      * @param timeStep   Largest spacing between knots, s, positive.
-     * @return           N + 1 knot times, s, with N = ceil( horizon / timeStep ).
+     * @return           N + 1 knot times, s, with N = max( 1, ceil( horizon / timeStep - 1e-9 ) ); the 1e-9 keeps
+     *                   a ratio that rounding lifts just above an integer from adding a knot.
      */
     [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     std::vector<double> computeKnotTimes( double startTime,
@@ -146,8 +156,9 @@ namespace terrain_aware_legged_mpc
      * Build the mode schedule over the horizon from the modes at the knots, refining each switch between two knots.
      *
      * @param knotTimes        Knot times, s.
-     * @param knotModes        Contact mode at each knot.
-     * @param contactSchedule  Contact configuration as a function of time; empty when every foot stays in stance.
+     * @param knotModes        Contact mode at each knot, same length as knotTimes, not empty.
+     * @param contactSchedule  Contact configuration as a function of time; may be empty only when knotModes is
+     *                         constant (it is called once per mode change).
      * @return                 Switching times and modes; one mode and no events when the mode never changes.
      */
     [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]

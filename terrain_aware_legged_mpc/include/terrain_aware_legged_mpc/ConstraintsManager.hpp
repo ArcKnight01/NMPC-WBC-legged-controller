@@ -22,13 +22,6 @@
 #include "terrain_aware_legged_mpc/ReferenceManager.hpp"
 
 
-// get surface normal 
-// get friction coefficient
-// 
-// calculate friction cone constraints
-
-
-
 namespace terrain_aware_legged_mpc{
 
 
@@ -93,7 +86,10 @@ namespace terrain_aware_legged_mpc{
      *     a_t = a - ( a^T n ) n
      *     t_1 = a_t / || a_t ||
      *
-     * @param referenceAxis  Reference axis a, W (for example the robot heading).
+     * Undefined when a is parallel to n (a_t = 0); the live friction cone passes a = x axis of W, so only a
+     * surface normal along x of W would trigger it.
+     *
+     * @param referenceAxis  Reference axis a, W (the friction cone passes the x axis of W).
      * @param normal         Unit surface normal n, W.
      * @return               Unit first tangent t_1, W.
      */
@@ -235,7 +231,7 @@ namespace terrain_aware_legged_mpc{
                                           const Eigen::Vector3d & normal );
 
 
-    // 5. Terrain-aware additions (tentative)
+    // 5. Terrain-aware additions (touchdown residual unwired; clearance value used by TerrainClearanceConstraint)
 
     /**
      * Compute the touchdown residual of one foot at its planned foothold.
@@ -261,9 +257,12 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     h_i = p_i,z - h_terrain( p_i,xy ) - d_i( t )
      *
-     * @param footPosition    m, foot position p_i, W.
+     * TerrainClearanceConstraint (OptimalControlProblem.cpp) passes the foot-sphere centre as p_i, the terrain
+     * plane height under it, and a constant d (the foot sphere radius), so h_i >= 0 keeps the sphere above the plane.
+     *
+     * @param footPosition    m, foot position p_i (foot-sphere centre), W.
      * @param terrainHeight   m, terrain height h_terrain( p_i,xy ) under the foot, W.
-     * @param clearance       m, required clearance d_i( t ).
+     * @param clearance       m, required clearance d_i( t ) (constant in the live constraint).
      * @return                m, clearance margin.
      */
     double computeSwingClearanceValue( const Eigen::Vector3d & footPosition,

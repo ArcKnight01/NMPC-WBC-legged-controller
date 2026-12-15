@@ -79,7 +79,7 @@ namespace terrain_aware_legged_mpc{
      * @param messageJointNames  message.name, joints in any order.
      * @param jointNames         The 12 model joint names, in the model's order.
      * @return                   n, the message index of each model joint, model order.
-     * @throws std::runtime_error  if a model joint is not in the message.
+     * @throws std::runtime_error  if a model joint is missing from the message or listed more than once.
      */
     std::vector<std::size_t> getMessageJointIndices( const std::vector<std::string> & messageJointNames,
                                                      const std::vector<std::string> & jointNames );
@@ -213,6 +213,10 @@ namespace terrain_aware_legged_mpc{
      *         region_i = buildFootholdRegion( message.footholds[ i ].support_region, p_i, n_i )        (none when empty or degenerate)
      *
      *     the caller checks message.header.frame_id against the odometry frame and keeps message.header.stamp
+     *
+     * The implementation also copies is_unknown to Foothold::isUnknown (the map had no data at the touchdown) and
+     * swing_apex_height to Foothold::swingApexHeight (m; 0 when the publisher does not set it, and the configured
+     * swing height then applies). The message holds exactly four footholds (Foothold[4]), so no size check is needed.
      *
      * @param message  traversability_aware_legged_interfaces/FootholdPlan.
      * @return         The four planned footholds, order FL, FR, RL, RR.

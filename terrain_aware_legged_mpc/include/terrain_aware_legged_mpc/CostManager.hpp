@@ -20,13 +20,17 @@
 namespace terrain_aware_legged_mpc{
 
 
-    /** Fixed parameters of the soft (relaxed-barrier) constraint penalties. */
+    /**
+     * Holds the two parameters of one relaxed log-barrier penalty (ocs2::RelaxedBarrierPenalty and
+     * computeRelaxedBarrierPenalty). One instance each serves the friction cone, terrain clearance, foothold region
+     * and swing collision soft constraints (OptimalControlProblemParameters).
+     */
     struct PenaltyParameters{
 
-        /// Relaxed-barrier weight w (0.1 for the friction cone).
+        /// Relaxed-barrier weight w, in cost per unit of -ln( h ) (friction cone: frictionConeSoftConstraint.mu of task.info, 0.1 for the Go2).
         double barrierWeight;
 
-        /// Relaxed-barrier threshold delta (5.0 for the friction cone).
+        /// Relaxed-barrier threshold delta below which the log is replaced by a quadratic, in the unit of h (friction cone: frictionConeSoftConstraint.delta of task.info).
         double barrierRelaxation;
     };
 

@@ -23,7 +23,8 @@ namespace terrain_aware_legged_mpc{
 
     /**
      * Estimated rigid-body state from state estimation, in the OCS2 order:
-     * ( theta_b (3), p_b (3), q_j (12), omega_W (3), pdot_b (3), qdot_j (12) ).
+     * ( theta_b (3, rad, ZYX yaw-pitch-roll), p_b (3, m, W), q_j (12, rad), omega_W (3, rad/s, W), pdot_b (3, m/s, W),
+     * qdot_j (12, rad/s) ). Joints in the order FL, FR, RL, RR (hip, thigh, calf).
      */
     using RigidBodyState = Eigen::Matrix<double, 36, 1>;
 

@@ -1,3 +1,8 @@
+/**
+Knot-based motion reference of the MpcReferenceNode path: knot times, yaw and planar motion extrapolation, posture
+blending, gravity-compensating forces and the mode schedule from sampled contact flags
+*/
+
 #include "terrain_aware_legged_mpc/MotionReference.hpp"
 
 #include <algorithm>

@@ -57,8 +57,10 @@ namespace terrain_aware_legged_mpc
 
     /// Default contact schedule source: all feet in stance unless the gait scheduler is chosen.
     const std::string         DEFAULT_CONTACT_SCHEDULE_SOURCE   = "stance";
+
+    /// Default standing joint angles, rad, order FL, FR, RL, RR x (hip, thigh, calf); OCS2 reference.info defaultJointState.
     const std::vector<double> DEFAULT_STANDING_JOINT_POSITIONS  = { 0.0, 0.72, -1.44, 0.0, 0.72, -1.44,
-                                                                    0.0, 0.72, -1.44, 0.0, 0.72, -1.44 };    // rad: OCS2 reference.info defaultJointState
+                                                                    0.0, 0.72, -1.44, 0.0, 0.72, -1.44 };
 
 
     MpcReferenceNode::MpcReferenceNode( const rclcpp::NodeOptions & options )

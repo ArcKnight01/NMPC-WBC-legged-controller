@@ -37,7 +37,7 @@ namespace terrain_aware_legged_mpc{
         /// State weight Q, shape (24, 24).
         Eigen::MatrixXd      stateWeight;
 
-        /// Input weight R, shape (24, 24), joint block mapped from foot velocities.
+        /// Input weight R, shape (24, 24): force block as given, joint block J^T R_foot J with the foot Jacobian at the initial state.
         Eigen::MatrixXd      inputWeight;
 
         /// Friction coefficient and cone regularization.
@@ -49,13 +49,13 @@ namespace terrain_aware_legged_mpc{
         /// Gravity vector ( 0, 0, -9.81 ), m/s^2, W; used by the building-block terms.
         Eigen::Vector3d      gravity;
 
-        /// Weight of the touchdown-position cost, 1/m^2; 0: term not added.
+        /// Weight w of the XY touchdown-position cost, cost/m^2; 0 (touchdown_xy_tracking off): term not added.
         double               touchdownWeight = 0;
 
         /// Add the swing-foot terrain clearance soft constraint.
         bool                 isTerrainClearanceUsed = false;
 
-        /// Clearance d of the foot centre above the terrain plane, m.
+        /// Required height d of the foot centre above the terrain plane, m; MpcNode passes the foot sphere radius.
         double               terrainClearance       = 0;
 
         /// Relaxed-barrier weight and threshold (m) of the terrain clearance.

@@ -33,9 +33,10 @@ namespace terrain_aware_legged_mpc{
      *     d = sum over ( i, k, v ) in { 0, 1 }^3 of w_i( alpha ) w_k( beta ) w_v( gamma ) d_{a+i, b+k, c+v},
      *         w_0( s ) = 1 - s,  w_1( s ) = s        (eq:perceptive-sdf-trilinear)
      *
-     * @param field  The SDF, at least two samples along each axis.
+     * @param field  The SDF; valid when Delta is finite and positive, every axis has at least two samples and
+     *               values holds size_x * size_y * size_z samples.
      * @param point  m, c, W.
-     * @return       m, d( c ); none outside the grid (unknown is not clear).
+     * @return       m, d( c ); none for an invalid field or a point outside the grid (unknown is not clear).
      */
     std::optional<double> computeSignedDistance( const SignedDistanceField & field,
                                                  const Eigen::Vector3d &     point );
@@ -48,9 +49,9 @@ namespace terrain_aware_legged_mpc{
      *     grad d = ( 1 / Delta ) sum over ( i, k, v ) of d_{a+i, b+k, c+v}
      *              ( w'_i w_k w_v,  w_i w'_k w_v,  w_i w_k w'_v ),   w'_0 = -1,  w'_1 = 1        (eq:perceptive-sdf-trilinear-gradient)
      *
-     * @param field  The SDF.
+     * @param field  The SDF, validated as in computeSignedDistance.
      * @param point  m, c, W.
-     * @return       grad d( c ), dimensionless, W; none outside the grid.
+     * @return       grad d( c ), dimensionless, W; none for an invalid field or a point outside the grid.
      */
     std::optional<Eigen::Vector3d> computeSignedDistanceGradient( const SignedDistanceField & field,
                                                                   const Eigen::Vector3d &     point );
@@ -76,9 +77,9 @@ namespace terrain_aware_legged_mpc{
      * pseudo-code:
      *     dh_l/dx = grad d( c_l )^T J_l( x )        (eq:perceptive-sdf-clearance-jacobian)
      *
-     * @param distanceGradient      grad d( c_l ), W.
-     * @param spherePositionJacobian  J_l = dc_l/dx, shape (3, n_x).
-     * @return                      dh_l/dx, shape (1, n_x).
+     * @param distanceGradient        grad d( c_l ), dimensionless, W.
+     * @param spherePositionJacobian  J_l = dc_l/dx, W, shape (3, n_x).
+     * @return                        dh_l/dx, shape (1, n_x).
      */
     Eigen::RowVectorXd computeSphereCollisionJacobian( const Eigen::Vector3d & distanceGradient,
                                                        const Eigen::MatrixXd & spherePositionJacobian );
@@ -95,7 +96,8 @@ namespace terrain_aware_legged_mpc{
      * @param modeSchedule  Planned mode schedule.
      * @param leg           Leg index, FL, FR, RL, RR.
      * @param time          s, t.
-     * @return              s in [ 0, 1 ], or none.
+     * @return              Swing phase s in [ 0, 1 ], dimensionless; none when the leg is in stance at t or its
+     *                      lift-off or touchdown lies outside the schedule.
      */
     std::optional<double> computeSwingPhase( const ocs2::ModeSchedule & modeSchedule,
                                              std::size_t                leg,
