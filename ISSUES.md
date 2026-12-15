@@ -2,6 +2,89 @@
 
 ## Active
 
+### [Open] CTL-BUG-MPC-0099 · MPC solve never returns with ground-truth odometry and accepted foothold plans
+<a id="ctl-bug-mpc-0099"></a>
+
+- Type: BUG
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/MpcNode.cpp`
+- Priority: P1
+- Related issues: [CTL-BUG-SE-0008](#ctl-bug-se-0008), traversability TRV-BUG-GB-0007
+
+**Question or problem:** With `odometry_source:=gt` and the foothold plan accepted (`terrain_source: foothold_plan`), one
+`updateMpc` call stopped returning about 9 s into the Legubiao stand-up. No policy was published afterwards, the node
+logged nothing more (single-threaded executor) and the robot held its pose for the rest of the run.
+
+**Evidence:** Runs of 2026-12-15 on `forward_stair`, profile `robust`, `foothold_height_source:=gt`: S1b (bag
+`~/bags/tmp/go2_terrain_course_custom_20261215_172607`: 111 policies, the last at 9.4 s sim time), S1c (`sqp_threads: 1`:
+the same freeze, so not the OCS2 thread pool), S1d and S1e (freeze; S1e fell in the settle). gdb (S1d, two dumps 5 s
+apart): main thread in `MpcNode::mpcUpdate` → `MPC_BASE::run` → `SqpSolver::runImpl` → `setupQuadraticSubproblem`, the
+workers at different nodes (`luConstraintProjection`, `rk2SensitivityDiscretization`). The Go2 `task.info` has
+`sqpIteration 1`, so one QP setup ran for more than 200 s against about 110 ms normally: a hypothesis is a very large
+time grid; the OCS2 libraries have no local symbols, so the grid size was not read. After a rebuild of
+`terrain_aware_legged_mpc` (17:45, same source plus a temporary schedule log) the freeze did not recur in three runs
+(S1f, S1g, the ground-truth loop), and the logged mode schedule was normal (3-4 events in the horizon, smallest gap
+1 ms). The installed library before the rebuild dated from 16:14. Not yet explained.
+
+**Required outcome:** Find the input or build state that makes the QP setup run without end, or show that the 16:14
+build was at fault.
+
+**Close when:** The cause is identified and either fixed or shown to be the stale build, and five ground-truth-odometry
+runs with accepted foothold plans complete without a freeze. The temporary `DEBUG schedule` log in `MpcNode.cpp`
+(marked REVIEW) is removed.
+
+### [Open] CTL-BUG-SE-0008 · Ground-truth odometry is stamped up to 0.47 s ahead of the ROS clock
+<a id="ctl-bug-se-0008"></a>
+
+- Type: BUG
+- Package: `state_estimation`
+- Path: `state_estimation/state_estimation/ground_truth_node.py`
+- Priority: P2
+- Related issues: [CTL-BUG-MPC-0099](#ctl-bug-mpc-0099)
+
+**Question or problem:** `ground_truth_node` stamps `/ground_truth/odom` with the Gazebo pose message's sim time. That
+time leads the `/clock` the ROS nodes run on, so the MPC (`clock_skew_tolerance` 0.02 s) and the foothold planner (0.02
+s) reject some samples as future-stamped when they run on ground-truth odometry.
+
+**Evidence:** Stamp minus bag receive time: median -0.004 s, bursts up to +0.288 s (bag
+`go2_terrain_course_custom_20261215_173940`) and +0.466 s (`..._172132`); our estimator's `/state_estimation/odom`
+never leads by more than 0.002 s. The foothold planner logged "odometry -0.024 s old" (S1b log).
+
+**Required outcome:** Ground-truth odometry stamped consistently with the ROS clock, or consumers that tolerate the
+lead, decided by the owner (ground truth is for evaluation and reference runs).
+
+**Close when:** In a ground-truth-odometry run no `/ground_truth/odom` sample leads the receive time by more than the
+consumers' `clock_skew_tolerance`.
+
+### [Review] CTL-DR-MPC-0100 · Terrain pitch alignment halves the speed on rough ground
+<a id="ctl-dr-mpc-0100"></a>
+
+- Type: DR
+- Package: `terrain_aware_legged_mpc`
+- Path: `legged_controller_bringup/config/presets/robust/mpc.yaml` (`terrain_attitude.pitch_weight`)
+- Priority: P1
+- Related issues: traversability TRV-BUG-SE-0003 (drift accumulates while the robot is slow)
+
+**Question or problem:** Should the reference pitch follow the foothold terrain plane ($\alpha_\theta$ =
+`terrain_attitude.pitch_weight`)? With it on, the robot slows and stumbles on the rough patch of the terrain course,
+and with estimated odometry that is where the drift builds up and the runs fall (owner observation: worse on rough
+terrain after the pitch change).
+
+**Evidence:** Two ground-truth-odometry runs of `terrain_course_loop` (2026-12-15, cupy map, exact ground truth
+foothold height, profile `robust`, Legubiao stand-up, 0.6 s gait), one change between them:
+
+| `pitch_weight` | Waypoints 7 → 10 | Whole loop | Result |
+|---|---|---|---|
+| 1.0 (robust) | 38.1 s (12.2, 12.4, 13.5 s per waypoint) | 110.0 s | 16/16 |
+| 0.0 | 15.3 s (about 5 s per waypoint, as everywhere else) | 87.0 s | 16/16 |
+
+Logs `~/sim_logs/loop_gtodom_robust_20261215_175412.log` and `loop_gtodom_robust_pitch0_*.log`. On the stairs,
+neither weight was tested; the stair stall is LEG-LR-002 (traversability planned improvements).
+
+**Required outcome:** Owner decision on `pitch_weight` for `robust` (and `default`), keeping the option configurable.
+
+**Close when:** The decision and its rationale are recorded and the profile matches it.
+
 ### [Open] CTL-REF-MPC-0098 · Extract MPC parameter declarations without changing startup behaviour
 <a id="ctl-ref-mpc-0098"></a>
 
