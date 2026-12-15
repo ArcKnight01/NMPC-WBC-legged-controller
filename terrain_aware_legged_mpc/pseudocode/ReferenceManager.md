@@ -52,10 +52,11 @@ The inverse of block 1; used to read the planned flags back out of the mode sche
 ## 2a. Keep the recent contact history
 
 $$
-\mathcal S = \big(\{s \in \mathcal S_{prev} : t_w - T_{hist} < s < t_w\} \cup \{t_w\}^{*} \cup \mathcal S_{latest}\big)
+\mathcal S = \big(\{s \in \mathcal S_{prev} : t_w - T_{hist} < s < t_w - \varepsilon_s\} \cup \{t_w\}^{*} \cup \mathcal S_{latest}\big)
 $$
 
 - Inputs: $\mathcal S_{prev}$, the stored planned schedule; $\mathcal S_{latest}$, the schedule just received, window start $t_w$; $T_{hist}$ (s), history kept (the MPC horizon).
+- $\varepsilon_s$ (s), `SWITCH_TIME_TOLERANCE` = 1e-6: a previous switch within $\varepsilon_s$ of $t_w$ is the boundary the latest window re-plans from, so the latest first phase replaces its phase (REVIEW 2026-12-15, CTL-BUG-MPC-0099: keeping it gave a phase of 2.8e-14 s, 136.79999999999998 to 136.8, and the OCS2 solve corrupted the heap).
 - Outputs: $\mathcal S$, the merged schedule, `PlannedContactSchedule`. $\{t_w\}^{*}$ is included only when the latest first phase differs from the last kept phase.
 
 ```cpp
@@ -67,7 +68,7 @@ PlannedContactSchedule updatePlannedContactSchedule( const PlannedContactSchedul
 
     // pseudo-code:
     // t_w      = latest.windowStartTime
-    // history  = previous switch times s with t_w - T_hist < s < t_w, with the phase that follows each
+    // history  = previous switch times s with t_w - T_hist < s < t_w - eps_s, with the phase that follows each
     // phase_0  = previous phase in force before the first kept switch (or latest phase 0 if none is kept)
     //
     // merged.switchTimes       = [ history, t_w if latest phase 0 differs from the last history phase, latest.switchTimes ]

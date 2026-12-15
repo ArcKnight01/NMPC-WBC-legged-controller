@@ -476,12 +476,18 @@ namespace terrain_aware_legged_mpc{
      */
     ContactFlags computeContactFlagsFromMode( std::size_t mode );
 
+    /// s, eps_s: a previous switch closer than this to the latest window start is the same boundary (floating-point
+    /// rounding of n T / 2 against the message stamp) and is re-planned by the latest window, so no zero-length phase is
+    /// kept. REVIEW(2026-12-15): CTL-BUG-MPC-0099.
+    constexpr double SWITCH_TIME_TOLERANCE = 1e-6;
+
     /**
      * Update the planned contact schedule with a newly received one, keeping the recent history.
      *
      * pseudo-code:
      *     t_w      = latest.windowStartTime
-     *     history  = previous switch times s with t_w - T_hist < s < t_w, with the phase that follows each
+     *     history  = previous switch times s with t_w - T_hist < s < t_w - eps_s, with the phase that follows each
+     *                (eps_s = SWITCH_TIME_TOLERANCE: a switch at t_w up to rounding is re-planned by the latest window)
      *     phase_0  = previous phase in force before the first kept switch (or latest phase 0 if none is kept)
      *
      *     merged.switchTimes       = [ history, t_w if latest phase 0 differs from the last history phase, latest.switchTimes ]

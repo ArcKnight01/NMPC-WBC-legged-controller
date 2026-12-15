@@ -88,6 +88,31 @@ TEST( ModeSchedule, UpdateKeepsTheLiftOffOfTheSwingInProgress )
 }
 
 
+TEST( ModeSchedule, UpdateReplansASwitchAtTheWindowStart )
+{
+    // CTL-BUG-MPC-0099 (bag go2_terrain_course_custom_20261215_184145): at 136.788 the gait scheduler planned phase 456,
+    // from 456 * 0.3 = 136.79999999999998, as all-stance; at 136.8 it planned the same phase as FL + RR. Keeping the
+    // switch at 136.79999999999998 and adding t_w = 136.8 gave an all-stance phase of 2.8e-14 s
+    const terrain_aware_legged_mpc::ContactFlags frRl      = { false, true, true, false };
+    const terrain_aware_legged_mpc::ContactFlags flRr      = { true, false, false, true };
+    const terrain_aware_legged_mpc::ContactFlags allStance = { true, true, true, true };
+    const terrain_aware_legged_mpc::PlannedContactSchedule previous{ 136.2, { 136.5, 136.79999999999998, 137.1 }, { flRr, frRl, allStance, frRl } };
+    const terrain_aware_legged_mpc::PlannedContactSchedule latest{ 136.8, { 137.1 }, { flRr, frRl } };
+
+    const terrain_aware_legged_mpc::PlannedContactSchedule merged = terrain_aware_legged_mpc::updatePlannedContactSchedule( previous, latest, 1.0 );
+
+    // the switch at 136.79999999999998 is re-planned at t_w: one switch there, with the latest first phase
+    EXPECT_EQ( merged.switchTimes, ( std::vector<double>{ 136.5, 136.8, 137.1 } ) );
+    ASSERT_EQ( merged.phaseContactFlags.size(), 4u );
+    EXPECT_EQ( merged.phaseContactFlags[ 1 ], frRl );
+    EXPECT_EQ( merged.phaseContactFlags[ 2 ], flRr );
+    for ( std::size_t k = 1; k < merged.switchTimes.size(); ++k )
+    {
+        EXPECT_GT( merged.switchTimes[ k ] - merged.switchTimes[ k - 1 ], terrain_aware_legged_mpc::SWITCH_TIME_TOLERANCE );
+    }
+}
+
+
 TEST( ModeSchedule, TemplateIsTiledFromTimeZero )
 {
     // T = 0.6 s, modes 6 on [ 0, 0.3 ), 9 on [ 0.3, 0.6 ). At t_0 = 1.0 the cycle starting at 0.6 is in its second

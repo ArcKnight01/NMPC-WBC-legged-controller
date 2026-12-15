@@ -54,7 +54,7 @@ namespace terrain_aware_legged_mpc
 
         // pseudo-code:
         // t_w      = latest.windowStartTime
-        // history  = previous switch times s with t_w - T_hist < s < t_w, with the phase that follows each
+        // history  = previous switch times s with t_w - T_hist < s < t_w - eps_s, with the phase that follows each
         // phase_0  = previous phase in force before the first kept switch (or latest phase 0 if none is kept)
         //
         // merged.switchTimes       = [ history, t_w if latest phase 0 differs from the last history phase, latest.switchTimes ]
@@ -70,12 +70,13 @@ namespace terrain_aware_legged_mpc
         merged.windowStartTime = windowStart;
 
 
-        // history: previous switches inside ( t_w - T_hist, t_w ), each with the phase that follows it
+        // history: previous switches inside ( t_w - T_hist, t_w - eps_s ), each with the phase that follows it
+        // REVIEW(2026-12-15): eps_s (CTL-BUG-MPC-0099); a switch within eps_s of t_w is re-planned by the latest window
         for ( std::size_t j = 0; j < previous.switchTimes.size(); j++ )
         {
             const double switchTime = previous.switchTimes[ j ];
 
-            if ( switchTime > historyStart && switchTime < windowStart )
+            if ( switchTime > historyStart && switchTime < windowStart - SWITCH_TIME_TOLERANCE )
             {
                 if ( merged.switchTimes.empty() )
                 {
