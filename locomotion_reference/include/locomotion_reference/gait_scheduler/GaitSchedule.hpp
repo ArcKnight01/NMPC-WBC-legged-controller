@@ -7,8 +7,8 @@
 namespace locomotion_reference
 {
 
-    // Added to a phase before comparing or rounding down, so a time exactly on a phase boundary counts as the new phase
-    // (the same tolerance as the trot's PHASE_BOUNDARY_EPSILON)
+    /// Added to a phase before comparing or rounding down, so a time exactly on a phase boundary counts as the new phase
+    /// (the same tolerance as the trot's PHASE_BOUNDARY_EPSILON).
     constexpr double GAIT_PHASE_EPSILON = 1e-9;
 
 
@@ -17,7 +17,9 @@ namespace locomotion_reference
      */
     struct GaitParameters
     {
+        /// Duty factor beta: fraction of the period each foot is in stance, in ( 0, 1 ].
         double              dutyFactor = 0.5;
+        /// Phase offset delta_i of each leg, FL FR RL RR, as a fraction of the period, in [ 0, 1 ).
         std::vector<double> phaseOffsets;
     };
 

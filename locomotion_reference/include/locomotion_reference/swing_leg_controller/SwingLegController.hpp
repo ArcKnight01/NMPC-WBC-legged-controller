@@ -13,8 +13,10 @@ namespace locomotion_reference
      */
     struct SwingLegGains
     {
-        double kp;                     // Position gain (1/s^2): joint acceleration per rad of joint angle error
-        double kd;                     // Velocity gain (1/s): joint acceleration per rad/s of joint velocity error
+        /// Position gain: joint acceleration per rad of joint angle error, s^-2.
+        double kp;
+        /// Velocity gain: joint acceleration per rad/s of joint velocity error, s^-1.
+        double kd;
     };
 
 
@@ -25,6 +27,9 @@ namespace locomotion_reference
     class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests build it through buildSwingLegController. See CODE_REVIEW.md" )]] SwingLegController
     {
         public:
+            /**
+             * Destroy the controller; virtual so that a controller owned through a base-class pointer is destroyed fully.
+             */
             virtual ~SwingLegController() = default;
 
             /**
@@ -63,6 +68,7 @@ namespace locomotion_reference
                                                       const JointState &     measured ) const override;
 
         private:
+            /// Position gain kp (s^-2) and velocity gain kd (s^-1) of the law.
             SwingLegGains gains;
     };
 
@@ -92,6 +98,7 @@ namespace locomotion_reference
                                                       const JointState &     measured ) const override;
 
         private:
+            /// Position gain kp (s^-2) and velocity gain kd (s^-1) of the law.
             SwingLegGains gains;
     };
 

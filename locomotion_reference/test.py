@@ -18,6 +18,20 @@ matplotlib.use("Agg")
 
 @deprecated( "Not wired in (code audit 2026-12-14): stray plotting script, not installed and run by nothing. See CODE_REVIEW.md" )
 def last_paths(bag):
+    """
+    Read the last planned path and the last ground-truth followed path from a bag.
+
+    Parameters
+    ----------
+    bag : str
+        Path of the MCAP bag.
+
+    Returns
+    -------
+    dict of str to ndarray, shape (n, 2)
+        For each of /path and /trajectory/followed_ground_truth present in the bag, the x, y positions of its last
+        message's poses, m.
+    """
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=bag, storage_id="mcap"), rosbag2_py.ConverterOptions("cdr", "cdr"))
     types = {t.name: t.type for t in reader.get_all_topics_and_types()}

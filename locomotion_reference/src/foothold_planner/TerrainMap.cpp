@@ -16,7 +16,7 @@ height, roughness and clearance questions at arbitrary world positions
 namespace locomotion_reference
 {
 
-    // Slack on distance and index comparisons, so cell centres lying exactly on a radius are not lost to rounding
+    /// Slack on distance and index comparisons, so cell centres lying exactly on a radius are not lost to rounding.
     constexpr double TOLERANCE = 1e-9;
 
 

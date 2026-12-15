@@ -56,40 +56,68 @@ namespace locomotion_reference
 
         private:
             // parameters
+            /// Time between control steps, s: 1 / update_rate, or the deprecated control_period; also the shortest swing.
             double controlPeriod;
+            /// Fraction of the lift-off-to-touchdown time the foot trajectory takes (swing_time_fraction), in ( 0, 1 ].
             double swingTimeFraction;
+            /// Age of any input after which nothing is published (input_timeout), s.
             double inputTimeout;
+            /// Inverse kinematics residual above which a foot target is reported out of reach (ik.warn_residual), m.
             double inverseKinematicsWarnResidual;
+            /// The 12 joint names (joints), FL FR RL RR, each hip thigh calf: the order of every joint vector.
             std::array<std::string, NUM_JOINTS> jointNames;
 
             // core objects
+            /// Forward and inverse kinematics of the legs from the URDF.
             std::unique_ptr<RobotKinematics> robotKinematics;
+            /// Swing foot curve with the configured swing height.
             std::unique_ptr<SwingTrajectory> swingTrajectory;
 
             // latest inputs, converted, and when each arrived (node clock)
+            /// Latest gait schedule.
             std::optional<ContactSchedule> latestGaitSchedule;
-            std::optional<BaseState>       latestOdometry;                       // odom frame
-            std::optional<std::array<Eigen::Vector3d, NUM_LEGS>> footholds;     // odom frame
-            JointVector  measuredJointPositions = JointVector::Zero();           // joint_names order
+            /// Latest base state, odom frame.
+            std::optional<BaseState>       latestOdometry;
+            /// Latest foothold of each leg, m, odom frame.
+            std::optional<std::array<Eigen::Vector3d, NUM_LEGS>> footholds;
+            /// Latest measured joint angles, rad, joint_names order.
+            JointVector  measuredJointPositions = JointVector::Zero();
+            /// Node-clock arrival time of the latest gait schedule; zero until one arrives.
             rclcpp::Time gaitScheduleTime{ 0, 0, RCL_ROS_TIME };
+            /// Node-clock arrival time of the latest footholds; zero until they arrive.
             rclcpp::Time footholdsTime{ 0, 0, RCL_ROS_TIME };
+            /// Node-clock arrival time of the latest odometry; zero until one arrives.
             rclcpp::Time odometryTime{ 0, 0, RCL_ROS_TIME };
-            rclcpp::Time jointStatesTime{ 0, 0, RCL_ROS_TIME };                // only set when all 12 joints were found
+            /// Node-clock arrival time of the latest joint states; only set when all 12 joints were found.
+            rclcpp::Time jointStatesTime{ 0, 0, RCL_ROS_TIME };
 
             // per-leg state
+            /// Whether each leg was swinging at the previous control step.
             std::array<bool, NUM_LEGS>                           isSwinging{};
+            /// Lift-off time of each leg's current swing, s (ROS time).
             std::array<double, NUM_LEGS>                         liftOffTimes{};
-            std::array<Eigen::Vector3d, NUM_LEGS>                liftOffPositions;   // odom frame
-            std::array<Eigen::Vector3d, NUM_LEGS>                lastSwingTargets;   // odom frame, the latest swing foot reference
-            std::array<std::optional<Eigen::Vector3d>, NUM_LEGS> plantedPositions;   // odom frame, where the last swing ended
+            /// Foot position at lift-off of each leg's current swing, m, odom frame.
+            std::array<Eigen::Vector3d, NUM_LEGS>                liftOffPositions;
+            /// The latest swing foot reference of each leg, m, odom frame.
+            std::array<Eigen::Vector3d, NUM_LEGS>                lastSwingTargets;
+            /// Where each leg's last swing ended, m, odom frame; none before its first swing.
+            std::array<std::optional<Eigen::Vector3d>, NUM_LEGS> plantedPositions;
 
+            /// Subscription to the gait schedule.
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;
+            /// Subscription to the footholds.
             rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr                          footholdsSubscription;
+            /// Subscription to the odometry.
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr                                   odometrySubscription;
+            /// Subscription to the measured joint states.
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr                              jointStatesSubscription;
+            /// Publisher of the 12 joint angle references.
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                             jointPositionsPublisher;
-            double jointPositionsFps = 0.0;    // publishers.joint_positions.fps, Hz; 0: every message
-            double lastJointPositionsMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
+            /// Most joint positions messages per second (publishers.joint_positions.fps), Hz; 0 publishes every message.
+            double jointPositionsFps = 0.0;
+            /// Node-clock time of the last published joint positions message, s.
+            double lastJointPositionsMessageTime = -std::numeric_limits<double>::infinity();
+            /// Timer that runs a control step every controlPeriod, on the node clock.
             rclcpp::TimerBase::SharedPtr                                                               controlTimer;
 
             /**

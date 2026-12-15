@@ -23,12 +23,18 @@ namespace locomotion_reference
 {
 
     // Defaults: OCS2's trot, so a missing gait.yaml still gives a sensible gait
-    constexpr double          DEFAULT_GAIT_PERIOD           = 0.6;                     // s: one full gait cycle of OCS2's Go2 trot
-    constexpr double          DEFAULT_GAIT_DUTY_FACTOR      = 0.5;                     // fraction of the cycle each foot is down; 0.5 is the trot
-    const std::vector<double> DEFAULT_GAIT_PHI              = { 0.0, 0.5, 0.5, 0.0 };  // FL FR RL RR phase offsets of the trot
-    constexpr double          DEFAULT_PUBLISH_PERIOD        = 0.01;                    // s: 100 Hz, at least as fast as foothold_planner plans
-    constexpr char            DEFAULT_GAIT_SCHEDULE_TOPIC[] = "~/gait_schedule";       // resolves to /gait_scheduler/gait_schedule
-    constexpr char            DEFAULT_GAIT_PRESET[]         = "";                      // empty: the configured duty factor and offsets
+    /// Default gait period: one full gait cycle of OCS2's Go2 trot, s.
+    constexpr double          DEFAULT_GAIT_PERIOD           = 0.6;
+    /// Default duty factor: fraction of the cycle each foot is down; 0.5 is the trot.
+    constexpr double          DEFAULT_GAIT_DUTY_FACTOR      = 0.5;
+    /// Default FL FR RL RR phase offsets: those of the trot, fractions of the period.
+    const std::vector<double> DEFAULT_GAIT_PHI              = { 0.0, 0.5, 0.5, 0.0 };
+    /// Default time between schedule publications: 100 Hz, at least as fast as foothold_planner plans, s.
+    constexpr double          DEFAULT_PUBLISH_PERIOD        = 0.01;
+    /// Default output topic; resolves to /gait_scheduler/gait_schedule.
+    constexpr char            DEFAULT_GAIT_SCHEDULE_TOPIC[] = "~/gait_schedule";
+    /// Default gait preset; empty: the configured duty factor and offsets.
+    constexpr char            DEFAULT_GAIT_PRESET[]         = "";
 
 
     GaitScheduler::GaitScheduler( const rclcpp::NodeOptions & options ) : Node( "gait_scheduler", options )

@@ -14,16 +14,20 @@ It also holds the swing apex height planner, which raises the swing so the foot 
 namespace locomotion_reference
 {
 
-    // Slack on the search radius, so cell centres lying exactly on it are not lost to rounding
+    /// Slack on the search radius, so cell centres lying exactly on it are not lost to rounding.
     constexpr double SEARCH_TOLERANCE = 1e-9;
 
     // Swing progress range checked by computeSwingApexHeight; outside it the foot is lifting off or touching down
+    /// First swing progress s checked by computeSwingApexHeight, 1.
     constexpr double FIRST_CHECKED_PROGRESS = 0.15;
+    /// Last swing progress s checked by computeSwingApexHeight, 1.
     constexpr double LAST_CHECKED_PROGRESS  = 0.85;
 
     // Sample counts for computeSwingApexHeight: at least the minimum, more on long swings so the samples
     // stay about half a cell apart, never more than the maximum so the cost per call stays bounded
+    /// Fewest swing samples checked by computeSwingApexHeight.
     constexpr int MINIMUM_APEX_SAMPLE_COUNT = 15;
+    /// Most swing samples checked by computeSwingApexHeight.
     constexpr int MAXIMUM_APEX_SAMPLE_COUNT = 256;
 
 

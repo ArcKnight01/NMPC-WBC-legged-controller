@@ -10,9 +10,12 @@ namespace locomotion_reference
      */
     struct FootReference
     {
-        Eigen::Vector3d position;                                // Desired foot position (m)
-        Eigen::Vector3d velocity;                                // Desired foot velocity (m/s)
-        Eigen::Vector3d acceleration = Eigen::Vector3d::Zero();  // Desired foot acceleration (m/s^2)
+        /// Desired foot position, m.
+        Eigen::Vector3d position;
+        /// Desired foot velocity, m/s.
+        Eigen::Vector3d velocity;
+        /// Desired foot acceleration, m/s^2.
+        Eigen::Vector3d acceleration = Eigen::Vector3d::Zero();
     };
 
 
@@ -62,6 +65,7 @@ namespace locomotion_reference
                                                 double                  swingHeight ) const;
 
         private:
+            /// Default apex height: how far the foot rises above the straight start-to-end line at mid-swing, m.
             double swingHeight;
     };
 

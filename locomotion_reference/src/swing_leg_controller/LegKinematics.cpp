@@ -11,10 +11,14 @@ chain, and the conversion of a swing leg's foot reference into the joint referen
 namespace locomotion_reference
 {
 
-    constexpr int    INVERSE_KINEMATICS_ITERATIONS = 20;      // Newton iterations; from the measured angles 2 to 3 are enough
-    constexpr double INVERSE_KINEMATICS_TOLERANCE  = 1e-6;    // m: stop once the foot is this close to its target
-    constexpr double INVERSE_KINEMATICS_DAMPING    = 1e-3;    // m: damped least squares, keeps the step finite near a straight leg
-    constexpr double BIAS_DIFFERENCE_STEP          = 1e-4;    // s: step of the second difference for Jdot * qdot
+    /// Newton iterations of the inverse kinematics; from the measured angles 2 to 3 are enough.
+    constexpr int    INVERSE_KINEMATICS_ITERATIONS = 20;
+    /// Stop once the foot is this close to its target, m.
+    constexpr double INVERSE_KINEMATICS_TOLERANCE  = 1e-6;
+    /// Damping of the damped least squares step, keeps the step finite near a straight leg, m.
+    constexpr double INVERSE_KINEMATICS_DAMPING    = 1e-3;
+    /// Step of the second difference for Jdot * qdot, s.
+    constexpr double BIAS_DIFFERENCE_STEP          = 1e-4;
 
 
     LegKinematics::LegKinematics( const LegGeometry & geometry )

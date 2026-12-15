@@ -7,4 +7,10 @@ gait_scheduler:
       # ros2 param set /gait_scheduler gait.preset walk
       # Live (declared mutable): the exception to startup-only design selectors. A set raises the schedule revision; an
       # unknown name is refused with its reason. Units: none (string).
-      preset: ""
+      # - stand: duty factor 1, offsets [ 0, 0, 0, 0 ]; all four feet stay down.
+      # - walk: duty factor 0.75, offsets [ 0.25, 0.75, 0, 0.5 ]; lateral sequence RL, FL, RR, FR.
+      # - trot: duty factor 0.5, offsets [ 0, 0.5, 0.5, 0 ]; diagonal pairs, FL + RR first.
+      # - pace: duty factor 0.5, offsets [ 0, 0.5, 0, 0.5 ]; left pair, then right pair.
+      # - bound: duty factor 0.5, offsets [ 0, 0, 0.5, 0.5 ]; front pair, then rear pair.
+      # - "": gait.duty_factor and gait.phi of core_param.yaml.
+      preset: ""          # stand | walk | trot | pace | bound | ""

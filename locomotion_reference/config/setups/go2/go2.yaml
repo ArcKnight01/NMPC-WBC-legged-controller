@@ -6,10 +6,10 @@
     geometry:
       # Nominal foot position of each leg relative to the body center: x = leg_offset_x, y = leg_offset_y + thigh_offset.
       nominal_foot_offsets:
-        front_left:  [ 0.1934,  0.142]
-        front_right: [ 0.1934, -0.142]
-        rear_left:   [-0.1934,  0.142]
-        rear_right:  [-0.1934, -0.142]
+        front_left:  [ 0.1934,  0.142]    # unit: m; Nominal foot position [x, y] of the front left leg, body frame.
+        front_right: [ 0.1934, -0.142]    # unit: m; Nominal foot position [x, y] of the front right leg, body frame.
+        rear_left:   [-0.1934,  0.142]    # unit: m; Nominal foot position [x, y] of the rear left leg, body frame.
+        rear_right:  [-0.1934, -0.142]    # unit: m; Nominal foot position [x, y] of the rear right leg, body frame.
 
       # Leg links for the inverse kinematics; the signs of x and y come from the leg (front +x, left +y)
       leg_offset_x: 0.1934    # hip joint along x from the body center

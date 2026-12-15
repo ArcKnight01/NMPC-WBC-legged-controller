@@ -44,6 +44,7 @@ def generate_launch_description() -> LaunchDescription:
 
 
     def build_container( context ):
+        """Build the foothold_planner container, with the non-empty overlays appended after the tuning file."""
         overlay       = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
         extra_overlay = LaunchConfiguration( "extra_overlay_parameters_file" ).perform( context )
         overlays = [ f for f in ( overlay, extra_overlay ) if f ]   # profile overlay, then the launch's ( e.g. a ground truth terrain topic )

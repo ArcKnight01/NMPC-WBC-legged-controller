@@ -10,8 +10,10 @@
 namespace locomotion_reference
 {
 
-    constexpr int NUM_JOINTS = 12;    // 3 per leg: hip, thigh, calf
-    using JointVector = Eigen::Matrix<double, NUM_JOINTS, 1>;    // joint angles in the joint_names order (FL FR RL RR; hip thigh calf)
+    /// Number of actuated joints, 3 per leg: hip, thigh, calf.
+    constexpr int NUM_JOINTS = 12;
+    /// Joint angles in the joint_names order (FL FR RL RR; hip thigh calf), rad.
+    using JointVector = Eigen::Matrix<double, NUM_JOINTS, 1>;
 
 
     /**
@@ -19,9 +21,12 @@ namespace locomotion_reference
      */
     struct InverseKinematicsSettings
     {
-        int    maximumIterations = 20;      // Newton iterations per solve
-        double tolerance         = 1e-5;    // m, stop when the foot is this close to the target
-        double damping           = 1e-3;    // m, damping lambda of J^T ( J J^T + lambda^2 I )^-1; keeps steps bounded near singularities
+        /// Newton iterations per solve.
+        int    maximumIterations = 20;
+        /// Stop when the foot is this close to the target, m.
+        double tolerance         = 1e-5;
+        /// Damping lambda of J^T ( J J^T + lambda^2 I )^-1, m; keeps steps bounded near singularities.
+        double damping           = 1e-3;
     };
 
 
@@ -47,7 +52,7 @@ namespace locomotion_reference
                              const InverseKinematicsSettings &           settings );
 
             /**
-             * Forward kinematics of one foot.
+             * Compute the position of one foot by forward kinematics.
              *
              * @param leg             Leg index, 0 FL, 1 FR, 2 RL, 3 RR.
              * @param jointPositions  All 12 joint angles, rad.
@@ -56,8 +61,8 @@ namespace locomotion_reference
             Eigen::Vector3d computeFootPosition( int leg, const JointVector & jointPositions ) const;
 
             /**
-             * Inverse kinematics of one leg: the hip, thigh and calf angles that put the foot at a position, by damped
-             * least squares Newton iterations from the seed, within the URDF joint limits.
+             * Solve the inverse kinematics of one leg: the hip, thigh and calf angles that put the foot at a position, by
+             * damped least squares Newton iterations from the seed, within the URDF joint limits.
              *
              * @param leg           Leg index, 0 FL, 1 FR, 2 RL, 3 RR.
              * @param footPosition  Desired foot position in the base frame, m.
@@ -73,12 +78,18 @@ namespace locomotion_reference
                                                     double *                residual = nullptr ) const;
 
         private:
+            /// Fixed-base Pinocchio model of the URDF; its world is the base link, so positions are in the base frame.
             pinocchio::Model                            model;
-            mutable pinocchio::Data                     data;            // scratch for the algorithms
+            /// Scratch for the algorithms.
+            mutable pinocchio::Data                     data;
+            /// Iteration limit, tolerance and damping of the inverse kinematics.
             InverseKinematicsSettings                   settings;
-            std::array<int, NUM_JOINTS>                 qIndices;        // index of each joint in Pinocchio's configuration vector
-            std::array<int, NUM_JOINTS>                 vIndices;        // index of each joint in Pinocchio's velocity vector (Jacobian column)
-            std::array<pinocchio::FrameIndex, NUM_LEGS> footFrameIds;    // frame of each foot, FL FR RL RR
+            /// Index of each joint in Pinocchio's configuration vector.
+            std::array<int, NUM_JOINTS>                 qIndices;
+            /// Index of each joint in Pinocchio's velocity vector (Jacobian column).
+            std::array<int, NUM_JOINTS>                 vIndices;
+            /// Frame of each foot, FL FR RL RR.
+            std::array<pinocchio::FrameIndex, NUM_LEGS> footFrameIds;
 
             /**
              * Convert 12 joint angles in the joint_names order into Pinocchio's configuration vector.

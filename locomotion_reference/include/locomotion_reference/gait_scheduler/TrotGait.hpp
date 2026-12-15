@@ -6,11 +6,11 @@
 namespace locomotion_reference
 {
 
-    // Tolerance on the duty factor and the phase offsets when checking that a gait is the trot
+    /// Tolerance on the duty factor and the phase offsets when checking that a gait is the trot.
     constexpr double TROT_PARAMETER_TOLERANCE = 1e-9;
 
-    // Added to t / ( T / 2 ) before rounding down, so a time exactly on a phase boundary (sim time lands on one every
-    // T / 2) counts as the new phase instead of the end of the old one, which floating-point rounding would otherwise give
+    /// Added to t / ( T / 2 ) before rounding down, so a time exactly on a phase boundary (sim time lands on one every
+    /// T / 2) counts as the new phase instead of the end of the old one, which floating-point rounding would otherwise give.
     constexpr double PHASE_BOUNDARY_EPSILON = 1e-9;
 
 

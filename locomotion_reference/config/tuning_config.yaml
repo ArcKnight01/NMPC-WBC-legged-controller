@@ -5,8 +5,8 @@ foothold_planner:
   ros__parameters:
     # FootholdSelector cost per candidate p (FootholdSelector.hpp)
     selector:
-      distance_weight: 100.0        # cost per m^2 of distance from the nominal foothold
-      stickiness_weight: 50.0       # cost per m^2 of distance from the previous selection (during swing)
-      edge_weight: 20.0             # cost per m of spread above the threshold
-      traversability_weight: 1.0    # cost per unit of ( 1 - traversability )
-      variance_weight: 100.0        # cost per m^2 of height variance
+      distance_weight: 100.0        # unit: m^-2; Cost per m^2 of distance from the nominal foothold.
+      stickiness_weight: 50.0       # unit: m^-2; Cost per m^2 of distance from the previous selection (during swing).
+      edge_weight: 20.0             # unit: m^-1; Cost per m of spread above the threshold.
+      traversability_weight: 1.0    # unit: 1; Cost per unit of ( 1 - traversability ).
+      variance_weight: 100.0        # unit: m^-2; Cost per m^2 of height variance.

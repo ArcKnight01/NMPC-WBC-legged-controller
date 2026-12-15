@@ -8,10 +8,11 @@ foothold_planner:
     # update_rate (foothold updates, Hz): legged_controller_bringup config/setups/go2/go2.yaml
 
     # How old an input may be before it counts as lost (s)
-    clock_skew_tolerance: 0.02  # s; gait schedule and odometry stamps up to this far after the node clock count as fresh (mpc.yaml)
-    input_timeout:   0.1      # gait schedule and odometry: stop publishing footholds
-    cmd_vel_timeout: 0.5      # commanded twist: plan for standing still
-    terrain_timeout: 2.0      # elevation map (5 Hz): plan on flat ground
+    # Note: the same value as mpc.yaml clock_skew_tolerance.
+    clock_skew_tolerance: 0.02  # unit: s; Gait schedule and odometry stamps up to this far after the node clock count as fresh.
+    input_timeout:   0.1      # unit: s; Gait schedule and odometry age after which no footholds are published.
+    cmd_vel_timeout: 0.5      # unit: s; Commanded twist age after which the plan is for standing still.
+    terrain_timeout: 2.0      # unit: s; Elevation map (5 Hz) age after which the plan is on flat ground.
 
     # Subscribers and publishers: topic names relative to the node namespace ("~/" is the node's own namespace);
     # fps (Hz) caps a publisher's rate, 0 publishes every plan
@@ -27,35 +28,38 @@ foothold_planner:
     publishers:
       footholds:
         topic_name: "~/footholds"                              # /foothold_planner/footholds: Float64MultiArray, [ x, y, z ] per leg, FL FR RL RR, odom frame
-        fps: 0.0
+        fps: 0.0                                               # unit: Hz; Most footholds messages per second; 0 publishes every plan.
       foothold_plan:
         topic_name: "~/foothold_plan"                          # /foothold_planner/foothold_plan: FootholdPlan, position, terrain normal and validity per leg, FL FR RL RR, odom frame
-        fps: 0.0
+        fps: 0.0                                               # unit: Hz; Most foothold plan messages per second; 0 publishes every plan.
 
     raibert:
-      # Body height used for the Raibert gain sqrt( h / g ) (m): the Go2's comHeight in OCS2's reference.info
-      nominal_height: 0.35
+      # Note: the Go2's comHeight in OCS2's reference.info.
+      nominal_height: 0.35          # unit: m; Body height used for the Raibert gain sqrt( h / g ) and the flat-ground fallback.
 
-      # Time constant of the low-pass on the base velocity in the Raibert feedback term (s):
-      # velocityFilterTime in OCS2's task.info
-      velocity_filter_time: 0.5
+      # Note: velocityFilterTime in OCS2's task.info.
+      velocity_filter_time: 0.5     # unit: s; Time constant of the low-pass on the base velocity in the Raibert feedback term.
 
     # FootholdSelector: moves each Raibert foothold to the cheapest nearby map cell (FootholdSelector.hpp)
     selector:                       # the cost weights are in config/tuning_config.yaml (live-tunable)
-      search_radius: 0.10           # m, candidates within this distance of the nominal foothold
-      edge_radius: 0.05             # m, neighbourhood used to detect step edges
-      edge_spread_threshold: 0.015  # m, height spread above which a candidate counts as near an edge
-      missing_traversability_score: 1.0   # q_missing: a candidate with no traversability costs as much as a score of 0 (missing never lowers the cost)
-      missing_variance: 0.01        # P_missing, m^2: variance charged where a candidate has no variance (conservative, not measured)
-      foot_height_offset: 0.02      # m, added to the terrain height: the Go2 foot frame is the centre of its 0.02 m collision sphere (measured in Gazebo: 0.020 m above the surface; OCS2 task.info footRadius)
+      search_radius: 0.10           # unit: m; Candidates lie within this distance of the nominal foothold.
+      edge_radius: 0.05             # unit: m; Neighbourhood radius used to detect step edges.
+      edge_spread_threshold: 0.015  # unit: m; Height spread above which a candidate counts as near an edge.
+      missing_traversability_score: 1.0   # unit: 1; q_missing: ( 1 - traversability ) charged where a candidate has none; 1 costs as much as a
+                                          # score of 0 (missing never lowers the cost).
+      # Note: conservative, not measured.
+      missing_variance: 0.01        # unit: m^2; P_missing: variance charged where a candidate has no variance.
+      # Note: measured in Gazebo: the foot frame is 0.020 m above the surface; OCS2 task.info footRadius.
+      foot_height_offset: 0.02      # unit: m; Added to the terrain height: the Go2 foot frame is the centre of its 0.02 m collision sphere.
 
     # Swing apex sent with each foothold (Foothold.swing_apex_height; 08.03 alg:locomotion-select-swing-apex-height): the apex of the
     # swing from the planted foothold to the planned one, above the straight line between them, raised until the curve clears the map.
     # Read by the MPC with swing_trajectory_source: locomotion_reference. h_max and d_c are conservative starting values, not measured.
     swing_apex:
-      minimum_height: 0.08        # m, h_min: flat-ground apex (the task file's swingHeight)
-      maximum_height: 0.20        # m, h_max
-      clearance: 0.05             # m, d_c: foot-to-terrain gap at mid-swing, fading to zero at lift-off and touchdown
+      # Note: the task file's swingHeight.
+      minimum_height: 0.08        # unit: m; h_min: flat-ground apex.
+      maximum_height: 0.20        # unit: m; h_max: the largest apex the terrain may raise a swing to.
+      clearance: 0.05             # unit: m; d_c: foot-to-terrain gap at mid-swing, fading to zero at lift-off and touchdown.
 
 # gait_scheduler (the key below must equal the node name). The named gait (gait.preset) is in design_config.yaml.
 # Mutability: startup only. GaitScheduler.cpp declares these parameters without read_only, so ros2 param set accepts
@@ -64,11 +68,10 @@ gait_scheduler:
   ros__parameters:
     # Parameters for the Gait- defines how the robot will walk
     gait:
-      # The period, or how long it takes to go one full gait cycle
-      period: 0.5         # was 0.6 (2026-12-07): faster touchdowns, 4 Hz per diagonal pair
+      # Note: was 0.6 (2026-12-07): faster touchdowns, 4 Hz per diagonal pair.
+      period: 0.5         # unit: s; The period, or how long it takes to go one full gait cycle.
 
-      # Fraction of the cycle each foot is on the ground; 0.5 is a trot (two feet down at all times)
-      duty_factor: 0.5
+      duty_factor: 0.5    # unit: 1; Fraction of the cycle each foot is on the ground; 0.5 is a trot (two feet down at all times).
 
       # phi_i: offset angles for each leg (FL, FR, RL, RR)
       phi: [0.0, 0.5, 0.5, 0.0]
@@ -80,7 +83,7 @@ gait_scheduler:
     publishers:
       gait_schedule:
         topic_name: "~/gait_schedule"
-        fps: 0.0
+        fps: 0.0          # unit: Hz; Most gait schedule messages per second; 0 publishes every schedule.
 
 # swing_leg_controller (the key below must equal the node name). The robot geometry comes from setups/go2/go2.yaml.
 # Mutability: startup only. SwingLegControllerNode.cpp declares its parameters without read_only and registers no
@@ -89,16 +92,14 @@ swing_leg_controller:
   ros__parameters:
     # update_rate (control steps, Hz), joints and feet: legged_controller_bringup config/setups/go2/go2.yaml
 
-    # Fraction of the swing the foot trajectory takes, after which the foot holds the foothold:
-    # swingTimeFraction in OCS2's task.info
-    swing_time_fraction: 0.85
+    # Note: swingTimeFraction in OCS2's task.info.
+    swing_time_fraction: 0.85   # unit: 1; Fraction of the swing the foot trajectory takes, after which the foot holds the foothold.
 
     swing:
-      # How high the foot rises at mid-swing (m): the Go2's swingHeight in OCS2's task.info
-      height: 0.08
+      # Note: the Go2's swingHeight in OCS2's task.info.
+      height: 0.08              # unit: m; How high the foot rises above the straight lift-off-to-touchdown line at mid-swing.
 
-    # How old any input (schedule, footholds, odometry, joint states) may be before nothing is published (s)
-    input_timeout: 0.1
+    input_timeout: 0.1          # unit: s; How old any input (schedule, footholds, odometry, joint states) may be before nothing is published.
 
     # Subscribers and publishers: topic names relative to the node namespace ("~/" is the node's own namespace);
     # fps (Hz) caps the publisher's rate, 0 publishes every control step
@@ -114,13 +115,13 @@ swing_leg_controller:
     publishers:
       joint_positions:
         topic_name: "~/joint_positions"     # /swing_leg_controller/joint_positions: 12 angles, rad, joint_names order
-        fps: 0.0
+        fps: 0.0                            # unit: Hz; Most joint positions messages per second; 0 publishes every control step.
 
     # Robot model for the inverse kinematics (Pinocchio). Empty urdf_path: go2_description's urdf/robot.urdf
     urdf_path:   ""
 
     ik:
-      maximum_iterations: 20   # damped least squares Newton iterations per leg and step
-      tolerance: 0.00001       # m, stop when the foot is this close to the target
-      damping: 0.001           # m, damping of the least squares step near singularities
-      warn_residual: 0.01      # m, warn when a foot target is further than this out of reach
+      maximum_iterations: 20   # Damped least squares Newton iterations per leg and step.
+      tolerance: 0.00001       # unit: m; Stop when the foot is this close to the target.
+      damping: 0.001           # unit: m; Damping of the least squares step near singularities.
+      warn_residual: 0.01      # unit: m; Warn when a foot target is further than this out of reach.

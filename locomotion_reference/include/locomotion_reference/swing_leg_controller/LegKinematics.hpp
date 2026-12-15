@@ -12,10 +12,14 @@ namespace locomotion_reference
      */
     struct LegGeometry
     {
-        Eigen::Vector3d hipPosition;     // Hip joint in the body frame (m), e.g. ( +-0.1934, +-0.0465, 0 ) on the Go2
-        Eigen::Vector3d thighOffset;     // Thigh joint from the hip joint, in the hip frame (m), e.g. ( 0, +-0.0955, 0 )
-        double          thighLength;     // Thigh joint to calf joint, straight down the thigh (m)
-        double          calfLength;      // Calf joint to the foot, straight down the calf (m)
+        /// Hip joint position, m, body frame; e.g. ( +-0.1934, +-0.0465, 0 ) on the Go2.
+        Eigen::Vector3d hipPosition;
+        /// Thigh joint position relative to the hip joint, m, hip frame; e.g. ( 0, +-0.0955, 0 ).
+        Eigen::Vector3d thighOffset;
+        /// Thigh joint to calf joint, straight down the thigh, m.
+        double          thighLength;
+        /// Calf joint to the foot, straight down the calf, m.
+        double          calfLength;
     };
 
 
@@ -24,9 +28,12 @@ namespace locomotion_reference
      */
     struct JointReference
     {
-        Eigen::Vector3d positions;       // Desired joint angles (rad)
-        Eigen::Vector3d velocities;      // Desired joint velocities (rad/s)
-        Eigen::Vector3d accelerations;   // Desired joint accelerations (rad/s^2), the feedforward of the tracking law
+        /// Desired joint angles, hip thigh calf, rad.
+        Eigen::Vector3d positions;
+        /// Desired joint velocities, hip thigh calf, rad/s.
+        Eigen::Vector3d velocities;
+        /// Desired joint accelerations, hip thigh calf, rad/s^2; the feedforward of the tracking law.
+        Eigen::Vector3d accelerations;
     };
 
 
@@ -35,8 +42,10 @@ namespace locomotion_reference
      */
     struct JointState
     {
-        Eigen::Vector3d positions;       // Measured joint angles (rad)
-        Eigen::Vector3d velocities;      // Measured joint velocities (rad/s)
+        /// Measured joint angles, hip thigh calf, rad.
+        Eigen::Vector3d positions;
+        /// Measured joint velocities, hip thigh calf, rad/s.
+        Eigen::Vector3d velocities;
     };
 
 
@@ -92,6 +101,7 @@ namespace locomotion_reference
                                                     const Eigen::Vector3d & jointSeed ) const;
 
         private:
+            /// The leg's hip position, thigh offset and link lengths, m, used by every kinematic computation.
             LegGeometry geometry;
     };
 
