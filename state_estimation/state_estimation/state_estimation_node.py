@@ -1054,6 +1054,7 @@ class StateEstimationNode( Node ):
         return nis, dof
 
 
+    # REVIEW(2026-12-15): anchor TF broadcast after each T_WO assignment (NMPC 653a840)
     def publish_anchor_transform( self, odom_time : float ) -> None:
         """
         Broadcast the external odometry anchor T_WO as odom_frame -> the odometry's frame on /tf_static.

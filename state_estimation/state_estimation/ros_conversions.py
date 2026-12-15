@@ -360,6 +360,7 @@ def convert_odometry_message_to_transform( message : Odometry ) -> TransformStam
 
 
 # 03_state_estimation/03_odometry_fusion_and_output.md (contract:se-odometry-anchor-transform-message), added 2026-12-15: the external odometry's frame in the TF tree
+# REVIEW(2026-12-15): new conversion, odom -> external odometry frame anchor TF (NMPC 653a840)
 def convert_anchor_transform_to_message( transform_world_odom : np.ndarray, stamp : Time, odom_frame : str, odometry_frame : str ) -> TransformStamped:
     """
     Convert the external odometry anchor T_WO to the odom_frame -> odometry_frame transform.
