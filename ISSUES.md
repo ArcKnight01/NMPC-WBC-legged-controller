@@ -2,6 +2,86 @@
 
 ## Active
 
+### [Open] CTL-REF-MPC-0098 · Extract MPC parameter declarations without changing startup behaviour
+<a id="ctl-ref-mpc-0098"></a>
+
+- Type: REF
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/MpcNode.cpp`
+- Priority: P2
+
+**Question or problem:** Parameter declaration and validation share a large constructor with runtime assembly. Existing symbol reviews do not cover this extraction.
+
+**Evidence:** [MPC node](terrain_aware_legged_mpc/src/MpcNode.cpp).
+
+**Required outcome:** Pilot a package-local parameter declaration/validation file; leave solver lifecycle, reference-manager locks and OCS2 overrides in place.
+
+**Close when:** Parameter names, defaults, declared types, validation order and selectors match before/after; MPC build and package tests pass; trace and CR IDs are preserved.
+
+### [Review] CTL-DR-WBC-0002 · Choose one WBC contact-event boundary across dispatch and retry
+<a id="ctl-dr-wbc-0002"></a>
+
+- Type: DR
+- Package: `terrain_aware_legged_wbc`
+- Path: `terrain_aware_legged_wbc/src/WbcNode.cpp`
+- Priority: P1
+
+**Question or problem:** The dispatch predicate and retry path use different boundary searches, which can classify equality differently. Whether this caused a failed run is unverified.
+
+**Evidence:** [WBC node](terrain_aware_legged_wbc/src/WbcNode.cpp). Related documentation work: [CTL-TRC-WBC-0001](#ctl-trc-wbc-0001).
+
+**Required outcome:** Select the exact OCS2 event convention for sampling, dispatch and retry; keep suppression, resend and watchdog responsibilities distinct.
+
+**Close when:** Record the owner decision and verify before/equal/after event under both relevant selectors, including absent bracketing measurements; record a separate implementation issue if needed.
+
+### [Review] CTL-DR-LRG-0013 · Separate foothold terrain provenance from scheduled touchdown
+<a id="ctl-dr-lrg-0013"></a>
+
+- Type: DR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/`
+- Priority: P2
+
+**Question or problem:** A recent terrain header and a scheduled touchdown do not by themselves prove that a map supplied the chosen foothold or contact normal.
+
+**Evidence:** Locomotion reference planner and published foothold metadata.
+
+**Required outcome:** Decide how to mark actual terrain contribution and fallbacks, and keep the proposed body-at-touchdown prediction separate from the current measured-state path.
+
+**Close when:** Compare same-frame fresh, stale and wrong-frame snapshots, verify selected fallback and phase association, and retain distinct exact swing overloads.
+
+### [Review] CTL-CR-SE-0007 · Validate EKF correction, covariance reset and replay boundaries
+<a id="ctl-cr-se-0007"></a>
+
+- Type: CR
+- Package: `state_estimation`
+- Path: `state_estimation/`
+- Priority: P1
+
+**Question or problem:** The filter audit calls for checking the reset, measurement timing and drift sensitivity independently of the executor/memory work.
+
+**Evidence:** [Estimator implementation](state_estimation/). Related: [CTL-CR-ROOT-0005](#ctl-cr-root-0005), the documentation audit.
+
+**Required outcome:** Check the active nominal-state and error-state paths against the approved equations. Inspect one reset per injection, joint timing, stance selection and bias/drift cases; separate structural refactoring from filter changes.
+
+**Close when:** Document results for both normal and deliberately delayed/drifting inputs, with innovations, covariance and timestamps. Keep unresolved design choices explicit.
+
+### [Open] CTL-TRC-CB-0002 · Reconcile which execution relay owns each launch profile
+<a id="ctl-trc-cb-0002"></a>
+
+- Type: TRC
+- Package: `legged_controller_bringup`
+- Path: `legged_controller_bringup/`
+- Priority: P2
+
+**Question or problem:** The paired effort command and an independently received velocity/effort relay are different contracts. Source links for the watchdog were corrected, but that does not identify the relay for every launch.
+
+**Evidence:** [Execution interface](execution_interface/src/execution_interface.cpp) and controller profile assembly.
+
+**Required outcome:** Map each launch profile to the actual relay, its inputs and clock. Correct source and companion references without changing command or watchdog policies.
+
+**Close when:** Each supported profile has one traced command owner; timeout, rewind and no-publish behaviour are attributed to the correct route.
+
 ### [Review] CTL-TRC-WBC-0001 · Timer callback companion contract
 <a id="ctl-trc-wbc-0001"></a>
 <a id="wbc-01"></a>
