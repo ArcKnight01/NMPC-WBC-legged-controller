@@ -68,6 +68,7 @@ namespace terrain_aware_legged_mpc{
      * @param foothold  Planned foothold of the foot.
      * @return          Unit surface normal n_i, W.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): no caller; read foothold.normal. See CODE_REVIEW.md" )]]
     Eigen::Vector3d getSurfaceNormal( const Foothold & foothold );
 
     /**
@@ -246,6 +247,7 @@ namespace terrain_aware_legged_mpc{
      * @param footholdPosition  m, planned foothold p_td,i, W.
      * @return                  m, residual, shape (3,).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; the live problem uses TouchdownPositionCost. See CODE_REVIEW.md" )]]
     Eigen::Vector3d computeTouchdownResidual( const Eigen::Vector3d & footPosition,
                                               const Eigen::Vector3d & footholdPosition );
 

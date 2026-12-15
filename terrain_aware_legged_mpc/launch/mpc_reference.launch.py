@@ -10,8 +10,10 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer
 from launch_ros.descriptions import ComposableNode
 from launch_ros.parameter_descriptions import ParameterValue
+from typing_extensions import deprecated
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): no launch includes this file, and the MpcReferenceNode plugin it loads is never built; use mpc.launch.py. See CODE_REVIEW.md" )
 def generate_launch_description():
     config_directory        = os.path.join( get_package_share_directory( "terrain_aware_legged_mpc" ), "config" )
     default_config_file     = os.path.join( config_directory, "core", "core_param.yaml" )

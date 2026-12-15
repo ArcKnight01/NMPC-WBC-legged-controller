@@ -27,6 +27,7 @@ ROS-independent and Pinocchio-independent: NumPy only.
 from __future__ import annotations
 
 import numpy as np
+from typing_extensions import deprecated
 
 from .go2_constants import (
     CALF_LENGTH,
@@ -42,6 +43,7 @@ from .go2_constants import (
 )
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): only unit tests and the unwired compute_leg_joint_angles call it. See CODE_REVIEW.md" )
 def compute_hip_position_body( leg_index : int ) -> np.ndarray:
     """
     Compute the hip joint position of one leg in the base frame.
@@ -67,6 +69,7 @@ def compute_hip_position_body( leg_index : int ) -> np.ndarray:
     return np.array( [ LEG_FRONT_SIGNS[ leg_index ] * HIP_OFFSET_X, LEG_SIDE_SIGNS[ leg_index ] * HIP_OFFSET_Y, 0.0 ] )
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): only unit tests and the unwired compute_foot_joint_angles call it. See CODE_REVIEW.md" )
 def compute_leg_joint_angles( foot_position_body : np.ndarray, leg_index : int ) -> tuple[ np.ndarray, bool ]:
     """
     Compute the hip, thigh and calf angles that put one foot at a base-frame position.
@@ -125,6 +128,7 @@ def compute_leg_joint_angles( foot_position_body : np.ndarray, leg_index : int )
     return clipped, is_exact
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )
 def compute_foot_joint_angles( foot_positions_body : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
     """
     Compute the joint angles of all four legs from the four foot positions.

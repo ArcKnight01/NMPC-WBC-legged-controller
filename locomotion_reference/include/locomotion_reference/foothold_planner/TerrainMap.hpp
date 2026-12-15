@@ -180,6 +180,7 @@ namespace locomotion_reference
              * @param end    End of the segment, world x, y, m.
              * @return       Maximum height, m, or std::nullopt when no sample is valid.
              */
+            [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )]]
             std::optional<double> computeMaximumElevationAlongSegment( const Eigen::Vector2d & start,
                                                                         const Eigen::Vector2d & end ) const;
 

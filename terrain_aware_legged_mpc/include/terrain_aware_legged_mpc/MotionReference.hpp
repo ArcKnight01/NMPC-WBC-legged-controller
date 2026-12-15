@@ -17,6 +17,7 @@ namespace terrain_aware_legged_mpc
      * @param timeStep   Largest spacing between knots, s, positive.
      * @return           N + 1 knot times, s, with N = ceil( horizon / timeStep ).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     std::vector<double> computeKnotTimes( double startTime,
                                           double horizon,
                                           double timeStep );
@@ -27,6 +28,7 @@ namespace terrain_aware_legged_mpc
      * @param orientation  Base orientation, body to world, unit quaternion.
      * @return             (yaw, pitch, roll), rad; yaw and roll in (-pi, pi], pitch in [-pi/2, pi/2].
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     Eigen::Vector3d computeEulerZyxFromQuaternion( const Eigen::Quaterniond & orientation );
 
     /**
@@ -35,6 +37,7 @@ namespace terrain_aware_legged_mpc
      * @param eulerZyx  (yaw, pitch, roll), rad.
      * @return          Orientation, body to world, unit quaternion: R = R_z( yaw ) R_y( pitch ) R_x( roll ).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     Eigen::Quaterniond computeQuaternionFromEulerZyx( const Eigen::Vector3d & eulerZyx );
 
     /**
@@ -44,6 +47,7 @@ namespace terrain_aware_legged_mpc
      * @param yaw          New yaw, rad, any branch.
      * @return             New yaw on the branch of the previous yaw, rad, within pi of previousYaw.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     double computeUnwrappedYaw( double previousYaw,
                                 double yaw );
 
@@ -55,6 +59,7 @@ namespace terrain_aware_legged_mpc
      * @param elapsedTime  Time since the estimate, s.
      * @return             Reference yaw, rad, unwrapped.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     double computeExtrapolatedYaw( double initialYaw,
                                    double yawRate,
                                    double elapsedTime );
@@ -66,6 +71,7 @@ namespace terrain_aware_legged_mpc
      * @param planarVelocity  (v_x, v_y) in the heading frame, m/s.
      * @return                (v_x, v_y) in the world frame, m/s.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     Eigen::Vector2d computeWorldPlanarVelocity( double                  yaw,
                                                 const Eigen::Vector2d & planarVelocity );
 
@@ -79,6 +85,7 @@ namespace terrain_aware_legged_mpc
      * @param elapsedTime     Duration of the motion, s.
      * @return                (dx, dy) in the world frame, m.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     Eigen::Vector2d computePlanarDisplacement( double                  initialYaw,
                                                const Eigen::Vector2d & planarVelocity,
                                                double                  yawRate,
@@ -94,6 +101,7 @@ namespace terrain_aware_legged_mpc
      * @param convergenceTime   Time to reach the nominal values, s; zero or less jumps to them at once.
      * @return                  Reference (z, pitch, roll): m, rad, rad.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     Eigen::Vector3d computePostureReference( const Eigen::Vector3d & estimatedPosture,
                                              const Eigen::Vector3d & nominalPosture,
                                              double                  elapsedTime,
@@ -107,6 +115,7 @@ namespace terrain_aware_legged_mpc
      * @param gravity       Gravitational acceleration, m/s^2, positive.
      * @return              Forces (f_FL, f_FR, f_RL, f_RR), world frame, N, shape (12,); zero for swing feet and when no foot is in stance.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     Eigen::Matrix<double, 3 * NUM_LEGS, 1> computeGravityCompensatingForces( const ContactFlags & contactFlags,
                                                                              double               robotMass,
                                                                              double               gravity );
@@ -117,6 +126,7 @@ namespace terrain_aware_legged_mpc
      * @param contactFlags  Stance flag of each leg, order FL, FR, RL, RR.
      * @return              8 c_FL + 4 c_FR + 2 c_RL + c_RR, in 0 to 15 (15 = all stance).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     int computeContactMode( const ContactFlags & contactFlags );
 
     /**
@@ -127,6 +137,7 @@ namespace terrain_aware_legged_mpc
      * @param timeAfter        Later time with a different mode, s.
      * @return                 Switching time, s, within 1e-6 s.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     double solveModeSwitchTime( const ContactScheduleFunction & contactSchedule,
                                 double                          timeBefore,
                                 double                          timeAfter );
@@ -139,6 +150,7 @@ namespace terrain_aware_legged_mpc
      * @param contactSchedule  Contact configuration as a function of time; empty when every foot stays in stance.
      * @return                 Switching times and modes; one mode and no events when the mode never changes.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     ModeSchedule buildModeSchedule( const std::vector<double> &     knotTimes,
                                     const std::vector<int> &        knotModes,
                                     const ContactScheduleFunction & contactSchedule );

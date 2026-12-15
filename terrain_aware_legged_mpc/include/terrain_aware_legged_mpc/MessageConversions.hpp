@@ -138,6 +138,7 @@ namespace terrain_aware_legged_mpc{
      * @param message  traversability_aware_legged_interfaces/RigidBodyState.
      * @return         The rigid-body state.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): nothing publishes or subscribes to RigidBodyState; the node builds the state from odometry and joint states. See CODE_REVIEW.md" )]]
     RigidBodyState convertRigidBodyStateMessageToRigidBodyState( const traversability_aware_legged_interfaces::msg::RigidBodyState & message );
 
 
@@ -153,6 +154,7 @@ namespace terrain_aware_legged_mpc{
      * @param message  geometry_msgs/Twist from cmd_vel.
      * @return         The velocity command.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; the node uses convertTwistMessageToSpatialVelocityCommand. See CODE_REVIEW.md" )]]
     VelocityCommand convertTwistMessageToVelocityCommand( const geometry_msgs::msg::Twist & message );
 
     /**

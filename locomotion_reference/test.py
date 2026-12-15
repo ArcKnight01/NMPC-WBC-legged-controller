@@ -1,18 +1,22 @@
-"""Basic matplotlib plot: actual (ground-truth) path of our controller vs the baseline on the terrain-course loop.
+"""
+Basic matplotlib plot: actual (ground-truth) path of our controller vs the baseline on the terrain-course loop.
 
 Usage: python3 plot_vs_baseline.py <output.png> <controller bag> <baseline bag>
 """
 import sys
 
 import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import rosbag2_py
 from rclpy.serialization import deserialize_message
+import rosbag2_py
 from rosidl_runtime_py.utilities import get_message
+from typing_extensions import deprecated
+
+matplotlib.use("Agg")
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): stray plotting script, not installed and run by nothing. See CODE_REVIEW.md" )
 def last_paths(bag):
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=bag, storage_id="mcap"), rosbag2_py.ConverterOptions("cdr", "cdr"))

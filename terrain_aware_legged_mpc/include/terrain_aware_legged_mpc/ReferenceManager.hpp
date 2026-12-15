@@ -800,6 +800,7 @@ namespace terrain_aware_legged_mpc{
      * @param timeStep         s, dt.
      * @return                 Desired planar pose at sample k + 1, W.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; buildBaseReferenceTrajectory writes the same steps inline. See CODE_REVIEW.md" )]]
     PlanarReferencePose advancePlanarReferencePose( const PlanarReferencePose & pose,
                                                     const VelocityCommand &     velocityCommand,
                                                     double                      timeStep );
@@ -837,6 +838,7 @@ namespace terrain_aware_legged_mpc{
      * @param timeStep                s, dt.
      * @return                        Desired base pose at sample k + 1, W.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): declared only, with no definition and no caller. See CODE_REVIEW.md" )]]
     SpatialReferencePose advanceSpatialReferencePose( const SpatialReferencePose &   pose,
                                                       const SpatialVelocityCommand & spatialVelocityCommand,
                                                       double                         timeStep );

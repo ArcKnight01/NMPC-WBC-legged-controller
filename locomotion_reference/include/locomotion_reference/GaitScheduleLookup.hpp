@@ -49,6 +49,7 @@ namespace locomotion_reference
      * @param schedule  Contact schedule of a trot.
      * @return          Stance duration, s.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; live code uses computeStanceDurationFromSchedule. See CODE_REVIEW.md" )]]
     double computeStanceDuration( const ContactSchedule & schedule );
 
     /**

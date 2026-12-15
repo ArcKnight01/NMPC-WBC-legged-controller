@@ -16,6 +16,7 @@ import math
 import numpy as np
 
 from state_estimation.robot_model.go2_constants import NUM_FEET
+from typing_extensions import deprecated
 
 
 def compute_force_magnitude( force : np.ndarray ) -> float:
@@ -70,6 +71,7 @@ def is_foot_in_stance( force_magnitudes : np.ndarray, threshold : float ) -> np.
     return np.asarray( force_magnitudes, dtype = float ).reshape( NUM_FEET ) > threshold
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )
 def is_foot_force_stale( last_force_times : np.ndarray, now : float, timeout : float ) -> np.ndarray:
     """
     Determine whether each foot's force reading is missing or older than a timeout.

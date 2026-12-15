@@ -105,6 +105,7 @@ namespace terrain_aware_legged_mpc{
      * @param footPositionWeight      W_i, shape (3, 3), the same for every foot.
      * @return                        l_swing.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): no caller. See CODE_REVIEW.md" )]]
     double computeSwingFootCost( const std::array<Eigen::Vector3d, 4> & footPositions,
                                  const std::array<Eigen::Vector3d, 4> & referenceFootPositions,
                                  const ContactFlags &                   contactFlags,
@@ -125,6 +126,7 @@ namespace terrain_aware_legged_mpc{
      * @param barrierRelaxation  delta.
      * @return                   p( h ), a cost.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; the live problem uses the OCS2 RelaxedBarrierPenalty. See CODE_REVIEW.md" )]]
     double computeRelaxedBarrierPenalty( double value, double barrierWeight, double barrierRelaxation );
 
     /**
@@ -137,6 +139,7 @@ namespace terrain_aware_legged_mpc{
      * @param contactFlags  Planned contact flags at this time.
      * @return              l_cone, a cost.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )]]
     double computeCombinedFrictionConeCost( const std::array<double, 4> & penalties,
                                     const ContactFlags &          contactFlags );
 
@@ -153,6 +156,7 @@ namespace terrain_aware_legged_mpc{
      * @param timeSteps   s, dt_k = t_(k+1) - t_k, size N.
      * @return            J, the cost of the horizon.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )]]
     double computeHorizonCost( const std::vector<double> & stageCosts,
                                const std::vector<double> & timeSteps );
 

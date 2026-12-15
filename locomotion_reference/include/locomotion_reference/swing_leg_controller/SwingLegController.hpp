@@ -22,7 +22,7 @@ namespace locomotion_reference
      * A swing leg control law: the joint accelerations that drive a swing leg's joints onto their reference.
      * The whole-body controller turns these accelerations into joint torques through its swing leg task.
      */
-    class SwingLegController
+    class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests build it through buildSwingLegController. See CODE_REVIEW.md" )]] SwingLegController
     {
         public:
             virtual ~SwingLegController() = default;
@@ -42,7 +42,7 @@ namespace locomotion_reference
     /**
      * A proportional-derivative (PD) law on the joint errors, with the reference acceleration fed forward.
      */
-    class PdSwingLegController : public SwingLegController
+    class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests build it through buildSwingLegController. See CODE_REVIEW.md" )]] PdSwingLegController : public SwingLegController
     {
         public:
             /**
@@ -71,7 +71,7 @@ namespace locomotion_reference
      * The project's own swing leg law. It starts as the PD law, so that selecting it changes nothing until
      * computeJointAcceleration is replaced.
      */
-    class CustomSwingLegController : public SwingLegController
+    class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests build it through buildSwingLegController. See CODE_REVIEW.md" )]] CustomSwingLegController : public SwingLegController
     {
         public:
             /**
@@ -103,6 +103,7 @@ namespace locomotion_reference
      * @param gains  Position gain kp (1/s^2) and velocity gain kd (1/s), passed to the controller.
      * @return       The controller, owned by the caller.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )]]
     std::unique_ptr<SwingLegController> buildSwingLegController( const std::string &   name,
                                                                  const SwingLegGains & gains );
 }

@@ -43,7 +43,7 @@ namespace locomotion_reference
     /**
      * Kinematics of one leg relative to the body: forward kinematics, its Jacobian, and numerical inverse kinematics
      */
-    class LegKinematics
+    class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests and the unwired SwingLegController use it; the swing node uses RobotKinematics. See CODE_REVIEW.md" )]] LegKinematics
     {
         public:
             /**
@@ -106,6 +106,7 @@ namespace locomotion_reference
      * @param jointSeed      Measured hip, thigh and calf angles, shape (3), rad.
      * @return               Desired joint angles (rad), velocities (rad/s) and accelerations (rad/s^2).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; the swing node solves inverse kinematics with RobotKinematics. See CODE_REVIEW.md" )]]
     JointReference buildJointReference( const LegKinematics &   legKinematics,
                                         const FootReference &   footReference,
                                         const BaseState &       baseState,

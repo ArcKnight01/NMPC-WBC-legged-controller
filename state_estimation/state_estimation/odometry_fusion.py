@@ -33,6 +33,7 @@ import numpy as np
 from state_estimation.ekf_core import (ERROR_DIM, IDX_P, IDX_TH, EkfState, apply_error_reset, compute_innovation_covariance, compute_joseph_covariance,
                                        compute_kalman_gain, compute_normalized_innovation_squared, compute_so3_exp, compute_so3_log,
                                        update_state_with_error, update_state_with_measurement)
+from typing_extensions import deprecated
 
 
 # PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/03_odometry_fusion_and_output.md, "Choosing omega" (determinant and trace criteria)
@@ -796,6 +797,7 @@ def is_odometry_increment_consistent( increment_residual : np.ndarray, position_
 
 
 # 03_state_estimation/03_odometry_fusion_and_output.md (alg:se-update-state-with-odometry-sequential), added 2026-12-07: covariance intersection gave the odometry zero weight
+@deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; the node uses update_state_with_odometry. See CODE_REVIEW.md" )
 def update_state_with_odometry_sequential( state               : EkfState,
                                            odometry_position   : np.ndarray,
                                            odometry_rotation   : np.ndarray,

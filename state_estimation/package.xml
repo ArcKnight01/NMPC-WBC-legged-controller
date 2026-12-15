@@ -45,6 +45,7 @@
   <exec_depend>python3-matplotlib</exec_depend>
   <!-- same form as the team workspace; resolves to ros-$ROS_DISTRO-pinocchio via rosdep -->
   <depend>pinocchio</depend>
+  <exec_depend>python3-typing-extensions</exec_depend>   <!-- deprecated decorator on unwired functions -->
 
   <test_depend>ament_flake8</test_depend>
   <test_depend>python3-pytest</test_depend>

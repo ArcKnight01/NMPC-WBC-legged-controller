@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 import numpy as np
+from typing_extensions import deprecated
 
 
 def get_plot_subplots(title : str, number_rows : int = 1, number_columns : int = 1,
@@ -85,6 +86,7 @@ def plot_time_series(t : np.ndarray, data : np.ndarray, title : str,
     return figure, axes
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): no caller. See CODE_REVIEW.md" )
 def plot_magnetometer_calibration(t : np.ndarray, raw_magnetometer : np.ndarray,
                                   corrected_magnetometer : np.ndarray, title : str,
                                   subplot_titles : tuple[str, str, str, str],
@@ -178,6 +180,7 @@ def plot_time_series_comparison(
     return figure, axes
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): no caller. See CODE_REVIEW.md" )
 def plot_xy_comparison(
     x : tuple[np.ndarray, ...],
     y : tuple[np.ndarray, ...],
@@ -207,6 +210,7 @@ def plot_xy_comparison(
     return figure, axes
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): no caller. See CODE_REVIEW.md" )
 def plot_time_intervals(axes : Axes, intervals : np.ndarray, legend_label : str, **plot_options : Any) -> Axes:
 
 

@@ -48,6 +48,7 @@ namespace terrain_aware_legged_mpc{
      * @param zyxEulerAngles  rad, ( yaw, pitch, roll ).
      * @return                R_WB, rotation of the base frame B relative to W.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; use convertZyxEulerAnglesToQuaternion(...).toRotationMatrix(). See CODE_REVIEW.md" )]]
     Eigen::Matrix3d computeRotationMatrixFromZyxEulerAngles( const Eigen::Vector3d & zyxEulerAngles );
 
     /**
@@ -61,6 +62,7 @@ namespace terrain_aware_legged_mpc{
      * @param rotation  R_WB.
      * @return          rad, ( yaw, pitch, roll ).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; use convertQuaternionToZyxEulerAngles. See CODE_REVIEW.md" )]]
     Eigen::Vector3d convertRotationMatrixToZyxEulerAngles( const Eigen::Matrix3d & rotation );
 
     /**
@@ -99,6 +101,7 @@ namespace terrain_aware_legged_mpc{
      * @param vector       v_W.
      * @return             v_B.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )]]
     Eigen::Vector3d rotateWorldVectorToBase( const Eigen::Quaterniond & orientation,
                                              const Eigen::Vector3d &    vector );
 

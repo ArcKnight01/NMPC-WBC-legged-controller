@@ -254,6 +254,7 @@ namespace terrain_aware_legged_mpc{
      * @param timeStep               s, dt_k.
      * @return                       F_k( x_k, u_k ), shape (24,).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): called only by the unwired integrateStateDerivative and by unit tests; OCS2 integrates the live problem. See CODE_REVIEW.md" )]]
     Eigen::VectorXd computeRungeKutta2Step( const Eigen::VectorXd & state,
                                             const Eigen::VectorXd & firstStageDerivative,
                                             const Eigen::VectorXd & secondStageDerivative,
@@ -279,6 +280,7 @@ namespace terrain_aware_legged_mpc{
      * @param timeStep            s, dt_k.
      * @return                    F_k( x_k, u_k ), shape (24,).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): no caller; OCS2 discretisation in buildSqpMpc integrates the live problem. See CODE_REVIEW.md" )]]
     Eigen::VectorXd integrateStateDerivative( const Eigen::VectorXd &    state,
                                               const Eigen::VectorXd &    input,
                                               ocs2::PinocchioInterface & pinocchioInterface,
@@ -299,6 +301,7 @@ namespace terrain_aware_legged_mpc{
      * @param simulatedState  F_k( x_k, u_k ), shape (24,).
      * @return                r_k, shape (24,).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )]]
     Eigen::VectorXd computeShootingDefect( const Eigen::VectorXd & nextState,
                                            const Eigen::VectorXd & simulatedState );
 

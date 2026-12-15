@@ -31,6 +31,7 @@ import numpy as np
 
 from state_estimation.ekf_core import compute_rotation_from_quaternion
 from state_estimation.synthetic_data import compute_rotation_from_euler_zyx
+from typing_extensions import deprecated
 
 
 PATH_SAMPLE_PERIOD   = 0.5    # s; about one gait cycle (0.45 s), so lateral sway does not inflate path length
@@ -278,6 +279,7 @@ def compute_error_series( estimate : Trajectory, truth : Trajectory, t_start : f
                         estimate            = est )
 
 
+@deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )
 def compute_normalized_estimation_error_squared( error : np.ndarray, covariance : np.ndarray ) -> float:
     """
     Compute the NEES of an estimation error against the filter's covariance (evaluation only: the error needs ground truth).

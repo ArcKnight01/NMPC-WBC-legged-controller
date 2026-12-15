@@ -49,6 +49,7 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>python3-typing-extensions</exec_depend>   <!-- mpc_reference.launch.py: deprecated decorator -->
 
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>go2_description</test_depend>   <!-- the model tests load its URDF and OCS2 files -->

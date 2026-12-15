@@ -53,3 +53,35 @@ with frame and trajectory tests, then compare estimated and commanded attitude
 in simulation.
 
 [Reference manager](terrain_aware_legged_mpc/pseudocode/ReferenceManager.md#buildmpcreferences-pseudocode)
+
+### [Review] CTL-CR-ROOT-0001 · Disposition of controller code review findings
+<a id="ctl-cr-root-0001"></a>
+
+- Type: CR
+- Package: `Repository-wide`
+- Path: `.`
+- Priority: P2
+
+**Question or problem:** The audit identified deprecated controller paths, proposed blocks without a runtime caller, and coding-standard gaps.
+
+**Evidence:** [Controller code review](CODE_REVIEW.md) records the symbols and caller evidence.
+
+**Required outcome:** Decide the disposition of the findings and link independently scoped changes.
+
+**Close when:** Each review item has a verified correction, a linked follow-up issue, or an accepted rationale.
+
+### [Review] CTL-DR-MPC-0001 · Decide how to expose the alternative mode schedule
+<a id="ctl-dr-mpc-0001"></a>
+
+- Type: DR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/`
+- Priority: P2
+
+**Question or problem:** The alternative subscription and schedule construction are disabled in source comments.
+
+**Evidence:** [MPC node implementation](terrain_aware_legged_mpc/src/MpcNode.cpp) and [controller review](CODE_REVIEW.md).
+
+**Required outcome:** Record the intended dispatch contract and decide whether to retain the alternative as a supported option.
+
+**Close when:** The selected alternative and rationale are recorded and any implementation work has a linked issue.

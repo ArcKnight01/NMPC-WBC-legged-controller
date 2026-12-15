@@ -22,6 +22,7 @@ namespace locomotion_reference
      * @param phaseOffsets  Phase offset of each leg, FL FR RL RR, as a fraction of the period.
      * @return              True when the gait is the trot.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): TrotGait is used only by unit tests; the live scheduler uses buildGaitSchedule. See CODE_REVIEW.md" )]]
     bool isTrotGait( double dutyFactor, const std::vector<double> & phaseOffsets );
 
     /**
@@ -31,6 +32,7 @@ namespace locomotion_reference
      * @param halfPeriod  Half the gait period, s.
      * @return            Phase index k = floor( t / halfPeriod + PHASE_BOUNDARY_EPSILON ).
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): TrotGait is used only by unit tests; the live scheduler uses buildGaitSchedule. See CODE_REVIEW.md" )]]
     long long computeTrotPhaseIndex( double t, double halfPeriod );
 
     /**
@@ -43,5 +45,6 @@ namespace locomotion_reference
      * @return        The contact schedule: horizon = period, eventTimes = [ t, k + 1, k + 2, ... ] * T / 2 and the
      *                alternating trot contact masks.
      */
+    [[deprecated( "Not wired in (code audit 2026-12-14): TrotGait is used only by unit tests; the live scheduler uses buildGaitSchedule. See CODE_REVIEW.md" )]]
     ContactSchedule buildTrotSchedule( double t, double period );
 }

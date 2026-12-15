@@ -36,7 +36,7 @@ namespace terrain_aware_legged_mpc
      * trajectories (ocs2_msgs/MpcTargetTrajectories), the mode schedule (ocs2_msgs/ModeSchedule) and the reference base
      * path (nav_msgs/Path, for RViz).
      */
-    class MpcReferenceNode : public rclcpp::Node
+    class [[deprecated( "Not wired in (code audit 2026-12-14): its target needs the package swing_leg_controller, which no longer exists, so it is never built or launched; MpcNode with TerrainAwareReferenceManager replaces it. See CODE_REVIEW.md" )]] MpcReferenceNode : public rclcpp::Node
     {
         public:
             /**

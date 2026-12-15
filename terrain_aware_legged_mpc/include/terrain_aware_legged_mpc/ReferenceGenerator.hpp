@@ -15,7 +15,7 @@ namespace terrain_aware_legged_mpc
      * x = ( l_G/m, k_G/m, p_b, theta_b ZYX, q_j ), and the input u = ( f_FL, f_FR, f_RL, f_RR, dq_j ).
      * No ROS and no OCS2 types, so the MPC can call it in-process and the node can call it on a timer.
      */
-    class ReferenceGenerator
+    class [[deprecated( "Not wired in (code audit 2026-12-14): used only by the unbuilt MpcReferenceNode and its unbuilt test; TerrainAwareReferenceManager replaces it. See CODE_REVIEW.md" )]] ReferenceGenerator
     {
         public:
             /**
