@@ -3,12 +3,22 @@ Starts mpc_node, which solves the Go2 MPC on a timer and publishes the policy on
 
 Usage: ros2 launch terrain_aware_legged_mpc mpc.launch.py
 
-Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
-design_file (default config/design_config.yaml), tuning_file (default config/tuning_config.yaml), preset (default empty; for example touchdown_xy: the files of
-config/presets/<preset>/), overlay_parameters_file (default empty: none; a bringup preset's mpc.yaml, loaded last),
-extra_overlay_parameters_file (default empty; a run overlay after it), odom_frame (default empty: the files'; set last),
-odometry_topic (default state_estimation/odom, remapped onto the node's relative odom), stand_up (default false; true sets
-stand_up.enabled: the MPC holds the pose and stands up on a /stand_up message).
+Arguments (parameter files load in this order; a later file overrides an earlier one):
+- use_sim_time (default true): follow the simulation clock.
+- namespace (default empty): namespace of the container, the node and its relative topics.
+- parameters_file (default config/core/core_param.yaml): core parameters.
+- setup_file (default legged_controller_bringup config/setups/go2/go2.yaml): robot setup, after parameters_file.
+- design_file (default config/design_config.yaml): design selectors, after setup_file.
+- tuning_file (default config/tuning_config.yaml): tuning values, after design_file.
+- preset (default empty): folder of config/presets/ (for example touchdown_xy) whose core_param.yaml,
+  design_config.yaml and tuning_config.yaml, where present, load after tuning_file; an unknown preset is an error.
+- overlay_parameters_file (default empty: none): a bringup preset's mpc.yaml, after the preset.
+- extra_overlay_parameters_file (default empty: none): a run overlay, after overlay_parameters_file.
+- odom_frame (default empty: the files' value): odom_frame set after every file.
+- gait_file (default empty: the files' value or go2_description gait.info): OCS2 gait templates of contact schedule
+  option C.
+- odometry_topic (default state_estimation/odom): remapped onto the node's relative odom topic.
+- stand_up (default false): true sets stand_up.enabled; the MPC holds the pose and stands up on a stand_up message.
 
 @author: Aidan Carrier
 """
@@ -27,12 +37,13 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 def build_mpc_container( context : LaunchContext ) -> list:
     """
-    Build the component container that loads mpc_node, with the overlay parameter file appended when one is given.
+    Build the component container that loads mpc_node with the parameter files and overrides in load order.
 
     Parameters
     ----------
     context : LaunchContext
-        Launch context, used to read overlay_parameters_file.
+        Launch context, used to resolve preset, overlay_parameters_file, extra_overlay_parameters_file, odom_frame,
+        gait_file and stand_up.
 
     Returns
     -------
@@ -101,9 +112,8 @@ def generate_launch_description() -> LaunchDescription:
     Returns
     -------
     LaunchDescription
-        The launch arguments use_sim_time, namespace, parameters_file, design_file, preset, overlay_parameters_file and
-        odometry_topic, and the container that loads terrain_aware_legged_mpc::MpcNode with core_param.yaml and
-        design_config.yaml (then the preset and the overlay, if any).
+        The launch arguments listed in the module docstring, and the OpaqueFunction that builds the container loading
+        terrain_aware_legged_mpc::MpcNode (build_mpc_container).
     """
 
 

@@ -14,6 +14,8 @@ namespace terrain_aware_legged_mpc
      * from the estimated heading. The state follows the OCS2 centroidal model,
      * x = ( l_G/m, k_G/m, p_b, theta_b ZYX, q_j ), and the input u = ( f_FL, f_FR, f_RL, f_RR, dq_j ).
      * No ROS and no OCS2 types, so the MPC can call it in-process and the node can call it on a timer.
+     *
+     * @see ../../src/design.md
      */
     class [[deprecated( "Not wired in (code audit 2026-12-14): used only by the unbuilt MpcReferenceNode and its unbuilt test; TerrainAwareReferenceManager replaces it. See CODE_REVIEW.md" )]] ReferenceGenerator
     {

@@ -55,12 +55,14 @@ namespace terrain_aware_legged_mpc{
     // 2. Prediction model
 
     /**
-     * Centroidal dynamics from buildStateDerivative (PredictionModel.hpp).
+     * Implements the centroidal dynamics from buildStateDerivative (PredictionModel.hpp).
      * Interchangeable with ocs2::legged_robot::LeggedRobotDynamicsAD.
      *
      * pseudo-code:
      *     flow map:     xdot = buildStateDerivative( x, u, model, m, g )
      *     linearized:   A = d xdot / dx,  B = d xdot / du        (computeFiniteDifferenceJacobian)
+     *
+     * @see ../../pseudocode/BuildingBlockTerms.md
      */
     class BuildingBlockCentroidalDynamics final : public ocs2::SystemDynamicsBase{
         public:
@@ -128,7 +130,7 @@ namespace terrain_aware_legged_mpc{
     // 3. Cost
 
     /**
-     * Quadratic tracking cost from computeStateTrackingResidual, computeInputTrackingResidual and
+     * Implements the quadratic tracking cost from computeStateTrackingResidual, computeInputTrackingResidual and
      * computeTrackingStageCost (CostManager.hpp), with u_ref from computeFootForceReference (ReferenceManager.hpp).
      * Interchangeable with ocs2::legged_robot::LeggedRobotStateInputQuadraticCost.
      *
@@ -139,6 +141,8 @@ namespace terrain_aware_legged_mpc{
      *     dx      = computeStateTrackingResidual( x, x_ref ),  du = computeInputTrackingResidual( u, u_ref )
      *     l       = computeTrackingStageCost( dx, du, Q, R )
      *     derivatives (exact): dl/dx = Q dx, dl/du = R du, d2l/dx2 = Q, d2l/du2 = R, d2l/dudx = 0
+     *
+     * @see ../../pseudocode/BuildingBlockTerms.md
      */
     class BuildingBlockTrackingCost final : public ocs2::StateInputCost{
         public:
@@ -230,7 +234,7 @@ namespace terrain_aware_legged_mpc{
     // 4. Constraints
 
     /**
-     * Friction cone of one stance foot in the terrain contact frame, from buildContactFrame,
+     * Implements the friction cone of one stance foot in the terrain contact frame, from buildContactFrame,
      * expressContactForceInContactFrame and computeFrictionConeValue (ConstraintsManager.hpp).
      * Interchangeable with ocs2::legged_robot::FrictionConeConstraint (whose normal is fixed to z). Wrapped in
      * ocs2::StateInputSoftConstraint with the relaxed barrier, as OCS2's is.
@@ -251,6 +255,8 @@ namespace terrain_aware_legged_mpc{
      *     Change (2026-12-06): it was linear order with finite-difference dh/du and no Hessian. Without the cone's
      *     curvature the relaxed-barrier penalty leaves the internal tangential forces undamped: in TestMpcSolve the
      *     standing policy drifted to +-3.6 N fore-aft squeeze, while OCS2's cone keeps it at 0.006 N.
+     *
+     * @see ../../pseudocode/BuildingBlockTerms.md
      */
     class BuildingBlockFrictionConeConstraint final : public ocs2::StateInputConstraint{
         public:
@@ -345,12 +351,14 @@ namespace terrain_aware_legged_mpc{
 
 
     /**
-     * Zero force on one swing foot, from computeZeroForceResidual (ConstraintsManager.hpp).
+     * Implements the zero-force constraint on one swing foot, from computeZeroForceResidual (ConstraintsManager.hpp).
      * Interchangeable with ocs2::legged_robot::ZeroForceConstraint.
      *
      * pseudo-code:
      *     active when c_i = 0
      *     r_i = computeZeroForceResidual( f_i ),   dr/du = selection of f_i (exact), dr/dx = 0
+     *
+     * @see ../../pseudocode/BuildingBlockTerms.md
      */
     class BuildingBlockZeroForceConstraint final : public ocs2::StateInputConstraint{
         public:
@@ -428,7 +436,7 @@ namespace terrain_aware_legged_mpc{
 
 
     /**
-     * Zero velocity of one stance foot, from buildGeneralizedVelocityFromCentroidalState, computeFootJacobian,
+     * Implements the zero-velocity constraint on one stance foot, from buildGeneralizedVelocityFromCentroidalState, computeFootJacobian,
      * computeFootPositions (PredictionModel.hpp) and computeZeroVelocityResidual (ConstraintsManager.hpp).
      * Interchangeable with ocs2::legged_robot::ZeroVelocityConstraintCppAd with { b = 0, Av = I, Ax( 2, 2 ) = k_p }.
      *
@@ -439,6 +447,8 @@ namespace terrain_aware_legged_mpc{
      *     r_i  = computeZeroVelocityResidual( computeFootJacobian( model, q, i ), qdot )
      *     r_i,z += k_p * FK_i( q )_z                             (positionErrorGain; 0 in the Go2 task.info)
      *     linearized: dr/dx, dr/du by finite differences
+     *
+     * @see ../../pseudocode/BuildingBlockTerms.md
      */
     class BuildingBlockZeroVelocityConstraint final : public ocs2::StateInputConstraint{
         public:
@@ -529,7 +539,7 @@ namespace terrain_aware_legged_mpc{
 
 
     /**
-     * Normal velocity of one swing foot along the swing curve, from buildGeneralizedVelocityFromCentroidalState,
+     * Implements the normal-velocity constraint on one swing foot along the swing curve, from buildGeneralizedVelocityFromCentroidalState,
      * computeFootJacobian, computeFootPositions (PredictionModel.hpp) and computeNormalVelocityResidual
      * (ConstraintsManager.hpp), with the swing references of OCS2's swing planner.
      * Interchangeable with ocs2::legged_robot::NormalVelocityConstraintCppAd and the configuration that
@@ -542,6 +552,8 @@ namespace terrain_aware_legged_mpc{
      *     r_i     = computeNormalVelocityResidual( v_i, v_ref, z )        (n = z, as OCS2's)
      *     r_i    += k_p * ( FK_i( q )_z - referenceManager.getSwingHeightReference( i, t ) )
      *     linearized: dr/dx, dr/du by finite differences
+     *
+     * @see ../../pseudocode/BuildingBlockTerms.md
      */
     class BuildingBlockNormalVelocityConstraint final : public ocs2::StateInputConstraint{
         public:

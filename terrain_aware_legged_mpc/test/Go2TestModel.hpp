@@ -20,9 +20,13 @@
 namespace terrain_aware_legged_mpc_test
 {
 
-    /** The Go2 model in the MPC's convention. */
+    /** Represents the Go2 model in the MPC's convention, built as MpcNode builds it (legs FL, FR, RL, RR). */
     struct Go2TestModel{
+
+        /// Pinocchio model from go2_description's URDF, joints in the order FL, FR, RL, RR (hip, thigh, calf).
         ocs2::PinocchioInterface  pinocchioInterface;
+
+        /// Centroidal model information (dimensions, mass, foot frames) with reference.info's standing joints.
         ocs2::CentroidalModelInfo centroidalModelInfo;
     };
 

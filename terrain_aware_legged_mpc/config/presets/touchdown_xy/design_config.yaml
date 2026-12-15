@@ -1,5 +1,5 @@
 # Preset touchdown_xy: enables the MPC-owned XY touchdown tracking (a soft cost on the foot-centre XY residual at each
-# in-horizon touchdown event of the foothold plan). Load with mpc.launch.py preset:=touchdown_xy; its core_param.yaml
+# in-horizon touchdown event of the foothold plan). Load with mpc.launch.py preset:=touchdown_xy; its tuning_config.yaml
 # holds the weight.
 mpc_node:
   ros__parameters:

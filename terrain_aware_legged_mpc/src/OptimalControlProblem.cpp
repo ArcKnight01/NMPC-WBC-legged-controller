@@ -34,8 +34,10 @@ namespace terrain_aware_legged_mpc
 {
 
     /**
-     * Pre-jump XY touchdown cost of one foot. SQP calls a StateCost at the pre-jump state and the exact annotated
-     * event time, so the cost is active only at that leg's touchdown event with an accepted foothold.
+     * Implements the pre-jump XY touchdown cost of one foot. SQP calls a StateCost at the pre-jump state and the exact
+     * annotated event time, so the cost is active only at that leg's touchdown event with an accepted foothold.
+     *
+     * @see ../pseudocode/OptimalControlProblem.md
      */
     class TouchdownPositionCost final : public ocs2::StateCost
     {
@@ -163,9 +165,11 @@ namespace terrain_aware_legged_mpc
 
 
     /**
-     * Swing-foot clearance above the terrain plane of one foot (the "Terrain Clearance" box; ConstraintsManager's
-     * computeSwingClearanceValue). Active in the middle of each planned swing (phase margin at both ends); soft, through a
-     * relaxed barrier.
+     * Implements the swing-foot clearance above the terrain plane of one foot (the "Terrain Clearance" box;
+     * ConstraintsManager's computeSwingClearanceValue). Active in the middle of each planned swing (phase margin at both
+     * ends); soft, through a relaxed barrier.
+     *
+     * @see ../pseudocode/OptimalControlProblem.md
      */
     class TerrainClearanceConstraint final : public ocs2::StateConstraint
     {
@@ -343,9 +347,11 @@ namespace terrain_aware_legged_mpc
 
 
     /**
-     * Foot-placement constraint of one foot in its convex support region (foothold_mode convex_region; Grandia et al.,
-     * Sec. IV-C). A pre-jump state constraint: active only at the leg's touchdown event with an accepted foothold that
-     * carries a region; soft, through a relaxed barrier.
+     * Implements the foot-placement constraint of one foot in its convex support region (foothold_mode convex_region;
+     * Grandia et al., Sec. IV-C). A pre-jump state constraint: active only at the leg's touchdown event with an accepted
+     * foothold that carries a region; soft, through a relaxed barrier.
+     *
+     * @see ../pseudocode/OptimalControlProblem.md
      */
     class RegionPlacementConstraint final : public ocs2::StateConstraint
     {
@@ -505,9 +511,11 @@ namespace terrain_aware_legged_mpc
 
 
     /**
-     * Collision avoidance of one sphere (foot or knee) of a swing leg against the signed distance field (Grandia et
-     * al., Sec. IV-D). Active in the middle of each planned swing of the leg and only while an SDF is set; rows are
-     * dropped where the sphere centre is outside the field (unknown is not clear, and is not treated as free).
+     * Implements collision avoidance of one sphere (foot or knee) of a swing leg against the signed distance field
+     * (Grandia et al., Sec. IV-D). Active in the middle of each planned swing of the leg and only while an SDF is set;
+     * rows are dropped where the sphere centre is outside the field (unknown is not clear, and is not treated as free).
+     *
+     * @see ../pseudocode/OptimalControlProblem.md
      */
     class SphereCollisionConstraint final : public ocs2::StateConstraint
     {

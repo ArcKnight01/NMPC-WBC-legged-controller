@@ -34,11 +34,13 @@ namespace terrain_aware_legged_mpc
 
 
     /**
-     * ROS wrapper around the reference generator.
+     * Implements the ROS wrapper around the reference generator.
      *
      * Reads the base estimate from odometry and the commanded twist from cmd_vel, and on a timer publishes the MPC target
      * trajectories (ocs2_msgs/MpcTargetTrajectories), the mode schedule (ocs2_msgs/ModeSchedule) and the reference base
      * path (nav_msgs/Path, for RViz).
+     *
+     * @see ../../src/design.md
      */
     class [[deprecated( "Not wired in (code audit 2026-12-14): its target needs the package swing_leg_controller, which no longer exists, so it is never built or launched; MpcNode with TerrainAwareReferenceManager replaces it. See CODE_REVIEW.md" )]] MpcReferenceNode : public rclcpp::Node
     {

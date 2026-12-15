@@ -1484,11 +1484,13 @@ namespace terrain_aware_legged_mpc{
 
 
     /**
-     * OCS2's switched-model reference manager with terrain-aware swing heights: the same mode schedule handling, and the
-     * swing planner updated from buildSwingHeightSequences instead of a flat terrain height of 0.
+     * Extends OCS2's switched-model reference manager with terrain-aware swing heights: the same mode schedule handling,
+     * and the swing planner updated from buildSwingHeightSequences instead of a flat terrain height of 0.
      *
      * Swing ownership is unchanged: the MPC's swing references stay OCS2's swing planner, and locomotion_reference's
      * swing leg controller keeps producing joint positions for the WBC.
+     *
+     * @see ../../pseudocode/ReferenceManager.md
      */
     class TerrainAwareReferenceManager : public ocs2::legged_robot::SwitchedModelReferenceManager{
         public:

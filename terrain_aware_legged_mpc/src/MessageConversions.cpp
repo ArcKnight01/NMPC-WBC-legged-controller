@@ -15,9 +15,11 @@ Conversions between ROS 2 messages and the MPC core types, used only by the MPC 
 namespace
 {
 
-    // MPC_ROS_Interface::createMpcPolicyMsg is a protected static member. A using-declaration in a derived struct
-    // makes it callable here without running an MPC_ROS_Interface (the struct is never instantiated), so the policy
-    // message is built by OCS2's own serialization and validation rather than a copy of it.
+    /**
+     * Exposes OCS2's protected static MPC_ROS_Interface::createMpcPolicyMsg through a using-declaration, so the policy
+     * message is built by OCS2's own serialization and validation rather than a copy of it. Never instantiated: no
+     * MPC_ROS_Interface runs.
+     */
     struct PolicyMessageBuilder : public ocs2::MPC_ROS_Interface
     {
         using ocs2::MPC_ROS_Interface::createMpcPolicyMsg;

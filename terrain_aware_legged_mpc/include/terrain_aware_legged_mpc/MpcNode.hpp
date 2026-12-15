@@ -41,6 +41,18 @@
 
 namespace terrain_aware_legged_mpc{
 
+    /**
+     * Implements the ROS 2 MPC component: converts the measured state, command, contact schedule and terrain inputs into
+     * the OCS2 observation and references, runs the SQP MPC on a wall timer and publishes the solved policy.
+     *
+     * The robot model, the optimal control problem, the solver and every design selection are built once in the
+     * constructor; every parameter is read only there. The callbacks only store the newest messages, and mpcUpdate checks
+     * their frames and source-stamp freshness at each tick. A new gait session or revision and a backward jump of the node
+     * clock reset the solve state and increment the reset epoch published with the policy. Positions and orientations are
+     * in odom_frame (W); times are in seconds.
+     *
+     * @see ../../pseudocode/mpc_pseudo.md
+     */
     class MpcNode : public rclcpp::Node{
         public:
 
@@ -85,7 +97,9 @@ namespace terrain_aware_legged_mpc{
              */
             void terrainPreviewCallback( grid_map_msgs::msg::GridMap::ConstSharedPtr message );
 
-            // Contact schedule: both callbacks exist; the constructor subscribes to one of them (option A or B)
+            // Contact schedule: the constructor subscribes gaitScheduleCallback (option A) unless contact_schedule_source is
+            // ocs2_gait_schedule (option C, template read from gait_file, no subscription); the option B subscription that
+            // would call modeScheduleCallback is commented out
             /**
              * Validate a gait schedule, reset the solve state on a new gait session or revision, and merge it into the
              * stored planned contact schedule (contact schedule option A).
