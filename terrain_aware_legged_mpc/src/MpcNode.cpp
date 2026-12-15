@@ -1210,6 +1210,38 @@ namespace terrain_aware_legged_mpc{
         referenceManager->setTerrainReferences( *supportPositions, footholds, terrainPlane, footRadius );        // swing heights and terrain normal: a separate route
 
 
+        // REVIEW(2026-12-15) TEMPORARY DEBUG, remove: the solve hangs in setupQuadraticSubproblem with ground truth
+        // odometry and accepted foothold plans; log the events inside the horizon and the smallest gap between them
+        {
+            size_t eventsInHorizon = 0;
+            double smallestGap     = 1e9;
+            double previousEvent   = time;
+            for ( const double eventTime : modeSchedule.eventTimes )
+            {
+                if ( eventTime > time && eventTime < time + timeHorizon )
+                {
+                    ++eventsInHorizon;
+                    smallestGap   = std::min( smallestGap, eventTime - previousEvent );
+                    previousEvent = eventTime;
+                }
+            }
+            const bool isSuspicious = eventsInHorizon > 20 || smallestGap < 1e-3;
+            static size_t debugTick = 0;
+            if ( isSuspicious || ++debugTick % 200 == 0 )
+            {
+                RCLCPP_WARN( get_logger(), "DEBUG schedule: t %.6f clock %.6f events %zu (in horizon %zu) smallest gap %.3e planned switches %zu window %.6f standing %d footholds %d",
+                             time, currentTime, modeSchedule.eventTimes.size(), eventsInHorizon, smallestGap,
+                             latestPlannedContactSchedule ? latestPlannedContactSchedule->switchTimes.size() : 0,
+                             latestPlannedContactSchedule ? latestPlannedContactSchedule->windowStartTime : 0.0, isStandingUp, isFootholdPlanAccepted );
+                if ( isSuspicious && latestPlannedContactSchedule )
+                {
+                    std::string switches;
+                    for ( const double s : latestPlannedContactSchedule->switchTimes ) { switches += std::to_string( s ) + " "; }
+                    RCLCPP_WARN( get_logger(), "DEBUG planned switches: %s", switches.c_str() );
+                }
+            }
+        }
+
         // solve and hand off the policy
         const std::chrono::steady_clock::time_point solveStart = std::chrono::steady_clock::now();
         const bool                                  isSolved   = updateMpc( *mpc, observation );
