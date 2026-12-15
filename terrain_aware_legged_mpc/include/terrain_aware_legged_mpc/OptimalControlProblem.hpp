@@ -33,34 +33,80 @@ namespace terrain_aware_legged_mpc{
 
     /** Fixed parameters of the optimal control problem. */
     struct OptimalControlProblemParameters{
-        Eigen::MatrixXd      stateWeight;            // Q, shape (24, 24)
-        Eigen::MatrixXd      inputWeight;            // R, shape (24, 24), joint block mapped from foot velocities
-        ConstraintParameters constraints;            // friction coefficient and cone regularization
-        PenaltyParameters    frictionConePenalty;    // relaxed-barrier weight and threshold
-        Eigen::Vector3d      gravity;                // m/s^2, W, ( 0, 0, -9.81 ), used by the building-block terms
-        double               touchdownWeight = 0;    // 1/m^2, weight of the touchdown-position cost ( 0: term not added )
-        bool                 isTerrainClearanceUsed = false;        // add the swing-foot terrain clearance soft constraint
-        double               terrainClearance       = 0;            // m, d, foot-centre height above the terrain plane
-        PenaltyParameters    terrainClearancePenalty = { 0, 0 };    // relaxed-barrier weight and threshold (m)
-        bool                 isRegionConstraintUsed = false;        // foothold_mode convex_region: pre-jump foot-placement constraint in the planner's convex region
-        double               regionFootprintRadius  = 0;            // m, r_patch, eq:perceptive-region-constraint-value
-        double               regionEdgeMargin       = 0;            // m, m_edge
-        PenaltyParameters    regionPenalty          = { 0, 0 };     // relaxed-barrier weight and threshold (m)
-        bool                 isSwingCollisionUsed   = false;        // SDF collision constraint on the foot and knee spheres of each swing leg
-        std::vector<std::string> kneeFrameNames;                    // knee sphere frames, order FL, FR, RL, RR (e.g. FL_calf)
-        double               footSphereRadius       = 0;            // m, r_l of the foot sphere
-        double               kneeSphereRadius       = 0;            // m, r_l of the knee sphere
-        double               collisionClearance     = 0;            // m, m_clr, eq:perceptive-link-sdf-clearance
-        PenaltyParameters    collisionPenalty       = { 0, 0 };     // relaxed-barrier weight and threshold (m)
+
+        /// State weight Q, shape (24, 24).
+        Eigen::MatrixXd      stateWeight;
+
+        /// Input weight R, shape (24, 24), joint block mapped from foot velocities.
+        Eigen::MatrixXd      inputWeight;
+
+        /// Friction coefficient and cone regularization.
+        ConstraintParameters constraints;
+
+        /// Relaxed-barrier weight and threshold of the friction cone.
+        PenaltyParameters    frictionConePenalty;
+
+        /// Gravity vector ( 0, 0, -9.81 ), m/s^2, W; used by the building-block terms.
+        Eigen::Vector3d      gravity;
+
+        /// Weight of the touchdown-position cost, 1/m^2; 0: term not added.
+        double               touchdownWeight = 0;
+
+        /// Add the swing-foot terrain clearance soft constraint.
+        bool                 isTerrainClearanceUsed = false;
+
+        /// Clearance d of the foot centre above the terrain plane, m.
+        double               terrainClearance       = 0;
+
+        /// Relaxed-barrier weight and threshold (m) of the terrain clearance.
+        PenaltyParameters    terrainClearancePenalty = { 0, 0 };
+
+        /// Add the pre-jump foot-placement constraint in the planner's convex region (foothold_mode convex_region).
+        bool                 isRegionConstraintUsed = false;
+
+        /// Footprint radius r_patch, m (eq:perceptive-region-constraint-value).
+        double               regionFootprintRadius  = 0;
+
+        /// Edge margin m_edge, m.
+        double               regionEdgeMargin       = 0;
+
+        /// Relaxed-barrier weight and threshold (m) of the region constraint.
+        PenaltyParameters    regionPenalty          = { 0, 0 };
+
+        /// Add the SDF collision constraint on the foot and knee spheres of each swing leg.
+        bool                 isSwingCollisionUsed   = false;
+
+        /// Knee sphere frames, order FL, FR, RL, RR (e.g. FL_calf).
+        std::vector<std::string> kneeFrameNames;
+
+        /// Foot sphere radius r_l, m.
+        double               footSphereRadius       = 0;
+
+        /// Knee sphere radius r_l, m.
+        double               kneeSphereRadius       = 0;
+
+        /// Collision clearance m_clr, m (eq:perceptive-link-sdf-clearance).
+        double               collisionClearance     = 0;
+
+        /// Relaxed-barrier weight and threshold (m) of the collision constraint.
+        PenaltyParameters    collisionPenalty       = { 0, 0 };
     };
 
 
     /** Which implementation each term of the problem uses (REVIEW: chosen in MpcNode's constructor; OCS2 by default). */
     struct ProblemImplementation{
-        Implementation predictionModel    = Implementation::Ocs2;    // LeggedRobotDynamicsAD             or BuildingBlockCentroidalDynamics
-        Implementation trackingCost       = Implementation::Ocs2;    // LeggedRobotStateInputQuadraticCost or BuildingBlockTrackingCost
-        Implementation frictionCone       = Implementation::Ocs2;    // FrictionConeConstraint (normal z)  or BuildingBlockFrictionConeConstraint (terrain normal)
-        Implementation contactConstraints = Implementation::Ocs2;    // ZeroForce / ZeroVelocityCppAd / NormalVelocityCppAd or the BuildingBlock ones
+
+        /// Prediction model: LeggedRobotDynamicsAD or BuildingBlockCentroidalDynamics.
+        Implementation predictionModel    = Implementation::Ocs2;
+
+        /// Tracking cost: LeggedRobotStateInputQuadraticCost or BuildingBlockTrackingCost.
+        Implementation trackingCost       = Implementation::Ocs2;
+
+        /// Friction cone: FrictionConeConstraint (normal z) or BuildingBlockFrictionConeConstraint (terrain normal).
+        Implementation frictionCone       = Implementation::Ocs2;
+
+        /// Contact constraints: ZeroForce / ZeroVelocityCppAd / NormalVelocityCppAd or the BuildingBlock ones.
+        Implementation contactConstraints = Implementation::Ocs2;
     };
 
 

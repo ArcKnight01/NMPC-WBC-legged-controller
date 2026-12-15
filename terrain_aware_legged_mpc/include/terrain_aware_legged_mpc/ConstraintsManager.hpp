@@ -34,8 +34,12 @@ namespace terrain_aware_legged_mpc{
 
     /** Fixed parameters of the contact constraints. */
     struct ConstraintParameters{
-        double frictionCoefficient;    // mu, configured, not measured (0.3 on the Go2)
-        double coneRegularization;     // N^2, epsilon^2, keeps the cone differentiable at zero force (25)
+
+        /// Friction coefficient mu, 1; configured, not measured (0.3 on the Go2).
+        double frictionCoefficient;
+
+        /// Cone regularization epsilon^2, N^2; keeps the cone differentiable at zero force (25).
+        double coneRegularization;
     };
 
 

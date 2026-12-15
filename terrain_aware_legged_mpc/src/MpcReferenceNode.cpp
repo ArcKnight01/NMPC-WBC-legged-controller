@@ -13,21 +13,50 @@
 namespace terrain_aware_legged_mpc
 {
 
-    constexpr double DEFAULT_PUBLISH_RATE              = 100.0;     // Hz: the OCS2 MPC rate (task.info mpcDesiredFrequency)
-    constexpr double DEFAULT_COMMAND_TIMEOUT           = 0.2;       // s: OCS2's TargetManager keeps a twist for frequency / 5 ticks, 0.2 s
-    constexpr double DEFAULT_HORIZON                   = 1.0;       // s: OCS2 mpc.timeHorizon for the Go2
-    constexpr double DEFAULT_TIME_STEP                 = 0.015;     // s: OCS2 sqp.dt for the Go2
-    constexpr double DEFAULT_NOMINAL_BASE_HEIGHT       = 0.35;      // m: OCS2 reference.info comHeight for the Go2
-    constexpr double DEFAULT_POSTURE_CONVERGENCE_TIME  = 0.2;       // s: height, pitch and roll reach nominal within a fifth of the horizon
-    constexpr double DEFAULT_ROBOT_MASS                = 15.098;    // kg: sum of the link masses in the Go2 URDF (go2_description)
-    constexpr double DEFAULT_GRAVITY                   = 9.81;      // m/s^2
-    constexpr double DEFAULT_GAIT_PERIOD               = 1.2;       // s: same as swing_leg_controller config/gait.yaml
-    constexpr double DEFAULT_DUTY_FACTOR               = 0.75;      // same as swing_leg_controller config/gait.yaml
-    constexpr double DEFAULT_FRONT_LEFT_OFFSET         = 0.25;      // fraction of the period, same as swing_leg_controller config/gait.yaml
-    constexpr double DEFAULT_FRONT_RIGHT_OFFSET        = 0.75;      // fraction of the period, same as swing_leg_controller config/gait.yaml
-    constexpr double DEFAULT_REAR_LEFT_OFFSET          = 0.0;       // fraction of the period, same as swing_leg_controller config/gait.yaml
-    constexpr double DEFAULT_REAR_RIGHT_OFFSET         = 0.5;       // fraction of the period, same as swing_leg_controller config/gait.yaml
-    const std::string         DEFAULT_CONTACT_SCHEDULE_SOURCE   = "stance";    // all feet in stance unless the gait scheduler is chosen
+    /// Default rebuild and publish rate (update_rate), Hz; the OCS2 MPC rate (task.info mpcDesiredFrequency).
+    constexpr double DEFAULT_PUBLISH_RATE              = 100.0;
+
+    /// Default command timeout, s; OCS2's TargetManager keeps a twist for frequency / 5 ticks, 0.2 s.
+    constexpr double DEFAULT_COMMAND_TIMEOUT           = 0.2;
+
+    /// Default horizon, s; OCS2 mpc.timeHorizon for the Go2.
+    constexpr double DEFAULT_HORIZON                   = 1.0;
+
+    /// Default largest knot spacing, s; OCS2 sqp.dt for the Go2.
+    constexpr double DEFAULT_TIME_STEP                 = 0.015;
+
+    /// Default base height above the support surface, m; OCS2 reference.info comHeight for the Go2.
+    constexpr double DEFAULT_NOMINAL_BASE_HEIGHT       = 0.35;
+
+    /// Default posture convergence time, s; height, pitch and roll reach nominal within a fifth of the horizon.
+    constexpr double DEFAULT_POSTURE_CONVERGENCE_TIME  = 0.2;
+
+    /// Default robot mass, kg; sum of the link masses in the Go2 URDF (go2_description).
+    constexpr double DEFAULT_ROBOT_MASS                = 15.098;
+
+    /// Default gravitational acceleration, m/s^2.
+    constexpr double DEFAULT_GRAVITY                   = 9.81;
+
+    /// Default gait period, s; same as swing_leg_controller config/gait.yaml.
+    constexpr double DEFAULT_GAIT_PERIOD               = 1.2;
+
+    /// Default duty factor, 1; same as swing_leg_controller config/gait.yaml.
+    constexpr double DEFAULT_DUTY_FACTOR               = 0.75;
+
+    /// Default phase offset of the front-left leg, fraction of the period; same as swing_leg_controller config/gait.yaml.
+    constexpr double DEFAULT_FRONT_LEFT_OFFSET         = 0.25;
+
+    /// Default phase offset of the front-right leg, fraction of the period; same as swing_leg_controller config/gait.yaml.
+    constexpr double DEFAULT_FRONT_RIGHT_OFFSET        = 0.75;
+
+    /// Default phase offset of the rear-left leg, fraction of the period; same as swing_leg_controller config/gait.yaml.
+    constexpr double DEFAULT_REAR_LEFT_OFFSET          = 0.0;
+
+    /// Default phase offset of the rear-right leg, fraction of the period; same as swing_leg_controller config/gait.yaml.
+    constexpr double DEFAULT_REAR_RIGHT_OFFSET         = 0.5;
+
+    /// Default contact schedule source: all feet in stance unless the gait scheduler is chosen.
+    const std::string         DEFAULT_CONTACT_SCHEDULE_SOURCE   = "stance";
     const std::vector<double> DEFAULT_STANDING_JOINT_POSITIONS  = { 0.0, 0.72, -1.44, 0.0, 0.72, -1.44,
                                                                     0.0, 0.72, -1.44, 0.0, 0.72, -1.44 };    // rad: OCS2 reference.info defaultJointState
 
@@ -39,6 +68,7 @@ namespace terrain_aware_legged_mpc
 
 
         descriptor.description = "Rate at which the reference is rebuilt and published, Hz.";
+
         // update_rate is the Legubiao quadruped_ros2_control baseline's name; publish_rate is read for one release when set
         double publishRate = declare_parameter( "update_rate", DEFAULT_PUBLISH_RATE, descriptor );
         const double deprecatedPublishRate = declare_parameter( "publish_rate", std::numeric_limits<double>::quiet_NaN() );
@@ -191,6 +221,7 @@ namespace terrain_aware_legged_mpc
             lastMpcTargetTrajectoriesMessageTime = mpcTargetTrajectoriesClockTime;
             mpcTargetTrajectoriesPublisher->publish( convertReferenceTrajectoryToTargetTrajectoriesMessage( reference ) );
         }
+
         // publishers.mpc_mode_schedule.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
         const double mpcModeScheduleClockTime = get_clock()->now().seconds();
         if ( !( mpcModeScheduleFps > 0.0 && mpcModeScheduleClockTime >= lastMpcModeScheduleMessageTime && mpcModeScheduleClockTime - lastMpcModeScheduleMessageTime < 1.0 / mpcModeScheduleFps ) )
@@ -198,6 +229,7 @@ namespace terrain_aware_legged_mpc
             lastMpcModeScheduleMessageTime = mpcModeScheduleClockTime;
             mpcModeSchedulePublisher->publish( convertModeScheduleToModeScheduleMessage( reference.modeSchedule ) );
         }
+
         // publishers.mpc_reference_path.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
         const double mpcReferencePathClockTime = get_clock()->now().seconds();
         if ( !( mpcReferencePathFps > 0.0 && mpcReferencePathClockTime >= lastMpcReferencePathMessageTime && mpcReferencePathClockTime - lastMpcReferencePathMessageTime < 1.0 / mpcReferencePathFps ) )

@@ -22,8 +22,12 @@ namespace terrain_aware_legged_mpc{
 
     /** Fixed parameters of the soft (relaxed-barrier) constraint penalties. */
     struct PenaltyParameters{
-        double barrierWeight;        // w, relaxed-barrier weight (0.1 for the friction cone)
-        double barrierRelaxation;    // delta, relaxed-barrier threshold (5.0 for the friction cone)
+
+        /// Relaxed-barrier weight w (0.1 for the friction cone).
+        double barrierWeight;
+
+        /// Relaxed-barrier threshold delta (5.0 for the friction cone).
+        double barrierRelaxation;
     };
 
 

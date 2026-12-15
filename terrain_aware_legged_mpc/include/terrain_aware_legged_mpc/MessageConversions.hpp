@@ -43,8 +43,12 @@ namespace terrain_aware_legged_mpc{
 
     /** Joint positions and velocities in the model's joint order. */
     struct JointVectors{
-        Eigen::Matrix<double, 12, 1> positions;     // rad, order FL, FR, RL, RR (hip, thigh, calf)
-        Eigen::Matrix<double, 12, 1> velocities;    // rad/s, same order
+
+        /// Joint positions, rad, order FL, FR, RL, RR (hip, thigh, calf).
+        Eigen::Matrix<double, 12, 1> positions;
+
+        /// Joint velocities, rad/s, same order.
+        Eigen::Matrix<double, 12, 1> velocities;
     };
 
 

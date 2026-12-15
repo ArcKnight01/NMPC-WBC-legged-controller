@@ -43,108 +43,311 @@ namespace terrain_aware_legged_mpc{
 
     class MpcNode : public rclcpp::Node{
         public:
+
+            /**
+             * Read the parameters, build the robot model, the optimal control problem and the SQP solver, then create the
+             * subscriptions, the policy publisher and the solve timer.
+             *
+             * @param options  Node options (parameter overrides, intra-process settings).
+             * @throws std::invalid_argument  if a selector or a parameter value is invalid or a required commissioning value is missing.
+             */
             explicit MpcNode( const rclcpp::NodeOptions& options );
 
         private:
+
+            /**
+             * Store the newest odometry message; it is checked and used at the next solve.
+             *
+             * @param message  Base odometry in odom_frame.
+             */
             void odometryCallback( nav_msgs::msg::Odometry::ConstSharedPtr message );
+
+            /**
+             * Store the newest joint state that holds every model joint, and keep the stamp-ordered history of the last
+             * input_timeout seconds when observation_matching is stamp_matched; a message missing a model joint is dropped.
+             *
+             * @param message  Joint state message, joints in any order.
+             */
             void jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr message );
+
+            /**
+             * Store the commanded twist and its receipt time on the node clock (a Twist carries no stamp).
+             *
+             * @param message  Commanded twist.
+             */
             void cmdVelCallback( geometry_msgs::msg::Twist::ConstSharedPtr message );
+
+            /**
+             * Store the elevation map as the terrain preview with its source stamp, after checking its frame, resolution and
+             * elevation layout; an inconsistent message clears the preview.
+             *
+             * @param message  Elevation map in odom_frame with an elevation layer.
+             */
             void terrainPreviewCallback( grid_map_msgs::msg::GridMap::ConstSharedPtr message );
+
             // Contact schedule: both callbacks exist; the constructor subscribes to one of them (option A or B)
+            /**
+             * Validate a gait schedule, reset the solve state on a new gait session or revision, and merge it into the
+             * stored planned contact schedule (contact schedule option A).
+             *
+             * @param message  Gait schedule with session, revision, event times, contact modes and phase ids.
+             */
             void gaitScheduleCallback( traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr message );
+
+            /**
+             * Store an OCS2 mode schedule as the gait template (contact schedule option B).
+             *
+             * @param message  OCS2 mode schedule (event times and mode sequence).
+             */
             void modeScheduleCallback( ocs2_msgs::msg::ModeSchedule::ConstSharedPtr message );
+
             // Terrain source T2: the foothold plan (subscribed only when terrainSource is FootholdPlan)
+            /**
+             * Store the stamped foothold plan; its frame, age, provenance and phase are checked at the next solve.
+             *
+             * @param message  Foothold plan of locomotion_reference's foothold planner.
+             */
             void footholdPlanCallback( traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr message );
+
+            /**
+             * Run one MPC cycle on the timer: build the observation, the contact schedule, the terrain references and the
+             * target trajectories, solve, and publish the policy on mpc_policy.
+             */
             void mpcUpdate();
 
+            /**
+             * Report whether the odometry, the joint states, a command and a contact schedule have all arrived.
+             *
+             * @return  true when every input needed for a solve is stored.
+             */
             bool hasReceivedInputs() const;
 
+            /// Subscription to the base odometry.
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometrySubscription;
+
+            /// Subscription to the joint states.
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr jointStatesSubscription;
+
+            /// Subscription to the commanded twist.
             rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmdVelSubscription;
+
+            /// Subscription to the elevation map of the terrain preview; created only with terrain_preview.enabled, terrain_source foothold_plan and map foothold heights.
             rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr terrainPreviewSubscription;
-            rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;    // option A
-            rclcpp::Subscription<ocs2_msgs::msg::ModeSchedule>::SharedPtr modeScheduleSubscription;                                  // option B
-            rclcpp::Subscription<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr footholdPlanSubscription;    // terrain source T2
-            rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr standUpSubscription;                                                 // stand_up.enabled: the trigger
 
+            /// Subscription to the gait schedule, contact schedule option A.
+            rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;
+
+            /// Subscription to the OCS2 mode schedule, contact schedule option B (not created; its line is commented out).
+            rclcpp::Subscription<ocs2_msgs::msg::ModeSchedule>::SharedPtr modeScheduleSubscription;
+
+            /// Subscription to the foothold plan, terrain source T2.
+            rclcpp::Subscription<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr footholdPlanSubscription;
+
+            /// Subscription to the stand-up trigger; created only with stand_up.enabled.
+            rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr standUpSubscription;
+
+            /// Publisher of the solved policy on mpc_policy.
             rclcpp::Publisher<ocs2_msgs::msg::MpcFlattenedController>::SharedPtr policyPublisher;
-            double mpcPolicyFps = 0.0;    // publishers.mpc_policy.fps, Hz; 0: every message
-            double lastMpcPolicyMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
 
+            /// Most mpc_policy messages per second (publishers.mpc_policy.fps), Hz; 0 publishes every solve.
+            double mpcPolicyFps = 0.0;
+
+            /// Node-clock time of the last published mpc_policy message, s.
+            double lastMpcPolicyMessageTime = -std::numeric_limits<double>::infinity();
+
+            /// Wall timer that runs mpcUpdate at update_rate.
             rclcpp::TimerBase::SharedPtr mpcTimer;
 
             // robot model and solver, built once in the constructor
+            /// The 12 joint names in the model order FL, FR, RL, RR (hip, thigh, calf).
             std::vector<std::string>                                            jointNames;
+
+            /// Pinocchio model of the robot built from the URDF.
             std::unique_ptr<ocs2::PinocchioInterface>                           pinocchioInterface;
+
+            /// OCS2 conversion from the rigid-body state to the centroidal state (observation_implementation ocs2).
             std::unique_ptr<ocs2::CentroidalModelRbdConversions>                rbdConversions;
+
+            /// OCS2 centroidal model information (dimensions, mass, contact frames).
             ocs2::CentroidalModelInfo                                           centroidalModelInfo;
+
+            /// Reference manager shared with the solver: target trajectories, mode schedule and terrain references.
             std::shared_ptr<TerrainAwareReferenceManager>                       referenceManager;
+
+            /// Initializer of the solver's state and input guesses.
             std::unique_ptr<ocs2::Initializer>                                  initializer;
+
+            /// SQP MPC solver.
             std::unique_ptr<ocs2::SqpMpc>                                       mpc;
+
+            /// Fixed settings of the reference over the horizon.
             ReferenceParameters                                                 referenceParameters;
+
+            /// MPC horizon from the task file (mpc.timeHorizon), s.
             double                                                              timeHorizon;
+
+            /// Foot sphere radius, m; foot-frame heights minus this are terrain heights.
             double                                                              footRadius;
 
             // implementation choices, set once in the constructor (REVIEW: one place to swap OCS2 and building blocks)
+            /// Implementation of the observation: OCS2 conversion or building blocks.
             Implementation     observationImplementation;
+
+            /// Source of the terrain plane under the robot.
             TerrainSource      terrainSource;
 
             // latest inputs, stored by the callbacks
+            /// Newest odometry message; empty until one arrives.
             nav_msgs::msg::Odometry::ConstSharedPtr                  latestOdometry;
+
+            /// Newest joint state that holds every model joint; empty until one arrives.
             sensor_msgs::msg::JointState::ConstSharedPtr             latestJointStates;
+
+            /// Newest commanded velocity; empty until a Twist arrives.
             std::optional<SpatialVelocityCommand>                    latestVelocityCommand;
+
+            /// Newest valid elevation map of the terrain preview; empty when none is valid.
             std::optional<locomotion_reference::TerrainMap>          latestTerrainPreview;
+
+            /// Source stamp of the terrain preview, s.
             double                                                   terrainPreviewTime = 0.0;
+
+            /// Half extent in x and y of the nominal footprint, the largest |x| and |y| of the standing feet, m.
             Eigen::Vector2d                                          terrainPreviewHalfExtent = Eigen::Vector2d::Zero();
-            std::optional<PlannedContactSchedule>                    latestPlannedContactSchedule;    // option A
-            std::optional<ocs2::legged_robot::ModeSequenceTemplate>  latestModeSequenceTemplate;      // option B
-            std::shared_ptr<ocs2::legged_robot::GaitSchedule>        gaitSchedule;                    // OCS2 gait schedule, also read by option C
-            bool                                                     isOcs2GaitScheduleUsed = false;  // contact_schedule_source: ocs2_gait_schedule (option C)
-            bool                                                     isOcs2GaitInserted     = false;  // option C: template inserted at the first accepted tick
-            traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr footholdRecord;   // stamped foothold plan, checked at the tick
-            traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;       // newest accepted gait schedule (session, revision, phase ids)
-            double                                                    commandReceipt = 0.0;   // s, node time the newest Twist arrived
-            double                                                    commandTimeout;         // s, largest receipt age of the Twist
-            double                                                    inputTimeout;           // s, largest source age of odometry, joints, schedule, plan
-            double                                                    clockSkewTolerance;     // s, how far a source stamp may lie after the node clock
-            double                                                    terrainTimeout;         // s, largest age of the map behind the plan
+
+            /// Planned contact schedule, contact schedule option A; empty until a valid gait schedule arrives.
+            std::optional<PlannedContactSchedule>                    latestPlannedContactSchedule;
+
+            /// OCS2 gait template: option B from a mode schedule message, or option C from gait_file.
+            std::optional<ocs2::legged_robot::ModeSequenceTemplate>  latestModeSequenceTemplate;
+
+            /// OCS2 gait schedule, also read by option C.
+            std::shared_ptr<ocs2::legged_robot::GaitSchedule>        gaitSchedule;
+
+            /// The contact schedule is OCS2's gait schedule (contact_schedule_source ocs2_gait_schedule, option C).
+            bool                                                     isOcs2GaitScheduleUsed = false;
+
+            /// The option C template has been inserted at the first accepted tick.
+            bool                                                     isOcs2GaitInserted     = false;
+
+            /// Newest stamped foothold plan, checked at the tick.
+            traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr footholdRecord;
+
+            /// Newest accepted gait schedule (session, revision, phase ids).
+            traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;
+
+            /// Node-clock time the newest Twist arrived, s.
+            double                                                    commandReceipt = 0.0;
+
+            /// Largest receipt age of the Twist (cmd_vel_timeout), s.
+            double                                                    commandTimeout;
+
+            /// Largest source age of odometry, joint states, gait schedule and foothold plan (input_timeout), s.
+            double                                                    inputTimeout;
+
+            /// How far a source stamp may lie after the node clock and still count as fresh (clock_skew_tolerance), s.
+            double                                                    clockSkewTolerance;
+
+            /// Largest age of the map behind the foothold plan (terrain_timeout), s.
+            double                                                    terrainTimeout;
+
+            /// Copy of the OCS2 gait schedule at startup, restored when the clock jumps back.
             std::optional<ocs2::legged_robot::GaitSchedule> initialGaitSchedule;
+
+            /// Node-clock time of the previous mpcUpdate, s; a smaller time resets the node state.
             double lastClockTime = 0.0;
-            double                                                    lastSolveTime  = 0.0;   // s, observation time of the last published policy
-            std::string                                               odomFrame;              // frame of the odometry and foothold plan
-            std::string                                               baseFrame;              // child frame of the odometry
-            bool                                                      touchdownTracking;      // XY touchdown cost installed
-            bool                                                      isStaleCommandZeroed;   // stale Twist: stand still instead of rejecting
-            bool                                                      isObservationStampMatched;   // observation_matching: stamp_matched | latest
-            std::deque<sensor_msgs::msg::JointState::ConstSharedPtr>  jointStateHistory;      // the last input_timeout s, stamp_matched
-            std::vector<Foothold>                                    latestFootholds;                 // terrain source T2, raw map heights; empty until a plan arrives
-            bool                                                      isFootholdHeightFromStanceFeet;   // foothold_height_source: stance_feet (true) | map
-            bool                                                      isFootholdBiasCorrected;   // foothold_height_bias_correction (map heights only)
-            double                                                    footholdBiasTimeConstant;  // s, low-pass time constant of the bias
-            double                                                    footholdBiasLimit;         // m, largest |bias|
+
+            /// Observation time of the last solved policy, s.
+            double                                                    lastSolveTime  = 0.0;
+
+            /// Frame of the odometry and foothold plan.
+            std::string                                               odomFrame;
+
+            /// Child frame of the odometry.
+            std::string                                               baseFrame;
+
+            /// The XY touchdown cost is installed (touchdown_xy_tracking).
+            bool                                                      touchdownTracking;
+
+            /// A stale Twist is replaced by a zero command instead of rejecting the solve (stale_cmd_vel_response zero_command).
+            bool                                                      isStaleCommandZeroed;
+
+            /// Pair the odometry with the joint state at or before its stamp (observation_matching stamp_matched) instead of the newest.
+            bool                                                      isObservationStampMatched;
+
+            /// Joint states of the last input_timeout seconds, ordered by stamp; filled only with stamp_matched.
+            std::deque<sensor_msgs::msg::JointState::ConstSharedPtr>  jointStateHistory;
+
+            /// Footholds of the plan with raw map heights, terrain source T2; empty until a plan arrives.
+            std::vector<Foothold>                                    latestFootholds;
+
+            /// Foothold heights come from the measured stance feet (foothold_height_source stance_feet) instead of the map.
+            bool                                                      isFootholdHeightFromStanceFeet;
+
+            /// Valid foothold heights are shifted by the estimator-minus-map bias (foothold_height_bias_correction, map heights only).
+            bool                                                      isFootholdBiasCorrected;
+
+            /// Time constant of the first-order low-pass of the foothold height bias, s.
+            double                                                    footholdBiasTimeConstant;
+
+            /// Largest magnitude of the foothold height bias, m.
+            double                                                    footholdBiasLimit;
 
             // solve state
+            /// Yaw of the previous observation, rad, for yaw unwrapping; empty after a reset.
             std::optional<double>                          previousYaw;
-            std::optional<std::array<Eigen::Vector3d, 4>>  supportPositions;    // p_sup,i: each foot's position at its last planned stance, W
-            TouchdownHeightRecord                          touchdownHeights;    // T2: raw map height of each leg's pending and landed touchdown
-            double                                         footholdBias        = 0.0;   // m, b: estimator minus map foot height, added to valid footholds
-            std::optional<double>                          footholdBiasTime;            // s, observation time of the last bias update
-            double                                         loggedFootholdBias  = 0.0;   // m, bias at the last INFO line
-            double                                         footholdBiasLogTime = 0.0;   // s, node time of the last INFO line
+
+            /// p_sup,i, position of each foot at its last planned stance, m, W.
+            std::optional<std::array<Eigen::Vector3d, 4>>  supportPositions;
+
+            /// Raw map height of each leg's pending and landed touchdown, terrain source T2.
+            TouchdownHeightRecord                          touchdownHeights;
+
+            /// b, low-passed estimator-minus-map foot height, added to valid footholds, m.
+            double                                         footholdBias        = 0.0;
+
+            /// Observation time of the last bias update, s.
+            std::optional<double>                          footholdBiasTime;
+
+            /// Foothold height bias at the last INFO log line, m.
+            double                                         loggedFootholdBias  = 0.0;
+
+            /// Node-clock time of the last INFO log line of the bias, s.
+            double                                         footholdBiasLogTime = 0.0;
+
+            /// Newest solved policy; empty after a reset.
             std::optional<MpcPolicy> latestPolicy;
+
+            /// The solver has been initialized since the last reset.
             bool                     isMpcInitialized = false;
 
             // MPC stand-up (09.01 "MPC stand-up")
-            bool             isStandUpEnabled   = false;   // stand_up.enabled: hold the pose, then ramp to standing on the trigger
-            bool             isStandUpTriggered = false;   // a stand_up message arrived
-            bool             isStandUpActive    = false;   // t_a fixed and the anchor frozen
-            StandUpReference standUp{ 0.0, 1.0, 0.0, Eigen::Matrix<double, 12, 1>::Zero() };   // t_a, T_up, z_a, q_a
+            /// Hold the pose, then ramp to standing on the trigger (stand_up.enabled).
+            bool             isStandUpEnabled   = false;
+
+            /// A stand_up message arrived.
+            bool             isStandUpTriggered = false;
+
+            /// The stand-up is running: t_a is fixed and the anchor frozen.
+            bool             isStandUpActive    = false;
+
+            /// Stand-up reference: activation time t_a, duration T_up, anchor clearance z_a above the support and anchor joint angles q_a.
+            StandUpReference standUp{ 0.0, 1.0, 0.0, Eigen::Matrix<double, 12, 1>::Zero() };
+
+            /// Reset counter published with each policy; incremented on a new gait session or a clock jump back.
             std::uint64_t            resetEpoch       = 1;
+
+            /// Number of policies solved in the current reset epoch.
             std::uint64_t            policySequence   = 0;
-            int                      solveCount       = 0;      // solves since the last timing report
-            double                   solveDurationSum = 0.0;    // s, updateMpc wall time summed since the last report
-            double                   solveDurationMax = 0.0;    // s, longest updateMpc wall time since the last report
+
+            /// Solves since the last timing report.
+            int                      solveCount       = 0;
+
+            /// Wall time of updateMpc summed since the last timing report, s.
+            double                   solveDurationSum = 0.0;
+
+            /// Longest wall time of updateMpc since the last timing report, s.
+            double                   solveDurationMax = 0.0;
     };
 
 }  // namespace terrain_aware_legged_mpc

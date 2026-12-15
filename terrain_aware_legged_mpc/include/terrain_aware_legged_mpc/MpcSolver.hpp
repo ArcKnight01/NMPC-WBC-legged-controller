@@ -32,9 +32,15 @@ namespace terrain_aware_legged_mpc{
 
     /** One solved policy and what it was solved from, ready to publish. */
     struct MpcPolicy{
-        ocs2::PrimalSolution   primalSolution;        // time, state and input trajectories, mode schedule, controller
-        ocs2::CommandData      commandData;           // the observation and target trajectories of the solve
-        ocs2::PerformanceIndex performanceIndices;    // cost, dynamics and constraint violation of the solution
+
+        /// Solution: time, state and input trajectories, mode schedule and controller.
+        ocs2::PrimalSolution   primalSolution;
+
+        /// The observation and target trajectories of the solve.
+        ocs2::CommandData      commandData;
+
+        /// Performance indices: cost, dynamics and constraint violation of the solution.
+        ocs2::PerformanceIndex performanceIndices;
     };
 
 

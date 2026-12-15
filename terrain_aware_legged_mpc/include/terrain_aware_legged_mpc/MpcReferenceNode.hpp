@@ -24,8 +24,12 @@ namespace terrain_aware_legged_mpc
      */
     enum class ContactScheduleSource
     {
-        Stance,           // every foot in stance over the whole horizon
-        GaitScheduler     // swing_leg_controller's GaitScheduler, sampled over the horizon
+
+        /// Every foot in stance over the whole horizon.
+        Stance,
+
+        /// swing_leg_controller's GaitScheduler, sampled over the horizon.
+        GaitScheduler
     };
 
 
@@ -39,6 +43,7 @@ namespace terrain_aware_legged_mpc
     class [[deprecated( "Not wired in (code audit 2026-12-14): its target needs the package swing_leg_controller, which no longer exists, so it is never built or launched; MpcNode with TerrainAwareReferenceManager replaces it. See CODE_REVIEW.md" )]] MpcReferenceNode : public rclcpp::Node
     {
         public:
+
             /**
              * Read the parameters, build the generator and the gait scheduler, and create the subscriptions, publishers and timer.
              *
@@ -47,6 +52,7 @@ namespace terrain_aware_legged_mpc
             explicit MpcReferenceNode( const rclcpp::NodeOptions & options );
 
         private:
+
             /**
              * Store the latest base estimate, with the yaw kept continuous.
              *
@@ -132,31 +138,76 @@ namespace terrain_aware_legged_mpc
             static nav_msgs::msg::Path convertReferenceTrajectoryToPathMessage( const ReferenceTrajectory & reference,
                                                                                 const std::string &         frameId );
 
+            /// Builder of the reference over the horizon.
             std::unique_ptr<ReferenceGenerator>                 referenceGenerator;
+
+            /// Gait scheduler sampled for the contact schedule (contact_schedule_source gait_scheduler).
             std::unique_ptr<swing_leg_controller::GaitScheduler> gaitScheduler;
+
+            /// Source of the planned contact schedule.
             ContactScheduleSource                               contactScheduleSource;
 
+            /// Latest base estimate, with the yaw unwrapped against the previous estimate.
             BaseEstimate     baseEstimate;
-            std::string      odometryFrameId;
-            bool             hasBaseEstimate;
-            double           gaitStartTime;       // odometry time of the first estimate, s: the gait clock starts there
-            CommandedTwist   commandedTwist;
-            rclcpp::Time     commandReceiveTime;
-            bool             hasCommand;
-            double           commandTimeout;      // s
-            TerrainReference terrainReference;    // flat ground until terrain processing provides it
 
+            /// Frame ID of the latest odometry, used as the frame of the reference path.
+            std::string      odometryFrameId;
+
+            /// An odometry message has arrived.
+            bool             hasBaseEstimate;
+
+            /// Odometry time of the first estimate, s: the gait clock starts there.
+            double           gaitStartTime;
+
+            /// Latest commanded planar twist.
+            CommandedTwist   commandedTwist;
+
+            /// Node-clock time the latest command arrived.
+            rclcpp::Time     commandReceiveTime;
+
+            /// A command has arrived.
+            bool             hasCommand;
+
+            /// Age after which a command is replaced by a zero command (command_timeout), s.
+            double           commandTimeout;
+
+            /// Terrain under the base; flat ground until terrain processing provides it.
+            TerrainReference terrainReference;
+
+            /// Subscription to the base odometry.
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr         odometrySubscription;
+
+            /// Subscription to the commanded twist.
             rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr       cmdVelSubscription;
+
+            /// Publisher of the target trajectories.
             rclcpp::Publisher<ocs2_msgs::msg::MpcTargetTrajectories>::SharedPtr mpcTargetTrajectoriesPublisher;
+
+            /// Publisher of the mode schedule.
             rclcpp::Publisher<ocs2_msgs::msg::ModeSchedule>::SharedPtr       mpcModeSchedulePublisher;
+
+            /// Publisher of the reference base path, for RViz.
             rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr                mpcReferencePathPublisher;
-            double mpcTargetTrajectoriesFps = 0.0;    // publishers.mpc_target_trajectories.fps, Hz; 0: every message
-            double lastMpcTargetTrajectoriesMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
-            double mpcModeScheduleFps = 0.0;    // publishers.mpc_mode_schedule.fps, Hz; 0: every message
-            double lastMpcModeScheduleMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
-            double mpcReferencePathFps = 0.0;    // publishers.mpc_reference_path.fps, Hz; 0: every message
-            double lastMpcReferencePathMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
+
+            /// Most mpc_target_trajectories messages per second (publishers.mpc_target_trajectories.fps), Hz; 0 publishes every reference.
+            double mpcTargetTrajectoriesFps = 0.0;
+
+            /// Node-clock time of the last published mpc_target_trajectories message, s.
+            double lastMpcTargetTrajectoriesMessageTime = -std::numeric_limits<double>::infinity();
+
+            /// Most mpc_mode_schedule messages per second (publishers.mpc_mode_schedule.fps), Hz; 0 publishes every reference.
+            double mpcModeScheduleFps = 0.0;
+
+            /// Node-clock time of the last published mpc_mode_schedule message, s.
+            double lastMpcModeScheduleMessageTime = -std::numeric_limits<double>::infinity();
+
+            /// Most mpc_reference_path messages per second (publishers.mpc_reference_path.fps), Hz; 0 publishes every reference.
+            double mpcReferencePathFps = 0.0;
+
+            /// Node-clock time of the last published mpc_reference_path message, s.
+            double lastMpcReferencePathMessageTime = -std::numeric_limits<double>::infinity();
+
+            /// Timer that rebuilds and publishes the reference at update_rate.
             rclcpp::TimerBase::SharedPtr                                     referenceTimer;
     };
 

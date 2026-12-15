@@ -39,10 +39,15 @@ namespace terrain_aware_legged_mpc
      */
     class TouchdownPositionCost final : public ocs2::StateCost
     {
+
+        /// Kinematics of one end-effector frame on the centroidal state.
         using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
 
         public:
+
             /**
+             * Store the reference manager, a clone of the foot kinematics, the leg index and the weight.
+             *
              * @param manager  Reference manager holding the accepted footholds (outlives the cost).
              * @param foot     Foot-centre kinematics; cloned.
              * @param index    Leg index, FL, FR, RL, RR.
@@ -53,16 +58,36 @@ namespace terrain_aware_legged_mpc
             {
             }
 
+            /**
+             * Copy this term for another solver thread.
+             *
+             * @return  A new copy with its own kinematics clone, owned by the caller.
+             */
             TouchdownPositionCost * clone() const override
             {
                 return new TouchdownPositionCost( references, *kinematics, leg, weight );
             }
 
+            /**
+             * Report whether the leg has an accepted touchdown target at this event time.
+             *
+             * @param time  Event time on the solver clock, s.
+             * @return      true when getTouchdownTarget( leg, time ) has a value.
+             */
             bool isActive( double time ) const override
             {
                 return references.getTouchdownTarget( leg, time ).has_value();
             }
 
+            /**
+             * Compute the XY touchdown cost phi = 0.5 w | p_xy( x ) - target |^2 of the foot centre.
+             *
+             * Unnamed parameters (targetTrajectories, preComputation) are unused.
+             *
+             * @param time            Event or knot time on the solver clock, s.
+             * @param state           x, centroidal state, shape (24,).
+             * @return                phi; 0 without a target.
+             */
             double getValue( double time, const ocs2::vector_t & state, const ocs2::TargetTrajectories &, const ocs2::PreComputation & ) const override
             {
 
@@ -82,6 +107,15 @@ namespace terrain_aware_legged_mpc
                 return 0.5 * weight * ( kinematics->getPosition( state ).front().head<2>() - *target ).squaredNorm();
             }
 
+            /**
+             * Compute the XY touchdown cost with its gradient and Gauss-Newton Hessian in the state.
+             *
+             * Unnamed parameters (targetTrajectories, preComputation) are unused.
+             *
+             * @param time            Event or knot time on the solver clock, s.
+             * @param state           x, centroidal state, shape (24,).
+             * @return                f = phi, dfdx = w J_xy^T e, dfdxx = w J_xy^T J_xy; zero without a target.
+             */
             ocs2::ScalarFunctionQuadraticApproximation getQuadraticApproximation( double time, const ocs2::vector_t & state,
                                                                                   const ocs2::TargetTrajectories &,
                                                                                   const ocs2::PreComputation & ) const override
@@ -113,10 +147,18 @@ namespace terrain_aware_legged_mpc
             }
 
         private:
+
+            /// Reference manager holding the accepted footholds; not owned, outlives the term.
             const TerrainAwareReferenceManager & references;
+
+            /// Foot-centre kinematics, own clone.
             std::unique_ptr<Kinematics>          kinematics;
+
+            /// Leg index, order FL, FR, RL, RR.
             size_t                               leg;
-            double                               weight;    // cost/m^2
+
+            /// Weight w of the touchdown cost, cost/m^2.
+            double                               weight;
     };
 
 
@@ -127,12 +169,18 @@ namespace terrain_aware_legged_mpc
      */
     class TerrainClearanceConstraint final : public ocs2::StateConstraint
     {
+
+        /// Kinematics of one end-effector frame on the centroidal state.
         using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
 
-        static constexpr double SWING_PHASE_MARGIN = 0.2;    // swing-phase fraction at each end without clearance (lift-off and touchdown are on the ground)
+        /// Swing-phase fraction at each end without clearance (lift-off and touchdown are on the ground).
+        static constexpr double SWING_PHASE_MARGIN = 0.2;
 
         public:
+
             /**
+             * Store the reference manager, a clone of the foot kinematics, the leg index and the clearance.
+             *
              * @param manager    Reference manager holding the planned contact flags and the terrain plane (outlives the constraint).
              * @param foot       Foot-centre kinematics; cloned.
              * @param index      Leg index, FL, FR, RL, RR.
@@ -144,11 +192,22 @@ namespace terrain_aware_legged_mpc
             {
             }
 
+            /**
+             * Copy this term for another solver thread.
+             *
+             * @return  A new copy with its own kinematics clone, owned by the caller.
+             */
             TerrainClearanceConstraint * clone() const override
             {
                 return new TerrainClearanceConstraint( references, *kinematics, leg, minimumClearance );
             }
 
+            /**
+             * Report whether the leg is in the middle of a planned swing, outside SWING_PHASE_MARGIN of the lift-off and touchdown.
+             *
+             * @param time  Time on the solver clock, s.
+             * @return      true in swing with both swing ends in the schedule and the swing phase in [ margin, 1 - margin ].
+             */
             bool isActive( double time ) const override
             {
 
@@ -189,11 +248,26 @@ namespace terrain_aware_legged_mpc
                 return swingPhase >= SWING_PHASE_MARGIN && swingPhase <= 1.0 - SWING_PHASE_MARGIN;
             }
 
+            /**
+             * Get the number of constraint values of this term.
+             *
+             * Unnamed parameters (time) are unused.
+             *
+             * @return      1, the clearance value.
+             */
             size_t getNumConstraints( double ) const override
             {
                 return 1;
             }
 
+            /**
+             * Compute the clearance value of the foot centre above the terrain plane with computeSwingClearanceValue.
+             *
+             * Unnamed parameters (time, preComputation) are unused.
+             *
+             * @param state           x, centroidal state, shape (24,).
+             * @return                Clearance value, m, shape (1,).
+             */
             ocs2::vector_t getValue( double, const ocs2::vector_t & state, const ocs2::PreComputation & ) const override
             {
 
@@ -211,6 +285,14 @@ namespace terrain_aware_legged_mpc
                                                                                 minimumClearance ) );
             }
 
+            /**
+             * Linearize the clearance value: its gradient ( -b, -c, 1 ) of the plane times the foot position Jacobian.
+             *
+             * @param time            Time on the solver clock, s.
+             * @param state           x, centroidal state, shape (24,).
+             * @param preComputation  Passed to getValue.
+             * @return                f = clearance value, dfdx = gradient * dp/dx.
+             */
             ocs2::VectorFunctionLinearApproximation getLinearApproximation( double time, const ocs2::vector_t & state,
                                                                             const ocs2::PreComputation & preComputation ) const override
             {
@@ -234,16 +316,29 @@ namespace terrain_aware_legged_mpc
             }
 
         private:
+
+            /**
+             * Copy all members, cloning the kinematics; used by clone.
+             *
+             * @param other  Term to copy.
+             */
             TerrainClearanceConstraint( const TerrainClearanceConstraint & other )
                 : ocs2::StateConstraint( other ), references( other.references ), kinematics( other.kinematics->clone() ), leg( other.leg ),
                   minimumClearance( other.minimumClearance )
             {
             }
 
+            /// Reference manager holding the planned contact flags, the mode schedule and the terrain plane; not owned, outlives the term.
             const TerrainAwareReferenceManager & references;
+
+            /// Foot-centre kinematics, own clone.
             std::unique_ptr<Kinematics>          kinematics;
+
+            /// Leg index, order FL, FR, RL, RR.
             size_t                               leg;
-            double                               minimumClearance;    // m, d
+
+            /// Required height d of the foot centre above the plane, m.
+            double                               minimumClearance;
     };
 
 
@@ -254,10 +349,15 @@ namespace terrain_aware_legged_mpc
      */
     class RegionPlacementConstraint final : public ocs2::StateConstraint
     {
+
+        /// Kinematics of one end-effector frame on the centroidal state.
         using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
 
         public:
+
             /**
+             * Store the reference manager, a clone of the foot kinematics, the leg index, the footprint radius and the edge margin.
+             *
              * @param manager          Reference manager holding the accepted footholds and their regions (outlives the constraint).
              * @param foot             Foot-centre kinematics; cloned.
              * @param index            Leg index, FL, FR, RL, RR.
@@ -271,22 +371,48 @@ namespace terrain_aware_legged_mpc
             {
             }
 
+            /**
+             * Copy this term for another solver thread.
+             *
+             * @return  A new copy with its own kinematics clone, owned by the caller.
+             */
             RegionPlacementConstraint * clone() const override
             {
                 return new RegionPlacementConstraint( *this );
             }
 
+            /**
+             * Report whether the leg has an accepted touchdown region at this event time.
+             *
+             * @param time  Time on the solver clock, s.
+             * @return      true when getTouchdownRegion( leg, time ) has a value.
+             */
             bool isActive( double time ) const override
             {
                 return references.getTouchdownRegion( leg, time ).has_value();
             }
 
+            /**
+             * Get the number of constraint values of this term.
+             *
+             * @param time  Event time on the solver clock, s.
+             * @return      Number of polygon edges of the region; 0 without a region.
+             */
             size_t getNumConstraints( double time ) const override
             {
                 const std::optional<FootholdRegion> region = references.getTouchdownRegion( leg, time );
                 return region ? region->vertices.size() : 0;
             }
 
+            /**
+             * Compute the region constraint values of the foot centre in the region's plane chart, one per polygon edge.
+             *
+             * Unnamed parameters (preComputation) are unused.
+             *
+             * @param time            Event time on the solver clock, s.
+             * @param state           x, centroidal state, shape (24,).
+             * @return                One value per edge, m; empty without a region.
+             */
             ocs2::vector_t getValue( double time, const ocs2::vector_t & state, const ocs2::PreComputation & ) const override
             {
 
@@ -311,6 +437,15 @@ namespace terrain_aware_legged_mpc
                 return computeRegionConstraintValues( chart, *region, radius, margin );
             }
 
+            /**
+             * Linearize the region constraint values in the state.
+             *
+             * Unnamed parameters (preComputation) are unused.
+             *
+             * @param time            Event time on the solver clock, s.
+             * @param state           x, centroidal state, shape (24,).
+             * @return                f = values, dfdx from computeRegionConstraintJacobian; empty without a region.
+             */
             ocs2::VectorFunctionLinearApproximation getLinearApproximation( double time, const ocs2::vector_t & state,
                                                                             const ocs2::PreComputation & ) const override
             {
@@ -340,17 +475,32 @@ namespace terrain_aware_legged_mpc
             }
 
         private:
+
+            /**
+             * Copy all members, cloning the kinematics; used by clone.
+             *
+             * @param other  Term to copy.
+             */
             RegionPlacementConstraint( const RegionPlacementConstraint & other )
                 : ocs2::StateConstraint( other ), references( other.references ), kinematics( other.kinematics->clone() ), leg( other.leg ),
                   radius( other.radius ), margin( other.margin )
             {
             }
 
+            /// Reference manager holding the accepted footholds and their regions; not owned, outlives the term.
             const TerrainAwareReferenceManager & references;
+
+            /// Foot-centre kinematics, own clone.
             std::unique_ptr<Kinematics>          kinematics;
+
+            /// Leg index, order FL, FR, RL, RR.
             size_t                               leg;
-            double                               radius;    // m, r_patch
-            double                               margin;    // m, m_edge
+
+            /// Footprint radius r_patch, m.
+            double                               radius;
+
+            /// Edge margin m_edge, m.
+            double                               margin;
     };
 
 
@@ -361,12 +511,18 @@ namespace terrain_aware_legged_mpc
      */
     class SphereCollisionConstraint final : public ocs2::StateConstraint
     {
+
+        /// Kinematics of one end-effector frame on the centroidal state.
         using Kinematics = ocs2::EndEffectorKinematics<ocs2::scalar_t>;
 
-        static constexpr double SWING_PHASE_MARGIN = 0.2;    // as TerrainClearanceConstraint: lift-off and touchdown are on the ground
+        /// Swing-phase fraction at each end without the constraint, as TerrainClearanceConstraint: lift-off and touchdown are on the ground.
+        static constexpr double SWING_PHASE_MARGIN = 0.2;
 
         public:
+
             /**
+             * Store the reference manager, a clone of the sphere kinematics, the leg index, the sphere radius and the clearance.
+             *
              * @param manager    Reference manager holding the mode schedule and the SDF (outlives the constraint).
              * @param sphere     Kinematics of the sphere centre frame; cloned.
              * @param index      Leg index, FL, FR, RL, RR.
@@ -380,11 +536,22 @@ namespace terrain_aware_legged_mpc
             {
             }
 
+            /**
+             * Copy this term for another solver thread.
+             *
+             * @return  A new copy with its own kinematics clone, owned by the caller.
+             */
             SphereCollisionConstraint * clone() const override
             {
                 return new SphereCollisionConstraint( *this );
             }
 
+            /**
+             * Report whether an SDF is set and the leg is in the middle of a planned swing, outside SWING_PHASE_MARGIN of its ends.
+             *
+             * @param time  Time on the solver clock, s.
+             * @return      true with an SDF and the swing phase in [ margin, 1 - margin ].
+             */
             bool isActive( double time ) const override
             {
 
@@ -403,11 +570,26 @@ namespace terrain_aware_legged_mpc
                 return swingPhase && *swingPhase >= SWING_PHASE_MARGIN && *swingPhase <= 1.0 - SWING_PHASE_MARGIN;
             }
 
+            /**
+             * Get the number of constraint values of this term.
+             *
+             * Unnamed parameters (time) are unused.
+             *
+             * @return      1; getValue drops the row when the centre is outside the field.
+             */
             size_t getNumConstraints( double ) const override
             {
                 return 1;
             }
 
+            /**
+             * Compute the collision value of the sphere against the signed distance field.
+             *
+             * Unnamed parameters (time, preComputation) are unused.
+             *
+             * @param state           x, centroidal state, shape (24,).
+             * @return                Collision value, m, shape (1,); empty when the centre is outside the field.
+             */
             ocs2::vector_t getValue( double, const ocs2::vector_t & state, const ocs2::PreComputation & ) const override
             {
 
@@ -431,6 +613,14 @@ namespace terrain_aware_legged_mpc
                 return ocs2::vector_t::Constant( 1, computeSphereCollisionValue( *distance, radius, minimumClearance ) );
             }
 
+            /**
+             * Linearize the collision value: the SDF gradient times the sphere-centre Jacobian.
+             *
+             * Unnamed parameters (time, preComputation) are unused.
+             *
+             * @param state           x, centroidal state, shape (24,).
+             * @return                f = collision value, dfdx from computeSphereCollisionJacobian; empty outside the field.
+             */
             ocs2::VectorFunctionLinearApproximation getLinearApproximation( double, const ocs2::vector_t & state,
                                                                             const ocs2::PreComputation & ) const override
             {
@@ -461,17 +651,32 @@ namespace terrain_aware_legged_mpc
             }
 
         private:
+
+            /**
+             * Copy all members, cloning the kinematics; used by clone.
+             *
+             * @param other  Term to copy.
+             */
             SphereCollisionConstraint( const SphereCollisionConstraint & other )
                 : ocs2::StateConstraint( other ), references( other.references ), kinematics( other.kinematics->clone() ), leg( other.leg ),
                   radius( other.radius ), minimumClearance( other.minimumClearance )
             {
             }
 
+            /// Reference manager holding the mode schedule and the SDF; not owned, outlives the term.
             const TerrainAwareReferenceManager & references;
+
+            /// Kinematics of the sphere centre frame, own clone.
             std::unique_ptr<Kinematics>          kinematics;
+
+            /// Leg index, order FL, FR, RL, RR.
             size_t                               leg;
-            double                               radius;              // m, r_l
-            double                               minimumClearance;    // m, m_clr
+
+            /// Sphere radius r_l, m.
+            double                               radius;
+
+            /// Collision clearance m_clr, m.
+            double                               minimumClearance;
     };
 
 

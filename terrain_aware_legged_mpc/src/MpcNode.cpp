@@ -48,39 +48,88 @@
 namespace
 {
 
-    constexpr double DEFAULT_MPC_RATE                     = 100.0;     // Hz: the MPC solves at about 100 Hz, slower than the 200 Hz controller
-    constexpr double DEFAULT_FRICTION_CONE_REGULARIZATION = 25.0;      // N^2: epsilon^2, OCS2's default, keeps the cone differentiable at zero force
-    constexpr double GRAVITY                              = -9.81;     // m/s^2, along z of W
-    constexpr bool   DEFAULT_TOUCHDOWN_XY_TRACKING        = false;     // off: keeps the comparison without XY touchdown terms until a weight is commissioned
-    constexpr char   DEFAULT_STALE_CMD_VEL_RESPONSE[]     = "reject";  // no new policy on a stale command (no motion command is injected)
-    constexpr bool   DEFAULT_TERRAIN_CLEARANCE            = false;     // off: the barrier parameters are not commissioned
-    constexpr int    SOLVE_TIMING_REPORT_COUNT            = 200;       // solves per logged updateMpc timing (about 2 s at 100 Hz)
-    constexpr double DEFAULT_CMD_VEL_TIMEOUT              = 0.5;       // s: footholds.yaml cmd_vel_timeout (receipt age of the Twist command)
-    constexpr double DEFAULT_INPUT_TIMEOUT                = 0.1;       // s: footholds.yaml input_timeout (odometry, joint states, gait schedule, foothold plan)
-    constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE         = 0.02;      // s: wbc.yaml clock_skew_tolerance is 0.005; Gazebo odometry led the bridged /clock by 1-10 ms (2026-12-06)
-    constexpr double DEFAULT_TERRAIN_TIMEOUT              = 2.0;       // s: footholds.yaml terrain_timeout (elevation map behind the foothold plan)
-    constexpr char   DEFAULT_ODOM_FRAME[]                 = "odom";    // state_estimation.yaml odom_frame
-    constexpr char   DEFAULT_BASE_FRAME[]                 = "base";    // state_estimation.yaml base_frame
-    constexpr double DEFAULT_FOOT_RADIUS                  = 0.02;      // m: the Go2 foot frame is the centre of its 0.02 m foot sphere (foothold height test)
-    constexpr char   DEFAULT_FOOTHOLD_HEIGHT_SOURCE[]     = "map";     // map: plan heights (with the bias correction) | stance_feet: T1 plane under the plan's xy
-    constexpr bool   DEFAULT_FOOTHOLD_BIAS_CORRECTION     = true;      // on: the estimator's z drifts against the map (no absolute height), seen 5-7 cm in sim
-    constexpr double DEFAULT_FOOTHOLD_BIAS_TIME_CONSTANT  = 0.5;       // s: below a step's few touchdowns, far above the 3.3 Hz step rate
-    constexpr double DEFAULT_FOOTHOLD_BIAS_LIMIT          = 0.15;      // m: larger offsets point at a broken map or estimator, not drift
-    constexpr double DEFAULT_STAND_UP_DURATION            = 2.0;       // s: T_up, slow enough for the WBC torque limits from the lying pose
-    constexpr double FOOTHOLD_BIAS_LOG_CHANGE             = 0.01;      // m: INFO line when the bias moved this far since the last line
-    constexpr double FOOTHOLD_BIAS_LOG_PERIOD             = 2.0;       // s: at most one INFO line per period
-    constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]  = "go2_description";                       // holds the URDF and the OCS2 task and reference files
-    constexpr char   DEFAULT_MODEL_FOLDER_CPP_AD[]        = "ocs2_cpp_ad/terrain_aware_legged_mpc";  // relative to $HOME: our own CppAD libraries, separate from legubiao's
+    /// Default MPC solve rate (update_rate), Hz; about 100 Hz, slower than the 200 Hz controller.
+    constexpr double DEFAULT_MPC_RATE                     = 100.0;
 
+    /// Default friction cone regularization epsilon^2, N^2; OCS2's default, keeps the cone differentiable at zero force.
+    constexpr double DEFAULT_FRICTION_CONE_REGULARIZATION = 25.0;
+
+    /// Gravitational acceleration along z of W, m/s^2.
+    constexpr double GRAVITY                              = -9.81;
+
+    /// Default of touchdown_xy_tracking; off keeps the comparison without XY touchdown terms until a weight is commissioned.
+    constexpr bool   DEFAULT_TOUCHDOWN_XY_TRACKING        = false;
+
+    /// Default of stale_cmd_vel_response: no new policy on a stale command (no motion command is injected).
+    constexpr char   DEFAULT_STALE_CMD_VEL_RESPONSE[]     = "reject";
+
+    /// Default of terrain_clearance; off because the barrier parameters are not commissioned.
+    constexpr bool   DEFAULT_TERRAIN_CLEARANCE            = false;
+
+    /// Number of solves per logged updateMpc timing (about 2 s at 100 Hz).
+    constexpr int    SOLVE_TIMING_REPORT_COUNT            = 200;
+
+    /// Default largest receipt age of the Twist command (cmd_vel_timeout), s; as footholds.yaml cmd_vel_timeout.
+    constexpr double DEFAULT_CMD_VEL_TIMEOUT              = 0.5;
+
+    /// Default largest source age of odometry, joint states, gait schedule and foothold plan (input_timeout), s; as footholds.yaml input_timeout.
+    constexpr double DEFAULT_INPUT_TIMEOUT                = 0.1;
+
+    /// Default clock skew tolerance, s; wbc.yaml clock_skew_tolerance is 0.005; Gazebo odometry led the bridged /clock by 1-10 ms (2026-12-06).
+    constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE         = 0.02;
+
+    /// Default largest age of the elevation map behind the foothold plan (terrain_timeout), s; as footholds.yaml terrain_timeout.
+    constexpr double DEFAULT_TERRAIN_TIMEOUT              = 2.0;
+
+    /// Default odometry frame, as state_estimation.yaml odom_frame.
+    constexpr char   DEFAULT_ODOM_FRAME[]                 = "odom";
+
+    /// Default child frame of the odometry, as state_estimation.yaml base_frame.
+    constexpr char   DEFAULT_BASE_FRAME[]                 = "base";
+
+    /// Default foot sphere radius, m; the Go2 foot frame is the centre of its 0.02 m foot sphere (foothold height test).
+    constexpr double DEFAULT_FOOT_RADIUS                  = 0.02;
+
+    /// Default foothold height source; map: plan heights (with the bias correction) | stance_feet: T1 plane under the plan's xy.
+    constexpr char   DEFAULT_FOOTHOLD_HEIGHT_SOURCE[]     = "map";
+
+    /// Default of foothold_height_bias_correction; on because the estimator's z drifts against the map (no absolute height), seen 5-7 cm in sim.
+    constexpr bool   DEFAULT_FOOTHOLD_BIAS_CORRECTION     = true;
+
+    /// Default time constant of the foothold height bias low-pass, s; below a step's few touchdowns, far above the 3.3 Hz step rate.
+    constexpr double DEFAULT_FOOTHOLD_BIAS_TIME_CONSTANT  = 0.5;
+
+    /// Default largest magnitude of the foothold height bias, m; larger offsets point at a broken map or estimator, not drift.
+    constexpr double DEFAULT_FOOTHOLD_BIAS_LIMIT          = 0.15;
+
+    /// Default stand-up duration T_up, s; slow enough for the WBC torque limits from the lying pose.
+    constexpr double DEFAULT_STAND_UP_DURATION            = 2.0;
+
+    /// Change of the foothold height bias that triggers an INFO line, m.
+    constexpr double FOOTHOLD_BIAS_LOG_CHANGE             = 0.01;
+
+    /// Shortest period between INFO lines of the foothold height bias, s.
+    constexpr double FOOTHOLD_BIAS_LOG_PERIOD             = 2.0;
+
+    /// Default description package; holds the URDF and the OCS2 task and reference files.
+    constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]  = "go2_description";
+
+    /// Default folder of the generated CppAD libraries, relative to $HOME; our own, separate from legubiao's.
+    constexpr char   DEFAULT_MODEL_FOLDER_CPP_AD[]        = "ocs2_cpp_ad/terrain_aware_legged_mpc";
+
+    /// Default joint names, model order FL, FR, RL, RR (hip, thigh, calf).
     const std::vector<std::string> DEFAULT_JOINT_NAMES = { "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
                                                            "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
                                                            "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
                                                            "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" };    // model order FL, FR, RL, RR
+
+    /// Default foot frame names, order FL, FR, RL, RR.
     const std::vector<std::string> DEFAULT_FOOT_NAMES  = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };
 
 
     rcl_interfaces::msg::ParameterDescriptor describeParameter( const std::string & description )
     {
+
         // every mpc_node parameter is read once at startup: read_only makes rqt and ros2 param set refuse it
         rcl_interfaces::msg::ParameterDescriptor descriptor;
         descriptor.description = description;
@@ -574,6 +623,7 @@ namespace terrain_aware_legged_mpc{
         {
             gaitScheduleSubscription = create_subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>( gaitScheduleTopicName, latestQos, std::bind( &MpcNode::gaitScheduleCallback, this, std::placeholders::_1 ) );
         }
+
         // Option B: an OCS2 gait template ( event times 0..T, mode sequence ), as OCS2's gait keyboard publisher sends
         // modeScheduleSubscription = create_subscription<ocs2_msgs::msg::ModeSchedule>( "mpc_mode_schedule", latestQos, std::bind( &MpcNode::modeScheduleCallback, this, std::placeholders::_1 ) );
 
@@ -607,6 +657,7 @@ namespace terrain_aware_legged_mpc{
 
     void MpcNode::jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr message )
     {
+
         // a message missing a model joint, a position or a velocity is dropped (convertJointStateMessageToJointVectors throws)
         try
         {
@@ -641,6 +692,7 @@ namespace terrain_aware_legged_mpc{
 
     void MpcNode::terrainPreviewCallback( grid_map_msgs::msg::GridMap::ConstSharedPtr message )
     {
+
         // Reference: eq:mpc-terrain-preview-footprint
         // Companion: ../pseudocode/mpc_pseudo.md#mpcupdate-pseudocode
         // pseudo-code:
@@ -874,6 +926,7 @@ namespace terrain_aware_legged_mpc{
 
         // observation: what is happening now
         const double         time           = convertTimeToSeconds( latestOdometry->header.stamp );
+
         // Reference: contract:mpc-source-stamp-freshness
         // Companion: ../pseudocode/mpc_pseudo.md#mpcupdate-pseudocode
         // pseudo-code:
@@ -961,6 +1014,7 @@ namespace terrain_aware_legged_mpc{
         const ocs2::ModeSchedule plannedModeSchedule = isOcs2GaitScheduleUsed
                                                      ? gaitSchedule->getModeSchedule( time - timeHorizon, time + 2.0 * timeHorizon )                                       // option C
                                                      : buildOcs2ModeSchedule( extendPlannedContactSchedule( *latestPlannedContactSchedule, time + 2.0 * timeHorizon ) );   // option A
+
         // const ocs2::ModeSchedule plannedModeSchedule = buildModeScheduleFromOcs2GaitTemplate( *latestModeSequenceTemplate, time, time + timeHorizon );   // option B
 
         // MPC stand-up (09.01 "MPC stand-up"). Before the trigger t_a lies past every knot ( t + 2T ), so sigma = 0 holds
@@ -1069,6 +1123,7 @@ namespace terrain_aware_legged_mpc{
         // footholds, so the record keeps raw map heights.
         if ( terrainSource == TerrainSource::FootholdPlan && !isFootholdHeightFromStanceFeet && isFootholdBiasCorrected )
         {
+
             // only map footholds measure the bias: a stance-feet-plane fill ( isFallback ) is already in estimator heights
             std::vector<Foothold> mapFootholds = isFootholdPlanAccepted ? latestFootholds : std::vector<Foothold>();
             for ( Foothold & foothold : mapFootholds )

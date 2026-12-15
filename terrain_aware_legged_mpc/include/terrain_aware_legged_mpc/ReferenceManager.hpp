@@ -107,30 +107,48 @@ namespace terrain_aware_legged_mpc{
      * pair is listed in docs/ocs2_equivalence_audit.md and selected in one place, MpcNode's constructor.
      */
     enum class Implementation{
-        Ocs2,              // OCS2's function or class (CppAD derivatives where it has them)
-        BuildingBlocks     // this package's building blocks (finite-difference derivatives inside the solver)
+
+        /// OCS2's function or class (CppAD derivatives where it has them).
+        Ocs2,
+
+        /// This package's building blocks (finite-difference derivatives inside the solver).
+        BuildingBlocks
     };
 
 
     /** Where the terrain plane under the robot comes from (REVIEW: which source to keep is open; both are kept). */
     enum class TerrainSource{
-        FlatGround,            // plane ( 0, 0, 0 ): the flat-ground baseline
-        MeasuredStanceFeet,    // T1: FK of the measured joint state at each foot's last planned stance
-        FootholdPlan           // T2: T1, with each swing foot replaced by its valid planned foothold (FootholdPlan.msg)
+
+        /// Plane ( 0, 0, 0 ): the flat-ground baseline.
+        FlatGround,
+
+        /// T1: FK of the measured joint state at each foot's last planned stance.
+        MeasuredStanceFeet,
+
+        /// T2: T1, with each swing foot replaced by its valid planned foothold (FootholdPlan.msg).
+        FootholdPlan
     };
 
 
     /** How OCS2's swing planner gets its lift-off and touch-down heights. */
     enum class SwingHeightSource{
-        Ocs2FlatGround,    // OCS2's update( modeSchedule, 0 )
-        TerrainAware       // buildSwingHeightSequences: support heights and planned footholds
+
+        /// OCS2's flat-ground heights, update( modeSchedule, 0 ).
+        Ocs2FlatGround,
+
+        /// Terrain-aware heights from buildSwingHeightSequences: support heights and planned footholds.
+        TerrainAware
     };
 
 
     /** Which curve gives the MPC's vertical swing reference (read by the building-block normal-velocity constraint). */
     enum class SwingTrajectorySource{
-        Ocs2,                  // OCS2's SwingTrajectoryPlanner spline: apex min( z_lo, z_td ) + kappa h_sw
-        LocomotionReference    // our swing curve (08.03, locomotion_reference SwingTrajectory) with the foothold plan's apex (eq:mpc-swing-height-reference-ours)
+
+        /// OCS2's SwingTrajectoryPlanner spline: apex min( z_lo, z_td ) + kappa h_sw.
+        Ocs2,
+
+        /// Our swing curve (08.03, locomotion_reference SwingTrajectory) with the foothold plan's apex (eq:mpc-swing-height-reference-ours).
+        LocomotionReference
     };
 
 
@@ -140,9 +158,15 @@ namespace terrain_aware_legged_mpc{
      * than there are switch times.
      */
     struct PlannedContactSchedule{
-        double                    windowStartTime;      // s, earliest time the schedule covers (event_times[ 0 ], the stamp of the message)
-        std::vector<double>       switchTimes;          // s, increasing, all after windowStartTime
-        std::vector<ContactFlags> phaseContactFlags;    // one per phase, size switchTimes.size() + 1
+
+        /// Earliest time the schedule covers (event_times[ 0 ], the stamp of the message), s.
+        double                    windowStartTime;
+
+        /// Contact switch times, increasing, all after windowStartTime, s.
+        std::vector<double>       switchTimes;
+
+        /// Contact flags of each phase, size switchTimes.size() + 1.
+        std::vector<ContactFlags> phaseContactFlags;
     };
 
 
@@ -151,10 +175,18 @@ namespace terrain_aware_legged_mpc{
      * expressed through eq:perceptive-plane-chart and eq:perceptive-polygon-edge-normal.
      */
     struct FootholdRegion{
-        Eigen::Vector3d              origin;          // m, o, W, the plane origin (the planned foothold)
-        Eigen::Matrix<double, 3, 2>  tangentBasis;    // U = [ t_1  t_2 ], W, orthonormal, U^T n = 0
-        std::vector<Eigen::Vector2d> vertices;        // m, u_j, chart, counter-clockwise, N >= 3
-        std::vector<Eigen::Vector2d> edgeNormals;     // a_j, unit outward normal of the edge u_j -> u_{j+1}
+
+        /// Plane origin o (the planned foothold), m, W.
+        Eigen::Vector3d              origin;
+
+        /// Tangent basis U = [ t_1  t_2 ] of the plane, orthonormal, U^T n = 0, W.
+        Eigen::Matrix<double, 3, 2>  tangentBasis;
+
+        /// Polygon vertices u_j in the plane chart, counter-clockwise, N >= 3, m.
+        std::vector<Eigen::Vector2d> vertices;
+
+        /// Unit outward normal a_j of each edge u_j -> u_{j+1}, plane chart.
+        std::vector<Eigen::Vector2d> edgeNormals;
     };
 
 
@@ -163,38 +195,72 @@ namespace terrain_aware_legged_mpc{
      * Sample ( a, b, c ) lies at origin + spacing ( a, b, c ) and is stored at values[ a + size_x ( b + size_y c ) ].
      */
     struct SignedDistanceField{
-        Eigen::Vector3d     origin;     // m, g_0, W, centre of voxel ( 0, 0, 0 )
-        double              spacing;    // m, Delta
-        Eigen::Vector3i     size;       // number of samples along x, y, z
-        std::vector<double> values;     // m, d_abc
+
+        /// Grid origin g_0, the centre of voxel ( 0, 0, 0 ), m, W.
+        Eigen::Vector3d     origin;
+
+        /// Grid spacing Delta, m.
+        double              spacing;
+
+        /// Number of samples along x, y, z.
+        Eigen::Vector3i     size;
+
+        /// Signed distance samples d_abc, m.
+        std::vector<double> values;
     };
 
 
     /** One planned foothold from the foothold planner, expressed in W. */
     struct Foothold{
-        Eigen::Vector3d position;    // m, W
-        Eigen::Vector3d normal;      // unit surface normal, W
-        bool            isValid;     // false when the planner fell back to flat ground (no terrain map under the foot)
-        std::optional<double> touchdownTime = std::nullopt;    // s, the accepted touchdown event of this foothold; none: no XY touchdown cost
-        bool            isUnknown  = false;  // the planner had no map data here; position holds the nominal x, y
-        bool            isFallback = false;  // position filled from the stance-feet plane (fillUnknownFootholds), not the map
-        std::optional<FootholdRegion> region = std::nullopt;   // convex support region; none: no region constraint for this foothold
-        double          swingApexHeight = 0.0;   // m, h_ap of the swing to this foothold (FootholdPlan); <= 0: not given
+
+        /// Foothold position, m, W.
+        Eigen::Vector3d position;
+
+        /// Unit surface normal, W.
+        Eigen::Vector3d normal;
+
+        /// The foothold lies on the terrain map; false when the planner fell back to flat ground (no map under the foot).
+        bool            isValid;
+
+        /// Time of the accepted touchdown event of this foothold, s; none: no XY touchdown cost.
+        std::optional<double> touchdownTime = std::nullopt;
+
+        /// The planner had no map data here; position holds the nominal x, y.
+        bool            isUnknown  = false;
+
+        /// Position filled from the stance-feet plane (fillUnknownFootholds), not the map.
+        bool            isFallback = false;
+
+        /// Convex support region; none: no region constraint for this foothold.
+        std::optional<FootholdRegion> region = std::nullopt;
+
+        /// Apex height h_ap of the swing to this foothold (FootholdPlan), m; <= 0: not given.
+        double          swingApexHeight = 0.0;
     };
 
 
     /** The estimated base pose at the start of the horizon, expressed in W. */
     struct BaseEstimate{
-        double          time;           // s, t_0
-        Eigen::Vector3d position;       // m, W
-        Eigen::Vector3d orientation;    // rad, ZYX Euler angles (yaw, pitch, roll)
+
+        /// Time t_0 of the estimate, s.
+        double          time;
+
+        /// Base position, m, W.
+        Eigen::Vector3d position;
+
+        /// Base orientation as ZYX Euler angles (yaw, pitch, roll), rad.
+        Eigen::Vector3d orientation;
     };
 
 
     /** The commanded base velocity, from cmd_vel. */
     struct VelocityCommand{
-        Eigen::Vector2d planarVelocity;    // m/s, heading frame (x forward, y left)
-        double          yawRate;           // rad/s
+
+        /// Planar velocity in the heading frame (x forward, y left), m/s.
+        Eigen::Vector2d planarVelocity;
+
+        /// Yaw rate, rad/s.
+        double          yawRate;
     };
 
 
@@ -204,80 +270,148 @@ namespace terrain_aware_legged_mpc{
      * A frame convention for the remaining components is pending.
      */
     struct SpatialVelocityCommand{
-        Eigen::Vector3d linearVelocity;     // m/s, ( v_x, v_y, v_z ), command frame
-        Eigen::Vector3d angularVelocity;    // rad/s, ( omega_x, omega_y, omega_z ), command frame
+
+        /// Linear velocity ( v_x, v_y, v_z ), m/s, command frame.
+        Eigen::Vector3d linearVelocity;
+
+        /// Angular velocity ( omega_x, omega_y, omega_z ), rad/s, command frame.
+        Eigen::Vector3d angularVelocity;
     };
 
 
     /** The desired planar base pose at one horizon sample: position and yaw, expressed in W. */
     struct PlanarReferencePose{
-        Eigen::Vector2d position;    // m, ( x, y ), W
-        double          yaw;         // rad
+
+        /// Planar position ( x, y ), m, W.
+        Eigen::Vector2d position;
+
+        /// Yaw, rad.
+        double          yaw;
     };
 
 
     /** The desired full base pose at one horizon sample, expressed in W (proposed spatial reference). */
     struct SpatialReferencePose{
-        Eigen::Vector3d position;    // m, W
-        Eigen::Matrix3d rotation;    // R_WB, rotation of the base frame B relative to W
+
+        /// Base position, m, W.
+        Eigen::Vector3d position;
+
+        /// R_WB, rotation of the base frame B relative to W.
+        Eigen::Matrix3d rotation;
     };
 
 
     /** One sample of the desired base trajectory over the horizon, expressed in W. */
     struct BaseReferenceSample{
-        double          time;                // s, t[ k ]
-        Eigen::Vector3d position;            // m, W
-        double          yaw;                 // rad
-        double          pitch;               // rad, from the terrain plane (0 on flat ground)
-        double          roll;                // rad, from the terrain plane (0 on flat ground)
-        Eigen::Vector2d planarVelocity;      // m/s, W
-        double          verticalVelocity;    // m/s, W, dz_ref/dt along the terrain plane (0 on flat ground)
+
+        /// Sample time t[ k ], s.
+        double          time;
+
+        /// Base position, m, W.
+        Eigen::Vector3d position;
+
+        /// Yaw, rad.
+        double          yaw;
+
+        /// Pitch from the terrain plane, rad (0 on flat ground).
+        double          pitch;
+
+        /// Roll from the terrain plane, rad (0 on flat ground).
+        double          roll;
+
+        /// Planar velocity, m/s, W.
+        Eigen::Vector2d planarVelocity;
+
+        /// Vertical velocity dz_ref/dt along the terrain plane, m/s, W (0 on flat ground).
+        double          verticalVelocity;
     };
 
 
     /** Terrain plane z = a + b*x + c*y in W, fitted to the support points of the feet (the terrain surface, not the foot frames). */
     struct TerrainPlane{
-        double height;    // m, a, the plane's height at x = y = 0 of W
-        double slopeX;    // b, dz/dx in W
-        double slopeY;    // c, dz/dy in W
+
+        /// Plane height a at x = y = 0 of W, m.
+        double height;
+
+        /// Slope b = dz/dx in W, 1.
+        double slopeX;
+
+        /// Slope c = dz/dy in W, 1.
+        double slopeY;
     };
 
 
     /** Optional elevation-map preview of the centred nominal stance rectangle. */
     struct TerrainPreview{
+
+        /// Elevation map of the preview, not owned; null: no fresh preview.
         const locomotion_reference::TerrainMap * map = nullptr;
-        Eigen::Vector2d halfExtent = Eigen::Vector2d::Zero();    // m, longitudinal and lateral half-extents
-        double heightBias = 0.0;                               // m, estimator minus map elevation
+
+        /// Longitudinal and lateral half-extents of the nominal stance rectangle, m.
+        Eigen::Vector2d halfExtent = Eigen::Vector2d::Zero();
+
+        /// Height bias, estimator minus map elevation, m.
+        double heightBias = 0.0;
     };
 
 
     /** The lift-off and touch-down heights of every foot for every phase of a mode schedule, as OCS2's swing planner reads them. */
     struct SwingHeightSequences{
-        std::array<std::vector<double>, 4> liftOffHeights;      // m, W, [ foot ][ phase ], terrain surface (foot frame minus foot radius)
-        std::array<std::vector<double>, 4> touchDownHeights;    // m, W, [ foot ][ phase ]
+
+        /// Lift-off heights [ foot ][ phase ] of the terrain surface (foot frame minus foot radius), m, W.
+        std::array<std::vector<double>, 4> liftOffHeights;
+
+        /// Touch-down heights [ foot ][ phase ], m, W.
+        std::array<std::vector<double>, 4> touchDownHeights;
     };
 
 
     /** One swing of one foot for our swing curve (eq:mpc-swing-height-reference-ours). */
     struct SwingSegment{
-        double liftOffTime;        // s, t_lo
-        double touchdownTime;      // s, t_td
-        double liftOffHeight;      // m, W, z_lo (terrain surface: foot frame minus foot radius, as SwingHeightSequences)
-        double touchdownHeight;    // m, W, z_td
-        double apexHeight;         // m, h above the straight line at mid-swing
+
+        /// Lift-off time t_lo, s.
+        double liftOffTime;
+
+        /// Touchdown time t_td, s.
+        double touchdownTime;
+
+        /// Lift-off height z_lo of the terrain surface (foot frame minus foot radius, as SwingHeightSequences), m, W.
+        double liftOffHeight;
+
+        /// Touchdown height z_td, m, W.
+        double touchdownHeight;
+
+        /// Apex height h above the straight line at mid-swing, m.
+        double apexHeight;
     };
 
 
     /** Fixed parameters of the reference generation. */
     struct ReferenceParameters{
-        double                       timeStep;                  // s, dt
-        int                          numberOfSteps;             // N, so the horizon has N + 1 samples
-        double                       nominalBaseClearance;      // m, z_nom, base height above the terrain plane
-        double                       robotMass;                 // kg, m
-        Eigen::Vector3d              gravity;                   // m/s^2, W, ( 0, 0, -9.81 )
-        Eigen::Matrix<double, 12, 1> standingJointPositions;    // rad, order FL, FR, RL, RR
-        double                       pitchAlignmentWeight = 1.0;    // alpha_theta in [ 0, 1 ]: 1 pitches with the terrain, 0 holds level
-        double                       rollAlignmentWeight  = 1.0;    // alpha_phi in [ 0, 1 ]: 1 rolls with the terrain, 0 holds level
+
+        /// Sample spacing dt, s.
+        double                       timeStep;
+
+        /// Number of steps N, so the horizon has N + 1 samples.
+        int                          numberOfSteps;
+
+        /// Nominal base height z_nom above the terrain plane, m.
+        double                       nominalBaseClearance;
+
+        /// Total robot mass m, kg.
+        double                       robotMass;
+
+        /// Gravity vector ( 0, 0, -9.81 ), m/s^2, W.
+        Eigen::Vector3d              gravity;
+
+        /// Standing joint angles, rad, order FL, FR, RL, RR.
+        Eigen::Matrix<double, 12, 1> standingJointPositions;
+
+        /// Pitch alignment weight alpha_theta in [ 0, 1 ]: 1 pitches with the terrain, 0 holds level.
+        double                       pitchAlignmentWeight = 1.0;
+
+        /// Roll alignment weight alpha_phi in [ 0, 1 ]: 1 rolls with the terrain, 0 holds level.
+        double                       rollAlignmentWeight  = 1.0;
     };
 
 
@@ -286,18 +420,32 @@ namespace terrain_aware_legged_mpc{
      * estimate and the activation time lies in the future of every knot, so sigma = 0 holds the current pose.
      */
     struct StandUpReference{
-        double                       activationTime;          // s, t_a
-        double                       duration;                // s, T_up > 0
-        double                       anchorClearance;         // m, z_a = z_est( t_a ) - h_sup
-        Eigen::Matrix<double, 12, 1> anchorJointPositions;    // rad, q_a = q_meas( t_a ), order FL, FR, RL, RR
+
+        /// Activation time t_a, s.
+        double                       activationTime;
+
+        /// Stand-up duration T_up > 0, s.
+        double                       duration;
+
+        /// Anchor clearance z_a = z_est( t_a ) - h_sup, m.
+        double                       anchorClearance;
+
+        /// Anchor joint angles q_a = q_meas( t_a ), rad, order FL, FR, RL, RR.
+        Eigen::Matrix<double, 12, 1> anchorJointPositions;
     };
 
 
     /** Everything the OCS2 optimal control problem reads as a reference for one solve. */
     struct MpcReferences{
-        ocs2::TargetTrajectories targetTrajectories;    // cost references x_ref( t ), u_ref( t )
-        ocs2::ModeSchedule       modeSchedule;          // planned contact modes and switch times
-        std::vector<Foothold>    footholds;             // constraint references, order FL, FR, RL, RR
+
+        /// Cost references x_ref( t ), u_ref( t ).
+        ocs2::TargetTrajectories targetTrajectories;
+
+        /// Planned contact modes and switch times.
+        ocs2::ModeSchedule       modeSchedule;
+
+        /// Constraint references, order FL, FR, RL, RR.
+        std::vector<Foothold>    footholds;
     };
 
 
@@ -473,15 +621,23 @@ namespace terrain_aware_legged_mpc{
 
     /** The raw map height of one leg's planned touchdown (terrain source T2), kept to measure the estimator-map height bias. */
     struct PlannedTouchdown{
-        double time;      // s, touchdown event time
-        double height;    // m, W, foothold z from the plan: map elevation + foot height offset (foot-frame height), no bias
+
+        /// Touchdown event time, s.
+        double time;
+
+        /// Foothold z from the plan: map elevation + foot height offset (foot-frame height), no bias, m, W.
+        double height;
     };
 
 
     /** Each leg's next planned touchdown and the touchdown it currently stands on, raw map heights. */
     struct TouchdownHeightRecord{
-        std::array<std::optional<PlannedTouchdown>, 4> pending;    // next accepted touchdown, still ahead
-        std::array<std::optional<PlannedTouchdown>, 4> landed;     // touchdown of the current stance; none in swing
+
+        /// Next accepted touchdown of each leg, still ahead.
+        std::array<std::optional<PlannedTouchdown>, 4> pending;
+
+        /// Touchdown of each leg's current stance; none in swing.
+        std::array<std::optional<PlannedTouchdown>, 4> landed;
     };
 
     /**
@@ -1336,6 +1492,8 @@ namespace terrain_aware_legged_mpc{
      */
     class TerrainAwareReferenceManager : public ocs2::legged_robot::SwitchedModelReferenceManager{
         public:
+
+            /// Inherit SwitchedModelReferenceManager's constructors.
             using ocs2::legged_robot::SwitchedModelReferenceManager::SwitchedModelReferenceManager;
 
             /**
@@ -1498,10 +1656,15 @@ namespace terrain_aware_legged_mpc{
              */
             void setModeSchedule( const ocs2::ModeSchedule & modeSchedule ) override;
 
-            /** As setModeSchedule( const ModeSchedule & ), moving the schedule into the buffer. */
+            /**
+             * Buffer the planned mode schedule for the next solve, as setModeSchedule( const ModeSchedule & ), moving the schedule into the buffer.
+             *
+             * @param modeSchedule  Planned contact modes and switch times, moved from.
+             */
             void setModeSchedule( ocs2::ModeSchedule && modeSchedule ) override;
 
         private:
+
             /**
              * Read the mode schedule and update the swing planner, before each solve (called by OCS2).
              *
@@ -1523,19 +1686,44 @@ namespace terrain_aware_legged_mpc{
             void modifyReferences( ocs2::scalar_t initTime, ocs2::scalar_t finalTime, const ocs2::vector_t & initState,
                                    ocs2::TargetTrajectories & targetTrajectories, ocs2::ModeSchedule & modeSchedule ) override;
 
+            /// Guards the terrain references and swing settings shared by the node thread and the solver.
             mutable std::mutex             terrainReferencesMutex;
+
+            /// p_sup,i, position of each foot at its last planned stance, m, W.
             std::array<Eigen::Vector3d, 4> supportPositions;
+
+            /// Planned footholds of the current solve, order FL, FR, RL, RR.
             std::vector<Foothold>          footholds;
+
+            /// Terrain plane under the robot; flat ground until setTerrainReferences.
             TerrainPlane                   terrainPlane          = { 0.0, 0.0, 0.0 };
+
+            /// Foot sphere radius r_foot, m; foot-frame heights minus this are terrain heights.
             double                         footRadius            = 0.0;
+
+            /// setTerrainReferences has been called at least once.
             bool                           hasTerrainReferences  = false;
-            std::shared_ptr<const SignedDistanceField> signedDistanceField;    // null until setSignedDistanceField
+
+            /// Signed distance field of the swing collision constraint; null until setSignedDistanceField.
+            std::shared_ptr<const SignedDistanceField> signedDistanceField;
+
+            /// Source of the lift-off and touch-down heights of OCS2's swing planner.
             SwingHeightSource              swingHeightSource     = SwingHeightSource::TerrainAware;
+
+            /// Curve that gives the vertical swing reference.
             SwingTrajectorySource          swingTrajectorySource = SwingTrajectorySource::Ocs2;
-            double                         nominalSwingHeight    = 0.0;     // m, h_sw
-            std::array<std::vector<SwingSegment>, 4> swingSegments;          // our swing curve's swings of the current solve (modifyReferences)
-            std::atomic<bool>              hasPlannedModeSchedule{ false };    // set by the node thread, read by the solver
-            std::array<std::optional<double>, 4> touchdownTimes;              // s, t_td,i of the current solve (modifyReferences); none: no touchdown
+
+            /// Swing height h_sw, m.
+            double                         nominalSwingHeight    = 0.0;
+
+            /// Our swing curve's swings of the current solve (modifyReferences).
+            std::array<std::vector<SwingSegment>, 4> swingSegments;
+
+            /// A planned mode schedule has been set; written by the node thread, read by the solver.
+            std::atomic<bool>              hasPlannedModeSchedule{ false };
+
+            /// Touchdown time t_td,i of each foot in the current solve (modifyReferences), s; none: no touchdown.
+            std::array<std::optional<double>, 4> touchdownTimes;
     };
 
 

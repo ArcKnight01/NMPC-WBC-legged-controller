@@ -18,6 +18,7 @@ namespace terrain_aware_legged_mpc
     class [[deprecated( "Not wired in (code audit 2026-12-14): used only by the unbuilt MpcReferenceNode and its unbuilt test; TerrainAwareReferenceManager replaces it. See CODE_REVIEW.md" )]] ReferenceGenerator
     {
         public:
+
             /**
              * Store the fixed settings.
              *
@@ -79,6 +80,8 @@ namespace terrain_aware_legged_mpc
             ReferenceParameters getParameters() const;
 
         private:
+
+            /// Fixed settings: horizon, time step, nominal height, posture convergence time, mass, gravity and standing joints.
             ReferenceParameters parameters;
     };
 

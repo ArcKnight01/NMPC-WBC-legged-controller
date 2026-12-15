@@ -3,4 +3,5 @@
 # number chosen in commissioning. Soft tracking does not make the touchdown match the plan exactly.
 mpc_node:
   ros__parameters:
-    touchdown_xy_weight: .nan          # cost per m^2 of foot-centre XY residual; commissioning value
+    touchdown_xy_weight: .nan          # unit: m^-2; Weight of the soft XY touchdown cost, cost per m^2 of foot-centre XY residual;
+                                       # .nan: required, no approved value (commissioning value).

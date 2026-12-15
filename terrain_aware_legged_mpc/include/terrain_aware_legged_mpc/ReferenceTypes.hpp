@@ -9,15 +9,29 @@
 namespace terrain_aware_legged_mpc
 {
 
-    constexpr int NUM_LEGS        = 4;     // legs in the order FL, FR, RL, RR, as OCS2's legged robot model orders its contacts
-    constexpr int NUM_JOINTS      = 12;    // hip, thigh, calf of each leg, in the leg order above
-    constexpr int STATE_DIMENSION = 24;    // OCS2 centroidal state: l_G/m (3), k_G/m (3), p_b (3), theta_b ZYX (3), q_j (12)
-    constexpr int INPUT_DIMENSION = 24;    // OCS2 centroidal input: f_FL, f_FR, f_RL, f_RR (3 each), dq_j (12)
+    /// Number of legs, in the order FL, FR, RL, RR, as OCS2's legged robot model orders its contacts.
+    constexpr int NUM_LEGS        = 4;
 
+    /// Number of actuated joints: hip, thigh, calf of each leg, in the leg order above.
+    constexpr int NUM_JOINTS      = 12;
+
+    /// Size of the OCS2 centroidal state: l_G/m (3), k_G/m (3), p_b (3), theta_b ZYX (3), q_j (12).
+    constexpr int STATE_DIMENSION = 24;
+
+    /// Size of the OCS2 centroidal input: f_FL, f_FR, f_RL, f_RR (3 each), dq_j (12).
+    constexpr int INPUT_DIMENSION = 24;
+
+    /// Centroidal state x, shape (24,), ordered as STATE_DIMENSION.
     using StateVector   = Eigen::Matrix<double, STATE_DIMENSION, 1>;
+
+    /// Centroidal input u, shape (24,), ordered as INPUT_DIMENSION.
     using InputVector   = Eigen::Matrix<double, INPUT_DIMENSION, 1>;
+
+    /// Joint vector, shape (12,), order FL, FR, RL, RR x (hip, thigh, calf).
     using JointVector   = Eigen::Matrix<double, NUM_JOINTS, 1>;
-    using ContactFlags  = std::array<bool, NUM_LEGS>;    // true = the foot is in stance, order FL, FR, RL, RR
+
+    /// Stance flag of each leg (true = in stance), order FL, FR, RL, RR.
+    using ContactFlags  = std::array<bool, NUM_LEGS>;
 
     /**
      * Planned contact configuration as a function of time.
@@ -33,9 +47,15 @@ namespace terrain_aware_legged_mpc
      */
     struct BaseEstimate
     {
-        double          time     = 0.0;                          // time stamp of the estimate, s
-        Eigen::Vector3d position = Eigen::Vector3d::Zero();      // base position in the world (odom) frame, m
-        Eigen::Vector3d eulerZyx = Eigen::Vector3d::Zero();      // base orientation as (yaw, pitch, roll), ZYX, rad; yaw unwrapped (continuous)
+
+        /// Time stamp of the estimate, s.
+        double          time     = 0.0;
+
+        /// Base position in the world (odom) frame, m.
+        Eigen::Vector3d position = Eigen::Vector3d::Zero();
+
+        /// Base orientation as (yaw, pitch, roll), ZYX, rad; yaw unwrapped (continuous).
+        Eigen::Vector3d eulerZyx = Eigen::Vector3d::Zero();
     };
 
 
@@ -44,8 +64,12 @@ namespace terrain_aware_legged_mpc
      */
     struct CommandedTwist
     {
-        Eigen::Vector2d planarVelocity = Eigen::Vector2d::Zero();    // (v_x, v_y) in the heading frame (base frame rotated by yaw only), m/s
-        double          yawRate        = 0.0;                        // omega_z about the world z-axis, rad/s
+
+        /// Planar velocity (v_x, v_y) in the heading frame (base frame rotated by yaw only), m/s.
+        Eigen::Vector2d planarVelocity = Eigen::Vector2d::Zero();
+
+        /// Yaw rate omega_z about the world z-axis, rad/s.
+        double          yawRate        = 0.0;
     };
 
 
@@ -56,9 +80,15 @@ namespace terrain_aware_legged_mpc
      */
     struct TerrainReference
     {
-        double supportHeight = 0.0;    // height of the support surface under the base, world frame, m
-        double pitch         = 0.0;    // nominal base pitch that follows the terrain slope along the heading, rad
-        double roll          = 0.0;    // nominal base roll that follows the terrain slope across the heading, rad
+
+        /// Height of the support surface under the base, world frame, m.
+        double supportHeight = 0.0;
+
+        /// Nominal base pitch that follows the terrain slope along the heading, rad.
+        double pitch         = 0.0;
+
+        /// Nominal base roll that follows the terrain slope across the heading, rad.
+        double roll          = 0.0;
     };
 
 
@@ -67,13 +97,27 @@ namespace terrain_aware_legged_mpc
      */
     struct ReferenceParameters
     {
-        double      horizon                = 1.0;                    // length of the reference, s (OCS2 mpc.timeHorizon)
-        double      timeStep               = 0.015;                  // largest spacing between reference knots, s (OCS2 sqp.dt)
-        double      nominalBaseHeight      = 0.35;                   // base height above the support surface, m (OCS2 comHeight)
-        double      postureConvergenceTime = 0.2;                    // time for height, pitch and roll to reach their nominal values, s
-        double      robotMass              = 15.098;                 // total mass of the Go2 URDF, kg
-        double      gravity                = 9.81;                   // gravitational acceleration, m/s^2
-        JointVector standingJointPositions = JointVector::Zero();    // standing joint angles, rad, order FL, FR, RL, RR x (hip, thigh, calf)
+
+        /// Length of the reference, s (OCS2 mpc.timeHorizon).
+        double      horizon                = 1.0;
+
+        /// Largest spacing between reference knots, s (OCS2 sqp.dt).
+        double      timeStep               = 0.015;
+
+        /// Base height above the support surface, m (OCS2 comHeight).
+        double      nominalBaseHeight      = 0.35;
+
+        /// Time for height, pitch and roll to reach their nominal values, s.
+        double      postureConvergenceTime = 0.2;
+
+        /// Total mass of the Go2 URDF, kg.
+        double      robotMass              = 15.098;
+
+        /// Gravitational acceleration, m/s^2.
+        double      gravity                = 9.81;
+
+        /// Standing joint angles, rad, order FL, FR, RL, RR x (hip, thigh, calf).
+        JointVector standingJointPositions = JointVector::Zero();
     };
 
 
@@ -85,8 +129,12 @@ namespace terrain_aware_legged_mpc
      */
     struct ModeSchedule
     {
-        std::vector<double> eventTimes;      // contact switching times, s
-        std::vector<int>    modeSequence;    // contact modes 0 to 15, 8 c_FL + 4 c_FR + 2 c_RL + c_RR
+
+        /// Contact switching times, s.
+        std::vector<double> eventTimes;
+
+        /// Contact modes 0 to 15, 8 c_FL + 4 c_FR + 2 c_RL + c_RR.
+        std::vector<int>    modeSequence;
     };
 
 
@@ -95,11 +143,21 @@ namespace terrain_aware_legged_mpc
      */
     struct ReferenceTrajectory
     {
-        std::vector<double>      times;           // knot times, s, from the estimate time to the estimate time plus the horizon
-        std::vector<StateVector> states;          // x_ref at each knot
-        std::vector<InputVector> inputs;          // u_ref at each knot
-        std::vector<int>         modes;           // contact mode at each knot
-        ModeSchedule             modeSchedule;    // contact switching times and modes over the horizon
+
+        /// Knot times, s, from the estimate time to the estimate time plus the horizon.
+        std::vector<double>      times;
+
+        /// Reference state x_ref at each knot.
+        std::vector<StateVector> states;
+
+        /// Reference input u_ref at each knot.
+        std::vector<InputVector> inputs;
+
+        /// Contact mode at each knot.
+        std::vector<int>         modes;
+
+        /// Contact switching times and modes over the horizon.
+        ModeSchedule             modeSchedule;
     };
 
 }
