@@ -23,13 +23,16 @@ from state_estimation.robot_model.go2_constants import FOOT_NAMES
 from state_estimation.ros_conversions import convert_stamp_to_seconds
 
 
+#: Default topic of each recorded stream; foot_force lists one topic per foot, order FL, FR, RL, RR.
 DEFAULT_TOPICS = { "imu"          : "/imu_sensor_broadcaster/imu",
                    "joint_states" : "/joint_states",
                    "foot_force"   : [ f"/foot_force/{name}" for name in FOOT_NAMES ],
                    "estimate"     : "/state_estimation/odom",
                    "ground_truth" : "/ground_truth/odom",
                    "segment"      : "/drive_robot/segment" }
-MAX_OFFSET_SAMPLES = 20000   # IMU messages used for the median (stamp - receive time) offset
+
+#: Number of IMU messages whose median (stamp - receive time) offset maps receive times to stamp time.
+MAX_OFFSET_SAMPLES = 20000
 
 
 @dataclass
@@ -48,10 +51,19 @@ class OdometryLog:
         Twist as published (frame given by child_frame_id convention), (N, 3).
     """
 
+    #: Header stamps, s, shape (N,).
     times            : np.ndarray
+
+    #: Pose position, shape (N, 3).
     positions        : np.ndarray
+
+    #: Pose orientation as a quaternion (w, x, y, z), shape (N, 4).
     quaternions_wxyz : np.ndarray
+
+    #: Linear twist as published (frame by the child_frame_id convention), shape (N, 3).
     linear_twist     : np.ndarray
+
+    #: Angular twist as published (frame by the child_frame_id convention), shape (N, 3).
     angular_twist    : np.ndarray
 
 
@@ -84,18 +96,43 @@ class RunLog:
         time with the median IMU (stamp - receive) offset.
     """
 
+    #: IMU header stamps, s, shape (N,).
     imu_times            : np.ndarray
+
+    #: IMU orientation as a quaternion (w, x, y, z), shape (N, 4).
     imu_quaternions_wxyz : np.ndarray
+
+    #: IMU linear acceleration, shape (N, 3).
     imu_accel            : np.ndarray
+
+    #: IMU angular velocity, shape (N, 3).
     imu_gyro             : np.ndarray
+
+    #: Joint-state header stamps, s, shape (M,).
     joint_times          : np.ndarray
+
+    #: Joint names; they order the columns of joint_positions and joint_velocities.
     joint_names          : list
+
+    #: Joint positions, shape (M, J), columns follow joint_names.
     joint_positions      : np.ndarray
+
+    #: Force-message stamps per foot, order FL, FR, RL, RR, s, each of shape (K_i,).
     force_times          : list
+
+    #: Force vectors per foot, order FL, FR, RL, RR, N, each of shape (K_i, 3).
     force_vectors        : list
+
+    #: Joint velocities, rad/s, shape (M, J); None if the joint states carry no velocities (used by the rolling-foot term).
     joint_velocities     : np.ndarray | None  = None
+
+    #: Recorded state estimate, or None if the estimate topic is absent.
     estimate             : OdometryLog | None = None
+
+    #: Recorded ground truth, or None if the ground-truth topic is absent.
     ground_truth         : OdometryLog | None = None
+
+    #: (stamp time, segment name) at each driver segment change; receive times mapped to stamp time by the median IMU offset.
     segments             : list               = field( default_factory = list )
 
 

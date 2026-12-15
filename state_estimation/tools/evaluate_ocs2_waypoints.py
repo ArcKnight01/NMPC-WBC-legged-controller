@@ -50,9 +50,16 @@ from state_estimation.bag_reader import get_segment_intervals, load_run_log  # n
 from state_estimation.evaluation import compute_euler_zyx, compute_trajectory_at  # noqa: E402
 from state_estimation.waypoint_follower import compute_yaw_rotation  # noqa: E402
 
-DEFAULT_TOLERANCE = 0.2   # m, trajectory_follower config/go2.yaml distance_tolerance
+#: Waypoint tolerance, as trajectory_follower config/go2.yaml distance_tolerance, m.
+DEFAULT_TOLERANCE = 0.2
+
+#: Topic of the waypoint path recorded in the bag.
 PATH_TOPIC        = "/path"
+
+#: Odometry topic that the trajectory follower uses as feedback.
 ODOM_TOPIC        = "/odom"
+
+#: Columns of the per-waypoint CSV.
 CSV_COLUMNS       = [ "run", "waypoint", "event", "wp_x", "wp_y", "time_s", "err_m", "estimator_err_m", "min_gt_height_m" ]
 
 

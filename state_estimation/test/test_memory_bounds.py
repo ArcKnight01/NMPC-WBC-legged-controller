@@ -25,12 +25,23 @@ from sensor_msgs.msg import JointState
 from state_estimation.state_estimation_node import JOINT_STATE_HISTORY_CAPACITY, JOINT_STATE_HISTORY_SPAN, StateEstimationNode
 
 
+#: Go2 joint names published by the joint-state stub.
 JOINT_NAMES       = [ f"{leg}_{joint}_joint" for leg in ( "FL", "FR", "RL", "RR" ) for joint in ( "hip", "thigh", "calf" ) ]
-FLOOD_DOMAIN_ID   = "91"           # ROS_DOMAIN_ID of the flood test, away from a running simulation (0)
+
+#: ROS_DOMAIN_ID of the flood test, away from a running simulation (0).
+FLOOD_DOMAIN_ID   = "91"
+
+#: Foot force topics flooded by the test.
 FLOOD_TOPICS      = [ f"/memory_bounds_test/foot_force_{name}" for name in ( "FL", "FR", "RL", "RR" ) ]
-FLOOD_WARMUP_S    = 3.0            # s of flood before the first memory reading (allocator and DDS warm-up)
-FLOOD_MEASURE_S   = 8.0            # s between the two memory readings
-MAX_GROWTH_MB     = 10.0           # bounded executor: resident memory may grow at most this much over FLOOD_MEASURE_S
+
+#: Flood time before the first memory reading (allocator and DDS warm-up), s.
+FLOOD_WARMUP_S    = 3.0
+
+#: Time between the two memory readings, s.
+FLOOD_MEASURE_S   = 8.0
+
+#: Largest resident-memory growth allowed over FLOOD_MEASURE_S for the bounded executor, MB.
+MAX_GROWTH_MB     = 10.0
 
 
 def make_joint_state_message( stamp : float ) -> JointState:
@@ -82,6 +93,7 @@ def test_joint_state_history_span_trim_is_unchanged_for_advancing_stamps() -> No
     history = node._StateEstimationNode__joint_state_history
     stamps  = np.array( [ entry[ 0 ] for entry in history ] )
     assert len( history ) < JOINT_STATE_HISTORY_CAPACITY
+
     # the trim keeps one entry at or before the cutoff, so the span is covered: stamps[ 1 ] >= cutoff > stamps[ 0 ]
     cutoff = stamps[ -1 ] - JOINT_STATE_HISTORY_SPAN
     assert stamps[ 0 ] < cutoff <= stamps[ 1 ]
@@ -175,6 +187,7 @@ def measure_flood_growth( executor : str ) -> float:
 
 
         def flood() -> None:
+            """Publish one force message on every flood topic per step until is_flooding is cleared."""
             message = WrenchStamped()
             message.wrench.force.z = 60.0
             step = 0

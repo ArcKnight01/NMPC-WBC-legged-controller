@@ -24,11 +24,16 @@ import sys
 
 import numpy as np
 
+#: (metric key, table heading, format) of each summarized metric.
 COLUMNS      = [ ( "dist_error_pct", "Distance error", "{:+.1f} %" ), ( "final_xy_err_m", "Final xy error", "{:.3f} m" ),
                  ( "final_pos_err_m", "Final 3D error", "{:.3f} m" ), ( "vel_rmse_mps", "Velocity RMSE", "{:.3f} m/s" ),
                  ( "roll_rms_deg", "Roll RMS", "{:.2f}°" ), ( "pitch_rms_deg", "Pitch RMS", "{:.2f}°" ),
                  ( "yaw_final_deg", "Final yaw error", "{:+.1f}°" ), ( "yaw_rms_deg", "Yaw RMS", "{:.1f}°" ) ]
+
+#: Estimator key -> table label.
 LABELS       = { "builtin" : "built-in (live)", "mine" : "this EKF (live shadow)", "replay" : "this EKF (replay, all samples)" }
+
+#: Order in which estimators appear in the tables.
 ORDER        = [ "builtin", "mine", "replay" ]
 
 

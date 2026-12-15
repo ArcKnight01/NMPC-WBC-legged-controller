@@ -34,7 +34,10 @@ from state_estimation.ekf_core import (  # noqa: E402
 from state_estimation.synthetic_data import SyntheticLog, compute_rotation_from_euler_zyx, run_synthetic_trot  # noqa: E402
 
 
+#: Foot positions in the base frame, m, shape (4, 3), order FL, FR, RL, RR.
 FEET     = np.array( [ [ 0.19, 0.14, -0.3 ], [ 0.19, -0.14, -0.3 ], [ -0.19, 0.14, -0.3 ], [ -0.19, -0.14, -0.3 ] ] )
+
+#: Start-up time left out of the error metrics, s.
 WARMUP_S = 1.0
 
 

@@ -15,6 +15,7 @@ import pytest
 from ament_flake8.main import main_with_errors
 
 
+#: Package root directory checked by flake8.
 PACKAGE_ROOT = os.path.join( os.path.dirname( __file__ ), ".." )
 
 

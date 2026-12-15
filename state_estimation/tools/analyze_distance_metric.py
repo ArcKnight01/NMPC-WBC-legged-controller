@@ -31,7 +31,8 @@ from state_estimation import bias_experiments as bx  # noqa: E402
 from state_estimation.evaluation import Trajectory, compute_error_series, compute_path_length  # noqa: E402
 
 
-PERIODS = ( 0.1, 0.25, 0.5, 1.0, 2.0 )   # s: path-length sampling periods to compare
+#: Path-length sampling periods compared, s.
+PERIODS = ( 0.1, 0.25, 0.5, 1.0, 2.0 )
 
 
 def compute_mean_along_track_velocity( trajectory : Trajectory, direction : np.ndarray ) -> float:

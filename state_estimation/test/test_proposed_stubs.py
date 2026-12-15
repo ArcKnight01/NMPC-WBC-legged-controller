@@ -30,7 +30,8 @@ from state_estimation.ekf_core import ERROR_DIM, EkfNoise, EkfState, get_initial
 from state_estimation.evaluation import compute_euler_zyx  # noqa: E402
 
 
-TOLERANCE = 1e-9   # absolute tolerance for exact (closed-form) expectations
+#: Absolute tolerance of the exact (closed-form) expectations.
+TOLERANCE = 1e-9
 
 
 def get_rotation_z( angle : float ) -> np.ndarray:

@@ -47,40 +47,79 @@ from state_estimation.waypoint_follower import (
 )
 
 
-PUBLISH_PERIOD_S        = 0.02   # s: 50 Hz command stream (publish_period_s default)
-EVENT_SUBSCRIBER_WAIT_S = 5.0    # s of sim time to wait for a recorder on /waypoint_follower/events (event_subscriber_wait_s default)
-FINAL_ZERO_COMMANDS     = 10     # zero commands sent on exit, so the last one is not lost
+#: Default of publish_period_s: time between published commands (50 Hz), s.
+PUBLISH_PERIOD_S        = 0.02
 
-DEFAULT_FEEDBACK_TOPIC     = "state_estimation/odom"   # the estimator under test
-DEFAULT_SIDE_LENGTH        = 2.0                       # m
-DEFAULT_GAIN               = 0.8                       # 1/s
-DEFAULT_MAX_SPEED          = 0.2                       # m/s
-DEFAULT_MIN_SPEED          = 0.05                      # m/s: keeps the controller stepping (stops below 0.03)
-DEFAULT_TOLERANCE          = 0.05                      # m
-DEFAULT_YAW_GAIN           = 1.0                       # 1/s
-DEFAULT_MAX_YAW_RATE       = 0.15                      # rad/s: below the 0.2 rad/s stepping threshold
-DEFAULT_DWELL_S            = 2.0                       # s at each corner (0 = no zero-command hold)
-DEFAULT_WAYPOINT_TIMEOUT_S = 60.0                      # s per corner
+#: Default of event_subscriber_wait_s: sim time to wait for a recorder on /waypoint_follower/events, s.
+EVENT_SUBSCRIBER_WAIT_S = 5.0
 
-COMMAND_QOS  = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST, depth = 10 )   # commands and events must not be lost
-FEEDBACK_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST, depth = 10 )   # only the latest pose matters
+#: Number of zero commands sent on exit, so the last one is not lost.
+FINAL_ZERO_COMMANDS     = 10
+
+#: Default feedback topic: the estimator under test.
+DEFAULT_FEEDBACK_TOPIC     = "state_estimation/odom"
+
+#: Default square side, m.
+DEFAULT_SIDE_LENGTH        = 2.0
+
+#: Default proportional gain, 1/s.
+DEFAULT_GAIN               = 0.8
+
+#: Default speed limit, m/s.
+DEFAULT_MAX_SPEED          = 0.2
+
+#: Default speed floor; keeps the controller stepping (it stops below 0.03 m/s), m/s.
+DEFAULT_MIN_SPEED          = 0.05
+
+#: Default corner tolerance, m.
+DEFAULT_TOLERANCE          = 0.05
+
+#: Default heading-hold gain, 1/s.
+DEFAULT_YAW_GAIN           = 1.0
+
+#: Default heading-hold limit, below the 0.2 rad/s stepping threshold, rad/s.
+DEFAULT_MAX_YAW_RATE       = 0.15
+
+#: Default hold at each corner; 0 disables the zero-command hold, s.
+DEFAULT_DWELL_S            = 2.0
+
+#: Default time limit per corner, s.
+DEFAULT_WAYPOINT_TIMEOUT_S = 60.0
+
+#: QoS of the command and event publishers: reliable, because commands and events must not be lost.
+COMMAND_QOS  = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST, depth = 10 )
+
+#: QoS of the feedback subscription.
+FEEDBACK_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST, depth = 10 )
 
 
 class FollowerPhase( StrEnum ):
     """Phase of the follower at the current corner."""
 
-    MOVE  = "move"    # walking toward the current corner
-    DWELL = "dwell"   # at the corner, holding a zero command
+    #: Walking toward the current corner.
+    MOVE  = "move"
+
+    #: At the corner, holding a zero command.
+    DWELL = "dwell"
 
 
 class FollowerEvent( StrEnum ):
     """Event published on waypoint_follower/events."""
 
-    START      = "start"        # origin fixed, waypoints published
-    REACHED    = "reached"      # corner within tolerance (per feedback)
-    DWELL_DONE = "dwell_done"   # end of the hold at a corner
-    TIMEOUT    = "timeout"      # corner not reached in time
-    DONE       = "done"         # all corners visited
+    #: Origin fixed, waypoints published.
+    START      = "start"
+
+    #: Corner within tolerance (per feedback).
+    REACHED    = "reached"
+
+    #: End of the hold at a corner.
+    DWELL_DONE = "dwell_done"
+
+    #: Corner not reached in time.
+    TIMEOUT    = "timeout"
+
+    #: All corners visited.
+    DONE       = "done"
 
 
 class WaypointFollowerNode( Node ):
@@ -100,33 +139,62 @@ class WaypointFollowerNode( Node ):
         super().__init__( "waypoint_follower" )
 
 
+        #: nav_msgs/Odometry topic used as feedback.
         self.__feedback_topic     = self.declare_parameter( "feedback_topic", DEFAULT_FEEDBACK_TOPIC, ParameterDescriptor( description = "nav_msgs/Odometry used as feedback." ) ).value
+
+        #: Corners of the counter-clockwise square in the start frame, ending at the start, m, shape (4, 2).
         self.__waypoints          = get_square_waypoints( float( self.declare_parameter( "side_length", DEFAULT_SIDE_LENGTH, ParameterDescriptor( description = "Square side, m." ) ).value ) )
+
+        #: Velocity-command gains and limits.
         self.__gains              = FollowerGains( gain         = float( self.declare_parameter( "gain", DEFAULT_GAIN, ParameterDescriptor( description = "Proportional gain, 1/s." ) ).value ),
                                                    max_speed    = float( self.declare_parameter( "max_speed", DEFAULT_MAX_SPEED, ParameterDescriptor( description = "Speed limit, m/s." ) ).value ),
                                                    min_speed    = float( self.declare_parameter( "min_speed", DEFAULT_MIN_SPEED, ParameterDescriptor( description = "Speed floor, m/s." ) ).value ),
                                                    tolerance    = float( self.declare_parameter( "tolerance", DEFAULT_TOLERANCE, ParameterDescriptor( description = "Corner tolerance, m." ) ).value ),
                                                    yaw_gain     = float( self.declare_parameter( "yaw_gain", DEFAULT_YAW_GAIN, ParameterDescriptor( description = "Heading-hold gain, 1/s." ) ).value ),
                                                    max_yaw_rate = float( self.declare_parameter( "max_yaw_rate", DEFAULT_MAX_YAW_RATE, ParameterDescriptor( description = "Heading-hold limit, rad/s." ) ).value ) )
+
+        #: Hold at each corner, s.
         self.__dwell_s            = float( self.declare_parameter( "dwell_s", DEFAULT_DWELL_S, ParameterDescriptor( description = "Hold at each corner, s." ) ).value )
+
+        #: Time limit per corner, s.
         self.__waypoint_timeout_s = float( self.declare_parameter( "waypoint_timeout_s", DEFAULT_WAYPOINT_TIMEOUT_S, ParameterDescriptor( description = "Time limit per corner, s." ) ).value )
 
 
         publish_period_s               = float( self.declare_parameter( "publish_period_s", PUBLISH_PERIOD_S, ParameterDescriptor( description = "Time between published commands, s (steady clock)." ) ).value )
+
+        #: Sim time to wait for an events subscriber before fixing the origin, s.
         self.__event_subscriber_wait_s = float( self.declare_parameter( "event_subscriber_wait_s", EVENT_SUBSCRIBER_WAIT_S, ParameterDescriptor( description = "Sim time to wait for an events subscriber before fixing the origin, s." ) ).value )
 
 
+        #: Latest planar feedback pose (stamp, xy, yaw); None until feedback arrives.
         self.__pose        = None
+
+        #: Origin (xy, yaw) at which the square is anchored; None until fixed.
         self.__origin      = None
+
+        #: Index of the current corner.
         self.__index       = 0
+
+        #: Phase at the current corner.
         self.__phase       = FollowerPhase.MOVE
+
+        #: Feedback stamp at which the current phase started, s.
         self.__phase_start = None
+
+        #: Whether all corners have been visited.
         self.__is_done     = False
 
 
+        #: Subscription to the feedback odometry.
         self.__feedback_subscription   = self.create_subscription( Odometry, self.__feedback_topic, self.feedback_callback, FEEDBACK_QOS )
+
+        #: Publisher of the control inputs read by the controller.
         self.__control_input_publisher = self.create_publisher( Inputs, "control_input", COMMAND_QOS )
+
+        #: Publisher of the follower events.
         self.__events_publisher        = self.create_publisher( String, "waypoint_follower/events", COMMAND_QOS )
+
+        #: Steady-clock timer that publishes one command per period.
         self.__control_timer           = self.create_timer( publish_period_s, self.control_timer_callback,
                                                             clock = Clock( clock_type = ClockType.STEADY_TIME ) )
 

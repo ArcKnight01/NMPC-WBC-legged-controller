@@ -40,6 +40,7 @@ from replay_bag import DEFAULT_CONFIG, DEFAULT_URDF  # noqa: E402
 sys.path.insert( 0, os.path.join( os.path.dirname( __file__ ), ".." ) )
 sys.path.insert( 0, os.path.dirname( __file__ ) )
 
+#: Wall time spun before the measurement starts, s.
 WARMUP_S = 5.0
 
 

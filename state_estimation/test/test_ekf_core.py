@@ -39,8 +39,11 @@ from state_estimation.synthetic_data import (  # noqa: E402
 )
 
 
+#: Start-up time left out of the error metrics, s.
 WARMUP_S                       = 1.0
-DEFAULT_INITIAL_ATTITUDE_ERROR = ( 0.05, -0.04, 0.0 )   # rad (roll, pitch, yaw) added to the true initial orientation
+
+#: Error (roll, pitch, yaw) added to the true initial orientation, rad.
+DEFAULT_INITIAL_ATTITUDE_ERROR = ( 0.05, -0.04, 0.0 )
 
 
 def run_filter_on_log( log                    : SyntheticLog,

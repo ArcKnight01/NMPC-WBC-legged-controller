@@ -21,12 +21,23 @@ from state_estimation.robot_model.go2_constants import NUM_FEET
 
 
 # Nominal foot offsets from the base in the horizontal plane, order FL, FR, RL, RR
+#: Nominal horizontal foot offsets from the base, m, base frame, shape (4, 2), order FL, FR, RL, RR.
 NOMINAL_FOOT_OFFSETS_XY = np.array( [ [ 0.19, 0.14 ], [ 0.19, -0.14 ], [ -0.19, 0.14 ], [ -0.19, -0.14 ] ] )
-TROT_PAIR_A             = ( 0, 3 )   # FL + RR
-GAIT_PERIOD             = 0.5        # s
-SWING_HEIGHT            = 0.06       # m
-DEFAULT_ACCEL_BIAS      = ( 0.05, -0.03, 0.02 )     # m/s^2, constant accelerometer bias of the synthetic IMU
-DEFAULT_GYRO_BIAS       = ( 0.002, -0.001, 0.003 )  # rad/s, constant gyroscope bias of the synthetic IMU
+
+#: Feet of the first trot pair (FL and RR), in stance during the first half of the gait period.
+TROT_PAIR_A             = ( 0, 3 )
+
+#: Trot gait period, s.
+GAIT_PERIOD             = 0.5
+
+#: Peak swing-foot height above the stance height, m.
+SWING_HEIGHT            = 0.06
+
+#: Constant accelerometer bias of the synthetic IMU, m/s^2, base frame.
+DEFAULT_ACCEL_BIAS      = ( 0.05, -0.03, 0.02 )
+
+#: Constant gyroscope bias of the synthetic IMU, rad/s, base frame.
+DEFAULT_GYRO_BIAS       = ( 0.002, -0.001, 0.003 )
 
 
 @dataclass( frozen = True )
@@ -51,14 +62,31 @@ class SyntheticLog:
         Noisy forward-kinematics foot positions, base frame, (N, 4, 3).
     """
 
+    #: Sample times, s, shape (N,).
     times                        : np.ndarray
+
+    #: True base position, m, world frame, shape (N, 3).
     positions                    : np.ndarray
+
+    #: True base velocity, m/s, world frame, shape (N, 3).
     velocities                   : np.ndarray
+
+    #: True base orientation R_world_base, shape (N, 3, 3).
     rotations                    : np.ndarray
+
+    #: True foot positions, m, world frame, shape (N, 4, 3).
     foot_positions_world         : np.ndarray
+
+    #: True stance flags, shape (N, 4).
     contact_flags                : np.ndarray
+
+    #: Noisy, biased accelerometer samples, m/s^2, base frame, shape (N, 3).
     accel_measured               : np.ndarray
+
+    #: Noisy, biased gyroscope samples, rad/s, base frame, shape (N, 3).
     gyro_measured                : np.ndarray
+
+    #: Noisy forward-kinematics foot positions, m, base frame, shape (N, 4, 3).
     foot_positions_body_measured : np.ndarray
 
 

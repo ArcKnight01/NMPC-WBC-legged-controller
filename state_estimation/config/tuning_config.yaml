@@ -4,30 +4,48 @@
 # parameter is read-only.
 state_estimation:
   ros__parameters:
-    joint_position_noise: 0.01          # rad; sigma_q of R_KF (encoder and backlash; conservative)
-    joint_velocity_noise: 0.05          # rad/s; sigma_qdot of the slip covariance
-    slip_velocity_noise: 0.15           # m/s; sigma_slip, the stance-foot speed allowed before a foot counts as slipping
+    joint_position_noise: 0.01          # unit: rad; Joint encoder noise sigma_q of R_KF (encoder and backlash; conservative).
+    joint_velocity_noise: 0.05          # unit: rad/s; Joint velocity noise sigma_qdot of the slip covariance.
+    slip_velocity_noise: 0.15           # unit: m/s; Stance-foot speed sigma_slip allowed before a foot counts as slipping.
+
     # Noise values tuned offline against Gazebo ground truth (tools/tune_noise.py,
     # 2-fold cross-validated; see REPORT.md Phase 4). They suit the simulator;
     # re-tune on hardware, where IMU noise and foot slip are larger.
     noise:
+
       # accel_noise and kinematics_noise re-tuned 2026-12-06 on the custom MPC+WBC trot bags (offline replay, 4 runs):
       # the legubiao-run values (0.00625, 0.02) trusted the accelerometer through foot impacts, and the height drifted
       # 4-10 cm RMS (up to 80 cm before a fall); these give 0.3-0.8 cm RMS with the same XY error.
-      accel_noise: 0.2                    # m/s^2/sqrt(Hz); was 0.00625 (tuned on legubiao runs), originally 0.1
-      gyro_noise: 0.000625                # rad/s/sqrt(Hz); tuned (was 0.01)
-      accel_bias_walk: 0.008              # tuned (was 0.001)
-      gyro_bias_walk: 0.0008              # tuned (was 0.0001)
-      foot_stance_walk: 0.000625          # m/sqrt(s); tuned in sim (was 0.01); raise for sand / real feet (slip)
-      foot_swing_walk: 100.0
-      position_walk: 0.0001
-      kinematics_noise: 0.005             # m; was 0.02 (tuned on legubiao runs), originally 0.01
-      foot_height_noise: 0.1              # m; legubiao task.info footHeightSensorNoise 0.01, used as a variance there
-      orientation_noise: 0.01             # rad per axis, IMU orientation measurement (orientation_source imu_*); raise on hardware
-      init_position: 0.01
-      init_velocity: 0.1
-      init_roll_pitch: 0.1
-      init_yaw: 0.01
-      init_foot: 0.02
-      init_accel_bias: 0.1
-      init_gyro_bias: 0.0046875           # tuned (was 0.3)
+      # Note: was 0.00625 (tuned on legubiao runs), originally 0.1.
+      accel_noise: 0.2                    # unit: m/s^2/sqrt(Hz); Accelerometer white noise of the IMU prediction.
+
+      # Note: tuned (was 0.01).
+      gyro_noise: 0.000625                # unit: rad/s/sqrt(Hz); Gyroscope white noise of the IMU prediction.
+
+      # Note: tuned (was 0.001).
+      accel_bias_walk: 0.008              # unit: m/s^3/sqrt(Hz); Accelerometer bias random walk.
+
+      # Note: tuned (was 0.0001).
+      gyro_bias_walk: 0.0008              # unit: rad/s^2/sqrt(Hz); Gyroscope bias random walk.
+
+      # Note: tuned in sim (was 0.01).
+      foot_stance_walk: 0.000625          # unit: m/sqrt(s); Stance-foot drift (slip) allowance; raise for sand / real feet.
+      foot_swing_walk: 100.0              # unit: m/sqrt(s); Swing-foot drift; large, so swing feet carry no information.
+      position_walk: 0.0001               # unit: m/sqrt(s); Base-position process noise for numerical conditioning.
+
+      # Note: was 0.02 (tuned on legubiao runs), originally 0.01.
+      kinematics_noise: 0.005             # unit: m; Forward-kinematics foot-position measurement noise.
+
+      # Note: legubiao task.info footHeightSensorNoise 0.01, used as a variance there.
+      foot_height_noise: 0.1              # unit: m; Stance-foot height pseudo-measurement noise (foot_height_measurement).
+      orientation_noise: 0.01             # unit: rad; IMU orientation measurement noise per axis (orientation_source imu_*);
+                                          # raise on hardware.
+      init_position: 0.01                 # unit: m; Initial standard deviation of the base position.
+      init_velocity: 0.1                  # unit: m/s; Initial standard deviation of the base velocity.
+      init_roll_pitch: 0.1                # unit: rad; Initial standard deviation of roll and pitch.
+      init_yaw: 0.01                      # unit: rad; Initial standard deviation of yaw.
+      init_foot: 0.02                     # unit: m; Initial standard deviation of each foot position.
+      init_accel_bias: 0.1                # unit: m/s^2; Initial standard deviation of the accelerometer bias.
+
+      # Note: tuned (was 0.3).
+      init_gyro_bias: 0.0046875           # unit: rad/s; Initial standard deviation of the gyroscope bias.

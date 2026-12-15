@@ -46,16 +46,34 @@ from state_estimation.contact import ( compute_predicted_foot_velocities_world, 
 from state_estimation.robot_model.go2_constants import NUM_FEET   # the foot count (and leg order) come from the robot model
 
 
-GRAVITY       = 9.81                                 # m/s^2: standard gravity magnitude; the node's gravity parameter overrides it
-GRAVITY_WORLD = np.array( [ 0.0, 0.0, -GRAVITY ] )   # g in the world frame (z up), m/s^2
+#: Standard gravity magnitude, m/s^2; the node's gravity parameter overrides it.
+GRAVITY       = 9.81
 
+#: Gravity vector in the world frame (z up), m/s^2, world frame.
+GRAVITY_WORLD = np.array( [ 0.0, 0.0, -GRAVITY ] )
+
+#: Slice of the base position error in the 27-dimensional error state.
 IDX_P     = slice( 0, 3 )
+
+#: Slice of the base velocity error in the error state.
 IDX_V     = slice( 3, 6 )
+
+#: Slice of the rotation error (roll, pitch, yaw components) in the error state.
 IDX_TH    = slice( 6, 9 )
+
+#: Slice of the four foot position errors (FL, FR, RL, RR, three each) in the error state.
 IDX_D     = slice( 9, 21 )
+
+#: Slice of the accelerometer bias error in the error state.
 IDX_BA    = slice( 21, 24 )
+
+#: Slice of the gyroscope bias error in the error state.
 IDX_BG    = slice( 24, 27 )
+
+#: Dimension of the error state and of the covariance P.
 ERROR_DIM = 27
+
+#: World vertical unit vector; its base-frame image R^T e_z forms the tilt residual, world frame.
 WORLD_UP  = np.array( [ 0.0, 0.0, 1.0 ] )
 
 
@@ -67,8 +85,13 @@ class OrientationSource( str, Enum ):
     IMU_FULL : also a measurement update with the IMU's full orientation, heading included.
     """
 
+    #: Gyro integration corrected by the leg kinematics only; the IMU orientation is used at start-up.
     FILTER   = "filter"
+
+    #: Adds a measurement update with the IMU roll and pitch; heading stays the filter's.
     IMU_TILT = "imu_tilt"
+
+    #: Adds a measurement update with the full IMU orientation, heading included.
     IMU_FULL = "imu_full"
 
     def __str__( self ) -> str:
@@ -121,22 +144,55 @@ class EkfNoise:
         Initial standard deviations for the corresponding states.
     """
 
+    #: Accelerometer white noise, m/s^2/sqrt(Hz).
     accel_noise       : float = 0.1
+
+    #: Gyroscope white noise, rad/s/sqrt(Hz).
     gyro_noise        : float = 0.01
+
+    #: Accelerometer bias random walk, m/s^3/sqrt(Hz).
     accel_bias_walk   : float = 0.001
+
+    #: Gyroscope bias random walk, rad/s^2/sqrt(Hz).
     gyro_bias_walk    : float = 0.0001
+
+    #: Stance-foot drift (slip) allowance, m/sqrt(s); raise on sand.
     foot_stance_walk  : float = 0.01
+
+    #: Swing-foot drift, m/sqrt(s); large, so swing feet carry no information.
     foot_swing_walk   : float = 100.0
+
+    #: Small base-position process noise for numerical conditioning, m/sqrt(s).
     position_walk     : float = 1e-4
+
+    #: Forward-kinematics foot-position measurement noise, m.
     kinematics_noise  : float = 0.01
+
+    #: IMU orientation measurement noise (imu_tilt and imu_full), rad per axis.
     orientation_noise : float = 0.01
+
+    #: Stance-foot height pseudo-measurement noise, m; legubiao's footHeightSensorNoise 0.01 is a variance.
     foot_height_noise : float = 0.1
+
+    #: Initial standard deviation of the base position, m.
     init_position     : float = 0.01
+
+    #: Initial standard deviation of the base velocity, m/s.
     init_velocity     : float = 0.1
+
+    #: Initial standard deviation of roll and pitch, rad.
     init_roll_pitch   : float = 0.1
+
+    #: Initial standard deviation of yaw, rad.
     init_yaw          : float = 0.01
+
+    #: Initial standard deviation of each foot position, m.
     init_foot         : float = 0.02
+
+    #: Initial standard deviation of the accelerometer bias, m/s^2.
     init_accel_bias   : float = 0.1
+
+    #: Initial standard deviation of the gyroscope bias, rad/s.
     init_gyro_bias    : float = 0.01
 
 
@@ -162,12 +218,25 @@ class EkfState:
         P, error-state covariance, (27, 27).
     """
 
+    #: Base position p, m, world frame, shape (3,).
     position       : np.ndarray
+
+    #: Base velocity v, m/s, world frame, shape (3,).
     velocity       : np.ndarray
+
+    #: Base orientation R = R_world_base, shape (3, 3).
     rotation       : np.ndarray
+
+    #: Foot positions d, m, world frame, shape (4, 3), rows FL, FR, RL, RR.
     foot_positions : np.ndarray
+
+    #: Accelerometer bias b_a, m/s^2, base frame, shape (3,).
     accel_bias     : np.ndarray
+
+    #: Gyroscope bias b_g, rad/s, base frame, shape (3,).
     gyro_bias      : np.ndarray
+
+    #: Error-state covariance P, shape (27, 27), ordered by the IDX_ slices.
     covariance     : np.ndarray
 
 

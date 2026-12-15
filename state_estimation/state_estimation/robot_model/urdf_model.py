@@ -22,6 +22,7 @@ import pinocchio as pin
 from state_estimation.robot_model.go2_constants import FOOT_FRAME_NAMES
 
 
+#: Default foot frames, order FL, FR, RL, RR.
 DEFAULT_FOOT_FRAMES = FOOT_FRAME_NAMES
 
 
@@ -41,9 +42,16 @@ class LegKinematicsModel:
         Frame ids for FL, FR, RL, RR feet.
     """
 
+    #: Fixed-base Pinocchio model; the URDF root link ("base") is the reference frame.
     model          : object
+
+    #: Pinocchio workspace for the model.
     data           : object
+
+    #: Joint name -> index in the configuration vector q.
     joint_q_index  : dict
+
+    #: Pinocchio frame ids of the feet, order FL, FR, RL, RR.
     foot_frame_ids : tuple
 
 

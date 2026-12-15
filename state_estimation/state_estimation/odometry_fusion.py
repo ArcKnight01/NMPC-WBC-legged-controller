@@ -40,33 +40,47 @@ from typing_extensions import deprecated
 class IntersectionCriterion( StrEnum ):
     """Proposed. Criterion that chooses the covariance-intersection weight omega."""
 
-    DETERMINANT = "determinant"   # minimize -log det Lambda( omega ): the volume of the fused ellipsoid
-    TRACE       = "trace"         # minimize tr( Lambda( omega )^-1 ): the sum of the fused variances
+    #: Minimize -log det Lambda( omega ): the volume of the fused ellipsoid.
+    DETERMINANT = "determinant"
+
+    #: Minimize tr( Lambda( omega )^-1 ): the sum of the fused variances.
+    TRACE       = "trace"
 
 
 # 03_state_estimation/03_odometry_fusion_and_output.md, "Validation on FAST-LIO (2026-12-07): the sequential pose update"
 class OdometryUpdate( StrEnum ):
     """How a gated external odometry pose enters the filter."""
 
-    SEQUENTIAL              = "sequential"                # ordinary EKF update with R_odo (alg:se-update-state-with-odometry-sequential); default
-    COVARIANCE_INTERSECTION = "covariance_intersection"   # omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H (alg:se-update-state-with-odometry)
+    #: Ordinary EKF update with R_odo (alg:se-update-state-with-odometry-sequential); the default.
+    SEQUENTIAL              = "sequential"
+
+    #: omega P^-1 + ( 1 - omega ) H^T R_odo^-1 H (alg:se-update-state-with-odometry).
+    COVARIANCE_INTERSECTION = "covariance_intersection"
 
 
 # 03_state_estimation/03_odometry_fusion_and_output.md, "Source-agnostic external odometry" (eq:se-odometry-covariance-layout)
 class OdometryCovarianceLayout( StrEnum ):
     """Order and rotation convention of the source's pose covariance."""
 
-    NAV_MSGS = "nav_msgs"   # ( position, rotation ), rotation about the fixed parent axes (REP 103 / nav_msgs); VIO, localizers
-    FAST_LIO = "fast_lio"   # ( rotation, position ), rotation as a body-axis ( right ) perturbation; FAST-LIO /Odometry
+    #: ( position, rotation ), rotation about the fixed parent axes (REP 103 / nav_msgs); VIO and localizers.
+    NAV_MSGS = "nav_msgs"
+
+    #: ( rotation, position ), rotation as a body-axis ( right ) perturbation; FAST-LIO /Odometry.
+    FAST_LIO = "fast_lio"
 
 
 # 03_state_estimation/03_odometry_fusion_and_output.md, "Source-agnostic external odometry" (eq:se-odometry-selection)
 class OdometryDegreesOfFreedom( StrEnum ):
     """Which pose components of the external odometry are fused."""
 
-    POSE          = "pose"            # all six ( position and rotation )
-    POSITION_YAW  = "position_yaw"    # position and world yaw; roll and pitch stay with gravity (default)
-    PLANAR_YAW    = "planar_yaw"      # horizontal position and world yaw
+    #: All six components ( position and rotation ).
+    POSE          = "pose"
+
+    #: Position and world yaw; roll and pitch stay with gravity (the default).
+    POSITION_YAW  = "position_yaw"
+
+    #: Horizontal position and world yaw.
+    PLANAR_YAW    = "planar_yaw"
 
 
 # PROPOSED (implemented 2026-12-06, not wired; review): odometry-fusion diagram block "Align Timestamps" (no equation in the reference; proposed form)

@@ -24,8 +24,11 @@ from state_estimation.evaluation import compute_euler_zyx
 class TwistFrame( StrEnum ):
     """Frame the published odometry twist is expressed in."""
 
-    BASE  = "base"    # REP 105: twist in the child (base) frame
-    WORLD = "world"   # twist in the odom/world frame, for the OCS2 controller's FromOdomTopic
+    #: Twist in the child (base) frame, as REP 105 specifies.
+    BASE  = "base"
+
+    #: Twist in the odom/world frame, for the OCS2 controller's FromOdomTopic.
+    WORLD = "world"
 
 
 def compute_twist( state : EkfState, gyro_measured : np.ndarray, twist_frame : TwistFrame ) -> tuple[ np.ndarray, np.ndarray ]:

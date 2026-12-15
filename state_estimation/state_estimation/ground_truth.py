@@ -27,7 +27,8 @@ from state_estimation.robot_model.go2_constants import BASE_LINK
 from state_estimation.synthetic_data import compute_so3_log
 
 
-WINDOW_SIZE = 3   # samples k-1, k, k+1 for a central difference
+#: Number of poses in the window: samples k-1, k, k+1 for a central difference.
+WINDOW_SIZE = 3
 
 
 @dataclass( frozen = True )
@@ -44,8 +45,13 @@ class PoseSample:
         R_world_base, (3, 3).
     """
 
+    #: Stamp, s.
     time     : float
+
+    #: Position p, m, world frame, shape (3,).
     position : np.ndarray
+
+    #: Orientation R_world_base, shape (3, 3).
     rotation : np.ndarray
 
 
@@ -69,11 +75,22 @@ class GroundTruthSample:
         Base angular velocity, base frame, (3,).
     """
 
+    #: Stamp, s.
     time                  : float
+
+    #: Base position, m, world frame, shape (3,).
     position              : np.ndarray
+
+    #: Base orientation R_world_base, shape (3, 3).
     rotation              : np.ndarray
+
+    #: Base linear velocity, m/s, world frame, shape (3,).
     velocity_world        : np.ndarray
+
+    #: Base linear velocity R^T v_world, m/s, base frame, shape (3,).
     velocity_body         : np.ndarray
+
+    #: Base angular velocity, rad/s, base frame, shape (3,).
     angular_velocity_body : np.ndarray
 
 
@@ -203,8 +220,13 @@ class GroundTruthDifferentiator:
         # window = empty, at most WINDOW_SIZE samples ; store min_dt and max_gap
 
 
+        #: Last WINDOW_SIZE poses, oldest first.
         self.__window  = deque( maxlen = WINDOW_SIZE )
+
+        #: Samples closer than this to the previous one are duplicates and ignored, s.
         self.__min_dt  = min_dt
+
+        #: A larger gap between samples restarts the window, s.
         self.__max_gap = max_gap
 
 

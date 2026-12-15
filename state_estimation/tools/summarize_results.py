@@ -16,6 +16,7 @@ import csv
 import math
 import sys
 
+#: (key, table heading, format or None) of each column of the results table.
 COLUMNS = (
     ( "run", "run", None ),
     ( "estimate", "estimate", None ),

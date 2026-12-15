@@ -11,6 +11,7 @@ from glob import glob
 
 from setuptools import find_packages, setup
 
+#: ROS package name, also the Python package installed.
 package_name = "state_estimation"
 
 

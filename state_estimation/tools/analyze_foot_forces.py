@@ -31,9 +31,14 @@ from state_estimation.bag_reader import RunLog, get_segment_intervals, load_run_
 from state_estimation.contact import is_foot_in_stance  # noqa: E402
 from state_estimation.robot_model.go2_constants import FOOT_NAMES  # noqa: E402
 
+#: Percentiles of the force magnitude written per segment and foot, %.
 PERCENTILES          = ( 0, 5, 25, 50, 75, 95, 100 )
+
+#: Stance thresholds whose contact patterns are compared, N.
 CANDIDATE_THRESHOLDS = ( 3.0, 5.0, 10.0, 15.0, 20.0, 30.0 )
-SETTLE_S             = 1.0  # s skipped at the start of each segment
+
+#: Time skipped at the start of each segment, s.
+SETTLE_S             = 1.0
 
 
 def get_force_magnitudes_on_grid( run : RunLog, times : np.ndarray ) -> np.ndarray:

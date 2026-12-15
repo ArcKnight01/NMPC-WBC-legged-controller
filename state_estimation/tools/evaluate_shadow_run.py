@@ -64,16 +64,29 @@ from state_estimation.evaluation import (  # noqa: E402
 from state_estimation.replay import build_replay_inputs, run_replay  # noqa: E402
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 
+#: Topic of the controller's built-in estimate.
 BUILTIN_TOPIC     = "/odom"
+
+#: Topic of the driver's active segment name.
 SEGMENT_TOPIC     = "/drive_robot/segment"
+
+#: Topic of the velocity commands.
 COMMAND_TOPIC     = "/cmd_vel"
+
+#: Topic of this EKF running live as a shadow.
 SHADOW_TOPIC      = "/state_estimation/odom"
-DEFAULT_TOLERANCE = 0.2   # m, trajectory_follower config/go2.yaml distance_tolerance
+
+#: Waypoint tolerance, as trajectory_follower config/go2.yaml distance_tolerance, m.
+DEFAULT_TOLERANCE = 0.2
+
+#: Columns of the per-estimator metrics CSV.
 METRIC_COLUMNS    = [ "run", "scenario", "estimator", "t_start", "t_end", "fall_time", "valid", "duration_s", "dist_gt_m", "dist_est_m",
                       "dist_error_pct", "proj_speed_error_pct", "final_pos_err_m", "final_xy_err_m", "final_z_err_m", "rms_xy_err_m",
                       "max_xy_err_m", "vel_rmse_mps", "vel_rmse_x_mps", "vel_rmse_y_mps", "vel_rmse_z_mps", "roll_rms_deg",
                       "pitch_rms_deg", "roll_max_deg", "pitch_max_deg", "yaw_final_deg", "yaw_rms_deg", "yaw_max_deg",
                       "gt_yaw_turned_deg", "min_gt_height_m", "samples_per_s" ]
+
+#: Estimator label -> (matplotlib colour, legend text).
 STYLE             = { "builtin" : ( "C3", "built-in (linear_kalman, /odom)" ), "mine" : ( "C0", "this EKF (/state_estimation/odom)" ),
                       "replay" : ( "C2", "this EKF, offline replay" ) }
 

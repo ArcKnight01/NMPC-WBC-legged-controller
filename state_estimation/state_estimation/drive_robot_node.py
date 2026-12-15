@@ -44,26 +44,55 @@ from state_estimation.ros_conversions import convert_joint_state_message_to_posi
 
 
 # Defaults of the timing parameters of the same name in lower case
-PUBLISH_PERIOD_S        = 0.02   # s: 50 Hz command stream
-DISCOVERY_MARGIN_S      = 2.0    # s of sim time after the controller subscribes, before the schedule starts
-JOINT_MOTION_RAD        = 0.05   # rad: joint change that confirms the first transition (Passive -> FixedDown) happened
-FIRST_COMMAND_TIMEOUT_S = 60.0   # s: give up if the robot never leaves Passive
+#: Default of publish_period_s: time between published commands on the steady clock (50 Hz), s.
+PUBLISH_PERIOD_S        = 0.02
 
-DEFAULT_SCENARIO       = Scenario.STAND     # the scenario that moves nothing but the stand-up, the safe default
-DEFAULT_SPEED          = 0.2     # m/s commanded forward speed
-DEFAULT_SIDE_LENGTH    = 2.0     # m per straight segment
-DEFAULT_STAND_TIME     = 30.0    # s standing for the stand scenario
-DEFAULT_SPEED_SCALE    = 1.0     # measured actual / commanded speed (1.27 in simulation)
-DEFAULT_TURN_SCALE     = 1.0     # measured actual / commanded yaw rate
-DEFAULT_TURN_MODE      = TurnMode.ARC       # turn while walking, as the square and box schedules expect
-DEFAULT_TURN_RX        = -1.0    # full left yaw rate
-DEFAULT_RAMP_TIME      = 0.0     # s: abrupt turns
-DEFAULT_TURN_ANGLE_DEG = 45.0    # deg for turn_test
+#: Default of discovery_margin_s: sim time after the controller subscribes before the schedule starts, s.
+DISCOVERY_MARGIN_S      = 2.0
 
+#: Default of joint_motion_rad: joint change that confirms the first transition (Passive -> FixedDown) happened, rad.
+JOINT_MOTION_RAD        = 0.05
+
+#: Default of first_command_timeout_s: time after the controller subscribed without leg motion before giving up, s.
+FIRST_COMMAND_TIMEOUT_S = 60.0
+
+#: Default scenario: it moves nothing but the stand-up, the safe default.
+DEFAULT_SCENARIO       = Scenario.STAND
+
+#: Default commanded forward speed, m/s.
+DEFAULT_SPEED          = 0.2
+
+#: Default distance per straight segment, m.
+DEFAULT_SIDE_LENGTH    = 2.0
+
+#: Default standing duration of the stand scenario, s.
+DEFAULT_STAND_TIME     = 30.0
+
+#: Default ratio of measured actual to commanded speed (1.27 in simulation), 1.
+DEFAULT_SPEED_SCALE    = 1.0
+
+#: Default ratio of measured actual to commanded yaw rate, 1.
+DEFAULT_TURN_SCALE     = 1.0
+
+#: Default turn mode: turn while walking, as the square and box schedules expect.
+DEFAULT_TURN_MODE      = TurnMode.ARC
+
+#: Default stick value during turns; -1 is the full left yaw rate.
+DEFAULT_TURN_RX        = -1.0
+
+#: Default turn ramp time; 0 gives abrupt turns, s.
+DEFAULT_RAMP_TIME      = 0.0
+
+#: Default turn angle of turn_test, deg.
+DEFAULT_TURN_ANGLE_DEG = 45.0
+
+#: QoS of the command and segment publishers: reliable, because commands must not be lost.
 COMMAND_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
-                          depth = 10 )   # commands must not be lost
+                          depth = 10 )
+
+#: QoS of the joint-state subscription: best effort, because only the latest joint angles matter.
 SENSOR_QOS  = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
-                          depth = 10 )   # only the latest joint angles matter here
+                          depth = 10 )
 
 
 class DriveRobotNode( Node ):
@@ -84,6 +113,8 @@ class DriveRobotNode( Node ):
 
 
         scenario        = Scenario( self.declare_parameter( "scenario", str( DEFAULT_SCENARIO ), ParameterDescriptor( description = "Schedule name (stand, straight, square, box, ...)." ) ).value )
+
+        #: Command schedule built from the scenario parameters.
         self.__segments = build_schedule( scenario,
                                           speed          = float( self.declare_parameter( "speed", DEFAULT_SPEED, ParameterDescriptor( description = "Commanded forward speed, m/s." ) ).value ),
                                           side_length    = float( self.declare_parameter( "side_length", DEFAULT_SIDE_LENGTH, ParameterDescriptor( description = "Distance per straight segment, m." ) ).value ),
@@ -97,23 +128,49 @@ class DriveRobotNode( Node ):
 
 
         publish_period_s               = float( self.declare_parameter( "publish_period_s", PUBLISH_PERIOD_S, ParameterDescriptor( description = "Time between published commands, s (steady clock)." ) ).value )
+
+        #: Sim time after the controller subscribes before the schedule starts, s.
         self.__discovery_margin_s      = float( self.declare_parameter( "discovery_margin_s", DISCOVERY_MARGIN_S, ParameterDescriptor( description = "Sim time after the controller subscribes before the schedule starts, s." ) ).value )
+
+        #: Joint change that confirms the first transition, rad.
         self.__joint_motion_rad        = float( self.declare_parameter( "joint_motion_rad", JOINT_MOTION_RAD, ParameterDescriptor( description = "Joint change that confirms the first transition, rad." ) ).value )
+
+        #: Time after the controller subscribed without leg motion before giving up, s.
         self.__first_command_timeout_s = float( self.declare_parameter( "first_command_timeout_s", FIRST_COMMAND_TIMEOUT_S, ParameterDescriptor( description = "Give up if the legs have not moved this long after the controller subscribed, s." ) ).value )
+
+        #: How long each transition command is sent before it resets to 0, s.
         self.__command_hold_s          = float( self.declare_parameter( "command_hold_s", COMMAND_HOLD_S, ParameterDescriptor( description = "How long each transition command is sent before it resets to 0, s." ) ).value )
 
 
+        #: Sim time at which the schedule started, s; None until the legs have moved.
         self.__start_time        = None
+
+        #: Sim time of the first tick with a controller subscribed, s; None before.
         self.__subscribed_time   = None
+
+        #: Joint positions at the first joint-state message, the reference for detecting leg motion, rad.
         self.__initial_joints    = None
+
+        #: Whether the legs have moved by joint_motion_rad, confirming the first transition.
         self.__has_joints_moved  = False
+
+        #: Name of the last logged segment, so each segment change is logged once.
         self.__last_segment_name = None
+
+        #: Whether the schedule has ended or the start-up timed out.
         self.__is_done           = False
 
 
+        #: Joint-state subscription used to detect the first transition.
         self.__joint_states_subscription = self.create_subscription( JointState, "joint_states", self.joint_states_callback, SENSOR_QOS )
+
+        #: Publisher of the control inputs read by the controller.
         self.__control_input_publisher   = self.create_publisher( Inputs, "control_input", COMMAND_QOS )
+
+        #: Publisher of the active segment name.
         self.__segment_publisher         = self.create_publisher( String, "drive_robot/segment", COMMAND_QOS )
+
+        #: Steady-clock timer that publishes one command per period.
         self.__command_timer             = self.create_timer( publish_period_s, self.command_timer_callback,
                                                               clock = Clock( clock_type = ClockType.STEADY_TIME ) )
 

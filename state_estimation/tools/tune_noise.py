@@ -40,6 +40,7 @@ from state_estimation.evaluation import compute_error_series, compute_metrics  #
 from state_estimation.replay import build_replay_inputs, run_replay  # noqa: E402
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 
+#: EKF noise parameters tuned by the coordinate search.
 TUNED_NAMES = (
     "accel_noise",
     "gyro_noise",
@@ -49,9 +50,12 @@ TUNED_NAMES = (
     "gyro_bias_walk",
     "init_gyro_bias",
 )
+
+#: Factors applied to each tuned value in a search pass.
 FACTORS = ( 0.25, 0.5, 2.0, 4.0 )
 
-_CASES = {}  # worker-process cache: bag -> (inputs, truth, window)
+#: Worker-process cache of the loaded replay case, keyed by bag path.
+_CASES = {}
 
 
 def compute_run_cost( metrics : dict, standing : bool ) -> float:

@@ -39,17 +39,30 @@ from state_estimation.robot_model.go2_constants import BASE_LINK
 from state_estimation.ros_conversions import convert_ground_truth_sample_to_odometry_message
 
 
-STATUS_PERIOD = 5.0   # s between "no pose yet" checks
+#: Time between "no pose yet" checks, s.
+STATUS_PERIOD = 5.0
 
-DEFAULT_WORLD_NAME   = "empty"               # name in the world SDF
-DEFAULT_MODEL_NAME   = "robot"               # model name given to ros_gz_sim create
-DEFAULT_LINK_NAME    = BASE_LINK             # the Go2 URDF root link
-DEFAULT_WORLD_FRAME  = "world"               # Gazebo world; never published as TF
-DEFAULT_BASE_FRAME   = BASE_LINK             # the same child frame as the estimator, so the two compare directly
-DEFAULT_OUTPUT_TOPIC = "ground_truth/odom"   # beside state_estimation/odom; never /odom, so no controller acts on truth
+#: Default Gazebo world name, as in the world SDF.
+DEFAULT_WORLD_NAME   = "empty"
 
+#: Default model name given to ros_gz_sim create.
+DEFAULT_MODEL_NAME   = "robot"
+
+#: Default reported link: the Go2 URDF root link.
+DEFAULT_LINK_NAME    = BASE_LINK
+
+#: Default output frame_id: the Gazebo world, never published as TF.
+DEFAULT_WORLD_FRAME  = "world"
+
+#: Default child_frame_id: the estimator's child frame, so the two compare directly.
+DEFAULT_BASE_FRAME   = BASE_LINK
+
+#: Default output topic, beside state_estimation/odom; never /odom, so no controller acts on truth.
+DEFAULT_OUTPUT_TOPIC = "ground_truth/odom"
+
+#: QoS of the ground-truth publisher: reliable, depth 50 (about 1 s at 60 Hz), because evaluation records every sample.
 GROUND_TRUTH_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
-                               depth = 50 )   # evaluation records every sample; about 1 s at 60 Hz
+                               depth = 50 )
 
 
 def convert_pose_v_message_to_entities( message : Pose_V ) -> dict[ str, tuple[ np.ndarray, np.ndarray ] ]:
@@ -117,10 +130,18 @@ class GroundTruthNode( Node ):
 
 
         world_name          = self.declare_parameter( "world_name", DEFAULT_WORLD_NAME, ParameterDescriptor( description = "Gazebo world name." ) ).value
+
+        #: Gazebo model of the robot.
         self.__model_name   = self.declare_parameter( "model_name", DEFAULT_MODEL_NAME, ParameterDescriptor( description = "Gazebo model of the robot." ) ).value
+
+        #: Link whose pose is reported.
         self.__link_name    = self.declare_parameter( "link_name", DEFAULT_LINK_NAME, ParameterDescriptor( description = "Link whose pose is reported." ) ).value
+
+        #: frame_id of the output odometry.
         self.__world_frame  = self.declare_parameter( "world_frame", DEFAULT_WORLD_FRAME, ParameterDescriptor( description = "frame_id of the output." ) ).value
+
         # base_name is the Legubiao quadruped_ros2_control baseline's name; base_frame is read for one release when set
+        #: child_frame_id of the output odometry.
         self.__base_frame   = self.declare_parameter( "base_name", DEFAULT_BASE_FRAME, ParameterDescriptor( description = "child_frame_id of the output." ) ).value
         deprecated_base_frame = self.declare_parameter( "base_frame", "", ParameterDescriptor( description = "Deprecated name of base_name." ) ).value
         if deprecated_base_frame:
@@ -131,12 +152,21 @@ class GroundTruthNode( Node ):
                                                       ParameterDescriptor( description = "Gazebo Pose_V topic." ) ).value
 
 
+        #: Central-difference differentiator that turns poses into twist.
         self.__differentiator     = GroundTruthDifferentiator()
+
+        #: Number of messages that contained the robot's base pose, for the "no pose yet" check.
         self.__received_count     = 0
+
+        #: Publisher of the ground-truth odometry.
         self.__odometry_publisher = self.create_publisher( Odometry, output_topic, GROUND_TRUTH_QOS )
+
+        #: Gazebo transport node that subscribes to the Pose_V topic.
         self.__gz_node            = GzNode()
         if not self.__gz_node.subscribe( Pose_V, gz_topic, self.pose_v_callback ):
             raise RuntimeError( f"Could not subscribe to Gazebo topic {gz_topic}" )
+
+        #: Timer of the periodic "no pose yet" check.
         self.__status_timer = self.create_timer( STATUS_PERIOD, self.status_timer_callback )
 
 

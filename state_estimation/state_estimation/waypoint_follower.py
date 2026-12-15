@@ -51,11 +51,22 @@ class FollowerGains:
         stepping threshold so heading hold alone never forces stepping.
     """
 
+    #: Proportional position gain, 1/s.
     gain         : float = 0.8
+
+    #: Speed limit of the velocity command, m/s.
     max_speed    : float = 0.2
+
+    #: Speed floor of the velocity command, so the controller keeps stepping, m/s.
     min_speed    : float = 0.05
+
+    #: Feedback distance |e_xy| below which a waypoint counts as reached, m.
     tolerance    : float = 0.05
+
+    #: Heading-hold gain k_psi in w_cmd = k_psi wrap(psi0 - psi), 1/s.
     yaw_gain     : float = 1.0
+
+    #: Heading-hold yaw-rate limit, below the controller's 0.2 rad/s stepping threshold, rad/s.
     max_yaw_rate : float = 0.15
 
 

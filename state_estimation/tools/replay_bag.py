@@ -35,7 +35,10 @@ from state_estimation.replay import build_replay_inputs, run_replay  # noqa: E40
 from state_estimation.robot_model.go2_constants import DESCRIPTION_PACKAGE, URDF_RELATIVE_PATH  # noqa: E402
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 
+#: Package root directory (the parent of tools/).
 PKG_DIR        = os.path.join( os.path.dirname( __file__ ), ".." )
+
+#: Parameter files loaded by default, in load order: core, design, tuning.
 DEFAULT_CONFIG = [ os.path.join( PKG_DIR, "config", "core", "core_param.yaml" ), os.path.join( PKG_DIR, "config", "design_config.yaml" ),
                    os.path.join( PKG_DIR, "config", "tuning_config.yaml" ) ]
 try:

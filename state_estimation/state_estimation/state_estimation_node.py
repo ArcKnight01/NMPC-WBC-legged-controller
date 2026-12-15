@@ -125,44 +125,114 @@ from state_estimation.ros_conversions import (
 )
 
 
-MAX_DT              = 0.1   # s; default of the max_dt parameter: larger gaps reset the time reference instead of propagating
+#: Default of max_dt: larger gaps between IMU stamps reset the time reference instead of propagating, s.
+MAX_DT              = 0.1
 WARN_THROTTLE_S     = 5.0   # s between repeated missing-force warnings
-MIN_QUATERNION_NORM = 0.5   # an IMU orientation with a smaller norm is treated as unset (identity)
 
-DEFAULT_URDF_PATH                   = ""                              # filled in by the launch file from go2_description
-DEFAULT_IMU_TOPIC                   = "imu_sensor_broadcaster/imu"    # ros2_control IMU broadcaster
-DEFAULT_JOINT_STATES_TOPIC          = "joint_states"                  # ros2_control joint state broadcaster
-DEFAULT_FOOT_FORCE_TOPICS           = [ f"foot_force/{name}" for name in FOOT_NAMES ]   # bridged Gazebo foot sensors
-DEFAULT_OUTPUT_TOPIC                = "state_estimation/odom"         # set to /odom to feed the controller's FromOdomTopic
-DEFAULT_ODOM_FRAME                  = "odom"                          # REP 105 name of the drifting odometry frame
-DEFAULT_BASE_FRAME                  = BASE_LINK                       # the Go2 URDF root link
-DEFAULT_FOOT_FORCE_THRESHOLD        = 15.0                            # N: measured swing 0.5-8 N, stance 33-100 N in simulation
-DEFAULT_FOOT_FORCE_TIMEOUT          = 0.05                            # s: older force readings count as missing (sensors run at 1 kHz)
-DEFAULT_ASSUME_STANCE_WITHOUT_FORCE = False                           # skip samples rather than pin every foot
-DEFAULT_IMU_DECIMATION              = 2                               # process every second IMU message (the Python node cannot keep up with 1 kHz)
-DEFAULT_PUBLISH_TF                  = False                           # opt-in: the team planner may need odom -> base
-DEFAULT_TWIST_FRAME                 = TwistFrame.BASE                 # REP 105
-DEFAULT_ROLLING_FOOT_RADIUS         = 0.0                             # m: 0 turns the rolling-foot term off; the Go2 foot sphere is 0.02 m
-DEFAULT_NO_CONTACT_HOLD_TIME        = 0.5                             # s without any stance foot before the state is held from IMU + kinematics; 0 turns it off
-DEFAULT_SENSOR_QOS_DEPTH            = 1                               # newest sample only: a deeper queue becomes backlog (50 = 50 ms behind at 1 kHz)
-DEFAULT_MEASURED_CONTACT_PERIOD     = 0.0                             # s between a foot's unchanged measured-contact messages; 0 = every force sample
-DEFAULT_ORIENTATION_SOURCE          = OrientationSource.FILTER        # the IMU orientation only at start-up; imu_tilt / imu_full add it as a measurement
-DEFAULT_ODOMETRY_QOS_DEPTH          = 10                              # odometry messages queued for the publisher; consumers want the latest estimate
-DEFAULT_IMU_DECIMATION_MODE         = "stamp"                         # stamp: ticks N IMU periods apart in sensor time (drops do not change the kept parity) | count: every Nth received message
-DEFAULT_IMU_PERIOD                  = 0.001                           # s: the 1 kHz Gazebo / Go2 IMU (imu_decimation_mode stamp)
-DEFAULT_JOINT_STATE_MATCHING        = "latest"                        # latest: newest received | at_or_before: newest at or before the IMU stamp
-JOINT_STATE_HISTORY_SPAN            = 0.1                             # s of joint states kept for at_or_before (= max_dt default)
-JOINT_STATE_HISTORY_CAPACITY        = 512                             # entries kept for at_or_before after the span trim; bounds the list when source stamps repeat or freeze
-CONTACT_HISTORY_CAPACITY            = 512                             # samples per foot, about 0.51 s at 1 kHz
-DEFAULT_EXECUTOR                    = "single_threaded"               # single_threaded: bounded memory (DDS keeps the newest sample) | events: rclpy EventsExecutor, whose event queue grows without bound while the node is CPU-bound
-DEFAULT_IMU_PROPAGATION             = "every_sample"                  # every_sample: every IMU sample propagates, decimation sets the correction rate | at_tick: one propagation per tick (before 2026-12-09)
-DEFAULT_KINEMATIC_UPDATE            = "all"                           # all: every foot, constant noise (the earlier update) | stance: slip-tested stance feet, touchdown re-anchor, R_KF through the leg Jacobian (opt-in: its slip test rejected every foot at trot onset, 2026-12-09)
-DEFAULT_JOINT_POSITION_NOISE        = 0.01                            # rad, sigma_q of eq:se-kinematic-measurement-noise (encoder and backlash; conservative)
-DEFAULT_JOINT_VELOCITY_NOISE        = 0.05                            # rad/s, sigma_qdot of eq:se-slip-covariance
-DEFAULT_SLIP_VELOCITY_NOISE         = 0.15                            # m/s, sigma_slip of eq:se-slip-covariance (stance-foot rolling and contact compliance)
-DEFAULT_SLIP_GATE                   = 7.81                            # chi^2_3 at p = 0.05, eq:se-valid-stance
-POSE_HISTORY_CAPACITY               = 512                             # filter poses kept for delayed odometry, about 1 s at 2 ms ticks
-DEFAULT_GRAVITY                     = GRAVITY                         # m/s^2: standard gravity, 9.81 (Gazebo's default is 9.8; the accelerometer bias absorbs the difference)
+#: IMU quaternion norm below which the orientation is treated as unset (identity).
+MIN_QUATERNION_NORM = 0.5
+
+#: Default URDF path; empty, filled in by the launch file from go2_description.
+DEFAULT_URDF_PATH                   = ""
+
+#: Default IMU topic: the ros2_control IMU broadcaster.
+DEFAULT_IMU_TOPIC                   = "imu_sensor_broadcaster/imu"
+
+#: Default joint-state topic: the ros2_control joint state broadcaster.
+DEFAULT_JOINT_STATES_TOPIC          = "joint_states"
+
+#: Default foot force topics (bridged Gazebo foot sensors), order FL, FR, RL, RR.
+DEFAULT_FOOT_FORCE_TOPICS           = [ f"foot_force/{name}" for name in FOOT_NAMES ]
+
+#: Default odometry output topic; set to /odom to feed the controller's FromOdomTopic.
+DEFAULT_OUTPUT_TOPIC                = "state_estimation/odom"
+
+#: Default odometry frame: the REP 105 name of the drifting odometry frame.
+DEFAULT_ODOM_FRAME                  = "odom"
+
+#: Default base frame: the Go2 URDF root link.
+DEFAULT_BASE_FRAME                  = BASE_LINK
+
+#: Default stance force threshold (measured swing 0.5-8 N, stance 33-100 N in simulation), N.
+DEFAULT_FOOT_FORCE_THRESHOLD        = 15.0
+
+#: Default age beyond which force readings count as missing (sensors run at 1 kHz), s.
+DEFAULT_FOOT_FORCE_TIMEOUT          = 0.05
+
+#: Default missing-force policy: skip samples rather than pin every foot.
+DEFAULT_ASSUME_STANCE_WITHOUT_FORCE = False
+
+#: Default correction decimation: every second IMU message (the Python node cannot keep up with 1 kHz).
+DEFAULT_IMU_DECIMATION              = 2
+
+#: Default for broadcasting odom -> base; opt-in, the team planner may need it.
+DEFAULT_PUBLISH_TF                  = False
+
+#: Default twist frame: base, as REP 105 specifies.
+DEFAULT_TWIST_FRAME                 = TwistFrame.BASE
+
+#: Default rolling-foot radius; 0 turns the rolling-foot term off (the Go2 foot sphere is 0.02 m), m.
+DEFAULT_ROLLING_FOOT_RADIUS         = 0.0
+
+#: Default time without any stance foot before the state is held from IMU and kinematics; 0 turns it off, s.
+DEFAULT_NO_CONTACT_HOLD_TIME        = 0.5
+
+#: Default sensor queue depth: newest sample only, since a deeper queue becomes backlog (50 = 50 ms behind at 1 kHz).
+DEFAULT_SENSOR_QOS_DEPTH            = 1
+
+#: Default time between a foot's unchanged measured-contact messages; 0 publishes every force sample, s.
+DEFAULT_MEASURED_CONTACT_PERIOD     = 0.0
+
+#: Default orientation source: the IMU orientation only at start-up; imu_tilt and imu_full add it as a measurement.
+DEFAULT_ORIENTATION_SOURCE          = OrientationSource.FILTER
+
+#: Default odometry publisher queue depth; consumers want the latest estimate.
+DEFAULT_ODOMETRY_QOS_DEPTH          = 10
+
+#: Default IMU decimation mode: stamp (ticks N IMU periods apart in sensor time) | count (every Nth received message).
+DEFAULT_IMU_DECIMATION_MODE         = "stamp"
+
+#: Default nominal IMU period of the 1 kHz Gazebo / Go2 IMU (imu_decimation_mode stamp), s.
+DEFAULT_IMU_PERIOD                  = 0.001
+
+#: Default joint-state matching: latest (newest received) | at_or_before (newest at or before the IMU stamp).
+DEFAULT_JOINT_STATE_MATCHING        = "latest"
+
+#: Time span of joint states kept for at_or_before matching (= max_dt default), s.
+JOINT_STATE_HISTORY_SPAN            = 0.1
+
+#: Entries kept for at_or_before after the span trim; bounds the list when source stamps repeat or freeze.
+JOINT_STATE_HISTORY_CAPACITY        = 512
+
+#: Contact records kept per foot, about 0.51 s at 1 kHz.
+CONTACT_HISTORY_CAPACITY            = 512
+
+#: Default executor: single_threaded (bounded memory) | events (rclpy EventsExecutor, unbounded queue while CPU-bound).
+DEFAULT_EXECUTOR                    = "single_threaded"
+
+#: Default IMU propagation: every_sample (decimation sets only the correction rate) | at_tick (before 2026-12-09).
+DEFAULT_IMU_PROPAGATION             = "every_sample"
+
+#: Default kinematic update: all (every foot, constant noise) | stance (opt-in; its slip test rejected every foot at trot onset, 2026-12-09).
+DEFAULT_KINEMATIC_UPDATE            = "all"
+
+#: Default joint encoder noise sigma_q of eq:se-kinematic-measurement-noise (encoder and backlash; conservative), rad.
+DEFAULT_JOINT_POSITION_NOISE        = 0.01
+
+#: Default joint velocity noise sigma_qdot of eq:se-slip-covariance, rad/s.
+DEFAULT_JOINT_VELOCITY_NOISE        = 0.05
+
+#: Default allowed stance-foot velocity sigma_slip of eq:se-slip-covariance (rolling and contact compliance), m/s.
+DEFAULT_SLIP_VELOCITY_NOISE         = 0.15
+
+#: Default slip gate: chi^2_3 at p = 0.05 on the slip statistic, eq:se-valid-stance, 1.
+DEFAULT_SLIP_GATE                   = 7.81
+
+#: Filter poses kept for delayed odometry, about 1 s at 2 ms ticks.
+POSE_HISTORY_CAPACITY               = 512
+
+#: Default gravity magnitude, standard gravity 9.81 (Gazebo's default is 9.8; the accelerometer bias absorbs the difference), m/s^2.
+DEFAULT_GRAVITY                     = GRAVITY
 
 
 class StateEstimationNode( Node ):
@@ -183,6 +253,7 @@ class StateEstimationNode( Node ):
 
 
         urdf_path    = self.declare_parameter( "urdf_path", DEFAULT_URDF_PATH, ParameterDescriptor( description = "Path to the Go2 URDF." ) ).value
+
         # topic names ( subscribers.<name>.topic_name, publishers.<name>.topic_name ) and publisher rates ( publishers.<name>.fps,
         # Hz; 0 publishes every message ), read once at start; the old *_topic names are read for one release when set
         topic_names = {}
@@ -201,23 +272,37 @@ class StateEstimationNode( Node ):
                 if deprecated_name:
                     self.get_logger().warning( f"{old_name} is deprecated; use {name}" )
                     topic_names[ name ] = deprecated_name
+
+        #: Most odometry messages per second; 0 publishes every correction, Hz.
         self.__odometry_fps   = float( self.declare_parameter( "publishers.odometry.fps", 0.0,
                                                                ParameterDescriptor( description = "Most odometry messages per second, Hz; 0 publishes every correction." ) ).value )
+
+        #: Most innovation messages per second; 0 publishes every correction, Hz.
         self.__innovation_fps = float( self.declare_parameter( "publishers.innovation.fps", 0.0,
                                                                ParameterDescriptor( description = "Most innovation messages per second, Hz; 0 publishes every correction." ) ).value )
         if not all( math.isfinite( fps ) and fps >= 0.0 for fps in ( self.__odometry_fps, self.__innovation_fps ) ):
             raise RuntimeError( "publishers.<name>.fps must be finite and nonnegative" )
-        self.__last_odometry_message_time   = -math.inf    # node clock, s
+
+        #: Node-clock time of the last published odometry message, s.
+        self.__last_odometry_message_time   = -math.inf
+
+        #: Node-clock time of the last published innovation message, s.
         self.__last_innovation_message_time = -math.inf
         imu_topic    = topic_names[ "subscribers.imu.topic_name" ]
         joint_topic  = topic_names[ "subscribers.joint_states.topic_name" ]
         force_topics = list( self.declare_parameter( "foot_force_topics", DEFAULT_FOOT_FORCE_TOPICS,
                                                      ParameterDescriptor( description = "WrenchStamped topics, order FL, FR, RL, RR." ) ).value )
         output_topic = topic_names[ "publishers.odometry.topic_name" ]
+
+        #: Odometry frame id.
         self.__odom_frame                  = self.declare_parameter( "odom_frame", DEFAULT_ODOM_FRAME, ParameterDescriptor( description = "Odometry frame id." ) ).value
+
         # base_name and feet_force_threshold are the Legubiao quadruped_ros2_control baseline's names; base_frame and
         # foot_force_threshold are read for one release when set
+        #: Base frame id.
         self.__base_frame                  = self.declare_parameter( "base_name", DEFAULT_BASE_FRAME, ParameterDescriptor( description = "Base frame id." ) ).value
+
+        #: Stance when the contact-force magnitude exceeds this, N.
         self.__foot_force_threshold        = float( self.declare_parameter( "feet_force_threshold", DEFAULT_FOOT_FORCE_THRESHOLD,
                                                                             ParameterDescriptor( description = "Stance when |force| exceeds this, N." ) ).value )
         deprecated_base_frame              = self.declare_parameter( "base_frame", "", ParameterDescriptor( description = "Deprecated name of base_name." ) ).value
@@ -229,51 +314,83 @@ class StateEstimationNode( Node ):
         if math.isfinite( deprecated_foot_force_threshold ):
             self.get_logger().warning( "foot_force_threshold is deprecated; use feet_force_threshold" )
             self.__foot_force_threshold = deprecated_foot_force_threshold
+
+        #: Hysteresis release threshold: a stance foot leaves stance below it, N; -1 disables hysteresis.
         self.__foot_force_release_threshold = float( self.declare_parameter( "foot_force_release_threshold", -1.0 ).value )
         if ( not np.isfinite( self.__foot_force_threshold ) or self.__foot_force_threshold <= 0.0
              or not ( self.__foot_force_release_threshold == -1.0
                       or 0.0 < self.__foot_force_release_threshold < self.__foot_force_threshold ) ):
             raise ValueError( "Require a positive foot force threshold and a release threshold below it, or -1 to disable hysteresis" )
+
+        #: Age beyond which force readings count as missing, s.
         self.__foot_force_timeout          = float( self.declare_parameter( "foot_force_timeout", DEFAULT_FOOT_FORCE_TIMEOUT,
                                                                             ParameterDescriptor( description = "Older force readings count as missing, s." ) ).value )
+
+        #: Without forces: true puts all feet in stance, false skips samples.
         self.__assume_stance_without_force = self.declare_parameter( "assume_stance_without_force", DEFAULT_ASSUME_STANCE_WITHOUT_FORCE,
                                                                      ParameterDescriptor( description = "Without forces: true = all feet in stance, false = skip samples." ) ).value
+
+        #: Correction tick every N IMU messages or periods (at least 1).
         self.__imu_decimation              = max( 1, int( self.declare_parameter( "imu_decimation", DEFAULT_IMU_DECIMATION,
                                                                                   ParameterDescriptor( description = "Process every Nth IMU message." ) ).value ) )
+
+        #: Whether odom_frame -> base_frame is broadcast on TF.
         self.__publish_tf                  = bool( self.declare_parameter( "publish_tf", DEFAULT_PUBLISH_TF,
                                                                            ParameterDescriptor( description = "Broadcast odom_frame -> base_frame." ) ).value )
+
+        #: Frame of the published twist.
         self.__twist_frame                 = TwistFrame( self.declare_parameter( "twist_frame", str( DEFAULT_TWIST_FRAME ),
                                                                                  ParameterDescriptor( description = "Twist frame: base (REP 105) or world." ) ).value )
+
+        #: Foot sphere radius of the rolling-foot term; 0 turns it off, m.
         self.__rolling_foot_radius         = float( self.declare_parameter( "rolling_foot_radius", DEFAULT_ROLLING_FOOT_RADIUS,
                                                                             ParameterDescriptor( description = "Foot sphere radius for the rolling-foot term, m; 0 turns it off." ) ).value )
+
+        #: Time with no stance foot after which the state is reinitialized from IMU and kinematics every sample; 0 turns it off, s.
         self.__no_contact_hold_time        = float( self.declare_parameter( "no_contact_hold_time", DEFAULT_NO_CONTACT_HOLD_TIME,
                                                                             ParameterDescriptor( description = "With no stance foot for longer than this, s, reinitialize from IMU and kinematics every sample; 0 turns it off." ) ).value )
         sensor_qos_depth                   = int( self.declare_parameter( "sensor_qos_depth", DEFAULT_SENSOR_QOS_DEPTH,
                                                                           ParameterDescriptor( description = "Queue depth of the sensor subscriptions; smaller drops stale samples instead of queueing them (lower latency, fewer samples)." ) ).value )
+
+        #: Source of the base orientation after start-up.
         self.__orientation_source          = OrientationSource( self.declare_parameter( "orientation_source", str( DEFAULT_ORIENTATION_SOURCE ),
                                                                                         ParameterDescriptor( description = "filter, imu_tilt (IMU roll and pitch as a measurement) or imu_full (full IMU orientation as a measurement)." ) ).value )
+
+        #: Largest IMU time step propagated; a larger gap resets the time reference and skips the sample, s.
         self.__max_dt                      = float( self.declare_parameter( "max_dt", MAX_DT,
                                                                             ParameterDescriptor( description = "Largest IMU time step propagated, s; a larger gap resets the time reference and skips the sample." ) ).value )
         odometry_qos_depth                 = int( self.declare_parameter( "odometry_qos_depth", DEFAULT_ODOMETRY_QOS_DEPTH,
                                                                           ParameterDescriptor( description = "Queue depth of the odometry publisher." ) ).value )
+
+        #: Smallest time between a foot's measured-contact messages while its flag and touchdown do not change; 0 publishes every sample, s.
         self.__measured_contact_period     = float( self.declare_parameter( "measured_contact_period", DEFAULT_MEASURED_CONTACT_PERIOD,
                                                                             ParameterDescriptor( description = "Smallest time between a foot's measured-contact messages while its flag and touchdown do not change, s; 0 publishes every force sample." ) ).value )
+
+        #: Whether stance feet are measured at the start plane's height (flat ground).
         self.__is_foot_height_measured     = bool( self.declare_parameter( "foot_height_measurement", False,
                                                                             ParameterDescriptor( description = "Measure stance feet at the start plane's height (flat ground; legubiao's KF feet_heights), noise noise.foot_height_noise." ) ).value )
         decimation_mode                    = self.declare_parameter( "imu_decimation_mode", DEFAULT_IMU_DECIMATION_MODE,
                                                                      ParameterDescriptor( description = "count (every Nth received IMU message) or stamp (samples imu_decimation IMU periods apart by stamp)." ) ).value
+
+        #: Nominal IMU period for imu_decimation_mode stamp, s.
         self.__imu_period                  = float( self.declare_parameter( "imu_period", DEFAULT_IMU_PERIOD,
                                                                             ParameterDescriptor( description = "Nominal IMU period for imu_decimation_mode stamp, s." ) ).value )
         joint_matching                     = self.declare_parameter( "joint_state_matching", DEFAULT_JOINT_STATE_MATCHING,
                                                                      ParameterDescriptor( description = "latest (newest received joint state) or at_or_before (newest at or before the IMU stamp)." ) ).value
         if decimation_mode not in ( "count", "stamp" ) or joint_matching not in ( "latest", "at_or_before" ):
             raise ValueError( "imu_decimation_mode must be count or stamp, joint_state_matching latest or at_or_before" )
+
+        #: Whether correction ticks are spaced by IMU stamp (stamp) rather than by message count (count).
         self.__is_stamp_decimated          = decimation_mode == "stamp"
+
+        #: Whether joint states are matched at or before the IMU stamp (at_or_before) rather than newest received (latest).
         self.__is_joint_state_matched      = joint_matching == "at_or_before"
         executor                           = self.declare_parameter( "executor", DEFAULT_EXECUTOR,
                                                                      ParameterDescriptor( description = "single_threaded (bounded memory; samples the node cannot serve are dropped by DDS) or events (rclpy EventsExecutor; its event queue grows without bound while the node is CPU-bound)." ) ).value
         if executor not in ( "single_threaded", "events" ):
             raise ValueError( "executor must be single_threaded or events" )
+
+        #: Gravity magnitude used in the IMU prediction, m/s^2.
         self.__gravity                     = float( self.declare_parameter( "gravity", DEFAULT_GRAVITY,
                                                                             ParameterDescriptor( description = "Gravity magnitude used in the IMU prediction, m/s^2." ) ).value )
         imu_propagation                    = self.declare_parameter( "imu_propagation", DEFAULT_IMU_PROPAGATION,
@@ -282,43 +399,85 @@ class StateEstimationNode( Node ):
                                                                      ParameterDescriptor( description = "all (every foot, constant noise noise.kinematics_noise) or stance (slip-tested stance feet, touchdown re-anchor, Jacobian-propagated noise; opt-in)." ) ).value
         if imu_propagation not in ( "every_sample", "at_tick" ) or kinematic_update not in ( "stance", "all" ):
             raise ValueError( "imu_propagation must be every_sample or at_tick, kinematic_update stance or all" )
+
+        #: Whether every IMU sample propagates (every_sample) rather than one propagation per tick (at_tick).
         self.__is_every_sample_propagated  = imu_propagation == "every_sample"
+
+        #: Whether the kinematic update uses slip-tested stance feet (stance) rather than every foot (all).
         self.__is_stance_conditioned       = kinematic_update == "stance"
+
+        #: Joint encoder noise sigma_q in R_KF = sigma_s^2 I + sigma_q^2 J J^T, rad.
         self.__joint_position_noise        = float( self.declare_parameter( "joint_position_noise", DEFAULT_JOINT_POSITION_NOISE,
                                                                             ParameterDescriptor( description = "Joint encoder noise sigma_q in R_KF = sigma_s^2 I + sigma_q^2 J J^T, rad." ) ).value )
+
+        #: Joint velocity noise sigma_qdot of the slip test, rad/s.
         self.__joint_velocity_noise        = float( self.declare_parameter( "joint_velocity_noise", DEFAULT_JOINT_VELOCITY_NOISE,
                                                                             ParameterDescriptor( description = "Joint velocity noise sigma_qdot of the slip test, rad/s." ) ).value )
+
+        #: Allowed stance-foot velocity sigma_slip of the slip test, m/s.
         self.__slip_velocity_noise         = float( self.declare_parameter( "slip_velocity_noise", DEFAULT_SLIP_VELOCITY_NOISE,
                                                                             ParameterDescriptor( description = "Allowed stance-foot velocity sigma_slip of the slip test, m/s." ) ).value )
+
+        #: Chi-square bound on the slip statistic D^2 (3 DOF); larger values reject fewer feet.
         self.__slip_gate                   = float( self.declare_parameter( "slip_gate", DEFAULT_SLIP_GATE,
                                                                             ParameterDescriptor( description = "Chi-square bound on the slip statistic D^2 (3 DOF); larger values reject fewer feet." ) ).value )
 
 
         external_odometry_topic                = topic_names[ "subscribers.external_odometry.topic_name" ]
-        self.__external_odometry_max_offset    = float( self.declare_parameter( "external_odometry_max_time_offset", 0.05 ).value )   # s
-        self.__external_odometry_gate          = float( self.declare_parameter( "external_odometry_gate", 22.46 ).value )             # chi^2_6, p = 0.001 (covariance_intersection)
+
+        #: Largest stamp offset between odometry and IMU accepted by covariance intersection, s.
+        self.__external_odometry_max_offset    = float( self.declare_parameter( "external_odometry_max_time_offset", 0.05 ).value )
+
+        #: Chi-square gate of the covariance-intersection update (chi^2_6, p = 0.001).
+        self.__external_odometry_gate          = float( self.declare_parameter( "external_odometry_gate", 22.46 ).value )
+
         # sequential: ordinary EKF update (default, 2026-12-07); covariance_intersection gave FAST-LIO zero weight (omega = 1) in replay
+        #: How a gated external odometry pose enters the filter.
         self.__external_odometry_update        = OdometryUpdate( self.declare_parameter( "external_odometry_update", "sequential" ).value )
-        self.__external_odometry_increment_position_max = float( self.declare_parameter( "external_odometry_increment_position_max", 0.05 ).value )   # m per sample (sequential)
-        self.__external_odometry_increment_rotation_max = float( self.declare_parameter( "external_odometry_increment_rotation_max", 0.05 ).value )   # rad per sample
+
+        #: Largest position increment mismatch per sample before the odometry sample is rejected (sequential), m.
+        self.__external_odometry_increment_position_max = float( self.declare_parameter( "external_odometry_increment_position_max", 0.05 ).value )
+
+        #: Largest rotation increment mismatch per sample before the odometry sample is rejected, rad.
+        self.__external_odometry_increment_rotation_max = float( self.declare_parameter( "external_odometry_increment_rotation_max", 0.05 ).value )
+
+        #: Criterion that chooses the covariance-intersection weight omega.
         self.__external_odometry_criterion     = IntersectionCriterion( self.declare_parameter( "external_odometry_criterion", "determinant" ).value )
-        self.__external_odometry_position_std  = float( self.declare_parameter( "external_odometry_position_std", 0.05 ).value )      # m, used when the message covariance is not positive definite
-        self.__external_odometry_rotation_std  = float( self.declare_parameter( "external_odometry_rotation_std", 0.02 ).value )      # rad
+
+        #: Position standard deviation added to the message covariance, or used when it is not positive definite, m.
+        self.__external_odometry_position_std  = float( self.declare_parameter( "external_odometry_position_std", 0.05 ).value )
+
+        #: Rotation standard deviation added to the message covariance, or used when it is not positive definite, rad.
+        self.__external_odometry_rotation_std  = float( self.declare_parameter( "external_odometry_rotation_std", 0.02 ).value )
+
+        #: Order and rotation convention of the external odometry pose covariance.
         self.__external_odometry_layout        = OdometryCovarianceLayout( self.declare_parameter( "external_odometry_covariance_layout", "nav_msgs",
                                                                                                    ParameterDescriptor( description = "nav_msgs ((position, rotation), fixed-axis rotation; VIO, localizers) or fast_lio ((rotation, position), body-axis rotation)." ) ).value )
+
+        #: Pose components of the external odometry that are fused (sequential).
         self.__external_odometry_dof           = OdometryDegreesOfFreedom( self.declare_parameter( "external_odometry_dof", "position_yaw",
                                                                                                    ParameterDescriptor( description = "Fused components (sequential): pose, position_yaw (roll and pitch stay with gravity) or planar_yaw." ) ).value )
+
+        #: Oldest odometry stamp fused against the filter's pose history (sequential), s.
         self.__external_odometry_max_delay     = float( self.declare_parameter( "external_odometry_max_delay", 0.2,
                                                                                 ParameterDescriptor( description = "Oldest odometry stamp fused against the filter's pose history, s (sequential)." ) ).value )
+
+        #: Scale kappa >= 1 on the odometry covariance: allowance for the shared IMU and time-correlated drift (sequential).
         self.__external_odometry_scale         = float( self.declare_parameter( "external_odometry_covariance_scale", 1.0,
                                                                                 ParameterDescriptor( description = "kappa >= 1 on the odometry covariance: allowance for the shared IMU and time-correlated drift (sequential)." ) ).value )
+
+        #: Smallest stamp interval between fused odometry samples; 0 fuses every sample (sequential), s.
         self.__external_odometry_min_interval  = float( self.declare_parameter( "external_odometry_min_interval", 0.0,
                                                                                 ParameterDescriptor( description = "Smallest stamp interval between fused odometry samples, s; 0 fuses every sample (sequential)." ) ).value )
+
+        #: Transform T_body,B from the odometry body frame to the base; identity for the Go2 (imu_link = trunk).
         self.__transform_body_base             = np.array( self.declare_parameter( "external_odometry_body_to_base",
-                                                                                   np.eye( 4 ).flatten().tolist() ).value, dtype = float ).reshape( 4, 4 )   # T_body,B; identity for the Go2 (imu_link = trunk)
+                                                                                   np.eye( 4 ).flatten().tolist() ).value, dtype = float ).reshape( 4, 4 )
 
 
         defaults     = EkfNoise()
+
+        #: EKF noise and initial-uncertainty standard deviations (noise.* parameters).
         self.__noise = EkfNoise( **{ name : self.declare_parameter( f"noise.{name}", getattr( defaults, name ),
                                                                      ParameterDescriptor( description = f"EKF noise parameter {name}." ) ).value
                                      for name in defaults.__dataclass_fields__ } )
@@ -328,53 +487,113 @@ class StateEstimationNode( Node ):
             raise RuntimeError( f"Parameter 'foot_force_topics' needs {len( FOOT_NAMES )} topics (FL, FR, RL, RR)." )
         if not urdf_path:
             raise RuntimeError( "Parameter 'urdf_path' is empty; point it at the Go2 URDF." )
+
+        #: Pinocchio leg kinematics model loaded from the URDF.
         self.__kinematics = load_leg_kinematics_model( urdf_path )
 
 
+        #: Filter state; None until the first IMU sample with contacts and joint states.
         self.__state             = None
+
+        #: Stamp of the last propagated IMU sample, s.
         self.__last_imu_time     = None
+
+        #: Node-clock time of the last IMU callback, ns; a backward jump resets the filter.
         self.__last_node_time    = None
+
+        #: Latest joint positions by joint name, rad; None until a joint state arrives.
         self.__joint_positions   = None
+
+        #: Latest joint velocities by joint name, rad/s.
         self.__joint_velocities  = {}
+
+        #: Latest measured contact flags, order FL, FR, RL, RR; None until a force arrives.
         self.__contact_flags     = None
+
+        #: Latest contact-force magnitude per foot, N.
         self.__force_magnitudes  = np.zeros( len( FOOT_NAMES ) )
-        self.__touchdown_times   = np.zeros( len( FOOT_NAMES ) )   # s, last swing-to-stance edge per foot; 0 when unknown
+
+        #: Stamp of the last swing-to-stance edge per foot, s; 0 when unknown.
+        self.__touchdown_times   = np.zeros( len( FOOT_NAMES ) )
+
+        #: Stamp of the last force message per foot, s; NaN before the first.
         self.__last_force_times  = np.full( len( FOOT_NAMES ), np.nan )
+
+        #: Recent (stamp, in_contact) records per foot, for causal contact matching.
         self.__contact_history = [ deque( maxlen = CONTACT_HISTORY_CAPACITY ) for _ in FOOT_NAMES ]
-        self.__last_contact_messages = [ None ] * len( FOOT_NAMES )        # ( stamp, in_contact, touchdown ) last published per foot
+
+        #: Last published (stamp, in_contact, touchdown) per foot.
+        self.__last_contact_messages = [ None ] * len( FOOT_NAMES )
+
+        #: Number of IMU messages received, for count decimation.
         self.__imu_count         = 0
-        self.__last_tick_time    = None                                    # s, stamp of the last correction tick
-        self.__previous_valid_flags = np.zeros( len( FOOT_NAMES ), dtype = bool )   # c_valid at the previous tick (touchdown edges)
-        self.__pose_history      = deque( maxlen = POSE_HISTORY_CAPACITY )  # ( t, p_hat, R_hat ) after each tick, for delayed odometry
-        self.__last_odometry_fused_time = None                             # s, stamp of the last fused odometry sample
-        self.__joint_state_history = []                                    # ( stamp, positions, velocities ), joint_state_matching at_or_before
+
+        #: Stamp of the last correction tick, s.
+        self.__last_tick_time    = None
+
+        #: Valid stance flags c_valid at the previous tick, for touchdown edges.
+        self.__previous_valid_flags = np.zeros( len( FOOT_NAMES ), dtype = bool )
+
+        #: (t, p_hat, R_hat) after each tick, for delayed odometry.
+        self.__pose_history      = deque( maxlen = POSE_HISTORY_CAPACITY )
+
+        #: Stamp of the last fused odometry sample, s.
+        self.__last_odometry_fused_time = None
+
+        #: (stamp, positions, velocities) joint states kept for joint_state_matching at_or_before.
+        self.__joint_state_history = []
+
+        #: Stamp of the last tick with a stance foot, s, for the no-contact hold.
         self.__last_contact_time = None
-        self.__external_odometry_sample = None                             # latest ( t, p, R, Sigma ) not yet fused
-        self.__transform_world_odom     = None                             # T_WO, anchored at the first aligned sample
-        self.__external_odometry_previous = None                           # ( p_odo, R_odo, p_hat, R_hat ) in W at the previous sample, after its fusion
+
+        #: Latest external odometry sample (t, p, R, Sigma) not yet fused.
+        self.__external_odometry_sample = None
+
+        #: Anchor transform T_WO from the odometry frame to the world frame, set at the first aligned sample.
+        self.__transform_world_odom     = None
+
+        #: (p_odo, R_odo, p_hat, R_hat) in the world frame at the previous odometry sample, after its fusion.
+        self.__external_odometry_previous = None
 
 
         sensor_qos                       = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
                                                        depth = max( 1, sensor_qos_depth ) )   # 1 kHz sensors; older samples are useless to the filter
         odometry_qos                     = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST,
                                                        depth = max( 1, odometry_qos_depth ) )   # consumers want the latest estimate
+
+        #: IMU subscription.
         self.__imu_subscription          = self.create_subscription( Imu, imu_topic, self.imu_callback, sensor_qos )
+
+        #: Joint-state subscription.
         self.__joint_states_subscription = self.create_subscription( JointState, joint_topic, self.joint_states_callback, sensor_qos )
+
+        #: Foot force subscriptions, order FL, FR, RL, RR.
         self.__foot_force_subscriptions  = [ self.create_subscription( WrenchStamped, topic,
                                                                        lambda message, i = foot_index: self.foot_force_callback( message, i ),
                                                                        sensor_qos )
                                              for foot_index, topic in enumerate( force_topics ) ]
+
+        #: External odometry subscription; None when its topic is empty.
         self.__external_odometry_subscription = ( self.create_subscription( Odometry, external_odometry_topic, self.external_odometry_callback, sensor_qos )
                                                   if external_odometry_topic else None )
-        self.__measured_contact_publisher = self.create_publisher( MeasuredFootContact, topic_names[ "publishers.measured_contact.topic_name" ], 10 )   # reliable; read by the WBC
+
+        #: Publisher of the measured foot contacts (reliable; read by the WBC).
+        self.__measured_contact_publisher = self.create_publisher( MeasuredFootContact, topic_names[ "publishers.measured_contact.topic_name" ], 10 )
+
+        #: Publisher of the odometry estimate.
         self.__odometry_publisher        = self.create_publisher( Odometry, output_topic, odometry_qos )
-        self.__innovation_publisher      = self.create_publisher( Float64MultiArray, topic_names[ "publishers.innovation.topic_name" ], 10 )   # [ t, NIS_kin, dof_kin, NIS_odo, dof_odo ]
+
+        #: Publisher of [ t, NIS_kin, dof_kin, NIS_odo, dof_odo ].
+        self.__innovation_publisher      = self.create_publisher( Float64MultiArray, topic_names[ "publishers.innovation.topic_name" ], 10 )
+
+        #: TF broadcaster of odom_frame -> base_frame; None when publish_tf is false.
         self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
 
 
         # live tuning: the noise standard deviations ( tuning_config.yaml ) can be set from rqt or ros2 param set; every
         # other parameter is read once above, so it is marked read_only here ( after all declarations, which would
         # otherwise run the callback too ). The single-threaded executor runs the callback between samples.
+        #: Parameter names that stay live-tunable; every other parameter is made read-only.
         self.__tuning_names = { "joint_position_noise", "joint_velocity_noise", "slip_velocity_noise",
                                 *( f"noise.{name}" for name in EkfNoise.__dataclass_fields__ ) }
         for name, parameter in self._parameters.items():
@@ -669,6 +888,7 @@ class StateEstimationNode( Node ):
             self.__state = update_state_estimate( self.__state, accel, gyro, foot_body, contact, dt, self.__noise, rotation_measured,
                                                   self.__orientation_source, self.__gravity, ground_height )
         else:
+
             # every_sample: the state is already propagated to this tick, so only the corrections of update_state_estimate run
             all_feet                       = np.ones( len( FOOT_NAMES ), dtype = bool )
             residual, innovation           = compute_stance_kinematics_innovation( self.__state, foot_body, all_feet,
@@ -681,6 +901,7 @@ class StateEstimationNode( Node ):
                 self.__state = update_state_with_imu_orientation( self.__state, rotation_measured, self.__orientation_source, self.__noise )
         self.__pose_history.append( ( stamp, self.__state.position, self.__state.rotation ) )
         nis_odometry, dof_odometry = self.fuse_external_odometry( stamp )
+
         # publishers.innovation.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
         clock_time = self.get_clock().now().nanoseconds * 1e-9
         if not ( self.__innovation_fps > 0.0 and self.__last_innovation_message_time <= clock_time < self.__last_innovation_message_time + 1.0 / self.__innovation_fps ):
@@ -779,12 +1000,14 @@ class StateEstimationNode( Node ):
         covariance_world             = compute_scaled_odometry_covariance(
             compute_odometry_covariance_rotation_map( self.__transform_world_odom[ :3, :3 ], odom_rotation, self.__external_odometry_layout ),
             covariance_odom, self.__external_odometry_scale )
+
         # gate on the motion since the previous sample (anchor- and drift-free): a jump of the odometry keeps the unfused estimate
         increment_residual = compute_odometry_increment_residual( *self.__external_odometry_previous[ :2 ], base_position, base_rotation,
                                                                   *self.__external_odometry_previous[ 2: ], estimate_position, estimate_rotation )
         self.__last_odometry_fused_time = odom_time
         if not is_odometry_increment_consistent( increment_residual, self.__external_odometry_increment_position_max,
                                                  self.__external_odometry_increment_rotation_max ):
+
             # rejected: re-anchor at the filter pose at t_o, so a persistent jump is absorbed by T_WO instead of fused at the next sample
             self.__transform_world_odom       = compute_odometry_anchor_transform( estimate_position, estimate_rotation,
                                                                                    self.__transform_body_base, odom_position, odom_rotation )

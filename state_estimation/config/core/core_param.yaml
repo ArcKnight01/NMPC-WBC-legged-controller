@@ -13,44 +13,51 @@ state_estimation:
         topic_name: /imu_sensor_broadcaster/imu
       joint_states:
         topic_name: /joint_states
+
     # geometry_msgs/WrenchStamped per foot, order FL, FR, RL, RR; bridged from
     # the Gazebo foot force/torque sensors by state_estimation.launch.py
     foot_force_topics: [/foot_force/FL, /foot_force/FR, /foot_force/RL, /foot_force/RR]
     publishers:
       odometry:
         topic_name: /state_estimation/odom  # /odom (with twist_frame: world) to feed the OCS2 controller's FromOdomTopic
-        fps: 0.0                            # Hz; 0 publishes every correction
+        fps: 0.0                            # unit: Hz; Most odometry messages per second; 0 publishes every correction.
       measured_contact:
         topic_name: state_estimation/measured_contact   # rate: measured_contact_period
       innovation:
         topic_name: state_estimation/innovation
-        fps: 0.0
+        fps: 0.0                            # unit: Hz; Most innovation messages per second; 0 publishes every correction.
     odom_frame: odom
-    foot_force_timeout: 0.05            # s; older force readings count as missing
-    imu_decimation: 2                   # correction tick every N IMU periods; at 1 the Python node cannot keep up with the 1 kHz IMU
-    slip_gate: 7.81                     # chi^2_3 at p = 0.05 on the slip statistic D^2
-    imu_period: 0.001                   # s; 1 kHz IMU (gazebo.yaml controller_manager update_rate 1000)
-    sensor_qos_depth: 1                 # sensor queue depth; 1 = newest sample only. At 50 the saturated node ran 50 ms behind (odom and measured contacts 50 ms old, 2026-12-06); at 1 they are 1-2 ms old
-    measured_contact_period: 0.005      # s; a foot's measured contact is published on a change, else at most every 5 ms. Publishing
-                                        # every 1 kHz force sample (4 feet) starved the IMU callback: the processed IMU rate fell and z drifted
-                                        # 13-21 cm up while trotting (2026-12-06). 0 = every sample.
-    odometry_qos_depth: 10              # odometry publisher queue depth (reliable); consumers want the latest estimate
-    max_dt: 0.1                         # s; a larger gap between IMU stamps resets the time reference and skips that sample
-    # Gravity magnitude in the IMU prediction, g = (0, 0, -gravity) in odom. 9.81 is standard gravity;
-    # the Gazebo worlds set no <gravity>, so Gazebo uses its default 9.8. The 0.01 m/s^2 difference
-    # is absorbed by the accelerometer bias estimate (z component).
-    gravity: 9.81                       # m/s^2
-    # Rolling-foot term (REPORT.md Task B): stance feet move by the pure-rolling
-    # velocity of the foot sphere before each step. 0.02 m is the Go2 foot radius
-    # (go2_description const.xacro); 0 turns the term off.
-    rolling_foot_radius: 0.02
-    # With no stance foot for longer than this (s), the filter cannot observe
-    # velocity and IMU-only integration drifts by metres within seconds (lying
-    # with limp legs before standing up, lifted). The state is then rebuilt
-    # every sample from the IMU orientation and the kinematics (zero velocity,
-    # feet at height zero). OCS2 stands up using the estimate, so this matters
-    # with FromOdomTopic. 0 turns it off.
-    no_contact_hold_time: 0.5
+    foot_force_timeout: 0.05            # unit: s; Age beyond which force readings count as missing.
+    imu_decimation: 2                   # Correction tick every N IMU periods (stamp) or messages (count); at 1 the Python
+                                        # node cannot keep up with the 1 kHz IMU.
+    slip_gate: 7.81                     # unit: 1; Chi-square bound on the slip statistic D^2 (chi^2_3 at p = 0.05); larger
+                                        # values reject fewer feet.
+    imu_period: 0.001                   # unit: s; Nominal IMU period for imu_decimation_mode stamp (1 kHz IMU, gazebo.yaml
+                                        # controller_manager update_rate 1000).
+    # Note: at 50 the saturated node ran 50 ms behind (odom and measured contacts 50 ms old, 2026-12-06); at 1 they are
+    # 1-2 ms old.
+    sensor_qos_depth: 1                 # Queue depth of the sensor subscriptions; 1 keeps the newest sample only.
+
+    # Note: publishing every 1 kHz force sample (4 feet) starved the IMU callback: the processed IMU rate fell and z
+    # drifted 13-21 cm up while trotting (2026-12-06).
+    measured_contact_period: 0.005      # unit: s; A foot's measured contact is published on a change, else at most once per
+                                        # period; 0 publishes every force sample.
+    odometry_qos_depth: 10              # Queue depth of the odometry publisher (reliable); consumers want the latest estimate.
+    max_dt: 0.1                         # unit: s; Largest IMU time step propagated; a larger gap resets the time reference
+                                        # and skips that sample.
+    # Note: 9.81 is standard gravity; the Gazebo worlds set no <gravity>, so Gazebo uses its default 9.8. The 0.01 m/s^2
+    # difference is absorbed by the accelerometer bias estimate (z component).
+    gravity: 9.81                       # unit: m/s^2; Gravity magnitude in the IMU prediction, g = (0, 0, -gravity) in odom.
+
+    # Note: 0.02 m is the Go2 foot radius (go2_description const.xacro); rolling-foot term from REPORT.md Task B.
+    rolling_foot_radius: 0.02           # unit: m; Foot sphere radius of the rolling-foot term, by whose pure-rolling velocity
+                                        # stance feet move before each step; 0 turns the term off.
+    # Note: without a stance foot the filter cannot observe velocity and IMU-only integration drifts by metres within
+    # seconds (lying with limp legs before standing up, lifted). OCS2 stands up using the estimate, so this matters with
+    # FromOdomTopic.
+    no_contact_hold_time: 0.5           # unit: s; With no stance foot for longer than this, the state is rebuilt every sample
+                                        # from the IMU orientation and the kinematics (zero velocity, feet at height zero);
+                                        # 0 turns it off.
     # External odometry (sequential update), tuned 2026-12-09 by bag replay of run go2_goal_navigation_custom_planner_20261209_204737
     # (FAST-LIO, trotting in place 90 s; evaluated against ground truth). Increment gate: the per-sample mismatch between the
     # filter's and FAST-LIO's yaw increment is 0.7 / 2.2 / 2.9 deg (p50 / p95 / p99) while trotting, so 0.05 rad (2.9 deg)
@@ -59,10 +66,13 @@ state_estimation:
     # divergence is metres per sample and still rejected. FAST-LIO's position drifted about 1 cm/s in that run (0.8 m in
     # 80 s, worse than the legs' 0.4 m) while its yaw stayed within 3 deg, so its position is weighted down (0.2 m) and its
     # yaw up (0.01 rad): yaw RMS 3.0 deg, xy RMS 0.35 m. Node defaults: 0.05 m, 0.05 rad, 0.05 m, 0.02 rad.
-    external_odometry_increment_position_max: 0.10   # m per sample
-    external_odometry_increment_rotation_max: 0.15   # rad per sample
-    external_odometry_position_std: 0.2              # m, added to the message covariance
-    external_odometry_rotation_std: 0.01             # rad, added to the message covariance
+    external_odometry_increment_position_max: 0.10   # unit: m; Largest per-sample position increment mismatch before the
+                                                     # odometry sample is rejected.
+    external_odometry_increment_rotation_max: 0.15   # unit: rad; Largest per-sample rotation increment mismatch before
+                                                     # the odometry sample is rejected.
+    external_odometry_position_std: 0.2              # unit: m; Position standard deviation added to the message covariance.
+    external_odometry_rotation_std: 0.01             # unit: rad; Rotation standard deviation added to the message covariance.
+
     # the noise standard deviations (joint_*_noise, slip_velocity_noise, noise.*) are in ../tuning_config.yaml (live-tunable)
 
 # Parameters for the drive_robot test tool (scripted unitree_guide_controller commands).
@@ -71,20 +81,22 @@ state_estimation:
 #   ros2 run state_estimation drive_robot --ros-args --params-file config/core/core_param.yaml --params-file config/design_config.yaml -p scenario:=square
 drive_robot:
   ros__parameters:
-    speed: 0.2                          # m/s; commanded forward speed
-    side_length: 2.0                    # m per straight segment
-    stand_time: 30.0                    # s standing for the stand scenario
-    speed_scale: 1.0                    # measured actual / commanded speed (1.27 in simulation)
-    turn_scale: 1.0                     # measured actual / commanded yaw rate
-    turn_rx: -1.0                       # right-stick value during turns; -1 = full left yaw rate
-    ramp_time: 0.0                      # s; turn ramp time, 0 = abrupt turns
-    turn_angle_deg: 45.0                # deg; turn angle for turn_test
+    speed: 0.2                          # unit: m/s; Commanded forward speed.
+    side_length: 2.0                    # unit: m; Distance per straight segment.
+    stand_time: 30.0                    # unit: s; Standing duration of the stand scenario.
+    speed_scale: 1.0                    # unit: 1; Measured actual / commanded speed (1.27 in simulation).
+    turn_scale: 1.0                     # unit: 1; Measured actual / commanded yaw rate.
+    turn_rx: -1.0                       # unit: 1; Right-stick value during turns, in [-1, 1]; -1 is the full left yaw rate.
+    ramp_time: 0.0                      # unit: s; Turn ramp time; 0 gives abrupt turns.
+    turn_angle_deg: 45.0                # unit: deg; Turn angle of turn_test.
+
     # Timing and start-up detection
-    publish_period_s: 0.02              # s; command period on the steady clock (50 Hz)
-    discovery_margin_s: 2.0             # s of sim time after the controller subscribes before the first command
-    joint_motion_rad: 0.05              # rad; joint change that confirms the first transition (Passive -> FixedDown)
-    first_command_timeout_s: 60.0       # s; give up if the legs never move after the controller subscribed
-    command_hold_s: 0.3                 # s; each FSM transition command is sent this long, then reset to 0 (sticky in the controller)
+    publish_period_s: 0.02              # unit: s; Command period on the steady clock (50 Hz).
+    discovery_margin_s: 2.0             # unit: s; Sim time after the controller subscribes before the first command.
+    joint_motion_rad: 0.05              # unit: rad; Joint change that confirms the first transition (Passive -> FixedDown).
+    first_command_timeout_s: 60.0       # unit: s; Give up if the legs never move this long after the controller subscribed.
+    command_hold_s: 0.3                 # unit: s; Each FSM transition command is sent this long, then reset to 0 (sticky in
+                                        # the controller).
 
 # Parameters for the waypoint_follower test tool (closed-loop square on an odometry topic).
 # The values equal the defaults in waypoint_follower_node.py, so running without this file
@@ -93,16 +105,18 @@ drive_robot:
 waypoint_follower:
   ros__parameters:
     feedback_topic: state_estimation/odom   # nav_msgs/Odometry used as feedback; /ground_truth/odom for the upper bound
-    side_length: 2.0                    # m; square side
+    side_length: 2.0                    # unit: m; Side of the square.
+
     # Proportional velocity command (waypoint_follower.FollowerGains)
-    gain: 0.8                           # 1/s
-    max_speed: 0.2                      # m/s
-    min_speed: 0.05                     # m/s; keeps the controller stepping (it stops below 0.03 m/s)
-    tolerance: 0.05                     # m; corner reached when the feedback distance is below this
-    yaw_gain: 1.0                       # 1/s; heading hold
-    max_yaw_rate: 0.15                  # rad/s; below the controller's 0.2 rad/s stepping threshold
-    dwell_s: 2.0                        # s at each corner (0 = no zero-command hold)
-    waypoint_timeout_s: 60.0            # s per corner
+    gain: 0.8                           # unit: s^-1; Proportional gain of the velocity command.
+    max_speed: 0.2                      # unit: m/s; Speed limit of the velocity command.
+    min_speed: 0.05                     # unit: m/s; Speed floor; keeps the controller stepping (it stops below 0.03 m/s).
+    tolerance: 0.05                     # unit: m; Corner reached when the feedback distance is below this.
+    yaw_gain: 1.0                       # unit: s^-1; Heading-hold gain.
+    max_yaw_rate: 0.15                  # unit: rad/s; Heading-hold limit, below the controller's 0.2 rad/s stepping threshold.
+    dwell_s: 2.0                        # unit: s; Hold at each corner; 0 disables the zero-command hold.
+    waypoint_timeout_s: 60.0            # unit: s; Time limit per corner.
+
     # Timing
-    publish_period_s: 0.02              # s; command period on the steady clock (50 Hz)
-    event_subscriber_wait_s: 5.0        # s of sim time to wait for a recorder on /waypoint_follower/events
+    publish_period_s: 0.02              # unit: s; Command period on the steady clock (50 Hz).
+    event_subscriber_wait_s: 5.0        # unit: s; Sim time to wait for a recorder on /waypoint_follower/events.

@@ -43,9 +43,14 @@ from state_estimation.robot_model.go2_constants import FOOT_NAMES  # noqa: E402
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 
 
-DYNAMIC_POSE_TOPIC   = "/world/empty/dynamic_pose/info"   # gz topic with entity names
-DEFAULT_DURATION_S   = 5.0                                # s of samples to collect
-SPIN_TIMEOUT_S       = 0.05                               # s per rclpy spin while collecting
+#: Gazebo topic of the dynamic entity poses (with entity names).
+DYNAMIC_POSE_TOPIC   = "/world/empty/dynamic_pose/info"
+
+#: Default duration of sample collection, s.
+DEFAULT_DURATION_S   = 5.0
+
+#: Duration of each rclpy spin while collecting, s.
+SPIN_TIMEOUT_S       = 0.05
 
 
 class LinkProbe:
@@ -60,7 +65,10 @@ class LinkProbe:
         # samples = [] ;  joint positions = none yet
 
 
+        #: Collected link-pose samples.
         self.__samples         = []
+
+        #: Latest joint positions; None until a joint state arrives.
         self.__joint_positions = None
 
 

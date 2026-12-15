@@ -30,8 +30,11 @@ from state_estimation.robot_model.go2_constants import FOOT_RADIUS
 from state_estimation.robot_model.rolling_contact import compute_rolling_foot_center_velocities_body
 
 
-PHYSICS_STEP = 0.001   # s, Gazebo physics step (one IMU message per step)
-PITCH_AXIS   = np.array( [ 0.0, 1.0, 0.0 ] )   # base y axis: forward rolling only
+#: Gazebo physics step, one IMU message per step, s.
+PHYSICS_STEP = 0.001
+
+#: Base y axis; the pitch-only rolling variant keeps only this component of the base angular velocity.
+PITCH_AXIS   = np.array( [ 0.0, 1.0, 0.0 ] )
 
 
 def compute_hysteresis_contact_flags( magnitudes : np.ndarray, on_threshold : float, off_threshold : float ) -> np.ndarray:

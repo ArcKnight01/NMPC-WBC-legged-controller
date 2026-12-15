@@ -56,8 +56,11 @@ from state_estimation.robot_model.go2_constants import NUM_FEET
 from state_estimation.robot_model.rolling_contact import compute_rolling_foot_center_velocities_body
 
 
-MAX_DT                = 0.1   # s; same guard as the node
-MIN_QUATERNION_NORM   = 0.5   # an IMU orientation with a smaller norm is treated as unset (identity)
+#: Largest IMU time step propagated, the same guard as the node, s.
+MAX_DT                = 0.1
+
+#: IMU quaternion norm below which the orientation is treated as unset (identity).
+MIN_QUATERNION_NORM   = 0.5
 
 
 @dataclass( frozen = True )
@@ -94,16 +97,37 @@ class ReplayInputs:
         leg velocity).
     """
 
+    #: IMU stamps, s, shape (N,).
     times                        : np.ndarray
+
+    #: IMU linear acceleration, base frame, shape (N, 3).
     accel                        : np.ndarray
+
+    #: IMU angular velocity, base frame, shape (N, 3).
     gyro                         : np.ndarray
+
+    #: IMU orientation (w, x, y, z), shape (N, 4): initialization, the no-contact hold, and the orientation update.
     quaternions_wxyz             : np.ndarray
+
+    #: Forward-kinematics foot positions from the latest joint state, base frame, shape (N, 4, 3).
     foot_positions_body : np.ndarray
+
+    #: Latest contact-force magnitude |f| per foot, N, shape (N, 4).
     force_magnitudes             : np.ndarray
+
+    #: Force age t_imu - t_force per foot, s, shape (N, 4); inf before the first force.
     force_age                    : np.ndarray
+
+    #: True once a joint state has arrived, shape (N,).
     joints_available             : np.ndarray
+
+    #: Foot angular velocity relative to the base, rad/s, base axes, shape (N, 4, 3); None without joint velocities.
     foot_angular_velocities_body : np.ndarray | None = None
+
+    #: Leg Jacobians J_j,i from the latest joint state, m/rad, shape (N, 4, 3, 3); for kinematic_update stance.
     leg_jacobians_body           : np.ndarray | None = None
+
+    #: Foot velocities r_dot_i = J_j,i q_dot_i, m/s, base frame, shape (N, 4, 3); None without joint velocities.
     foot_velocities_body         : np.ndarray | None = None
 
 

@@ -34,40 +34,74 @@ from enum import IntEnum, StrEnum
 import numpy as np
 
 
-COMMAND_HOLD_S    = 0.3    # s; how long a transition command is held before resetting to 0 (drive_robot's command_hold_s default)
-MAX_FORWARD_SPEED = 0.5    # m/s at ly = 1: Go2 OCS2 targetDisplacementVelocity in reference.info
-MAX_YAW_RATE      = 0.5    # rad/s at |rx| = 1
-MAX_LATERAL_SPEED = 0.3    # m/s at |lx| = 1
-SLOW_SPEED        = 0.05   # m/s; above the 0.03 m/s stepping threshold
-QUARTER_TURN      = 0.5 * 3.141592653589793   # rad
+#: How long a transition command is held before it resets to 0 (drive_robot's command_hold_s default), s.
+COMMAND_HOLD_S    = 0.3
+
+#: Forward speed at ly = 1 (Go2 OCS2 targetDisplacementVelocity in reference.info), m/s.
+MAX_FORWARD_SPEED = 0.5
+
+#: Yaw rate at |rx| = 1, rad/s.
+MAX_YAW_RATE      = 0.5
+
+#: Lateral speed at |lx| = 1, m/s.
+MAX_LATERAL_SPEED = 0.3
+
+#: Slow walking speed, above the 0.03 m/s stepping threshold, m/s.
+SLOW_SPEED        = 0.05
+
+#: Heading change of one corner of the square, rad.
+QUARTER_TURN      = 0.5 * 3.141592653589793
 
 
 class ControllerCommand( IntEnum ):
     """FSM transition command the controller reads from control_input_msgs/Inputs.command."""
 
-    NONE          = 0   # no transition
-    PASSIVE       = 1   # any state -> Passive
-    DOWN_OR_STAND = 2   # Passive -> FixedDown, FixedDown -> FixedStand, FixedStand -> FixedDown, Trotting -> FixedStand
-    TROT          = 4   # FixedStand -> Trotting
+    #: No transition.
+    NONE          = 0
+
+    #: Any state -> Passive.
+    PASSIVE       = 1
+
+    #: Passive -> FixedDown, FixedDown -> FixedStand, FixedStand -> FixedDown, Trotting -> FixedStand.
+    DOWN_OR_STAND = 2
+
+    #: FixedStand -> Trotting.
+    TROT          = 4
 
 
 class Scenario( StrEnum ):
     """Open-loop command schedule the driver can run."""
 
-    STAND      = "stand"        # stand still for stand_time
-    STAND_TROT = "stand_trot"   # stand up and enter Trotting, then end (hand-over to a closed-loop tool)
-    TROT_TEST  = "trot_test"    # stand, trot in place, walk briefly
-    STRAIGHT   = "straight"     # walk forward side_length
-    TURN_TEST  = "turn_test"    # forward, one arc turn of turn_angle_deg, forward
-    BOX        = "box"          # square at constant heading: forward, strafe left, backward, strafe right
-    SQUARE     = "square"       # four sides with 90 degree left turns
+    #: Stand still for stand_time.
+    STAND      = "stand"
+
+    #: Stand up and enter Trotting, then end (hand-over to a closed-loop tool).
+    STAND_TROT = "stand_trot"
+
+    #: Stand, trot in place, walk briefly.
+    TROT_TEST  = "trot_test"
+
+    #: Walk forward side_length.
+    STRAIGHT   = "straight"
+
+    #: Forward, one arc turn of turn_angle_deg, forward.
+    TURN_TEST  = "turn_test"
+
+    #: Square at constant heading: forward, strafe left, backward, strafe right.
+    BOX        = "box"
+
+    #: Four sides with 90 degree left turns.
+    SQUARE     = "square"
 
 
 class TurnMode( StrEnum ):
     """How the schedules turn a corner."""
 
-    ARC      = "arc"        # keep walking forward while turning (radius about v / w)
-    IN_PLACE = "in_place"   # stop and turn on the spot
+    #: Keep walking forward while turning (radius about v / w).
+    ARC      = "arc"
+
+    #: Stop and turn on the spot.
+    IN_PLACE = "in_place"
 
 
 @dataclass( frozen = True )
@@ -86,11 +120,22 @@ class CommandSegment:
         Stick values held for the whole segment, each in [-1, 1].
     """
 
+    #: Label used in logs and results (e.g. "forward_1").
     name     : str
+
+    #: Length of the segment in simulation time, s.
     duration : float
+
+    #: FSM command sent for the first command_hold_s of the segment; NONE for none.
     command  : ControllerCommand = ControllerCommand.NONE
+
+    #: Lateral stick value held for the whole segment, in [-1, 1].
     lx       : float             = 0.0
+
+    #: Forward stick value held for the whole segment, in [-1, 1].
     ly       : float             = 0.0
+
+    #: Yaw stick value held for the whole segment, in [-1, 1].
     rx       : float             = 0.0
 
 
@@ -211,6 +256,7 @@ def build_schedule( scenario       : Scenario,
 
     match scenario:
         case Scenario.STAND_TROT:
+
             # Hand-over point for a closed-loop tool (waypoint_follower): the robot
             # is up and in Trotting with a zero command when the schedule ends
             return segments

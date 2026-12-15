@@ -44,10 +44,17 @@ from state_estimation.evaluation import (  # noqa: E402
     get_evaluation_window,
 )
 
-FALL_HEIGHT_M    = 0.2    # m: a run whose truth height drops below this is marked invalid (the robot fell)
-STUMBLE_HEIGHT_M = 0.25   # m: the window ends before the first drop below this (nominal trotting height 0.32-0.36 m)
-FALL_MARGIN_S    = 1.0    # s: how long before the stumble the window ends
-MIN_WINDOW_S     = 1.0    # s: shortest window kept when a stumble comes early
+#: Truth height below which the run is marked invalid (the robot fell), m.
+FALL_HEIGHT_M    = 0.2
+
+#: Truth height whose first undershoot ends the window (nominal trotting height 0.32-0.36 m), m.
+STUMBLE_HEIGHT_M = 0.25
+
+#: How long before the stumble the window ends, s.
+FALL_MARGIN_S    = 1.0
+
+#: Shortest window kept when a stumble comes early, s.
+MIN_WINDOW_S     = 1.0
 
 
 def get_odometry_trajectory( odom : OdometryLog, twist_frame : str = "base" ) -> Trajectory:

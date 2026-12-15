@@ -36,6 +36,7 @@ from state_estimation.replay import build_replay_inputs  # noqa: E402
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model  # noqa: E402
 
 
+#: Default variants of the replay compared against the baseline.
 VARIANTS = (
     "baseline",
     "threshold_5", "threshold_10", "threshold_25", "threshold_40",
@@ -47,10 +48,13 @@ VARIANTS = (
     "rolling_r0.02_time_rebuilt",
     "rolling_pitch_only_r0.02",
 )
+
+#: Metrics reported per bag and variant.
 KEYS = ( "speed_error_pct", "dist_error_pct", "final_xy_err_m", "final_z_err_m", "vel_rmse_mps", "yaw_rms_deg",
          "roll_rms_deg", "pitch_rms_deg" )
 
 
+#: Worker cache of the loaded case of the last bag (inputs, foot angular velocities, truth, window).
 _CASES = {}
 
 
@@ -141,6 +145,7 @@ def run_variant( args : tuple[ str, str, str ] ) -> dict:
         kw[ "foot_omega_rel_body" ] = omega
         kw[ "foot_radius" ]         = float( variant.split( "_" )[ 1 ][ 1: ] )
     if variant.startswith( "rolling_pitch_only" ):
+
         # keep only rotation about the base y axis: v_c = r w_y x (forward rolling)
         kw[ "foot_omega_rel_body" ] = omega * bx.PITCH_AXIS
         kw[ "pitch_only" ]          = True

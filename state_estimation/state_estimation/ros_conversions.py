@@ -27,6 +27,7 @@ from state_estimation.ground_truth import GroundTruthSample
 from state_estimation.odometry_output import TwistFrame, compute_pose_covariance, compute_twist, compute_twist_covariance
 
 
+#: Nanoseconds in one second, for stamp conversions.
 NANOSECONDS_PER_SECOND = 1_000_000_000
 
 

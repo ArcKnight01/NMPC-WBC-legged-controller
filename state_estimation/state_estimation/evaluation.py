@@ -34,11 +34,20 @@ from state_estimation.synthetic_data import compute_rotation_from_euler_zyx
 from typing_extensions import deprecated
 
 
-PATH_SAMPLE_PERIOD   = 0.5    # s; about one gait cycle (0.45 s), so lateral sway does not inflate path length
-MIN_DISTANCE         = 0.2    # m; below this, distance percentages are not meaningful
-MIN_SPEED            = 0.05   # m/s; below this mean speed, speed percentages are not meaningful
-MOVING_SPEED         = 0.02   # m/s; truth samples slower than this are left out of the projected speed
-ENDPOINT_TOLERANCE   = 1e-9   # s; time tolerance when building the path-length grid
+#: Path-length sampling period, about one gait cycle (0.45 s), so lateral sway does not inflate the length, s.
+PATH_SAMPLE_PERIOD   = 0.5
+
+#: Ground-truth distance below which distance percentages are not meaningful, m.
+MIN_DISTANCE         = 0.2
+
+#: Ground-truth mean speed below which speed percentages are not meaningful, m/s.
+MIN_SPEED            = 0.05
+
+#: Ground-truth speed below which samples are left out of the projected speed, m/s.
+MOVING_SPEED         = 0.02
+
+#: Time tolerance when building the path-length grid, s.
+ENDPOINT_TOLERANCE   = 1e-9
 
 
 @dataclass( frozen = True )
@@ -57,9 +66,16 @@ class Trajectory:
         Linear velocity in the base frame, (N, 3).
     """
 
+    #: Sample times, s, shape (N,).
     times         : np.ndarray
+
+    #: Base positions, m, world/odom frame, shape (N, 3).
     positions     : np.ndarray
+
+    #: Base orientations R_world_base, shape (N, 3, 3).
     rotations     : np.ndarray
+
+    #: Linear velocity, m/s, base frame, shape (N, 3).
     velocity_body : np.ndarray
 
 
@@ -81,11 +97,22 @@ class ErrorSeries:
         The aligned, time-matched trajectories that produced the errors.
     """
 
+    #: Sample times relative to the window start, s, shape (N,).
     times               : np.ndarray
+
+    #: Position error p_est - p_gt, m, world frame, shape (N, 3).
     position_error      : np.ndarray
+
+    #: Velocity error v_est - v_gt, each in its own base frame, m/s, shape (N, 3).
     velocity_error_body : np.ndarray
+
+    #: Wrapped (roll, pitch, yaw) error, estimate minus truth, rad, shape (N, 3).
     euler_error         : np.ndarray
+
+    #: Aligned, time-matched ground-truth trajectory that produced the errors.
     truth               : Trajectory
+
+    #: Aligned, time-matched estimated trajectory that produced the errors.
     estimate            : Trajectory
 
 

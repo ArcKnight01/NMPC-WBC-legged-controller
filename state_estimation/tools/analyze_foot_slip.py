@@ -36,7 +36,8 @@ from state_estimation.robot_model.go2_constants import FOOT_RADIUS  # noqa: E402
 from state_estimation.robot_model.rolling_contact import compute_rolling_foot_center_velocities_body  # noqa: E402
 
 
-MIN_STANCE_S = 0.1   # s: shorter stance phases are touchdown bounces
+#: Stance phases shorter than this are touchdown bounces and are ignored, s.
+MIN_STANCE_S = 0.1
 
 
 def run_slip_analysis( bag : str ) -> dict:
