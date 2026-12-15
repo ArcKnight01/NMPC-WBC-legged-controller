@@ -54,7 +54,8 @@ TUNED_NAMES = (
 #: Factors applied to each tuned value in a search pass.
 FACTORS = ( 0.25, 0.5, 2.0, 4.0 )
 
-#: Worker-process cache of the loaded replay case, keyed by bag path.
+#: Worker-process cache of loaded replay cases, keyed by bag path: (ReplayInputs, truth Trajectory, (t_start, t_end) in s,
+#: standing flag); every bag a worker sees stays cached.
 _CASES = {}
 
 

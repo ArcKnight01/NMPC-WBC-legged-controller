@@ -113,6 +113,7 @@ def build_launch_actions( context : LaunchContext, *args : object, **kwargs : ob
             PythonLaunchDescriptionSource(
                 [ PathJoinSubstitution( [ FindPackageShare( "ros_gz_sim" ), "launch", "gz_sim.launch.py" ] ) ]
             ),
+
             # -r: run immediately, -s: server only (no GUI)
             launch_arguments = [ ( "gz_args", [ f" -r -s -v {verbosity} {world}" ] ), ( "on_exit_shutdown", "true" ) ],
         ),
@@ -147,10 +148,10 @@ def generate_launch_description() -> LaunchDescription:
 
     return LaunchDescription(
         [
-            DeclareLaunchArgument( "pkg_description", default_value = "go2_description", description = "Package with xacro/robot.xacro" ),
-            DeclareLaunchArgument( "height", default_value = "0.5", description = "Initial spawn height, m" ),
-            DeclareLaunchArgument( "world", default_value = "empty.sdf", description = "Gazebo world file" ),
-            DeclareLaunchArgument( "gz_verbosity", default_value = "2", description = "gz sim -v level (0-4)" ),
+            DeclareLaunchArgument( "pkg_description", default_value = "go2_description", description = "Selects the package whose xacro/robot.xacro is expanded (with GAZEBO true) into the robot description" ),
+            DeclareLaunchArgument( "height", default_value = "0.5", description = "Sets the height at which the robot is spawned, m" ),
+            DeclareLaunchArgument( "world", default_value = "empty.sdf", description = "Selects the Gazebo world file passed to gz sim (a file name on the Gazebo resource path, or a path)" ),
+            DeclareLaunchArgument( "gz_verbosity", default_value = "2", description = "Sets the Gazebo server log level (gz sim -v), 0 to 4; higher is more verbose" ),
             OpaqueFunction( function = build_launch_actions ),
         ]
     )

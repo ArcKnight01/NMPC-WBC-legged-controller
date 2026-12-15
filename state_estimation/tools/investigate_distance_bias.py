@@ -54,7 +54,8 @@ KEYS = ( "speed_error_pct", "dist_error_pct", "final_xy_err_m", "final_z_err_m",
          "roll_rms_deg", "pitch_rms_deg" )
 
 
-#: Worker cache of the loaded case of the last bag (inputs, foot angular velocities, truth, window).
+#: Worker cache of the last loaded bag only, keyed by bag path: (ReplayInputs, foot angular velocities, truth Trajectory,
+#: (t_start, t_end) in s); cleared when another bag is loaded.
 _CASES = {}
 
 
