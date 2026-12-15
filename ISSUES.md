@@ -139,6 +139,1830 @@ in simulation.
 
 **Close when:** The selected alternative and rationale are recorded and any implementation work has a linked issue.
 
+### [Open] CTL-CR-ROOT-0002 · Review deprecated function: plot_magnetometer_calibration()
+<a id="ctl-cr-root-0002"></a>
+
+- Type: CR
+- Package: `Repository-wide`
+- Path: `analysis/scripts/plotting.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<analysis/scripts/plotting.py#L90>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22analysis%2Fscripts%2Fplotting.py%22%2C%22plot_magnetometer_calibration%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Danalysis%252Fscripts%252Fplotting.py%26line%3D90%26anchor%3DL90.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-ROOT-0003 · Review deprecated function: plot_xy_comparison()
+<a id="ctl-cr-root-0003"></a>
+
+- Type: CR
+- Package: `Repository-wide`
+- Path: `analysis/scripts/plotting.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<analysis/scripts/plotting.py#L184>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22analysis%2Fscripts%2Fplotting.py%22%2C%22plot_xy_comparison%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Danalysis%252Fscripts%252Fplotting.py%26line%3D184%26anchor%3DL184.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-ROOT-0004 · Review deprecated function: plot_time_intervals()
+<a id="ctl-cr-root-0004"></a>
+
+- Type: CR
+- Package: `Repository-wide`
+- Path: `analysis/scripts/plotting.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<analysis/scripts/plotting.py#L214>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22analysis%2Fscripts%2Fplotting.py%22%2C%22plot_time_intervals%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Danalysis%252Fscripts%252Fplotting.py%26line%3D214%26anchor%3DL214.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0001 · Review deprecated function: computeStanceDuration()
+<a id="ctl-cr-lrg-0001"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/GaitScheduleLookup.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/GaitScheduleLookup.hpp#L52>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2FGaitScheduleLookup.hpp%22%2C%22computeStanceDuration%22%2C%22double%20computeStanceDuration%28%20const%20ContactSchedule%20%26%20schedule%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252FGaitScheduleLookup.hpp%26line%3D52%26anchor%3DL52.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0002 · Review deprecated method declaration: locomotion_reference::TerrainMap::computeMaximumElevationAlongSegment()
+<a id="ctl-cr-lrg-0002"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/foothold_planner/TerrainMap.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/foothold_planner/TerrainMap.hpp#L183>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Ffoothold_planner%2FTerrainMap.hpp%22%2C%22locomotion_reference%3A%3ATerrainMap%3A%3AcomputeMaximumElevationAlongSegment%22%2C%22std%3A%3Aoptional%3Cdouble%3E%20computeMaximumElevationAlongSegment%28%20const%20Eigen%3A%3AVector2d%20%26%20start%2C%20const%20Eigen%3A%3AVector2d%20%26%20end%20%29%20const%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Ffoothold_planner%252FTerrainMap.hpp%26line%3D183%26anchor%3DL183.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0003 · Review deprecated function: isTrotGait()
+<a id="ctl-cr-lrg-0003"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/gait_scheduler/TrotGait.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/gait_scheduler/TrotGait.hpp#L25>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fgait_scheduler%2FTrotGait.hpp%22%2C%22isTrotGait%22%2C%22bool%20isTrotGait%28%20double%20dutyFactor%2C%20const%20std%3A%3Avector%3Cdouble%3E%20%26%20phaseOffsets%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fgait_scheduler%252FTrotGait.hpp%26line%3D25%26anchor%3DL25.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0004 · Review deprecated function: computeTrotPhaseIndex()
+<a id="ctl-cr-lrg-0004"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/gait_scheduler/TrotGait.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/gait_scheduler/TrotGait.hpp#L35>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fgait_scheduler%2FTrotGait.hpp%22%2C%22computeTrotPhaseIndex%22%2C%22long%20long%20computeTrotPhaseIndex%28%20double%20t%2C%20double%20halfPeriod%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fgait_scheduler%252FTrotGait.hpp%26line%3D35%26anchor%3DL35.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0005 · Review deprecated function: buildTrotSchedule()
+<a id="ctl-cr-lrg-0005"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/gait_scheduler/TrotGait.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/gait_scheduler/TrotGait.hpp#L48>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fgait_scheduler%2FTrotGait.hpp%22%2C%22buildTrotSchedule%22%2C%22ContactSchedule%20buildTrotSchedule%28%20double%20t%2C%20double%20period%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fgait_scheduler%252FTrotGait.hpp%26line%3D48%26anchor%3DL48.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0006 · Review deprecated class: locomotion_reference::LegKinematics
+<a id="ctl-cr-lrg-0006"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/swing_leg_controller/LegKinematics.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/swing_leg_controller/LegKinematics.hpp#L46>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fswing_leg_controller%2FLegKinematics.hpp%22%2C%22locomotion_reference%3A%3ALegKinematics%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fswing_leg_controller%252FLegKinematics.hpp%26line%3D46%26anchor%3DL46.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0007 · Review deprecated function: buildJointReference()
+<a id="ctl-cr-lrg-0007"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/swing_leg_controller/LegKinematics.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/swing_leg_controller/LegKinematics.hpp#L109>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fswing_leg_controller%2FLegKinematics.hpp%22%2C%22buildJointReference%22%2C%22JointReference%20buildJointReference%28%20const%20LegKinematics%20%26%20legKinematics%2C%20const%20FootReference%20%26%20footReference%2C%20const%20BaseState%20%26%20baseState%2C%20const%20Eigen%3A%3AVector3d%20%26%20jointSeed%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fswing_leg_controller%252FLegKinematics.hpp%26line%3D109%26anchor%3DL109.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0008 · Review deprecated class: locomotion_reference::SwingLegController
+<a id="ctl-cr-lrg-0008"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/swing_leg_controller/SwingLegController.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/swing_leg_controller/SwingLegController.hpp#L25>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fswing_leg_controller%2FSwingLegController.hpp%22%2C%22locomotion_reference%3A%3ASwingLegController%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fswing_leg_controller%252FSwingLegController.hpp%26line%3D25%26anchor%3DL25.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0009 · Review deprecated class: locomotion_reference::PdSwingLegController
+<a id="ctl-cr-lrg-0009"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/swing_leg_controller/SwingLegController.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/swing_leg_controller/SwingLegController.hpp#L45>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fswing_leg_controller%2FSwingLegController.hpp%22%2C%22locomotion_reference%3A%3APdSwingLegController%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fswing_leg_controller%252FSwingLegController.hpp%26line%3D45%26anchor%3DL45.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0010 · Review deprecated class: locomotion_reference::CustomSwingLegController
+<a id="ctl-cr-lrg-0010"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/swing_leg_controller/SwingLegController.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/swing_leg_controller/SwingLegController.hpp#L74>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fswing_leg_controller%2FSwingLegController.hpp%22%2C%22locomotion_reference%3A%3ACustomSwingLegController%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fswing_leg_controller%252FSwingLegController.hpp%26line%3D74%26anchor%3DL74.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0011 · Review deprecated function: buildSwingLegController()
+<a id="ctl-cr-lrg-0011"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/include/locomotion_reference/swing_leg_controller/SwingLegController.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/include/locomotion_reference/swing_leg_controller/SwingLegController.hpp#L106>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Finclude%2Flocomotion_reference%2Fswing_leg_controller%2FSwingLegController.hpp%22%2C%22buildSwingLegController%22%2C%22std%3A%3Aunique_ptr%3CSwingLegController%3E%20buildSwingLegController%28%20const%20std%3A%3Astring%20%26%20name%2C%20const%20SwingLegGains%20%26%20gains%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Finclude%252Flocomotion_reference%252Fswing_leg_controller%252FSwingLegController.hpp%26line%3D106%26anchor%3DL106.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-LRG-0012 · Review deprecated function: last_paths()
+<a id="ctl-cr-lrg-0012"></a>
+
+- Type: CR
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/test.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<locomotion_reference/test.py#L20>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22locomotion_reference%2Ftest.py%22%2C%22last_paths%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dlocomotion_reference%252Ftest.py%26line%3D20%26anchor%3DL20.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-SE-0001 · Review deprecated function: is_foot_force_stale()
+<a id="ctl-cr-se-0001"></a>
+
+- Type: CR
+- Package: `state_estimation`
+- Path: `state_estimation/state_estimation/contact.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<state_estimation/state_estimation/contact.py#L75>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22state_estimation%2Fstate_estimation%2Fcontact.py%22%2C%22is_foot_force_stale%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dstate_estimation%252Fstate_estimation%252Fcontact.py%26line%3D75%26anchor%3DL75.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-SE-0002 · Review deprecated function: compute_normalized_estimation_error_squared()
+<a id="ctl-cr-se-0002"></a>
+
+- Type: CR
+- Package: `state_estimation`
+- Path: `state_estimation/state_estimation/evaluation.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<state_estimation/state_estimation/evaluation.py#L283>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22state_estimation%2Fstate_estimation%2Fevaluation.py%22%2C%22compute_normalized_estimation_error_squared%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dstate_estimation%252Fstate_estimation%252Fevaluation.py%26line%3D283%26anchor%3DL283.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-SE-0003 · Review deprecated function: update_state_with_odometry_sequential()
+<a id="ctl-cr-se-0003"></a>
+
+- Type: CR
+- Package: `state_estimation`
+- Path: `state_estimation/state_estimation/odometry_fusion.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<state_estimation/state_estimation/odometry_fusion.py#L801>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22state_estimation%2Fstate_estimation%2Fodometry_fusion.py%22%2C%22update_state_with_odometry_sequential%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dstate_estimation%252Fstate_estimation%252Fodometry_fusion.py%26line%3D801%26anchor%3DL801.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-SE-0004 · Review deprecated function: compute_hip_position_body()
+<a id="ctl-cr-se-0004"></a>
+
+- Type: CR
+- Package: `state_estimation`
+- Path: `state_estimation/state_estimation/robot_model/inverse_kinematics.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<state_estimation/state_estimation/robot_model/inverse_kinematics.py#L47>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22state_estimation%2Fstate_estimation%2Frobot_model%2Finverse_kinematics.py%22%2C%22compute_hip_position_body%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dstate_estimation%252Fstate_estimation%252Frobot_model%252Finverse_kinematics.py%26line%3D47%26anchor%3DL47.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-SE-0005 · Review deprecated function: compute_leg_joint_angles()
+<a id="ctl-cr-se-0005"></a>
+
+- Type: CR
+- Package: `state_estimation`
+- Path: `state_estimation/state_estimation/robot_model/inverse_kinematics.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<state_estimation/state_estimation/robot_model/inverse_kinematics.py#L73>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22state_estimation%2Fstate_estimation%2Frobot_model%2Finverse_kinematics.py%22%2C%22compute_leg_joint_angles%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dstate_estimation%252Fstate_estimation%252Frobot_model%252Finverse_kinematics.py%26line%3D73%26anchor%3DL73.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-SE-0006 · Review deprecated function: compute_foot_joint_angles()
+<a id="ctl-cr-se-0006"></a>
+
+- Type: CR
+- Package: `state_estimation`
+- Path: `state_estimation/state_estimation/robot_model/inverse_kinematics.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<state_estimation/state_estimation/robot_model/inverse_kinematics.py#L132>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22state_estimation%2Fstate_estimation%2Frobot_model%2Finverse_kinematics.py%22%2C%22compute_foot_joint_angles%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dstate_estimation%252Fstate_estimation%252Frobot_model%252Finverse_kinematics.py%26line%3D132%26anchor%3DL132.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0005 · Review deprecated function: computeUnwrappedAngle()
+<a id="ctl-cr-mpc-0005"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CentroidalObservation.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CentroidalObservation.hpp#L146>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FCentroidalObservation.hpp%22%2C%22computeUnwrappedAngle%22%2C%22double%20computeUnwrappedAngle%28%20double%20angle%2C%20double%20referenceAngle%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FCentroidalObservation.hpp%26line%3D146%26anchor%3DL146.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0006 · Review deprecated function: getSurfaceNormal()
+<a id="ctl-cr-mpc-0006"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ConstraintsManager.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ConstraintsManager.hpp#L71>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FConstraintsManager.hpp%22%2C%22getSurfaceNormal%22%2C%22Eigen%3A%3AVector3d%20getSurfaceNormal%28%20const%20Foothold%20%26%20foothold%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FConstraintsManager.hpp%26line%3D71%26anchor%3DL71.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0007 · Review deprecated function: computeTouchdownResidual()
+<a id="ctl-cr-mpc-0007"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ConstraintsManager.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ConstraintsManager.hpp#L250>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FConstraintsManager.hpp%22%2C%22computeTouchdownResidual%22%2C%22Eigen%3A%3AVector3d%20computeTouchdownResidual%28%20const%20Eigen%3A%3AVector3d%20%26%20footPosition%2C%20const%20Eigen%3A%3AVector3d%20%26%20footholdPosition%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FConstraintsManager.hpp%26line%3D250%26anchor%3DL250.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0008 · Review deprecated function: computeSwingFootCost()
+<a id="ctl-cr-mpc-0008"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CostManager.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CostManager.hpp#L108>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FCostManager.hpp%22%2C%22computeSwingFootCost%22%2C%22double%20computeSwingFootCost%28%20const%20std%3A%3Aarray%3CEigen%3A%3AVector3d%2C%204%3E%20%26%20footPositions%2C%20const%20std%3A%3Aarray%3CEigen%3A%3AVector3d%2C%204%3E%20%26%20referenceFootPositions%2C%20const%20ContactFlags%20%26%20contactFlags%2C%20const%20Eigen%3A%3AMatrix3d%20%26%20footPositionWeight%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FCostManager.hpp%26line%3D108%26anchor%3DL108.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0009 · Review deprecated function: computeRelaxedBarrierPenalty()
+<a id="ctl-cr-mpc-0009"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CostManager.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CostManager.hpp#L129>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FCostManager.hpp%22%2C%22computeRelaxedBarrierPenalty%22%2C%22double%20computeRelaxedBarrierPenalty%28%20double%20value%2C%20double%20barrierWeight%2C%20double%20barrierRelaxation%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FCostManager.hpp%26line%3D129%26anchor%3DL129.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0010 · Review deprecated function: computeCombinedFrictionConeCost()
+<a id="ctl-cr-mpc-0010"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CostManager.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CostManager.hpp#L142>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FCostManager.hpp%22%2C%22computeCombinedFrictionConeCost%22%2C%22double%20computeCombinedFrictionConeCost%28%20const%20std%3A%3Aarray%3Cdouble%2C%204%3E%20%26%20penalties%2C%20const%20ContactFlags%20%26%20contactFlags%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FCostManager.hpp%26line%3D142%26anchor%3DL142.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0011 · Review deprecated function: computeHorizonCost()
+<a id="ctl-cr-mpc-0011"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CostManager.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/CostManager.hpp#L159>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FCostManager.hpp%22%2C%22computeHorizonCost%22%2C%22double%20computeHorizonCost%28%20const%20std%3A%3Avector%3Cdouble%3E%20%26%20stageCosts%2C%20const%20std%3A%3Avector%3Cdouble%3E%20%26%20timeSteps%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FCostManager.hpp%26line%3D159%26anchor%3DL159.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0012 · Review deprecated function: computeRotationMatrixFromZyxEulerAngles()
+<a id="ctl-cr-mpc-0012"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/FrameRotations.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/FrameRotations.hpp#L51>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FFrameRotations.hpp%22%2C%22computeRotationMatrixFromZyxEulerAngles%22%2C%22Eigen%3A%3AMatrix3d%20computeRotationMatrixFromZyxEulerAngles%28%20const%20Eigen%3A%3AVector3d%20%26%20zyxEulerAngles%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FFrameRotations.hpp%26line%3D51%26anchor%3DL51.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0013 · Review deprecated function: convertRotationMatrixToZyxEulerAngles()
+<a id="ctl-cr-mpc-0013"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/FrameRotations.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/FrameRotations.hpp#L65>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FFrameRotations.hpp%22%2C%22convertRotationMatrixToZyxEulerAngles%22%2C%22Eigen%3A%3AVector3d%20convertRotationMatrixToZyxEulerAngles%28%20const%20Eigen%3A%3AMatrix3d%20%26%20rotation%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FFrameRotations.hpp%26line%3D65%26anchor%3DL65.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0014 · Review deprecated function: rotateWorldVectorToBase()
+<a id="ctl-cr-mpc-0014"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/FrameRotations.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/FrameRotations.hpp#L104>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FFrameRotations.hpp%22%2C%22rotateWorldVectorToBase%22%2C%22Eigen%3A%3AVector3d%20rotateWorldVectorToBase%28%20const%20Eigen%3A%3AQuaterniond%20%26%20orientation%2C%20const%20Eigen%3A%3AVector3d%20%26%20vector%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FFrameRotations.hpp%26line%3D104%26anchor%3DL104.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0015 · Review deprecated function: convertRigidBodyStateMessageToRigidBodyState()
+<a id="ctl-cr-mpc-0015"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MessageConversions.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MessageConversions.hpp#L141>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMessageConversions.hpp%22%2C%22convertRigidBodyStateMessageToRigidBodyState%22%2C%22RigidBodyState%20convertRigidBodyStateMessageToRigidBodyState%28%20const%20traversability_aware_legged_interfaces%3A%3Amsg%3A%3ARigidBodyState%20%26%20message%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMessageConversions.hpp%26line%3D141%26anchor%3DL141.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0016 · Review deprecated function: convertTwistMessageToVelocityCommand()
+<a id="ctl-cr-mpc-0016"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MessageConversions.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MessageConversions.hpp#L157>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMessageConversions.hpp%22%2C%22convertTwistMessageToVelocityCommand%22%2C%22VelocityCommand%20convertTwistMessageToVelocityCommand%28%20const%20geometry_msgs%3A%3Amsg%3A%3ATwist%20%26%20message%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMessageConversions.hpp%26line%3D157%26anchor%3DL157.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0017 · Review deprecated function: computeKnotTimes()
+<a id="ctl-cr-mpc-0017"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L20>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computeKnotTimes%22%2C%22std%3A%3Avector%3Cdouble%3E%20computeKnotTimes%28%20double%20startTime%2C%20double%20horizon%2C%20double%20timeStep%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D20%26anchor%3DL20.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0018 · Review deprecated function: computeEulerZyxFromQuaternion()
+<a id="ctl-cr-mpc-0018"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L31>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computeEulerZyxFromQuaternion%22%2C%22Eigen%3A%3AVector3d%20computeEulerZyxFromQuaternion%28%20const%20Eigen%3A%3AQuaterniond%20%26%20orientation%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D31%26anchor%3DL31.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0019 · Review deprecated function: computeQuaternionFromEulerZyx()
+<a id="ctl-cr-mpc-0019"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L40>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computeQuaternionFromEulerZyx%22%2C%22Eigen%3A%3AQuaterniond%20computeQuaternionFromEulerZyx%28%20const%20Eigen%3A%3AVector3d%20%26%20eulerZyx%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D40%26anchor%3DL40.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0020 · Review deprecated function: computeUnwrappedYaw()
+<a id="ctl-cr-mpc-0020"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L50>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computeUnwrappedYaw%22%2C%22double%20computeUnwrappedYaw%28%20double%20previousYaw%2C%20double%20yaw%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D50%26anchor%3DL50.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0021 · Review deprecated function: computeExtrapolatedYaw()
+<a id="ctl-cr-mpc-0021"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L62>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computeExtrapolatedYaw%22%2C%22double%20computeExtrapolatedYaw%28%20double%20initialYaw%2C%20double%20yawRate%2C%20double%20elapsedTime%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D62%26anchor%3DL62.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0022 · Review deprecated function: computeWorldPlanarVelocity()
+<a id="ctl-cr-mpc-0022"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L74>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computeWorldPlanarVelocity%22%2C%22Eigen%3A%3AVector2d%20computeWorldPlanarVelocity%28%20double%20yaw%2C%20const%20Eigen%3A%3AVector2d%20%26%20planarVelocity%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D74%26anchor%3DL74.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0023 · Review deprecated function: computePlanarDisplacement()
+<a id="ctl-cr-mpc-0023"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L88>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computePlanarDisplacement%22%2C%22Eigen%3A%3AVector2d%20computePlanarDisplacement%28%20double%20initialYaw%2C%20const%20Eigen%3A%3AVector2d%20%26%20planarVelocity%2C%20double%20yawRate%2C%20double%20elapsedTime%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D88%26anchor%3DL88.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0024 · Review deprecated function: computePostureReference()
+<a id="ctl-cr-mpc-0024"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L104>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computePostureReference%22%2C%22Eigen%3A%3AVector3d%20computePostureReference%28%20const%20Eigen%3A%3AVector3d%20%26%20estimatedPosture%2C%20const%20Eigen%3A%3AVector3d%20%26%20nominalPosture%2C%20double%20elapsedTime%2C%20double%20convergenceTime%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D104%26anchor%3DL104.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0025 · Review deprecated function: computeGravityCompensatingForces()
+<a id="ctl-cr-mpc-0025"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L118>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computeGravityCompensatingForces%22%2C%22Eigen%3A%3AMatrix%3Cdouble%2C%203%20%2A%20NUM_LEGS%2C%201%3E%20computeGravityCompensatingForces%28%20const%20ContactFlags%20%26%20contactFlags%2C%20double%20robotMass%2C%20double%20gravity%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D118%26anchor%3DL118.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0026 · Review deprecated function: computeContactMode()
+<a id="ctl-cr-mpc-0026"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L129>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22computeContactMode%22%2C%22int%20computeContactMode%28%20const%20ContactFlags%20%26%20contactFlags%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D129%26anchor%3DL129.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0027 · Review deprecated function: solveModeSwitchTime()
+<a id="ctl-cr-mpc-0027"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L140>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22solveModeSwitchTime%22%2C%22double%20solveModeSwitchTime%28%20const%20ContactScheduleFunction%20%26%20contactSchedule%2C%20double%20timeBefore%2C%20double%20timeAfter%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D140%26anchor%3DL140.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0028 · Review deprecated function: buildModeSchedule()
+<a id="ctl-cr-mpc-0028"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MotionReference.hpp#L153>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMotionReference.hpp%22%2C%22buildModeSchedule%22%2C%22ModeSchedule%20buildModeSchedule%28%20const%20std%3A%3Avector%3Cdouble%3E%20%26%20knotTimes%2C%20const%20std%3A%3Avector%3Cint%3E%20%26%20knotModes%2C%20const%20ContactScheduleFunction%20%26%20contactSchedule%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMotionReference.hpp%26line%3D153%26anchor%3DL153.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0029 · Review deprecated class: terrain_aware_legged_mpc::MpcReferenceNode
+<a id="ctl-cr-mpc-0029"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcReferenceNode.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcReferenceNode.hpp#L39>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcReferenceNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcReferenceNode%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcReferenceNode.hpp%26line%3D39%26anchor%3DL39.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0030 · Review deprecated function: computeRungeKutta2Step()
+<a id="ctl-cr-mpc-0030"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/PredictionModel.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/PredictionModel.hpp#L257>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FPredictionModel.hpp%22%2C%22computeRungeKutta2Step%22%2C%22Eigen%3A%3AVectorXd%20computeRungeKutta2Step%28%20const%20Eigen%3A%3AVectorXd%20%26%20state%2C%20const%20Eigen%3A%3AVectorXd%20%26%20firstStageDerivative%2C%20const%20Eigen%3A%3AVectorXd%20%26%20secondStageDerivative%2C%20double%20timeStep%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FPredictionModel.hpp%26line%3D257%26anchor%3DL257.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0031 · Review deprecated function: integrateStateDerivative()
+<a id="ctl-cr-mpc-0031"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/PredictionModel.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/PredictionModel.hpp#L283>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FPredictionModel.hpp%22%2C%22integrateStateDerivative%22%2C%22Eigen%3A%3AVectorXd%20integrateStateDerivative%28%20const%20Eigen%3A%3AVectorXd%20%26%20state%2C%20const%20Eigen%3A%3AVectorXd%20%26%20input%2C%20ocs2%3A%3APinocchioInterface%20%26%20pinocchioInterface%2C%20double%20robotMass%2C%20const%20Eigen%3A%3AVector3d%20%26%20gravity%2C%20double%20timeStep%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FPredictionModel.hpp%26line%3D283%26anchor%3DL283.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0032 · Review deprecated function: computeShootingDefect()
+<a id="ctl-cr-mpc-0032"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/PredictionModel.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/PredictionModel.hpp#L304>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FPredictionModel.hpp%22%2C%22computeShootingDefect%22%2C%22Eigen%3A%3AVectorXd%20computeShootingDefect%28%20const%20Eigen%3A%3AVectorXd%20%26%20nextState%2C%20const%20Eigen%3A%3AVectorXd%20%26%20simulatedState%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FPredictionModel.hpp%26line%3D304%26anchor%3DL304.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0033 · Review deprecated class: terrain_aware_legged_mpc::ReferenceGenerator
+<a id="ctl-cr-mpc-0033"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceGenerator.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceGenerator.hpp#L18>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceGenerator.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AReferenceGenerator%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceGenerator.hpp%26line%3D18%26anchor%3DL18.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0034 · Review deprecated function: advancePlanarReferencePose()
+<a id="ctl-cr-mpc-0034"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L803>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22advancePlanarReferencePose%22%2C%22PlanarReferencePose%20advancePlanarReferencePose%28%20const%20PlanarReferencePose%20%26%20pose%2C%20const%20VelocityCommand%20%26%20velocityCommand%2C%20double%20timeStep%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D803%26anchor%3DL803.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0035 · Review deprecated function: advanceSpatialReferencePose()
+<a id="ctl-cr-mpc-0035"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L841>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22advanceSpatialReferencePose%22%2C%22SpatialReferencePose%20advanceSpatialReferencePose%28%20const%20SpatialReferencePose%20%26%20pose%2C%20const%20SpatialVelocityCommand%20%26%20spatialVelocityCommand%2C%20double%20timeStep%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D841%26anchor%3DL841.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0036 · Review deprecated function: generate_launch_description()
+<a id="ctl-cr-mpc-0036"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/launch/mpc_reference.launch.py`
+- Priority: P3
+
+**Question or problem:** Source explicitly marks this symbol deprecated. Verify its callers and replacement before deciding whether to retain, migrate, or remove it.
+
+**Evidence:** [Deprecated source](<terrain_aware_legged_mpc/launch/mpc_reference.launch.py#L17>). Console review key: %5B%22Deprecation%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Flaunch%2Fmpc_reference.launch.py%22%2C%22generate_launch_description%22%2C%22%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Flaunch%252Fmpc_reference.launch.py%26line%3D17%26anchor%3DL17.
+
+**Required outcome:** Record affected callers, the supported replacement (if any), and the proposed disposition. This issue does not authorize changes to the symbol.
+
+**Close when:** Document the evidence and review decision, or link the completed migration.
+
+### [Open] CTL-CR-MPC-0037 · Review the fixed 12-joint boundary in MPC state conversion
+<a id="ctl-cr-mpc-0037"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/MessageConversions.cpp`
+- Priority: P2
+
+**Question or problem:** The converter writes into fixed 12-element position and velocity vectors but loops over the supplied model joint names. The Go2 model uses 12; whether other accepted callers can violate that contract remains to be checked.
+
+**Evidence:** [Reviewed source](<terrain_aware_legged_mpc/src/MessageConversions.cpp#L102>). Console review key: %5B%22Documentation%20audit%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FMessageConversions.cpp%22%2C%22for%20%28%20std%3A%3Asize_t%20j%20%3D%200%3B%20j%20%3C%20jointNames.size%28%29%3B%20j%2B%2B%20%29%22%5D%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FMessageConversions.cpp%26line%3D102%26anchor%3DL102.
+
+**Required outcome:** Verify caller invariants and document or enforce the fixed-size contract before filling the output. Preserve existing Go2 behavior.
+
+**Close when:** Record the verified boundary or a tested and approved resolution.
+
+### [Open] CTL-CR-MPC-0038 · Review class: terrain_aware_legged_mpc::BuildingBlockCentroidalDynamics
+<a id="ctl-cr-mpc-0038"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this class against the approved design and its linked representations. Part: Symbol naming
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L67>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockCentroidalDynamics%22%2C67%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D67%26anchor%3DL67.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0039 · Review class: terrain_aware_legged_mpc::BuildingBlockCentroidalDynamics
+<a id="ctl-cr-mpc-0039"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this class against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L67>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockCentroidalDynamics%22%2C67%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D67%26anchor%3DL67.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0040 · Review method declaration: BuildingBlockCentroidalDynamics * clone() const override
+<a id="ctl-cr-mpc-0040"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Other. Additional information: Ne
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L84>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockCentroidalDynamics%3A%3Aclone%22%2C84%5D%2C%22Other%22%2C%22Ne%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D84%26anchor%3DL84.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0041 · Review class: terrain_aware_legged_mpc::BuildingBlockTrackingCost
+<a id="ctl-cr-mpc-0041"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this class against the approved design and its linked representations. Part: Symbol naming
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L147>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockTrackingCost%22%2C147%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D147%26anchor%3DL147.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0042 · Review field: terrain_aware_legged_mpc::BuildingBlockTrackingCost::referenceManager
+<a id="ctl-cr-mpc-0042"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Traceability and documentation
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L230>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockTrackingCost%3A%3AreferenceManager%22%2C230%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D230%26anchor%3DL230.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0043 · Review class: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint
+<a id="ctl-cr-mpc-0043"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this class against the approved design and its linked representations. Part: Symbol naming
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L261>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%22%2C261%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D261%26anchor%3DL261.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0044 · Review field: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::referenceManager
+<a id="ctl-cr-mpc-0044"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Traceability and documentation
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L343>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3AreferenceManager%22%2C343%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D343%26anchor%3DL343.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0045 · Review method declaration: BuildingBlockFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager, const ConstraintParameters & parameters,
+<a id="ctl-cr-mpc-0045"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Symbol naming
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L271>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3ABuildingBlockFrictionConeConstraint%22%2C271%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D271%26anchor%3DL271.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0046 · Review method declaration: ocs2::VectorFunctionLinearApproximation getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::vector
+<a id="ctl-cr-mpc-0046"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Mathematics and assumptions
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L318>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3AgetLinearApproximation%22%2C318%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D318%26anchor%3DL318.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0047 · Review method declaration: ocs2::VectorFunctionQuadraticApproximation getQuadraticApproximation( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::
+<a id="ctl-cr-mpc-0047"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Mathematics and assumptions
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L330>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3AgetQuadraticApproximation%22%2C330%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D330%26anchor%3DL330.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0048 · Review method declaration: BuildingBlockFrictionConeConstraint( const BuildingBlockFrictionConeConstraint & other ) = default
+<a id="ctl-cr-mpc-0048"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Symbol naming
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L340>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3ABuildingBlockFrictionConeConstraint%22%2C340%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D340%26anchor%3DL340.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0049 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::clone
+<a id="ctl-cr-mpc-0049"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Priority: P2
+
+**Question or problem:** Review this function against the approved design and its linked representations. Part: Other. Additional information: Unsure why cloning is needed.
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L203>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C203%5D%2C%22Other%22%2C%22Unsure%20why%20cloning%20is%20needed.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D203%26anchor%3DL203.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0050 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::getNumConstraints
+<a id="ctl-cr-mpc-0050"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Priority: P2
+
+**Question or problem:** Review this function against the approved design and its linked representations. Part: Mathematics and assumptions. Additional information: This function just returns 1.
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L215>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C215%5D%2C%22Mathematics%20and%20assumptions%22%2C%22This%20function%20just%20returns%201.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D215%26anchor%3DL215.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0051 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::getValue
+<a id="ctl-cr-mpc-0051"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Priority: P2
+
+**Question or problem:** Review this function against the approved design and its linked representations. Part: Traceability and documentation. Additional information: pseudo code and equation reference aren't tracing correctly.
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L221>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C221%5D%2C%22Traceability%20and%20documentation%22%2C%22pseudo%20code%20and%20equation%20reference%20aren't%20tracing%20correctly.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D221%26anchor%3DL221.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0052 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::getLinearApproximation
+<a id="ctl-cr-mpc-0052"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Priority: P2
+
+**Question or problem:** Review this function against the approved design and its linked representations. Part: Traceability and documentation. Additional information: No associated equation/formula
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L242>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C242%5D%2C%22Traceability%20and%20documentation%22%2C%22No%20associated%20equation%2Fformula%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D242%26anchor%3DL242.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0053 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::getQuadraticApproximation
+<a id="ctl-cr-mpc-0053"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Priority: P2
+
+**Question or problem:** Review this function against the approved design and its linked representations. Part: Traceability and documentation
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L263>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C263%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D263%26anchor%3DL263.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0054 · Review class: terrain_aware_legged_mpc::BuildingBlockZeroForceConstraint
+<a id="ctl-cr-mpc-0054"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this class against the approved design and its linked representations. Part: Symbol naming
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L363>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockZeroForceConstraint%22%2C363%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D363%26anchor%3DL363.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0055 · Review field: terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint::positionErrorGain
+<a id="ctl-cr-mpc-0055"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Mathematics and assumptions
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L534>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockZeroVelocityConstraint%3A%3ApositionErrorGain%22%2C534%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D534%26anchor%3DL534.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0056 · Review class: terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint
+<a id="ctl-cr-mpc-0056"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this class against the approved design and its linked representations. Part: Other. Additional information: CTL-CR-MPC-0055
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L453>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockZeroVelocityConstraint%22%2C453%5D%2C%22Other%22%2C%22CTL-CR-MPC-0055%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D453%26anchor%3DL453.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0057 · Review field: terrain_aware_legged_mpc::ConstraintParameters::coneRegularization
+<a id="ctl-cr-mpc-0057"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ConstraintsManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ConstraintsManager.hpp#L35>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FConstraintsManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AConstraintParameters%3A%3AconeRegularization%22%2C35%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FConstraintsManager.hpp%26line%3D35%26anchor%3DL35.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0058 · Review field: terrain_aware_legged_mpc::BuildingBlockNormalVelocityConstraint::positionErrorGain
+<a id="ctl-cr-mpc-0058"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L639>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockNormalVelocityConstraint%3A%3ApositionErrorGain%22%2C639%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D639%26anchor%3DL639.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0059 · Review field: terrain_aware_legged_mpc::MpcNode::terrainPreviewSubscription
+<a id="ctl-cr-mpc-0059"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L149>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AterrainPreviewSubscription%22%2C149%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D149%26anchor%3DL149.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0060 · Review field: terrain_aware_legged_mpc::MpcNode::modeScheduleSubscription
+<a id="ctl-cr-mpc-0060"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Algorithm or implementation
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L155>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AmodeScheduleSubscription%22%2C155%5D%2C%22Algorithm%20or%20implementation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D155%26anchor%3DL155.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0061 · Review field: terrain_aware_legged_mpc::MpcNode::footholdPlanSubscription
+<a id="ctl-cr-mpc-0061"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Traceability and documentation. Additional information: What is terrain source T2?
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L158>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AfootholdPlanSubscription%22%2C158%5D%2C%22Traceability%20and%20documentation%22%2C%22What%20is%20terrain%20source%20T2%3F%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D158%26anchor%3DL158.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0062 · Review field: terrain_aware_legged_mpc::MpcNode::mpc
+<a id="ctl-cr-mpc-0062"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Symbol naming. Additional information: Maybe rename to sqpMpcSolver?
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L195>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3Ampc%22%2C195%5D%2C%22Symbol%20naming%22%2C%22Maybe%20rename%20to%20sqpMpcSolver%3F%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D195%26anchor%3DL195.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0063 · Review field: terrain_aware_legged_mpc::MpcNode::terrainSource
+<a id="ctl-cr-mpc-0063"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L211>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AterrainSource%22%2C211%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D211%26anchor%3DL211.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0064 · Review field: terrain_aware_legged_mpc::MpcNode::gaitSchedule
+<a id="ctl-cr-mpc-0064"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L239>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AgaitSchedule%22%2C239%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D239%26anchor%3DL239.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0065 · Review field: terrain_aware_legged_mpc::MpcNode::isOcs2GaitScheduleUsed
+<a id="ctl-cr-mpc-0065"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L242>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AisOcs2GaitScheduleUsed%22%2C242%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D242%26anchor%3DL242.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0066 · Review field: terrain_aware_legged_mpc::MpcNode::isOcs2GaitInserted
+<a id="ctl-cr-mpc-0066"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L245>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AisOcs2GaitInserted%22%2C245%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D245%26anchor%3DL245.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0067 · Review field: terrain_aware_legged_mpc::MpcNode::clockSkewTolerance
+<a id="ctl-cr-mpc-0067"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Symbol naming
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L263>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AclockSkewTolerance%22%2C263%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D263%26anchor%3DL263.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0068 · Review field: terrain_aware_legged_mpc::MpcNode::touchdownTracking
+<a id="ctl-cr-mpc-0068"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L284>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AtouchdownTracking%22%2C284%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D284%26anchor%3DL284.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0069 · Review field: terrain_aware_legged_mpc::MpcNode::isStaleCommandZeroed
+<a id="ctl-cr-mpc-0069"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L287>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AisStaleCommandZeroed%22%2C287%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D287%26anchor%3DL287.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0070 · Review field: terrain_aware_legged_mpc::MpcNode::isObservationStampMatched
+<a id="ctl-cr-mpc-0070"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L290>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AisObservationStampMatched%22%2C290%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D290%26anchor%3DL290.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0071 · Review field: terrain_aware_legged_mpc::MpcNode::isFootholdHeightFromStanceFeet
+<a id="ctl-cr-mpc-0071"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Mathematics and assumptions. Additional information: Dont we want to fuse both information?
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L299>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AisFootholdHeightFromStanceFeet%22%2C299%5D%2C%22Mathematics%20and%20assumptions%22%2C%22Dont%20we%20want%20to%20fuse%20both%20information%3F%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D299%26anchor%3DL299.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0072 · Review field: terrain_aware_legged_mpc::MpcNode::isFootholdBiasCorrected
+<a id="ctl-cr-mpc-0072"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item. Additional information: Possible source of error
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L302>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AisFootholdBiasCorrected%22%2C302%5D%2C%22Entire%20item%22%2C%22Possible%20source%20of%20error%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D302%26anchor%3DL302.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0073 · Review field: terrain_aware_legged_mpc::MpcNode::footholdBiasTimeConstant
+<a id="ctl-cr-mpc-0073"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item. Additional information: see CTL-CR-MPC-0072
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L305>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AfootholdBiasTimeConstant%22%2C305%5D%2C%22Entire%20item%22%2C%22see%20CTL-CR-MPC-0072%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D305%26anchor%3DL305.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0074 · Review field: terrain_aware_legged_mpc::MpcNode::footholdBiasLimit
+<a id="ctl-cr-mpc-0074"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item. Additional information: see CTL-CR-MPC-0072
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp#L308>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcNode.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AMpcNode%3A%3AfootholdBiasLimit%22%2C308%5D%2C%22Entire%20item%22%2C%22see%20CTL-CR-MPC-0072%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcNode.hpp%26line%3D308%26anchor%3DL308.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0075 · Review struct: terrain_aware_legged_mpc::ProblemImplementation
+<a id="ctl-cr-mpc-0075"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this struct against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L97>). Console review key: %5B%22Struct%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AProblemImplementation%22%2C97%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D97%26anchor%3DL97.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0076 · Review enum: terrain_aware_legged_mpc::TerrainSource
+<a id="ctl-cr-mpc-0076"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this enum against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L120>). Console review key: %5B%22Enum%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ATerrainSource%22%2C120%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D120%26anchor%3DL120.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0077 · Review enum: terrain_aware_legged_mpc::SwingHeightSource
+<a id="ctl-cr-mpc-0077"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this enum against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L134>). Console review key: %5B%22Enum%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ASwingHeightSource%22%2C134%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D134%26anchor%3DL134.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0078 · Review enum value: terrain_aware_legged_mpc::SwingTrajectorySource::Ocs2
+<a id="ctl-cr-mpc-0078"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this enum value against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L148>). Console review key: %5B%22Enum%20value%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ASwingTrajectorySource%3A%3AOcs2%22%2C148%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D148%26anchor%3DL148.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0079 · Review enum: terrain_aware_legged_mpc::SwingTrajectorySource
+<a id="ctl-cr-mpc-0079"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this enum against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L145>). Console review key: %5B%22Enum%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ASwingTrajectorySource%22%2C145%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D145%26anchor%3DL145.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0080 · Review struct: terrain_aware_legged_mpc::VelocityCommand
+<a id="ctl-cr-mpc-0080"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this struct against the approved design and its linked representations. Part: Mathematics and assumptions. Additional information: Do we want to switch this to Spatial, or deprecate this if we now are using spatial?
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L257>). Console review key: %5B%22Struct%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AVelocityCommand%22%2C257%5D%2C%22Mathematics%20and%20assumptions%22%2C%22Do%20we%20want%20to%20switch%20this%20to%20Spatial%2C%20or%20deprecate%20this%20if%20we%20now%20are%20using%20spatial%3F%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D257%26anchor%3DL257.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0081 · Review field: terrain_aware_legged_mpc::VelocityCommand::planarVelocity
+<a id="ctl-cr-mpc-0081"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item. Additional information: see CTL-CR-MPC-0080
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L260>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AVelocityCommand%3A%3AplanarVelocity%22%2C260%5D%2C%22Entire%20item%22%2C%22see%20CTL-CR-MPC-0080%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D260%26anchor%3DL260.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0082 · Review field: terrain_aware_legged_mpc::VelocityCommand::yawRate
+<a id="ctl-cr-mpc-0082"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item. Additional information: see CTL-CR-MPC-0080
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L263>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AVelocityCommand%3A%3AyawRate%22%2C263%5D%2C%22Entire%20item%22%2C%22see%20CTL-CR-MPC-0080%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D263%26anchor%3DL263.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0083 · Review field: terrain_aware_legged_mpc::OptimalControlProblemParameters::isTerrainClearanceUsed
+<a id="ctl-cr-mpc-0083"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L56>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AOptimalControlProblemParameters%3A%3AisTerrainClearanceUsed%22%2C56%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D56%26anchor%3DL56.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0084 · Review field: terrain_aware_legged_mpc::OptimalControlProblemParameters::terrainClearance
+<a id="ctl-cr-mpc-0084"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L59>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AOptimalControlProblemParameters%3A%3AterrainClearance%22%2C59%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D59%26anchor%3DL59.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0085 · Review field: terrain_aware_legged_mpc::OptimalControlProblemParameters::terrainClearancePenalty
+<a id="ctl-cr-mpc-0085"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L62>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AOptimalControlProblemParameters%3A%3AterrainClearancePenalty%22%2C62%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D62%26anchor%3DL62.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0086 · Review field: terrain_aware_legged_mpc::OptimalControlProblemParameters::isRegionConstraintUsed
+<a id="ctl-cr-mpc-0086"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L65>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AOptimalControlProblemParameters%3A%3AisRegionConstraintUsed%22%2C65%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D65%26anchor%3DL65.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0087 · Review field: terrain_aware_legged_mpc::OptimalControlProblemParameters::regionFootprintRadius
+<a id="ctl-cr-mpc-0087"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L68>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AOptimalControlProblemParameters%3A%3AregionFootprintRadius%22%2C68%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D68%26anchor%3DL68.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0088 · Review field: terrain_aware_legged_mpc::OptimalControlProblemParameters::isSwingCollisionUsed
+<a id="ctl-cr-mpc-0088"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L77>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AOptimalControlProblemParameters%3A%3AisSwingCollisionUsed%22%2C77%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D77%26anchor%3DL77.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0089 · Review field: terrain_aware_legged_mpc::ProblemImplementation::predictionModel
+<a id="ctl-cr-mpc-0089"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L100>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AProblemImplementation%3A%3ApredictionModel%22%2C100%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D100%26anchor%3DL100.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0090 · Review field: terrain_aware_legged_mpc::ProblemImplementation::trackingCost
+<a id="ctl-cr-mpc-0090"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L103>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AProblemImplementation%3A%3AtrackingCost%22%2C103%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D103%26anchor%3DL103.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0091 · Review field: terrain_aware_legged_mpc::ProblemImplementation::frictionCone
+<a id="ctl-cr-mpc-0091"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L106>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AProblemImplementation%3A%3AfrictionCone%22%2C106%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D106%26anchor%3DL106.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0092 · Review field: terrain_aware_legged_mpc::ProblemImplementation::contactConstraints
+<a id="ctl-cr-mpc-0092"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp`
+- Priority: P2
+
+**Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/OptimalControlProblem.hpp#L109>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FOptimalControlProblem.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AProblemImplementation%3A%3AcontactConstraints%22%2C109%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FOptimalControlProblem.hpp%26line%3D109%26anchor%3DL109.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0093 · Review enum: terrain_aware_legged_mpc::Implementation
+<a id="ctl-cr-mpc-0093"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this enum against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L109>). Console review key: %5B%22Enum%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AImplementation%22%2C109%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D109%26anchor%3DL109.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0094 · Review enum value: terrain_aware_legged_mpc::Implementation::BuildingBlocks
+<a id="ctl-cr-mpc-0094"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this enum value against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L115>). Console review key: %5B%22Enum%20value%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AImplementation%3A%3ABuildingBlocks%22%2C115%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D115%26anchor%3DL115.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0095 · Review enum value: terrain_aware_legged_mpc::Implementation::Ocs2
+<a id="ctl-cr-mpc-0095"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp`
+- Priority: P2
+
+**Question or problem:** Review this enum value against the approved design and its linked representations. Part: Entire item
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L112>). Console review key: %5B%22Enum%20value%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AImplementation%3A%3AOcs2%22%2C112%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D112%26anchor%3DL112.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0096 · Review function: terrain_aware_legged_mpc::ReferenceGenerator::buildReferenceTrajectory
+<a id="ctl-cr-mpc-0096"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/ReferenceGenerator.cpp`
+- Priority: P2
+
+**Question or problem:** Review this function against the approved design and its linked representations. Part: Traceability and documentation
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/ReferenceGenerator.cpp#L15>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FReferenceGenerator.cpp%22%2C15%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FReferenceGenerator.cpp%26line%3D15%26anchor%3DL15.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-CR-MPC-0097 · Review function: terrain_aware_legged_mpc::ReferenceGenerator::buildStateReference
+<a id="ctl-cr-mpc-0097"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/ReferenceGenerator.cpp`
+- Priority: P2
+
+**Question or problem:** Review this function against the approved design and its linked representations. Part: Traceability and documentation
+
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/ReferenceGenerator.cpp#L53>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FReferenceGenerator.cpp%22%2C53%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FReferenceGenerator.cpp%26line%3D53%26anchor%3DL53.
+
+**Required outcome:** Record any discrepancy or confirm that the linked representations agree.
+
+**Close when:** Record the reviewed evidence and disposition in the issue.
+
 ## Closed
 
 ### [Closed] CTL-DR-CB-0001 · Swing and contact settings in derived presets
