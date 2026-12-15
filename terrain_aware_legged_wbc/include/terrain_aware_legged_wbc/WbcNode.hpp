@@ -32,20 +32,29 @@
 
 namespace terrain_aware_legged_wbc{
 
-    /** One thresholded force sample of one foot. */
+    /**
+     * Represents one measured-contact sample of one foot (the estimator's thresholded foot force), at its source stamp.
+     *
+     * Kept in stamp order per foot in WbcNode::contactRecords; read by the terrain contact frames and the contact
+     * diagnostics.
+     */
     struct ContactRecord{
 
         /// Force-sensor stamp, s.
         double stamp;
 
-        /// Stamp of the observed swing-to-stance edge, s; 0 when none.
+        /// Stamp of the observed swing-to-stance edge, s; 0 when no edge was observed (foot already loaded).
         double touchdown;
 
         /// Measured stance of the foot (the message's in_contact flag).
         bool   isInStance;
     };
 
-    /** One elevation map at its stamp. */
+    /**
+     * Represents one elevation map at its source stamp, converted to the terrain query type.
+     *
+     * Kept in stamp order in WbcNode::mapRecords (contact_geometry terrain only).
+     */
     struct MapRecord{
 
         /// Source stamp of the elevation map, s.
@@ -55,7 +64,14 @@ namespace terrain_aware_legged_wbc{
         locomotion_reference::TerrainMap terrain;
     };
 
-    /** The contact frame frozen at a physical touchdown, kept until lift-off. */
+    /**
+     * Represents the contact frame frozen at one physical touchdown of one foot, kept until lift-off or a new touchdown.
+     *
+     * Built from the newest causal map and the measured kinematics at the touchdown, for every foot in measured stance
+     * (also a planned swing foot); retired on measured lift-off or a changed touchdown stamp.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct FrozenContact{
 
         /// Touchdown stamp this contact belongs to, s; a different touchdown retires it.
@@ -64,13 +80,25 @@ namespace terrain_aware_legged_wbc{
         /// Stamp of the map the normal came from, s.
         double          mapStamp;
 
-        /// Foot centre at touchdown, m, odom frame.
+        /// Foot position at the touchdown (at the evaluation time when the touchdown is unknown), m, odom frame.
         Eigen::Vector3d position;
 
-        /// Contact frame R_WC with columns t_1, t_2, n.
+        /// Contact frame R_WC with columns t_1, t_2, n, odom axes.
         Eigen::Matrix3d frame;
     };
 
+    /**
+     * Implements the ROS 2 whole-body-control component: it buffers stamped inputs, admits the MPC policy, freezes one
+     * snapshot per control tick, calls runWbc and publishes only accepted torques.
+     *
+     * Owns the measured and desired Pinocchio models, the stamped input buffers, the admitted policy and its writer
+     * identity, the joint-rate history and the last dispatched command. Every parameter is read once in the
+     * constructor, except the six live-tunable ones (mu, swing gains, task weights). Subscription callbacks only convert
+     * and store; the control timer runs the tick. The callbacks, the timer and the tuning callback run on one
+     * single-threaded executor, so they never overlap. Stored poses and velocities are in the odom frame.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     class WbcNode : public rclcpp::Node{
         public:
 
@@ -140,7 +168,13 @@ namespace terrain_aware_legged_wbc{
              */
             void controlTimerCallback();
 
-            /** One control tick (the former timer body): true when a torque was published, false on a rejected tick. */
+            /**
+             * Run one control tick: freeze a snapshot, sample the policy, call runWbc and publish an accepted torque.
+             *
+             * A clock that went back resets the inputs first. Every rejection publishes its reason on ~/status.
+             *
+             * @return  True when a torque was published; false on a rejected tick.
+             */
             bool dispatchControlTick();
 
             /**
@@ -150,18 +184,22 @@ namespace terrain_aware_legged_wbc{
              * @param now            s, node clock at the tick.
              * @param lastTime       s, sample time of the last dispatched torque.
              * @param maximumAge     s, state_max_age.
-             * @return               hasLastTorque and now - lastTime <= maximumAge.
+             * @return               hasLastTorque and now >= lastTime and now - lastTime <= maximumAge.
              */
             static bool isLastTorqueResendable( bool hasLastTorque, double now, double lastTime, double maximumAge );
 
             /**
-             * Build the terrain contact frames of the planned stance feet: the elevation normal at the measured
-             * touchdown position, frozen per physical contact. Measured contact also reports disagreement.
+             * Build the terrain contact frames of the planned stance feet: the elevation normal under the foot at its
+             * measured touchdown, frozen per physical contact. A planned / measured contact disagreement is reported.
+             *
+             * With contact_frame_fallback world_up, a planned stance foot without a valid frame keeps the identity and
+             * the cause is published on ~/status; with reject, the tick is rejected.
              *
              * @param time   s, evaluation time.
              * @param flags  Planned contact flags.
-             * @return       R_WC per foot (identity for planned swing feet).
-             * @throws std::runtime_error  if a planned stance foot has no fresh touchdown, map or normal.
+             * @return       R_WC per foot (identity for planned swing feet and for world_up fallback feet).
+             * @throws std::runtime_error  with contact_frame_fallback reject, if a planned stance foot has no fresh
+             *                             measured support, map or normal.
              */
             std::array<Eigen::Matrix3d, 4> buildTerrainContactFrames( double time, const ContactFlags & flags );
 
@@ -176,11 +214,16 @@ namespace terrain_aware_legged_wbc{
             /**
              * Publish a rejection or diagnostic on ~/status with the tick and policy identity.
              *
+             * With publishers.status.fps > 0, a message within 1 / fps s of the last published one is dropped.
+             *
              * @param reason  Plain-text cause.
              */
             void publishStatus( const std::string & reason );
 
-            /** Clear every buffer, the policy and the history (after the clock jumps back). */
+            /**
+             * Clear the input buffers, frozen contacts, policy, joint-rate history and last dispatch, after the node
+             * clock jumps back. The policy identity (writer, epoch, sequence, origin) is kept.
+             */
             void resetInputs();
 
             // configuration (read once)
@@ -196,7 +239,7 @@ namespace terrain_aware_legged_wbc{
             /// Fixed tick parameters; the live-tunable gains, weights and mu are rewritten between ticks.
             WbcTickParameters        tickParameters;
 
-            /// Oldest admissible odometry and joint-state stamp, and the largest derivative interval, s.
+            /// Oldest admissible odometry and joint-state stamp, the largest derivative interval and resend age, s.
             double                   stateMaxAge;
 
             /// Largest odometry to joint-state stamp difference, and the widest interpolation bracket, s.
@@ -235,7 +278,9 @@ namespace terrain_aware_legged_wbc{
             /// joint_state_duplicate_stamps: replace (true) | reject (false).
             bool                     isEqualJointStampReplaced;
 
-            /** The last dispatched joint-rate reference and torque, for rejected_tick_response resend_last. */
+            /**
+             * Represents the last dispatched joint-rate reference and torque, kept for rejected_tick_response resend_last.
+             */
             struct DispatchedCommand{
 
                 /// Sample time of the dispatched command, s.

@@ -6,8 +6,8 @@ wbc_node:
   ros__parameters:
 
     # ages and timing (s)
-    state_max_age: .nan                    # unit: s; Oldest admissible odometry / joint-state source stamp, and the
-                                           # derivative-history gap; .nan: required.
+    state_max_age: .nan                    # unit: s; Oldest admissible odometry / joint-state source stamp, the
+                                           # derivative-history gap and the resend_last age limit; .nan: required.
     state_max_skew: .nan                   # unit: s; Largest odometry-joint-state stamp difference, and the widest
                                            # interpolation bracket; .nan: required.
     policy_max_age: .nan                   # unit: s; Oldest admissible policy init_observation.time; .nan: required.

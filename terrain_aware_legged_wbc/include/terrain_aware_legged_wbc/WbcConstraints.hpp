@@ -17,10 +17,17 @@
 namespace terrain_aware_legged_wbc{
 
 
-    /** Planned contact of each foot, order FL, FR, RL, RR; true in stance. */
+    /// Planned contact of each foot, order FL, FR, RL, RR; true in stance.
     using ContactFlags = std::array<bool, 4>;
 
-    /** Rows A z = b: a hard equality, or a task whose squared error is minimized. */
+    /**
+     * Represents a block of linear rows A z = b on the decision vector z = ( qddot, f, tau ) in R^42.
+     *
+     * The same type carries a hard equality constraint and a soft task, whose squared residual || A z - b ||^2 the QP
+     * minimizes after scaling by sqrt( w ).
+     *
+     * @see ../../pseudocode/WbcConstraints.md
+     */
     struct Task{
 
         /// Row matrix acting on z = ( qddot, f, tau ), shape ( rows, 42 ).
@@ -30,7 +37,11 @@ namespace terrain_aware_legged_wbc{
         Eigen::VectorXd b;
     };
 
-    /** Rows A z <= b. */
+    /**
+     * Represents a block of one-sided linear rows A z <= b on the decision vector z = ( qddot, f, tau ).
+     *
+     * @see ../../pseudocode/WbcConstraints.md
+     */
     struct InequalityTask{
 
         /// Row matrix acting on z = ( qddot, f, tau ), shape ( rows, 42 ).
@@ -40,7 +51,13 @@ namespace terrain_aware_legged_wbc{
         Eigen::VectorXd b;
     };
 
-    /** Bounds lower <= z <= upper on the decision vector. */
+    /**
+     * Represents the independent bounds lower <= z <= upper on the decision vector z = ( qddot, f, tau ).
+     *
+     * Only the 12 torques are bounded; qpOASES treats +-qpOASES::INFTY as no bound.
+     *
+     * @see ../../pseudocode/WbcConstraints.md
+     */
     struct VariableBounds{
 
         /// Lower bound on z = ( qddot, f, tau ), -qpOASES::INFTY where unbounded; -tau_max on the 12 torques.
@@ -50,7 +67,15 @@ namespace terrain_aware_legged_wbc{
         Eigen::Matrix<double, 42, 1> upper;
     };
 
-    /** Model terms at the measured state, used by the constraints and the swing task. */
+    /**
+     * Represents the rigid-body model evaluated at the measured state ( q, qdot ), used by the hard constraints and the
+     * swing-foot task.
+     *
+     * Built once per tick by computeMeasuredModelTerms; vectors and Jacobian rows are in odom axes, feet ordered FL,
+     * FR, RL, RR.
+     *
+     * @see ../../pseudocode/WbcConstraints.md
+     */
     struct MeasuredModelTerms{
 
         /// Joint-space mass matrix M( q ), shape ( 18, 18 ).
@@ -100,7 +125,7 @@ namespace terrain_aware_legged_wbc{
      * @param data   Pinocchio data, overwritten.
      * @param q      Generalized position, shape (18,).
      * @param v      Generalized velocity, shape (18,).
-     * @return       b, shape (18,), N then N m.
+     * @return       b, shape (18,): N on rows 0-2 (base translation), N m on rows 3-17.
      */
     Eigen::VectorXd computeNonlinearEffects( const pinocchio::Model & model,
                                              pinocchio::Data &        data,
@@ -115,7 +140,7 @@ namespace terrain_aware_legged_wbc{
      *
      * @param data   Pinocchio data with updated frame placements.
      * @param frame  Foot frame index.
-     * @return       m, p_i, odom.
+     * @return       Foot position p_i, m, odom frame.
      */
     Eigen::Vector3d computeFootPosition( const pinocchio::Data & data,
                                          pinocchio::FrameIndex   frame );
@@ -143,7 +168,7 @@ namespace terrain_aware_legged_wbc{
      *
      * @param jacobian  J_i, shape (3, 18).
      * @param velocity  v, shape (18,).
-     * @return          m/s, pdot_i, odom.
+     * @return          Foot velocity pdot_i, m/s, odom axes.
      */
     Eigen::Vector3d computeFootVelocity( const Eigen::Matrix<double, 3, 18> & jacobian,
                                          const Eigen::VectorXd &              velocity );

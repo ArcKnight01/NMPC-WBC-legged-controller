@@ -18,4 +18,4 @@ wbc_node:
     # (swingLegTask.kp, swingLegTask.kd, frictionConeTask.frictionCoefficient). Uncomment to override.
     # swing_kp: 350.0                      # unit: s^-2; Swing-foot position gain.
     # swing_kd: 37.0                       # unit: s^-1; Swing-foot velocity gain.
-    # friction_coefficient: 0.3            # unit: 1; Friction coefficient mu of the inner pyramid.
+    # friction_coefficient: 0.3            # unit: 1; Friction coefficient mu of the pyramid that friction_pyramid selects.

@@ -27,10 +27,17 @@ namespace terrain_aware_legged_wbc{
     /// One value per joint in the controller joint order FL, FR, RL, RR (hip, thigh, calf).
     using JointVector = Eigen::Matrix<double, 12, 1>;
 
-    /** The previous admitted policy sample, kept by the node for the joint-rate backward difference. */
+    /**
+     * Represents the previous admitted policy sample, from which the next tick forms qddot_j* by a backward difference.
+     *
+     * Owned by WbcNode and advanced by updateDesiredJointVelocityHistory on every admitted sample, whether or not that
+     * tick's QP is later accepted; cleared by a new policy writer or reset epoch and by an input reset.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct DesiredJointVelocityHistory{
 
-        /// Whether a previous sample is stored; false at startup and after a session, epoch or clock reset.
+        /// Whether a previous sample is stored; false at startup, after a new writer or epoch, and after a clock reset.
         bool        hasSample = false;
 
         /// Evaluation time of the previous sample, s.
@@ -42,24 +49,34 @@ namespace terrain_aware_legged_wbc{
         /// Planned joint rates qdot_j* of the previous sample, rad/s.
         JointVector velocity  = JointVector::Zero();
 
-        /// Joint acceleration qddot_j* returned for the previous sample, rad/s^2.
+        /// Joint acceleration qddot_j* returned for the stored sample, rad/s^2; zero when no difference was formed.
         JointVector acceleration = JointVector::Zero();
     };
 
-    /** The desired joint acceleration of one tick, or the reason it is unavailable. */
+    /**
+     * Represents the desired joint acceleration of one tick, or the reason it could not be formed.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct DesiredJointAccelerationResult{
 
         /// Whether qddot_j* could be formed this tick; false rejects the tick.
         bool        isAvailable = false;
 
-        /// Plain-text cause when the acceleration is unavailable; published on ~/status.
+        /// Plain-text cause when the acceleration is unavailable, published on ~/status; empty otherwise.
         std::string reason;
 
         /// Desired joint acceleration qddot_j*, rad/s^2.
         JointVector acceleration = JointVector::Zero();
     };
 
-    /** Non-owning pointers to the separate measured and desired Pinocchio models (and their data) of the node. */
+    /**
+     * Represents non-owning access to the node's two Pinocchio models, one evaluated at the measured state and one at
+     * the planned state.
+     *
+     * The models are kept apart so that neither evaluation overwrites the other's data; runWbc overwrites both data
+     * objects on every tick. WbcNode owns the models.
+     */
     struct WbcModelWorkspaces{
 
         /// Model evaluated at the measured state.
@@ -69,7 +86,14 @@ namespace terrain_aware_legged_wbc{
         ocs2::PinocchioInterface * desiredModel;
     };
 
-    /** Residual tolerances, one per physical row block, used to accept a reconstruction or a QP solution. */
+    /**
+     * Represents the acceptance tolerances of one tick: a conditioning floor, the reconstruction residuals of the
+     * desired motion, and one QP residual per physical row block, each in that block's unit.
+     *
+     * Read once at startup from the commissioning parameters; all are positive, and the conditioning floor lies in (0, 1].
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct WbcAcceptanceTolerances{
 
         /// rcond floor of A_b and |cos pitch| floor of the measured chart, dimensionless, in (0, 1].
@@ -103,7 +127,15 @@ namespace terrain_aware_legged_wbc{
         double frictionForce;
     };
 
-    /** Fixed parameters of every tick, read once at startup. */
+    /**
+     * Represents the parameters shared by every tick: model mass, friction, torque limits, task settings, tolerances
+     * and solver options.
+     *
+     * Read once at startup; only mu and the task settings (gains and weights) are rewritten afterwards, by the node's
+     * live-tuning callback between ticks.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct WbcTickParameters{
 
         /// Total model mass, kg.
@@ -124,14 +156,18 @@ namespace terrain_aware_legged_wbc{
         /// Residual tolerances that accept a reconstruction or a QP solution.
         WbcAcceptanceTolerances tolerances;
 
-        /// qpOASES nWSR, the active-set iteration budget.
+        /// qpOASES nWSR, the active-set iteration budget of one solve; positive.
         int                     maximumWorkingSetRecalculations;
 
-        /// qp_regularisation: qpoases | none.
+        /// qp_regularisation: qpoases (true, qpOASES enableRegularisation) | none (false).
         bool                    isQpRegularised = false;
     };
 
-    /** The frozen inputs of one tick. */
+    /**
+     * Represents the frozen inputs of one tick, all taken at one evaluation time from one snapshot of the node's buffers.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct WbcTickInputs{
 
         /// Evaluation time of the sample and state, s.
@@ -146,11 +182,15 @@ namespace terrain_aware_legged_wbc{
         /// Desired joint acceleration qddot_j* from the history, rad/s^2.
         JointVector                              jointAcceleration;
 
-        /// Contact frames R_WC,i, order FL, FR, RL, RR.
+        /// Contact frames R_WC,i = [ t_1 t_2 n ] in odom, order FL, FR, RL, RR; identity for world_up and planned swing.
         std::array<Eigen::Matrix3d, 4>           contactFrames;
     };
 
-    /** The outcome of one tick: accepted torques, or the reason for rejection. */
+    /**
+     * Represents the outcome of one tick: the accepted feedforward torques, or the reason the tick was rejected.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct WbcTickResult{
 
         /// Whether the QP solution passed every acceptance check; only then is the torque dispatched.
@@ -170,7 +210,7 @@ namespace terrain_aware_legged_wbc{
      * pseudo-code:
      *     return [ I_3, I_3, I_3, I_3 ]
      *
-     * @return  R_WC for FL, FR, RL, RR, dimensionless.
+     * @return  R_WC per foot, order FL, FR, RL, RR, each the 3x3 identity.
      */
     std::array<Eigen::Matrix3d, 4> buildFlatGroundContactFrames();
 
@@ -229,8 +269,8 @@ namespace terrain_aware_legged_wbc{
      *             stanceAcceleration * 1_( 3 n_st ), swingForce * 1_( 12 - 3 n_st ),
      *             frictionForce * 1_( remaining friction rows ) ]
      *
-     * @param contactFlags  Planned contact flags.
-     * @param rowCount      Number of constraint rows.
+     * @param contactFlags  Planned contact flags, order FL, FR, RL, RR.
+     * @param rowCount      Number of constraint rows, 30 + 5 n_st as built by buildQpConstraintRows.
      * @param tolerances    The per-block tolerances.
      * @return              One tolerance per row, shape ( rowCount, ).
      */

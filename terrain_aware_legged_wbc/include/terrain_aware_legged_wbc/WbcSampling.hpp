@@ -26,13 +26,20 @@
 namespace terrain_aware_legged_wbc{
 
 
-    /** One odometry sample at its source stamp, with the twist rotated into the odom frame. */
+    /**
+     * Represents one odometry sample at its source stamp, with the base twist rotated from the base frame into odom axes.
+     *
+     * Built by convertMeasuredBase and kept in stamp order in WbcNode::baseRecords, which interpolates between two
+     * records rather than extrapolating past the newest.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct StampedBase{
 
         /// Source stamp of the odometry, s, ROS time of the estimator.
         double             stamp;
 
-        /// Base orientation R_WB as a unit quaternion.
+        /// Base orientation R_WB (base to odom) as a unit quaternion.
         Eigen::Quaterniond orientation;
 
         /// Base position, m, odom frame.
@@ -45,7 +52,14 @@ namespace terrain_aware_legged_wbc{
         Eigen::Vector3d    angularWorld;
     };
 
-    /** One joint-state sample at its source stamp, in the controller joint order. */
+    /**
+     * Represents one joint-state sample at its source stamp, reordered into the controller joint order.
+     *
+     * Kept in stamp order in WbcNode::jointRecords; a repeated stamp replaces the newest record only under
+     * joint_state_duplicate_stamps replace.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct StampedJoints{
 
         /// Source stamp of the joint state, s, ROS time of the joint-state broadcaster.
@@ -55,10 +69,17 @@ namespace terrain_aware_legged_wbc{
         terrain_aware_legged_mpc::JointVectors values;
     };
 
-    /** The nominal policy sample at one time: x*, u* and the planned mode, never blended. */
+    /**
+     * Represents the nominal MPC policy at one evaluation time: x* and u* interpolated between knots, and the planned
+     * mode read from the mode schedule.
+     *
+     * Feedforward only: the policy's feedback term is evaluated separately as a diagnostic and never enters the tick.
+     *
+     * @see ../../pseudocode/wbc_pseudo.md
+     */
     struct NominalSample{
 
-        /// Planned state x*, shape (24,): normalized momentum, then q*.
+        /// Planned state x*, shape (24,): h_G / m (6), then q* (base position, ZYX angles, 12 joint positions).
         Eigen::VectorXd state;
 
         /// Planned input u*, shape (24,): four contact forces (N, odom), then joint rates (rad/s).
@@ -80,7 +101,7 @@ namespace terrain_aware_legged_wbc{
      *
      * @param buffer     Records ordered by stamp; at least one record older than the window is kept as a bracket.
      * @param record     The new record; its member stamp is in s.
-     * @param retention             s, how far back the buffer must reach.
+     * @param retention             Retention window, s; records older than newest stamp - retention are dropped.
      * @param isEqualStampReplaced  A record with the newest record's stamp replaces it (joint_state_duplicate_stamps: replace).
      * @throws std::runtime_error  if the stamp does not increase (and is not an accepted replacement).
      */
@@ -212,7 +233,8 @@ namespace terrain_aware_legged_wbc{
      * @param time        s, the evaluation time.
      * @param maximumGap  s, the widest bracket allowed.
      * @param schedule    Mode schedule of the policy.
-     * @return            s, shape (36,).
+     * @return            Rigid-body state s, shape (36,): ZYX angles (rad), base position (m, odom), joint positions (rad),
+     *                    angular velocity (rad/s, odom axes), linear velocity (m/s, odom axes), joint velocities (rad/s).
      * @throws std::runtime_error  if either buffer has no valid bracket.
      */
     terrain_aware_legged_mpc::RigidBodyState convertMeasuredState( const std::deque<StampedBase> &   base,

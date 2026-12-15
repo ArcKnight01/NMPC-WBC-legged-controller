@@ -19,20 +19,33 @@
 namespace terrain_aware_legged_wbc{
 
 
-    /** Constraint rows lowerA <= A z <= upperA; an equality has equal bounds. */
+    /**
+     * Represents the general constraint rows lowerA <= A z <= upperA in the form qpOASES reads them.
+     *
+     * Rows are ordered as buildQpConstraintRows stacks them: the equality rows, whose two bounds are equal, then the
+     * one-sided friction rows, whose lower bound is -qpOASES::INFTY.
+     *
+     * @see ../../pseudocode/WbcQpAssembly.md
+     */
     struct ConstraintRows{
 
         /// Constraint matrix acting on z, shape ( n_c, 42 ).
         Eigen::MatrixXd A;
 
-        /// Lower row bounds, shape ( n_c, ).
+        /// Lower row bounds, shape ( n_c, ); -qpOASES::INFTY on a one-sided friction row.
         Eigen::VectorXd lowerA;
 
         /// Upper row bounds, shape ( n_c, ); equal to lowerA on an equality row.
         Eigen::VectorXd upperA;
     };
 
-    /** The qpOASES result: the two returned statuses are kept separately, so each can be checked on its own. */
+    /**
+     * Represents one qpOASES result: the solve status, the primal solution and the retrieval status.
+     *
+     * The two statuses are kept separately so that each can be checked on its own before any torque is taken.
+     *
+     * @see ../../pseudocode/WbcQpAssembly.md
+     */
     struct QpSolution{
 
         /// qpOASES::returnValue of QProblem::init; SUCCESSFUL_RETURN when solved.
@@ -45,7 +58,14 @@ namespace terrain_aware_legged_wbc{
         int                          primalStatus;
     };
 
-    /** Swing PD gains and the three task weights of the weighted QP. */
+    /**
+     * Represents the swing-foot PD gains and the three task weights of the weighted QP.
+     *
+     * All five are live-tunable node parameters (swing_kp, swing_kd, base_acceleration_weight, swing_weight,
+     * contact_force_weight), range-checked and written between ticks.
+     *
+     * @see ../../pseudocode/WbcQpAssembly.md
+     */
     struct WbcTaskSettings{
 
         /// Swing-foot position gain, s^-2.
@@ -64,20 +84,29 @@ namespace terrain_aware_legged_wbc{
         double forceWeight;
     };
 
-    /** The hard constraints of one tick, all built from the same frozen contact snapshot. */
+    /**
+     * Represents the hard constraints of one tick, all built from the same planned contact flags and contact frames.
+     *
+     * @see ../../pseudocode/WbcQpAssembly.md
+     */
     struct WbcConstraintsResult{
 
         /// Equality blocks: dynamics (18 rows), planned-stance zero acceleration, planned-swing zero force; 30 rows in all.
         std::vector<Task> equalities;
 
-        /// Planned-stance inner friction pyramid, 5 rows per stance foot (may be empty).
+        /// Planned-stance friction pyramid (inner or outer, per friction_pyramid), 5 rows per stance foot; may be empty.
         InequalityTask    friction;
 
         /// Independent bounds on z; the torque limits act on z[30:42].
         VariableBounds    bounds;
     };
 
-    /** The weighted QP in the form qpOASES reads: objective, constraint rows and variable bounds. */
+    /**
+     * Represents the weighted QP min 1/2 z^T H z + g^T z in the form qpOASES reads: objective, constraint rows and
+     * variable bounds.
+     *
+     * @see ../../pseudocode/WbcQpAssembly.md
+     */
     struct WeightedQp{
 
         /// Hessian, the Gram matrix A_w^T A_w of the stacked weighted tasks, shape ( 42, 42 ).
@@ -236,7 +265,7 @@ namespace terrain_aware_legged_wbc{
      *     return ConstraintRows{ A, lbA, ubA }
      *
      * @param equalityConstraints    Floating-base dynamics, stance no-acceleration, swing zero force.
-     * @param inequalityConstraints  Friction pyramid.
+     * @param inequalityConstraints  One-sided rows A z <= b (the friction pyramid).
      * @return                       A, shape ( 30 + 5 N_st, 42 ), and its bounds.
      */
     ConstraintRows buildQpConstraintRows( const std::vector<Task> &           equalityConstraints,
@@ -284,11 +313,12 @@ namespace terrain_aware_legged_wbc{
      *
      * @param H                            Hessian, shape (42, 42).
      * @param g                            Gradient, shape (42,).
-     * @param bounds                       Bounds on z (torque limits).
+     * @param bounds                       Bounds on z: torque limits on z[30:42], +-qpOASES::INFTY elsewhere.
      * @param constraints                  Constraint rows and their bounds.
-     * @param maxWorkingSetRecalculations  nWSR, the active-set iteration limit (20).
+     * @param maxWorkingSetRecalculations  nWSR, the active-set iteration limit; positive (20 in core_param.yaml).
      * @param isRegularised                qpOASES enableRegularisation (qp_regularisation: qpoases); false keeps it off.
      * @return                             Status and z*.
+     * @throws std::invalid_argument  if the data are mis-sized, nonfinite, H is asymmetric or a bound pair is inverted.
      */
     QpSolution solveWeightedQp( const Eigen::MatrixXd & H,
                                 const Eigen::VectorXd & g,
@@ -304,7 +334,7 @@ namespace terrain_aware_legged_wbc{
      *     tau_ff = z_star.segment( 30, 12 )
      *
      * @param solution  z*, a valid QP solution.
-     * @return          N*m, tau_ff, order FL, FR, RL, RR (hip, thigh, calf).
+     * @return          Feedforward joint torques tau_ff, N m, order FL, FR, RL, RR (hip, thigh, calf).
      */
     Eigen::Matrix<double, 12, 1> getFeedforwardTorque( const Eigen::VectorXd & solution );
 

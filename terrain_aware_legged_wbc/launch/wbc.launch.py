@@ -5,11 +5,17 @@ includes it with a profile's files.
 
 Usage: ros2 launch terrain_aware_legged_wbc wbc.launch.py commissioning_file:=<filled copy of wbc_commissioning.yaml>
 
-Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
-design_file (default config/design_config.yaml), tuning_file (default config/tuning_config.yaml), overlay_parameters_file (default empty: none; loaded after the design
-file), extra_overlay_parameters_file (default empty; a run overlay after it), odom_frame (default empty: the files'),
-commissioning_file (default config/core/wbc_commissioning.yaml, whose .nan entries the node rejects until they are filled), odometry_topic (default
-state_estimation/odom, remapped onto the node's relative odom).
+Arguments: use_sim_time (default true), namespace (default empty), odometry_topic (default state_estimation/odom,
+remapped onto the node's relative odom), and the parameter sources, listed in load order (a later source overrides an
+earlier one):
+  parameters_file (default config/core/core_param.yaml),
+  setup_file (default legged_controller_bringup config/setups/go2/go2.yaml),
+  design_file (default config/design_config.yaml),
+  tuning_file (default config/tuning_config.yaml),
+  overlay_parameters_file (default empty: none),
+  extra_overlay_parameters_file (default empty: none; a run overlay),
+  odom_frame (default empty: the files' value),
+  commissioning_file (default config/core/wbc_commissioning.yaml, whose .nan entries the node rejects until filled).
 
 The torque output is the only effort writer this file starts. Do not start it alongside another node that commands
 the same joints (the swing-leg joint-position output, a hybrid or legacy controller).
@@ -36,7 +42,8 @@ def build_wbc_container( context : LaunchContext ) -> list:
     Parameters
     ----------
     context : LaunchContext
-        Launch context, used to read overlay_parameters_file.
+        Launch context, used to resolve overlay_parameters_file, extra_overlay_parameters_file and odom_frame, which
+        are added only when not empty.
 
     Returns
     -------
@@ -93,9 +100,10 @@ def generate_launch_description() -> LaunchDescription:
     Returns
     -------
     LaunchDescription
-        The launch arguments use_sim_time, namespace, parameters_file, design_file, overlay_parameters_file,
-        commissioning_file and odometry_topic, and the container that loads terrain_aware_legged_wbc::WbcNode with
-        core_param.yaml, design_config.yaml, the overlay (if any), then the commissioning file.
+        The eleven launch arguments (use_sim_time, namespace, parameters_file, setup_file, design_file, tuning_file,
+        overlay_parameters_file, commissioning_file, extra_overlay_parameters_file, odom_frame, odometry_topic) and
+        the container that loads terrain_aware_legged_wbc::WbcNode with the parameter sources in the order of
+        build_wbc_container.
     """
 
 

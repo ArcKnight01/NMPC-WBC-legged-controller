@@ -20,7 +20,15 @@
 namespace terrain_aware_legged_wbc{
 
 
-    /** Model terms at the desired state ( q*, qdot* ), used by the tasks. */
+    /**
+     * Represents the rigid-body model evaluated at the desired state ( q*, qdot* ) reconstructed from the policy sample,
+     * used by the desired motion and the swing-foot task.
+     *
+     * Built once per tick by computeDesiredModelTerms on the desired model's own data; vectors are in odom axes, feet
+     * ordered FL, FR, RL, RR.
+     *
+     * @see ../../pseudocode/WbcCost.md
+     */
     struct DesiredModelTerms{
 
         /// Centroidal momentum matrix A_G( q* ), shape ( 6, 18 ).
@@ -210,10 +218,10 @@ namespace terrain_aware_legged_wbc{
      *     return [ hdot_lin, hdot_ang ]
      *
      * @param plannedInput          u*( t ), shape (24,).
-     * @param desiredFootPositions  p_i*, odom.
-     * @param desiredComPosition    p_G*, odom.
+     * @param desiredFootPositions  p_i*, m, odom.
+     * @param desiredComPosition    p_G*, m, odom.
      * @param totalMass             kg, m.
-     * @return                      hdot_G*, linear then angular, unnormalized.
+     * @return                      hdot_G*, shape (6,): linear rate (N), then angular rate about the CoM (N m); unnormalized.
      */
     Eigen::Matrix<double, 6, 1> computeDesiredCentroidalMomentumRateFromPlannedContactForces( const Eigen::VectorXd &                plannedInput,
                                                             const std::array<Eigen::Vector3d, 4> & desiredFootPositions,
@@ -231,8 +239,8 @@ namespace terrain_aware_legged_wbc{
      *     return qddot_j_star
      *
      * @param desiredJointVelocity          rad/s, qdot_j*( t ) = u*( t )[ 12 : 24 ].
-     * @param previousDesiredJointVelocity  rad/s, qdot_j*( t - dt ); overwritten with qdot_j*( t ).
-     * @param period                        s, dt, the WBC tick period.
+     * @param previousDesiredJointVelocity  rad/s, qdot_j*( t_prev ); read only (updateDesiredJointVelocityHistory owns the history).
+     * @param period                        s, dt = t - t_prev between the two admitted samples; positive.
      * @return                              rad/s^2, qddot_j*.
      */
     Eigen::Matrix<double, 12, 1> computeDesiredJointAcceleration( const Eigen::Matrix<double, 12, 1> & desiredJointVelocity,
@@ -247,12 +255,13 @@ namespace terrain_aware_legged_wbc{
      *
      *     qddot_b_star = A_b.inverse() * ( hdot_G_star - Adot_G * qdot_star - A_j * qddot_j_star )
      *
-     * @param desiredMomentumRate           hdot_G*, shape (6,).
+     * @param desiredMomentumRate           hdot_G*, shape (6,), N then N m.
      * @param centroidalMomentumMatrix      A_G( q* ).
      * @param centroidalMomentumMatrixRate  Adot_G( q*, qdot* ).
      * @param desiredVelocity               qdot*, shape (18,).
      * @param desiredJointAcceleration      qddot_j*, shape (12,).
-     * @return                              qddot_b*, shape (6,).
+     * @return                              qddot_b*, shape (6,): base linear acceleration (m/s^2, odom), then ZYX angle
+     *                                      accelerations (rad/s^2).
      */
     Eigen::Matrix<double, 6, 1> computeDesiredBaseAcceleration( const Eigen::Matrix<double, 6, 1> &  desiredMomentumRate,
                                                                 const Eigen::Matrix<double, 6, 18> & centroidalMomentumMatrix,
@@ -351,7 +360,8 @@ namespace terrain_aware_legged_wbc{
      *     return Task{ s * A_r, s * b_r }
      *
      * @param task    The task ( A_r, b_r ).
-     * @param weight  w_r, the cost weight; Go2 swing foot 1e4, base acceleration 1, contact force 0.0025.
+     * @param weight  w_r >= 0, the cost weight; no approved Go2 value (tuning_config.yaml lists task.info's equivalents
+     *                swing foot 1e4, base acceleration 1, contact force 0.0025 for comparison).
      * @return        The weighted task.
      */
     Task computeWeightedTask( const Task & task, double weight );

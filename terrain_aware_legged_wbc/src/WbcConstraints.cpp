@@ -1,3 +1,9 @@
+/**
+ * @file WbcConstraints.cpp
+ * @brief Definitions of the WBC measured model terms and hard constraints: dynamics, stance no-acceleration, swing zero
+ *        force, friction pyramid and torque limits.
+ */
+
 #include "terrain_aware_legged_wbc/WbcConstraints.hpp"
 #include <cmath>
 #include <qpOASES.hpp>
