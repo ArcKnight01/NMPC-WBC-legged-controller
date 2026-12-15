@@ -184,12 +184,18 @@ def build_controller_stack( context : LaunchContext ) -> list:
                       os.path.join( share( "execution_interface" ), "config", "tuning_config.yaml" ) ]
     relay_overlay = get_profile_file( chain, "execution_interface.yaml", "" )
     estimation_overlay = get_profile_file( chain, "state_estimation.yaml", os.path.join( share( "state_estimation" ), "config", "design_config.yaml" ) )
+    # REVIEW(2026-12-15): state_estimation.launch.py sets these from launch arguments after the overlay file, so a
+    # profile value never applied (robust's orientation_source filter ran as imu_tilt); pass the profile's value
+    estimation_settings = ( ( yaml.safe_load( open( estimation_overlay ) ) or {} ).get( "state_estimation", {} ).get( "ros__parameters", {} ) )
+    estimation_arguments = { key : str( estimation_settings[ key ] ) for key in ( "orientation_source", "imu_decimation", "rolling_foot_radius", "sensor_qos_depth", "twist_frame" )
+                             if key in estimation_settings }
 
     estimation = IncludeLaunchDescription( launch_file( "state_estimation", "state_estimation.launch.py" ),
                                            launch_arguments = { "use_sim_time"        : use_sim_time,
                                                                 "world_name"          : LaunchConfiguration( "world_name" ).perform( context ),
                                                                 "publish_tf"          : LaunchConfiguration( "publish_tf" ).perform( context ),
                                                                 "overlay_config_file" : estimation_overlay,
+                                                                **estimation_arguments,
                                                                 "external_odometry_topic" : LaunchConfiguration( "external_odometry_topic" ).perform( context ),
                                                                 "external_odometry_covariance_layout" : LaunchConfiguration( "external_odometry_covariance_layout" ).perform( context ) }.items() )
     gait_parameters_file = LaunchConfiguration( "gait_parameters_file" ).perform( context )
