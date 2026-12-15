@@ -5,7 +5,7 @@
 
 effort_controller:
   ros__parameters:
-    joints:            # Order of data published to node
+    joints:            # Joint order of the 12 entries of every command array execution_interface publishes
       - FL_hip_joint
       - FL_thigh_joint
       - FL_calf_joint

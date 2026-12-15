@@ -7,7 +7,8 @@ implementation with CuPy): per bag, the ground-truth and estimated trajectories,
 (/goal_pose, typed with traversability launch/send_goal_poses.py or RViz's 2D Goal Pose), the last planned path (/path),
 and the terrain heights under them.
 
-    python3 goal_trajectory_analysis.py <bag> <bag> [--labels baseline ours] [--tolerance 0.5] [--output-dir ../figures/<name>] [--show]
+    python3 goal_trajectory_analysis.py <bag> <bag> [--labels baseline ours] [--tolerance 0.5] [--world go2_terrain_course]
+        [--output-dir ../figures/<name>] [--show]
 
 A bag is a folder in analysis/data/ (or a path), recorded with record_bag:=true (config/bag_topics.yaml holds /goal_pose
 from 2026-12-07). Per bag, in the odometry frame (spawn at the origin facing +x):
@@ -55,7 +56,21 @@ def get_run_description( bag : pathlib.Path ) -> dict:
 
 
 def get_goal_distances( truth : pd.DataFrame, goals : pd.DataFrame ) -> np.ndarray:
-    """Compute d_i = min over t_i <= t < t_(i+1) of | p_truth( t ) - g_i | ( m ); nan when no ground truth falls in the window."""
+    """
+    Compute d_i = min over t_i <= t < t_(i+1) of | p_truth( t ) - g_i |, the closest ground-truth approach to each goal.
+
+    Parameters
+    ----------
+    truth : DataFrame
+        Columns t (s), x, y (m), in the odometry frame.
+    goals : DataFrame
+        Columns t (s, when sent), x, y (m), in the order sent; the last goal's window runs to the end of the run.
+
+    Returns
+    -------
+    ndarray, shape (len( goals ),)
+        d_i, m; NaN when no ground-truth sample falls in the window.
+    """
 
 
     # pseudo-code:
@@ -73,7 +88,26 @@ def get_goal_distances( truth : pd.DataFrame, goals : pd.DataFrame ) -> np.ndarr
 
 
 def get_run( bag : str, label : str, tolerance : float, world : str = "" ) -> dict:
-    """Read the series and the per-goal table of one run."""
+    """
+    Read the series and the per-goal table of one run.
+
+    Parameters
+    ----------
+    bag : str
+        Bag folder, or a name in analysis/data/.
+    label : str
+        Panel title and the run column of goals.csv.
+    tolerance : float
+        Distance within which a goal counts as reached, m.
+    world : str
+        World for the terrain contours when <bag>.run.yaml names none (the spawn is then taken as ( 0, 0 )); empty: none.
+
+    Returns
+    -------
+    dict
+        label, bag, estimate_topic, truth (shifted by its first sample), estimate, goals, planned (last /path),
+        description (run.yaml contents) and, when goals were sent, table (goal, t, x, y, yaw, closest_m, reached).
+    """
 
 
     data           = read_bag( bag, topics = TOPICS )

@@ -5,7 +5,7 @@ Created on Sun Dec 13 2026
 Time series of one goal or waypoint run: body velocities (true, estimated, commanded), the estimate's error against
 ground truth, attitude and height, and foothold validity.
 
-    python3 time_series_analysis.py <bag> [--world go2_terrain_course] [--output-dir ../figures/time_<bag>] [--show]
+    python3 time_series_analysis.py <bag> [--output-dir ../figures/time_<bag>] [--show]
 
 A bag is a folder in analysis/data/ (or a path), recorded with record_bag:=true. t is seconds from the bag's first message.
 
@@ -14,8 +14,10 @@ A bag is a folder in analysis/data/ (or a path), recorded with record_bag:=true.
     commanded            /cmd_vel vx, vy, wz
     estimate error       the estimate aligned to ground truth at the first common sample (position and heading), then
                          e = p_est - p_truth in the true body frame (forward, left) and psi_est - psi_truth
-    shaking              the part above about 1 Hz: v - moving mean over 1 s, as a 1 s rolling standard deviation
+    shaking              the part above about 1 Hz: v - centred moving mean over a 1 s window, as a rolling standard
+                         deviation over the same window
     footholds            fraction of the four planned footholds that are invalid or unknown, per /foothold_planner/foothold_plan
+                         message (plotted as a rolling mean over 50 plans), and the highest swing apex of the four
 
 Figures: velocity.png, estimate_error.png, attitude_height.png, footholds.png (dpi 150); time_stats.csv.
 """
@@ -37,7 +39,23 @@ from trajectory_analysis import get_estimate_topic
 
 
 def get_body_velocity( x : np.ndarray, y : np.ndarray, yaw : np.ndarray, t : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
-    """Compute the forward and left body velocity from world positions: [ v_f, v_l ] = R( psi )^T [ dx/dt, dy/dt ]."""
+    """
+    Compute the forward and left body velocity from world positions: [ v_f, v_l ] = R( psi )^T [ dx/dt, dy/dt ].
+
+    Parameters
+    ----------
+    x, y : ndarray, shape (N,)
+        World position, m.
+    yaw : ndarray, shape (N,)
+        Heading psi, rad.
+    t : ndarray, shape (N,)
+        Sample times, s, strictly increasing (np.gradient divides by their differences).
+
+    Returns
+    -------
+    tuple of ndarray, shape (N,) each
+        Forward ( + x ) and left ( + y ) body velocity, m/s.
+    """
 
 
     vx, vy = np.gradient( x, t ), np.gradient( y, t )
@@ -45,7 +63,23 @@ def get_body_velocity( x : np.ndarray, y : np.ndarray, yaw : np.ndarray, t : np.
 
 
 def get_rolling_shake( v : np.ndarray, t : np.ndarray, window_s : float = 1.0 ) -> np.ndarray:
-    """Compute the 1 s rolling standard deviation of v - ( 1 s moving mean of v ): the velocity content above about 1 Hz."""
+    """
+    Compute the rolling standard deviation of v minus its moving mean: the velocity content above about 1 / window_s.
+
+    Parameters
+    ----------
+    v : ndarray, shape (N,)
+        Velocity, m/s.
+    t : ndarray, shape (N,)
+        Sample times, s; the window length in samples is window_s over the median sample interval, at least 3.
+    window_s : float
+        Window of both the centred moving mean and the centred rolling standard deviation, s.
+
+    Returns
+    -------
+    ndarray, shape (N,)
+        Rolling standard deviation, m/s; NaN where a window holds a single sample.
+    """
 
 
     n = max( 3, int( round( window_s / np.median( np.diff( t ) ) ) ) )
@@ -54,7 +88,23 @@ def get_rolling_shake( v : np.ndarray, t : np.ndarray, window_s : float = 1.0 ) 
 
 
 def get_aligned_error( truth : pd.DataFrame, estimate : pd.DataFrame ) -> pd.DataFrame:
-    """Compute the estimate error in the true body frame after aligning the estimate's start pose to the truth's: t, forward, left, heading."""
+    """
+    Compute the estimate error in the true body frame after aligning the estimate's start pose to the truth's.
+
+    The estimate is rotated and translated so that its pose at the first common time t0 equals the truth's there; each
+    estimate sample is compared with the first truth sample at or after its time (the last one past the end).
+
+    Parameters
+    ----------
+    truth, estimate : DataFrame
+        Columns t (s), x, y (m) and yaw (rad); truth in the world frame, estimate in its odometry frame.
+
+    Returns
+    -------
+    DataFrame
+        One row per estimate sample: t (s), forward and left ( e = p_est - p_truth in the true body frame, m) and
+        heading_deg ( psi_est - psi_truth wrapped to [ -180, 180 ], deg ).
+    """
 
 
     t0 = max( truth[ "t" ].iloc[ 0 ], estimate[ "t" ].iloc[ 0 ] )
@@ -75,7 +125,22 @@ def get_aligned_error( truth : pd.DataFrame, estimate : pd.DataFrame ) -> pd.Dat
 
 
 def read_foothold_invalid_fraction( bag : pathlib.Path, t_first_ns : int ) -> pd.DataFrame | None:
-    """Read, per /foothold_planner/foothold_plan message, t ( s after t_first_ns ), the fraction of footholds that are invalid or unknown, and the highest swing apex; None without that topic."""
+    """
+    Read the fraction of invalid or unknown footholds and the highest swing apex of each /foothold_planner/foothold_plan message.
+
+    Parameters
+    ----------
+    bag : pathlib.Path
+        Bag folder.
+    t_first_ns : int
+        Bag start time, ns since the epoch; t is measured from it with the recording stamp.
+
+    Returns
+    -------
+    DataFrame or None
+        Columns t (s), invalid_fraction (1; a foothold counts when not is_valid or is_unknown) and max_swing_apex
+        (m); None when the bag has no such topic.
+    """
 
 
     reader = rosbag2_py.SequentialReader()

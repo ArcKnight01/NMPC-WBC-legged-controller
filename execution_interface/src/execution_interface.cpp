@@ -1,20 +1,20 @@
 /**
- * This node is responsible for reading the Whole Body Controller's joint torques & passing them to the effort
- * controller (/effort_controller/commands), which applies them in Gazebo or on the robot.
+ * Forward the whole-body controller's joint torques to the effort controller (/effort_controller/commands), which
+ * applies them in Gazebo or on the robot.
  *
  * It is the last node before the motors, so it
- *   - forwards only well-formed commands: exactly 12 finite torques (the effort controller's joint order)
+ *   - forwards only well-formed commands: 12 finite torques and joint rates (the effort controller's joint order)
  *   - sends zero torques once if the WBC stops for longer than command_timeout, instead of letting the effort
- *     controller hold the last torque forever (zero torque leaves the joints limp, which is the safe failure)
+ *     controller hold the last torque forever (zero torque with damping leaves the joints damped limp, the safe failure)
  *
  * The Go2 hardware (gz_quadruped_hardware, and the Unitree SDK hardware) applies, per joint,
  *     tau = tau_cmd + kp ( q_cmd - q ) + kd ( qdot_cmd - qdot )
- * so with each torque it also sends kp = 0, kd = joint_damping and qdot_cmd = the WBC's planned joint rate
- * (from the same ctrl_msgs/joint_effort_command sample) to the kp, kd and velocity forward
- * controllers. This is the joint damping of legubiao's StateOCS2 (kp 0, kd default_kd, vel_des). Sending kp = 0 also
- * clears the stand gains a previous controller left in the hardware (they otherwise keep pulling the legs to the stand
- * pose). joint_damping 0 is torque only. On the watchdog, the torque and
- * qdot_cmd are zeroed and kd stays (damped limp).
+ * so with each torque it also sends kp = 0, kd = default_kd and qdot_cmd = the WBC's planned joint rate
+ * (from the same ctrl_msgs/joint_effort_command sample) to the kp, kd and velocity forward command controllers.
+ * This is the joint damping of the Legubiao quadruped_ros2_control baseline's StateOCS2 (kp 0, kd default_kd,
+ * vel_des). Sending kp = 0 also clears the stand gains a previous controller left in the hardware (they otherwise keep
+ * pulling the legs to the stand pose). default_kd 0 is torque only. On the watchdog, the torque and qdot_cmd are zeroed
+ * and kd stays (damped limp).
  */
 
 #include <rclcpp/rclcpp.hpp>
@@ -30,6 +30,17 @@
 #include <string>
 #include <vector>
 
+/**
+ * Implements the last relay between the whole-body controller and the ros2_control command interfaces.
+ *
+ * Owns one subscription (WBC torque and planned joint-rate samples), four publishers (effort, velocity, kp, kd forward
+ * command controllers) and a 20 ms watchdog timer. All callbacks run on the single-threaded executor of main(), so
+ * jointDamping, lastCommandTime and isZeroed are never accessed concurrently. Invariant: at most one zero-torque
+ * command is sent per WBC silence; isZeroed is cleared only by a forwarded command.
+ *
+ * @see ../pseudocode/execution_interface.md
+ * @see ../docs/README.md
+ */
 class ExecutionInterface : public rclcpp::Node
 {
 public:
@@ -50,23 +61,25 @@ public:
 
         RCLCPP_INFO( get_logger(), "execution_interface started" );
 
-        // How long the WBC may be silent before the torques are zeroed (s)
-        // every parameter is read once at startup ( read_only ), except default_kd ( tuning_config.yaml ), which can be
+        // Every parameter is read once at startup ( read_only ), except default_kd ( tuning_config.yaml ), which can be
         // set live: the callback below range-checks it and the next forwarded command carries it
         rcl_interfaces::msg::ParameterDescriptor descriptor;
         descriptor.read_only = true;
-        commandTimeout = declare_parameter( "command_timeout", 0.1, descriptor );
 
-        // Joint damping kd of the hardware PD law, N m s/rad; 0 = torque only (kp is always sent as 0)
+        // How long the WBC may be silent before the torques are zeroed (s)
+        commandTimeout = declare_parameter( "command_timeout", 0.1, descriptor );
         if ( !std::isfinite( commandTimeout ) || commandTimeout <= 0.0 )
         {
             throw std::invalid_argument( "command_timeout must be finite and positive" );
         }
 
-        // default_kd is the Legubiao quadruped_ros2_control baseline's name; joint_damping is read for one release when set
+        // Joint damping kd of the hardware PD law, N m s/rad; 0 = torque only (kp is always sent as 0)
         rcl_interfaces::msg::ParameterDescriptor tuningDescriptor;
         tuningDescriptor.description = "Joint damping kd sent with every torque, N m s/rad; live-tunable (>= 0, finite).";
         jointDamping   = declare_parameter( "default_kd", 0.0, tuningDescriptor );
+
+        // default_kd is the Legubiao quadruped_ros2_control baseline's name; the deprecated joint_damping, when set,
+        // overrides it for one release
         const double deprecatedJointDamping = declare_parameter( "joint_damping", std::numeric_limits<double>::quiet_NaN(), descriptor );
         if ( std::isfinite( deprecatedJointDamping ) )
         {
@@ -95,8 +108,7 @@ public:
         //   }
         // );
 
-        // Publisher of Torques to Robot
-        // topic names ( publishers.<name>.topic_name, subscribers.<name>.topic_name; defaults: the names used before ), read
+        // Topic names ( publishers.<name>.topic_name, subscribers.<name>.topic_name; defaults: the names used before ), read
         // once at start. The publishers carry hardware commands sent with every WBC command, so they have no fps
         descriptor.description = "Topic of the effort_command publisher.";
         const std::string effortCommandTopicName = declare_parameter( "publishers.effort_command.topic_name", std::string( "/effort_controller/commands" ), descriptor );
@@ -109,12 +121,15 @@ public:
         descriptor.description = "Topic of the joint_effort_command subscriber.";
         const std::string jointEffortCommandTopicName = declare_parameter( "subscribers.joint_effort_command.topic_name", std::string( "ctrl_msgs/joint_effort_command" ), descriptor );
 
+        // Publisher of Torques to Robot
         torquePublisher   = create_publisher<std_msgs::msg::Float64MultiArray>( effortCommandTopicName, 10 );
 
         // Publishers of the hardware PD terms (forward command controllers on the velocity, kp and kd interfaces)
         velocityPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( velocityCommandTopicName, 10 );
         kpPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( kpCommandTopicName, 10 );
         kdPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( kdCommandTopicName, 10 );
+
+        // Subscription to the WBC samples (QoS depth 1, best effort: only the newest sample is kept and a lost one is not resent)
         wbcSubscriber = create_subscription<traversability_aware_legged_interfaces::msg::JointEffortCommand>(
             jointEffortCommandTopicName, rclcpp::QoS( 1 ).best_effort(),
             [ this ]( const traversability_aware_legged_interfaces::msg::JointEffortCommand::SharedPtr msg ) { onWBCCommand( msg ); } );

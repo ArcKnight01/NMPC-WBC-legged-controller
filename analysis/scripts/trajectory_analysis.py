@@ -18,8 +18,8 @@ Per bag, in the odometry frame (spawn at the origin facing +x):
     ground truth /ground_truth/odom minus its first sample (the spawn): EVALUATION ONLY
 
 Metrics (ground truth based): cross-track error to the waypoint polyline (RMS, max), odometry drift |estimate - truth|
-(final, max), path length, completion time (path sent -> last cmd_vel), and velocity tracking RMS (cmd_vel vs
-ground-truth body velocity). Figures: trajectory_xy, tracking_error, velocity_tracking, attitude_height (png, dpi 180);
+(final, max), path length, run duration (first nonzero cmd_vel -> last nonzero cmd_vel), and velocity tracking RMS
+(cmd_vel vx and wz vs the ground-truth twist). Figures: trajectory_xy, tracking_error, velocity_tracking, attitude_height (png, dpi 180);
 summary.csv.
 
 @author: Aidan Carrier
@@ -61,7 +61,21 @@ def get_estimate_topic( bag : pathlib.Path ) -> str:
 
 
 def get_polyline_distance( points : np.ndarray, polyline : np.ndarray ) -> np.ndarray:
-    """Compute the distance ( m ) of each point ( N, 2 ) to the nearest segment of a polyline ( M, 2 )."""
+    """
+    Compute the distance of each point to the nearest segment of a polyline.
+
+    Parameters
+    ----------
+    points : ndarray, shape (N, 2)
+        Query points x, y, m.
+    polyline : ndarray, shape (M, 2), M >= 2
+        Vertices x, y, m, in order; a zero-length segment acts as its vertex.
+
+    Returns
+    -------
+    ndarray, shape (N,)
+        Distance to the nearest point of any segment, m.
+    """
 
 
     # pseudo-code:
@@ -78,7 +92,26 @@ def get_polyline_distance( points : np.ndarray, polyline : np.ndarray ) -> np.nd
 
 
 def get_run( bag : str, label : str ) -> dict:
-    """Read the series and compute the metrics of one run."""
+    """
+    Read the series of one run and compute its metrics.
+
+    Ground truth is shifted by its first sample into the odometry frame (no rotation: the robot spawns facing +x). The
+    active window runs from the first to the last nonzero cmd_vel (the whole truth span without one); drift is
+    evaluated over the whole truth span, cross-track error and velocity RMS over the active window.
+
+    Parameters
+    ----------
+    bag : str
+        Bag folder, or a name in analysis/data/.
+    label : str
+        Legend label and the run column of the summary.
+
+    Returns
+    -------
+    dict
+        label, bag, estimate_topic, truth (with drift and, with waypoints, cross_track columns), estimate, command,
+        commanded, waypoints (spawn prepended), start and end (s) and metrics (one summary.csv row).
+    """
 
 
     data           = read_bag( bag, topics = TOPICS + [ DEFAULT_ESTIMATE_TOPIC, "/state_estimation/odom" ] )
@@ -126,7 +159,21 @@ def get_run( bag : str, label : str ) -> dict:
 
 
 def plot_runs( runs : list[ dict ], show_commanded : bool = False ) -> dict:
-    """Plot figures overlaying every run ( one colour per run )."""
+    """
+    Plot the trajectory, tracking error, velocity tracking and attitude figures, overlaying every run.
+
+    Parameters
+    ----------
+    runs : list of dict
+        Runs from get_run, one colour each; the waypoints are drawn from the first run only.
+    show_commanded : bool
+        Also draw each run's open-loop integrated cmd_vel.
+
+    Returns
+    -------
+    dict
+        Figure name ( the file name without .png ) -> figure.
+    """
 
 
     figures = {}

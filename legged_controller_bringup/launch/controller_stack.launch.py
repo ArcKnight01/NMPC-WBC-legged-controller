@@ -15,13 +15,19 @@ profile.yaml naming an optional base profile. A file the profile lacks comes fro
 package's own config. An empty profile uses the package configs only, so wbc_node refuses to start on the .nan
 commissioning values until a filled file is given.
 
-Arguments: profile (default default, the one profile; the earlier ones were deleted on 2026-12-14), use_sim_time
-(default true), world_name (default empty, the Gazebo world whose pose topic the ground truth node reads), publish_tf
-(default false). Three run settings that used to be separate profiles: odom_frame (default empty: the profile's; odom
-for our estimator, world for ground-truth odometry; set on mpc_node and wbc_node), foothold_planner (default auto: start
-it when the profile has footholds.yaml; false: never, for runs that start their own or have no map; true: required)
-and terrain (default empty: the profile's; flat_ground: config/run_overlays/flat_ground_mpc.yaml and
-flat_ground_wbc.yaml after the profile's mpc.yaml and wbc.yaml).
+Arguments (each is described in full by its DeclareLaunchArgument below):
+- profile (default default, the one profile; the earlier ones were deleted on 2026-12-14).
+- Run settings that used to be separate profiles: odom_frame (default empty: the profile's; odom for our estimator,
+  world for ground-truth odometry; set on mpc_node and wbc_node), foothold_planner (default auto: start it when the
+  profile has footholds.yaml; false: never, for runs that start their own or have no map; true: required) and terrain
+  (default empty: the profile's; flat_ground: config/run_overlays/flat_ground_mpc.yaml and flat_ground_wbc.yaml after
+  the profile's mpc.yaml and wbc.yaml).
+- Clock and estimator: use_sim_time (default true), world_name (default "empty", the Gazebo world name whose pose
+  topic the ground truth node reads), publish_tf (default false), odometry_topic (default state_estimation/odom, read by the MPC
+  and WBC), external_odometry_topic (default empty: off) and external_odometry_covariance_layout (default nav_msgs).
+- Extra files and options: gait_parameters_file (gait_scheduler overlay), footholds_extra_parameters_file
+  (foothold_planner overlay after footholds.yaml), mpc_gait_file (OCS2 gait templates for mpc_node) and mpc_stand_up
+  (default false); the files default to empty (none).
 
 @author: Aidan Carrier
 """
@@ -59,6 +65,11 @@ def get_profile_chain( profile : str ) -> list:
     -------
     list
         Absolute folder paths, most specific first; empty for an empty profile.
+
+    Raises
+    ------
+    RuntimeError
+        When a profile folder does not exist or the base chain is cyclic.
     """
 
 
@@ -123,12 +134,19 @@ def build_controller_stack( context : LaunchContext ) -> list:
     Parameters
     ----------
     context : LaunchContext
-        Launch context, used to read profile, use_sim_time, world_name, publish_tf and odometry_topic.
+        Launch context, used to read every launch argument declared by generate_launch_description.
 
     Returns
     -------
     list
-        The included estimator, gait scheduler, MPC and WBC launch descriptions and the execution_interface node.
+        The estimator, gait scheduler, foothold planner (when started), MPC and WBC includes, each scoped in its own
+        GroupAction, followed by the execution_interface node.
+
+    Raises
+    ------
+    RuntimeError
+        When terrain or foothold_planner has a value outside its choices, foothold_planner:=true has no footholds.yaml
+        in the profile chain, or get_profile_chain fails (unknown or cyclic profile).
     """
 
 
@@ -223,7 +241,8 @@ def generate_launch_description() -> LaunchDescription:
     Returns
     -------
     LaunchDescription
-        The launch arguments profile, use_sim_time, world_name and publish_tf, and build_controller_stack.
+        Every launch argument of this file, then build_controller_stack as an OpaqueFunction so the profile files are
+        resolved when the launch runs.
     """
 
 
@@ -239,7 +258,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "odom_frame",   default_value = "",      description = "Sets odom_frame of mpc_node and wbc_node: odom (our estimator) | world (ground truth); empty: the profile's." ),
         DeclareLaunchArgument( "foothold_planner", default_value = "auto", description = "Chooses whether foothold_planner starts: auto (when the profile has footholds.yaml) | false (never: the run starts its own, or has no map) | true (required: an error without footholds.yaml)." ),
         DeclareLaunchArgument( "terrain",      default_value = "",      description = "Selects the MPC and WBC terrain settings: flat_ground (add config/run_overlays/flat_ground_{mpc,wbc}.yaml: no map, no foothold plan); empty: the profile's." ),
-        DeclareLaunchArgument( "use_sim_time", default_value = "true",  description = "Follow the simulation clock." ),
+        DeclareLaunchArgument( "use_sim_time", default_value = "true",  description = "Follows the simulation clock (/clock) in every node of the stack when true." ),
         DeclareLaunchArgument( "gait_parameters_file", default_value = "", description = "gait_scheduler overlay loaded after locomotion_reference's core and design files (gait.period, gait.preset); empty: none." ),
         DeclareLaunchArgument( "footholds_extra_parameters_file", default_value = "", description = "foothold_planner overlay loaded after the profile's footholds.yaml (sim: ground truth terrain topic); empty: none." ),
         DeclareLaunchArgument( "mpc_stand_up", default_value = "false", description = "true: the MPC stands the robot up from the lying pose on a /stand_up message ( mpc_node stand_up.enabled )." ),
@@ -249,7 +268,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "publish_tf",   default_value = "false", description = "Broadcast odom -> base from the estimate." ),
         DeclareLaunchArgument( "external_odometry_topic", default_value = "", description = "Odometry the estimator fuses (FAST-LIO /Odometry, a VIO or a localizer); empty: off." ),
         DeclareLaunchArgument( "external_odometry_covariance_layout", default_value = "nav_msgs",
-                               description = "Covariance order of the external odometry: nav_msgs or fast_lio (FAST-LIO /Odometry)." ),
+                               description = "Selects the covariance order of the external odometry: nav_msgs | fast_lio (FAST-LIO /Odometry)." ),
 
 
         OpaqueFunction( function = build_controller_stack ),

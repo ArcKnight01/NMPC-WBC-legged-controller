@@ -5,14 +5,14 @@ Created on Wed Dec  9 2026
 Regression check for simulated gyro chatter: fail a bag whose IMU gyro carries a large tone near the 1 kHz sampling
 rate (sign flips every 1 to 2 ms) while the robot stands (heading drift review, state_estimation/docs/heading_drift_review_2026-12-09.md, Section 3.1).
 
-    python3 check_gyro_chatter.py <bag> [<bag> ...] [--threshold 0.05] [--window 5.0] [--standing-speed 0.05]
+    python3 check_gyro_chatter.py <bag> [<bag> ...] [--threshold 0.05] [--window 5.0] [--standing-speed 0.05] [--halfwidth 0.005]
 
 Per bag, with the IMU samples of /imu_sensor_broadcaster/imu kept once per stamp (duplicate stamps dropped):
 
     local mean       wbar_k = mean of the samples w_i with | t_i - t_k | <= --halfwidth ( s, default 5 ms ), rad/s
     residual         e_k = w_k - wbar_k: the content above about 100 Hz, which the 2 to 4 Hz gait does not reach
     window statistic m_c,j = rms of e_k over window j ( length --window, s ) for gyro channel c in x, y, z
-    standing window  the median ground-truth horizontal speed | v_xy | ( /ground_truth/odom, EVALUATION ONLY ) over the
+    standing window  the median ground-truth speed | v_xy | ( /ground_truth/odom twist, body x and y, EVALUATION ONLY ) over the
                      window is below --standing-speed ( m/s ): standing or stepping in place; without ground truth every
                      window counts
     verdict          FAIL if m_c,j > --threshold ( rad/s ) for any channel c and standing window j

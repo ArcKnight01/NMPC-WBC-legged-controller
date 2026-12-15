@@ -55,7 +55,21 @@ def read_last_message( bag : pathlib.Path, topic : str ):
 
 
 def get_grid_map_layer( grid_map, name : str ) -> np.ndarray:
-    """Return a grid_map_msgs/GridMap layer as a [ row, column ] array, the circular buffer unrolled (row 0 at max x, column 0 at max y)."""
+    """
+    Return a grid_map_msgs/GridMap layer as a [ row, column ] array, the circular buffer unrolled.
+
+    Parameters
+    ----------
+    grid_map : grid_map_msgs/msg/GridMap
+        Map message; its layers are stored column-major and start at ( outer_start_index, inner_start_index ).
+    name : str
+        Layer name; raises ValueError when the map has no such layer.
+
+    Returns
+    -------
+    ndarray, shape (rows, columns)
+        Layer values in the layer's unit; row 0 at max x, column 0 at max y, NaN for unknown cells.
+    """
 
 
     a = grid_map.data[ list( grid_map.layers ).index( name ) ]
@@ -76,7 +90,28 @@ def get_grid_map_cell_centres( grid_map ) -> tuple[ np.ndarray, np.ndarray ]:
 
 
 def get_ground_truth_heights( x : np.ndarray, y : np.ndarray, world : str, spawn : list ) -> np.ndarray | None:
-    """Sample h_gt at the odom-frame cell centres ( x, y ): the world grid's nearest sample to ( x + spawn_x, y + spawn_y ); nan outside."""
+    """
+    Sample h_gt at the odom-frame cell centres ( x, y ) from the world's exact ground truth height grid.
+
+    Each centre is moved to the world frame, ( x + spawn_x, y + spawn_y ), and takes the grid sample whose axis values are
+    the first at or above it on each axis (searchsorted), which is within one grid spacing of the nearest sample.
+
+    Parameters
+    ----------
+    x : ndarray, shape (R,)
+        Cell-centre x of each map row, m, odom frame.
+    y : ndarray, shape (C,)
+        Cell-centre y of each map column, m, odom frame.
+    world : str
+        World name or path; its stem selects worlds/meshes/<stem>_heights.npz.
+    spawn : list of float
+        Spawn x, y in the world frame, m.
+
+    Returns
+    -------
+    ndarray, shape (R, C), or None
+        h_gt, m; NaN outside the grid; None when the world has no height grid.
+    """
 
 
     heights = WORLDS_DIR / "meshes" / f"{pathlib.Path( world ).stem}_heights.npz"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# This script sets the Gazebo controller to this Node
-# Run AFTER GAZEBO IS UP
+# Hand the Go2 joints from unitree_guide_controller to the effort controller that execution_interface publishes to.
+# Run after Gazebo is up.
 set -e
 
 # Make paths relative to this script, so it works from any directory
@@ -22,7 +22,7 @@ fi
 # If Gazebo isn't running, this will keep running forever
 echo "Checking if Gazebo is Up..."
 
-# Wait for one second
+# Poll once a second until unitree_guide_controller is active
 until ros2 control list_controllers 2>/dev/null | grep -q "unitree_guide_controller.*active"; do
     sleep 1
 done
@@ -30,7 +30,7 @@ done
 # Deactivate the old controller
 ros2 control switch_controllers --deactivate unitree_guide_controller
 
-# Activate the new controller
+# Load and activate the effort controller with the joint order of setups/go2/go2.yaml
 ros2 param set /controller_manager effort_controller.type effort_controllers/JointGroupEffortController
 ros2 run controller_manager spawner effort_controller -p "${CONFIG}"
 

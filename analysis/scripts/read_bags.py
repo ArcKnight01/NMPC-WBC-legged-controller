@@ -9,7 +9,8 @@ types below are flattened into columns. Topics whose message package is not impo
 sourced workspace) are skipped with a note.
 
 Time: every row has bag_time_ns (receive time, sim time: the bags are recorded with --use-sim-time), header_time_ns
-when the message has a header, and t = seconds since the bag's first message (integers subtracted before scaling).
+when the message has a header, and t = seconds since the first message read, of the topics selected (integers
+subtracted before scaling); with a topic filter this can differ from the bag's starting_time in metadata.yaml.
 
     from read_bags import read_bag
     data = read_bag( "analysis/data/go2_terrain_course_loop_hybrid_20261206_173000" )
@@ -37,7 +38,12 @@ DATA_DIR      = ANALYSIS_ROOT / "data"
 
 
 class BagData( dict ):
-    """Topic -> DataFrame, plus paths: topic -> ( N, 2 ) x, y of the last nav_msgs/Path message, and the bag's uri."""
+    """
+    Represents one bag read by read_bag: a dictionary topic -> DataFrame of flattened messages.
+
+    Also holds the bag folder (uri) and, in paths, the last nav_msgs/Path message of each Path topic, since a path is a
+    whole trajectory per message rather than one row. Every DataFrame shares the same time origin (column t).
+    """
 
 
     def __init__( self, uri : pathlib.Path ) -> None:
@@ -119,11 +125,18 @@ def read_bag( uri : str | pathlib.Path, topics : list[ str ] | None = None ) -> 
     uri : str | pathlib.Path
         Bag folder ( holds metadata.yaml ); a bare name is looked up in analysis/data/.
     topics : list[ str ] | None
-        Topics to read ( default: all known types ).
+        Topics to read ( default: every topic whose message type is importable ). Only Path topics and the types
+        flatten knows produce data; the others are read and dropped.
 
     Returns
     -------
     BagData
+        One DataFrame per topic with at least one flattened row, and the last message of each Path topic.
+
+    Raises
+    ------
+    FileNotFoundError
+        When the folder has no metadata.yaml.
     """
 
 
