@@ -626,6 +626,36 @@ def publish_transform( self, odom : Odometry ) -> None:
 
 TF is off by default so it cannot conflict with another publisher of `odom` to `base` ([team_integration](../docs/team_integration.md)).
 
+## 6b. Broadcast the external odometry anchor (added 2026-12-15)
+
+<a id="publish-anchor-transform-pseudocode"></a>
+
+[contract:se-odometry-anchor-transform-message](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-odometry-anchor-transform-message) · [`se_fuse`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-publish-anchor-transform) · [`state_estimation.state_estimation_node.StateEstimationNode.publish_anchor_transform()`](../state_estimation/state_estimation_node.py#L1057) · Exact · live with external odometry.
+
+
+$$
+\mathbf T_{WO} \mapsto \mathbf T_{\text{odom} \to O} = \big(\mathbf t_{WO},\ \mathbf q(\mathbf R_{WO})\big)
+$$
+
+- Inputs: $t_o$, the stamp of the external odometry sample that set $\mathbf T_{WO}$ (s); the stored $\mathbf T_{WO}$ and the odometry's `header.frame_id` $O$.
+- Outputs: the `geometry_msgs/TransformStamped` `odom_frame` $\to O$ on `/tf_static`.
+
+<!-- CODE state_estimation/state_estimation_node.py StateEstimationNode.publish_anchor_transform -->
+
+```python
+def publish_anchor_transform( self, odom_time : float ) -> None:
+    # Reference: contract:se-odometry-anchor-transform-message
+    # Companion: ../pseudocode/state_estimation_node.md#publish-anchor-transform-pseudocode
+    # pseudo-code:
+    # if enabled and the odometry frame is known: broadcast_static( convert_anchor_transform_to_message( T_WO, t_o, odom_frame, O ) )
+    if self.__anchor_broadcaster is None or not self.__external_odometry_frame:
+        return
+    self.__anchor_broadcaster.sendTransform( convert_anchor_transform_to_message( self.__transform_world_odom, convert_seconds_to_stamp( odom_time ),
+                                                                                  self.__odom_frame, self.__external_odometry_frame ) )
+```
+
+Called by `fuse_external_odometry` at every assignment of $\mathbf T_{WO}$ (first sample and re-anchor). Without it FAST-LIO's `camera_init -> body` tree had no parent, and RViz reported "No transform from [body] / [camera_init] to [odom]". `publish_odometry_anchor_tf` (default true) turns it off. `/tf_static` is latched, and a re-broadcast of the same child replaces the previous anchor.
+
 ## 7. Check that joint states have arrived
 
 $$

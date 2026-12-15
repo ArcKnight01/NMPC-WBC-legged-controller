@@ -13,6 +13,8 @@ Publishes
     output_topic        nav_msgs/Odometry (pose in odom_frame; twist in base_frame,
                         or in the world/odom frame if twist_frame is "world")
     /tf                 odom_frame -> base_frame, only if publish_tf is true
+    /tf_static          odom_frame -> the external odometry's frame (T_WO, camera_init for FAST-LIO),
+                        each time the anchor is set, only if publish_odometry_anchor_tf is true
 
 The filter runs once per IMU message: predict with the IMU (gravity magnitude
 from the gravity parameter), then correct with forward kinematics from the
@@ -59,7 +61,7 @@ from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Float64MultiArray
 from traversability_aware_legged_interfaces.msg import MeasuredFootContact
-from tf2_ros import TransformBroadcaster
+from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
 from state_estimation.contact import (
     compute_force_magnitude, is_foot_in_stance, is_foot_in_stance_with_hysteresis,
@@ -114,11 +116,13 @@ from state_estimation.robot_model.go2_constants import BASE_LINK, FOOT_NAMES
 from state_estimation.robot_model.rolling_contact import compute_rolling_foot_center_velocities_body
 from state_estimation.robot_model.urdf_model import load_leg_kinematics_model
 from state_estimation.ros_conversions import (
+    convert_anchor_transform_to_message,
     convert_imu_message_to_arrays,
     convert_joint_state_message_to_positions,
     convert_joint_state_message_to_velocities,
     convert_odometry_message_to_pose,
     convert_odometry_message_to_transform,
+    convert_seconds_to_stamp,
     convert_stamp_to_seconds,
     convert_state_to_odometry_message,
     convert_wrench_message_to_force,
@@ -351,6 +355,10 @@ class StateEstimationNode( Node ):
         self.__publish_tf                  = bool( self.declare_parameter( "publish_tf", DEFAULT_PUBLISH_TF,
                                                                            ParameterDescriptor( description = "Broadcast odom_frame -> base_frame." ) ).value )
 
+        #: Whether the external odometry anchor odom_frame -> odometry frame (T_WO) is broadcast on /tf_static.
+        self.__publish_anchor_tf           = bool( self.declare_parameter( "publish_odometry_anchor_tf", True,
+                                                                           ParameterDescriptor( description = "Broadcast the external odometry anchor T_WO as odom_frame -> the odometry's header.frame_id (camera_init for FAST-LIO) on /tf_static, each time it is set." ) ).value )
+
         #: Frame of the published twist.
         self.__twist_frame                 = TwistFrame( self.declare_parameter( "twist_frame", str( DEFAULT_TWIST_FRAME ),
                                                                                  ParameterDescriptor( description = "Twist frame: base (REP 105) or world." ) ).value )
@@ -565,6 +573,9 @@ class StateEstimationNode( Node ):
         #: Anchor transform T_WO from the odometry frame to the world frame, set at the first aligned sample.
         self.__transform_world_odom     = None
 
+        #: header.frame_id of the latest external odometry message (the frame O of T_WO).
+        self.__external_odometry_frame  = ""
+
         #: (p_odo, R_odo, p_hat, R_hat) in the world frame at the previous odometry sample, after its fusion.
         self.__external_odometry_previous = None
 
@@ -601,6 +612,9 @@ class StateEstimationNode( Node ):
 
         #: TF broadcaster of odom_frame -> base_frame; None when publish_tf is false.
         self.__transform_broadcaster     = TransformBroadcaster( self ) if self.__publish_tf else None
+
+        #: Static TF broadcaster of the anchor odom_frame -> odometry frame; None when publish_odometry_anchor_tf is false.
+        self.__anchor_broadcaster        = StaticTransformBroadcaster( self ) if self.__publish_anchor_tf else None
 
 
         # live tuning: the noise standard deviations ( tuning_config.yaml ) can be set from rqt or ros2 param set; every
@@ -928,6 +942,7 @@ class StateEstimationNode( Node ):
 
 
         self.__external_odometry_sample = convert_odometry_message_to_pose( message )
+        self.__external_odometry_frame  = message.header.frame_id
 
 
     def fuse_external_odometry( self, stamp : float ) -> tuple[ float, int ]:
@@ -976,6 +991,7 @@ class StateEstimationNode( Node ):
             if self.__transform_world_odom is None:
                 self.__transform_world_odom = compute_odometry_anchor_transform( self.__state.position, self.__state.rotation,
                                                                                  self.__transform_body_base, odom_position, odom_rotation )
+                self.publish_anchor_transform( odom_time )
                 return nothing
             body_position, body_rotation = compute_odometry_pose_in_world( self.__transform_world_odom, odom_position, odom_rotation )
             base_position, base_rotation = compute_base_pose_from_odometry_body( body_position, body_rotation, self.__transform_body_base )
@@ -1003,6 +1019,7 @@ class StateEstimationNode( Node ):
                                                                                    self.__transform_body_base, odom_position, odom_rotation )
             self.__external_odometry_previous = ( estimate_position, estimate_rotation, estimate_position, estimate_rotation )
             self.__last_odometry_fused_time   = odom_time
+            self.publish_anchor_transform( odom_time )
             return nothing
 
 
@@ -1025,6 +1042,7 @@ class StateEstimationNode( Node ):
             self.__transform_world_odom       = compute_odometry_anchor_transform( estimate_position, estimate_rotation,
                                                                                    self.__transform_body_base, odom_position, odom_rotation )
             self.__external_odometry_previous = ( estimate_position, estimate_rotation, estimate_position, estimate_rotation )
+            self.publish_anchor_transform( odom_time )
             return nothing
         residual = compute_delayed_odometry_residual( estimate_position, estimate_rotation, base_position, base_rotation )
         position_before, rotation_before = self.__state.position, self.__state.rotation
@@ -1034,6 +1052,30 @@ class StateEstimationNode( Node ):
                                               *compute_post_update_pose( estimate_position, estimate_rotation, position_before, rotation_before,
                                                                          self.__state.position, self.__state.rotation ) )
         return nis, dof
+
+
+    def publish_anchor_transform( self, odom_time : float ) -> None:
+        """
+        Broadcast the external odometry anchor T_WO as odom_frame -> the odometry's frame on /tf_static.
+
+        Called each time T_WO is set (first sample, re-anchor after a rejected increment), so the odometry's own
+        transform ( camera_init -> body for FAST-LIO ) joins the TF tree and its body pose is drawn in odom_frame.
+
+        Parameters
+        ----------
+        odom_time : float
+            Stamp of the external odometry sample that set the anchor, s.
+        """
+
+
+        # Reference: contract:se-odometry-anchor-transform-message
+        # Companion: ../pseudocode/state_estimation_node.md#publish-anchor-transform-pseudocode
+        # pseudo-code:
+        # if enabled and the odometry frame is known: broadcast_static( convert_anchor_transform_to_message( T_WO, t_o, odom_frame, O ) )
+        if self.__anchor_broadcaster is None or not self.__external_odometry_frame:
+            return
+        self.__anchor_broadcaster.sendTransform( convert_anchor_transform_to_message( self.__transform_world_odom, convert_seconds_to_stamp( odom_time ),
+                                                                                      self.__odom_frame, self.__external_odometry_frame ) )
 
 
     def publish_odometry( self, imu_message : Imu, gyro : np.ndarray ) -> None:

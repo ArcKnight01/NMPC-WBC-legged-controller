@@ -530,6 +530,39 @@ def convert_odometry_message_to_transform( message : Odometry ) -> TransformStam
 
 Reusing the header keeps the TF and the odometry topic on one stamp; only [state_estimation_node](state_estimation_node.md) calls it, and only with `publish_tf` on.
 
+## 11b. Convert the external odometry anchor to a transform (added 2026-12-15)
+
+<a id="convert-anchor-transform-to-message-pseudocode"></a>
+
+[contract:se-odometry-anchor-transform-message](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#contract:se-odometry-anchor-transform-message) · [`se_fuse`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-convert-anchor-transform-to-message) · [`state_estimation.ros_conversions.convert_anchor_transform_to_message()`](../state_estimation/ros_conversions.py#L363) · Exact · live with external odometry.
+
+
+$$
+\mathbf T_{W \to O} = \big(\mathbf T_{WO}[0{:}3,\,3],\ \mathbf q(\mathbf T_{WO}[0{:}3,\,0{:}3])\big)
+$$
+
+- Inputs: $\mathbf T_{WO}$ (4 x 4, m); the stamp; `odom_frame` $W$; the odometry frame $O$.
+- Outputs: the `geometry_msgs/TransformStamped` $W \to O$, quaternion $(w, x, y, z)$ with $w \ge 0$ from `compute_quaternion_from_rotation`.
+
+<!-- CODE state_estimation/ros_conversions.py convert_anchor_transform_to_message -->
+
+```python
+def convert_anchor_transform_to_message( transform_world_odom : np.ndarray, stamp : Time, odom_frame : str, odometry_frame : str ) -> TransformStamped:
+    # pseudo-code:
+    # T = ( stamp, parent = odom_frame, child = odometry_frame, translation = T_WO[ 0:3, 3 ], rotation = quaternion( T_WO[ 0:3, 0:3 ] ) )
+    transform                 = TransformStamped()
+    transform.header.stamp    = stamp
+    transform.header.frame_id = odom_frame
+    transform.child_frame_id  = odometry_frame
+    translation               = transform.transform.translation
+    rotation                  = transform.transform.rotation
+    translation.x, translation.y, translation.z = transform_world_odom[ 0:3, 3 ]
+    rotation.w, rotation.x, rotation.y, rotation.z = compute_quaternion_from_rotation( transform_world_odom[ 0:3, 0:3 ] )
+    return transform
+```
+
+Only [state_estimation_node](state_estimation_node.md) `publish_anchor_transform` calls it.
+
 ## 12. Convert a ground-truth sample to odometry
 
 $$

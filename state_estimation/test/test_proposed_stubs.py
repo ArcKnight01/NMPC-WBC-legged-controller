@@ -916,3 +916,35 @@ def test_ros_conversions() -> None:
 
 if __name__ == "__main__":
     sys.exit( pytest.main( [ __file__, "-q" ] ) )
+
+
+def test_convert_anchor_transform_to_message() -> None:
+    """
+    The anchor T_WO becomes odom_frame -> odometry_frame with T_WO's translation and quaternion (contract:se-odometry-anchor-transform-message; skipped without ROS).
+
+    T_WO = ( Rz(90 deg), ( 1, -2, 0.5 ) ): translation ( 1, -2, 0.5 ) m, q = ( cos 45 deg, 0, 0, sin 45 deg ), frames odom -> camera_init, stamp kept.
+    """
+
+
+    # pseudo-code:
+    # as in the docstring
+
+
+    pytest.importorskip( "geometry_msgs.msg" )
+    pytest.importorskip( "control_input_msgs.msg" )
+    ros_conversions = importlib.import_module( "state_estimation.ros_conversions" )
+
+
+    transform_world_odom             = np.eye( 4 )
+    transform_world_odom[ 0:3, 0:3 ] = np.array( [ [ 0.0, -1.0, 0.0 ], [ 1.0, 0.0, 0.0 ], [ 0.0, 0.0, 1.0 ] ] )
+    transform_world_odom[ 0:3, 3 ]   = [ 1.0, -2.0, 0.5 ]
+    stamp                            = ros_conversions.convert_seconds_to_stamp( 7.5 )
+    message                          = ros_conversions.convert_anchor_transform_to_message( transform_world_odom, stamp, "odom", "camera_init" )
+
+
+    assert message.header.stamp == stamp
+    assert message.header.frame_id == "odom"
+    assert message.child_frame_id == "camera_init"
+    translation, rotation = message.transform.translation, message.transform.rotation
+    np.testing.assert_allclose( [ translation.x, translation.y, translation.z ], [ 1.0, -2.0, 0.5 ] )
+    np.testing.assert_allclose( [ rotation.w, rotation.x, rotation.y, rotation.z ], [ np.cos( np.pi / 4.0 ), 0.0, 0.0, np.sin( np.pi / 4.0 ) ], atol = 1e-12 )

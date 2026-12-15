@@ -359,6 +359,48 @@ def convert_odometry_message_to_transform( message : Odometry ) -> TransformStam
     return transform
 
 
+# 03_state_estimation/03_odometry_fusion_and_output.md (contract:se-odometry-anchor-transform-message), added 2026-12-15: the external odometry's frame in the TF tree
+def convert_anchor_transform_to_message( transform_world_odom : np.ndarray, stamp : Time, odom_frame : str, odometry_frame : str ) -> TransformStamped:
+    """
+    Convert the external odometry anchor T_WO to the odom_frame -> odometry_frame transform.
+
+    Parameters
+    ----------
+    transform_world_odom : ndarray, shape (4, 4)
+        T_WO, the external odometry's frame O in the filter's world frame W.
+    stamp : builtin_interfaces.msg.Time
+        Stamp of the transform (the external odometry sample's).
+    odom_frame : str
+        header.frame_id, the filter's world frame W.
+    odometry_frame : str
+        child_frame_id, the external odometry's frame O (its messages' header.frame_id, camera_init for FAST-LIO).
+
+    Returns
+    -------
+    geometry_msgs.msg.TransformStamped
+        T_WO as a transform: translation T_WO[ 0:3, 3 ], rotation quaternion( T_WO[ 0:3, 0:3 ] ).
+    """
+
+
+    # Reference: contract:se-odometry-anchor-transform-message
+    # Companion: ../pseudocode/ros_conversions.md#convert-anchor-transform-to-message-pseudocode
+    # pseudo-code:
+    # T = ( stamp, parent = odom_frame, child = odometry_frame, translation = T_WO[ 0:3, 3 ], rotation = quaternion( T_WO[ 0:3, 0:3 ] ) )
+
+
+    transform                 = TransformStamped()
+    transform.header.stamp    = stamp
+    transform.header.frame_id = odom_frame
+    transform.child_frame_id  = odometry_frame
+    translation               = transform.transform.translation
+    rotation                  = transform.transform.rotation
+    translation.x, translation.y, translation.z = transform_world_odom[ 0:3, 3 ]
+    rotation.w, rotation.x, rotation.y, rotation.z = compute_quaternion_from_rotation( transform_world_odom[ 0:3, 0:3 ] )
+
+
+    return transform
+
+
 def convert_ground_truth_sample_to_odometry_message( sample : GroundTruthSample, world_frame : str, base_frame : str ) -> Odometry:
     """
     Convert a ground-truth sample to nav_msgs/Odometry.

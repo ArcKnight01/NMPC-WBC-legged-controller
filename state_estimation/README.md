@@ -54,6 +54,7 @@ Propagates the contact-aided EKF with every IMU sample, corrects it at stamp-bas
 **TF:**
 
 - Published: `odom` → `base`: The estimated pose, only with `publish_tf: true`.
+- Published (`/tf_static`): `odom` → the external odometry's frame (`camera_init` for FAST-LIO): the anchor $\mathbf T_{WO}$, each time it is set, with `publish_odometry_anchor_tf: true` (default) and an external odometry topic. FAST-LIO's own `camera_init` → `body` then joins the TF tree.
 
 ### `ground_truth`
 
@@ -198,6 +199,7 @@ Essential parameters:
 - `executor` (`single_threaded`): The rclpy executor. `single_threaded` keeps memory bounded: with `sensor_qos_depth: 1` DDS holds only the newest sample per topic, so samples the node cannot serve in time are overwritten. `events` (rclpy's `EventsExecutor`, `rclpy.experimental`) has about a third of the per-message overhead, but it queues one event per arriving message in an unbounded native queue; while the node is CPU-bound that queue grows (42–57 MB/min in the MPC + WBC simulation, 2026-12-08) and the samples it serves grow stale. Bag replay (`go2_sim_test_hybrid_custom_planner_20261208_133600`, about 10 kHz of sensor messages): at 1x both give the same odometry rate (about 310 Hz; about 180 vs 215 Hz on a clocked-down CPU); at 8x `events` grew 114 → 200 MB and never returned, `single_threaded` stayed at 117 MB. The 272 Hz figure that once motivated `events` was measured with a deeper sensor queue (`sensor_qos_depth: 50`).
 - `joint_state_matching: at_or_before` keeps at most 512 joint states after its 0.1 s span trim, so repeated or frozen source stamps cannot grow the history.
 - `publish_tf` (`false`): Broadcast `odom` → `base`.
+- `publish_odometry_anchor_tf` (`true`): Broadcast the external odometry anchor `odom` → `camera_init` on `/tf_static` (contract:se-odometry-anchor-transform-message).
 
 ## Launch Files
 
