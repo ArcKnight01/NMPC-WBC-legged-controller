@@ -17,6 +17,7 @@ namespace terrain_aware_legged_wbc{
     {
         // s: step along the motion for Adot_G; the root is translation + ZYX, so q + h v is the exact integration.
         // Central difference error ~ h^2 |v|^3 (1e-12 for |v| ~ 10) against rounding ~ 1e-16 / h (1e-10)
+        /// Step h of the central difference ( A_G( q + h v ) - A_G( q - h v ) ) / ( 2 h ) that forms Adot_G.
         constexpr double MOMENTUM_RATE_TIME_STEP = 1e-6;
     }
 

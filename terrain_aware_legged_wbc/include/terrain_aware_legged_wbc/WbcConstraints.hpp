@@ -22,30 +22,42 @@ namespace terrain_aware_legged_wbc{
 
     /** Rows A z = b: a hard equality, or a task whose squared error is minimized. */
     struct Task{
-        Eigen::MatrixXd A;    // shape ( rows, 42 )
-        Eigen::VectorXd b;    // shape ( rows, )
+        /// Row matrix acting on z = ( qddot, f, tau ), shape ( rows, 42 ).
+        Eigen::MatrixXd A;
+        /// Right-hand side of A z = b, shape ( rows, ).
+        Eigen::VectorXd b;
     };
 
     /** Rows A z <= b. */
     struct InequalityTask{
-        Eigen::MatrixXd A;    // shape ( rows, 42 )
-        Eigen::VectorXd b;    // shape ( rows, )
+        /// Row matrix acting on z = ( qddot, f, tau ), shape ( rows, 42 ).
+        Eigen::MatrixXd A;
+        /// Upper side of A z <= b, shape ( rows, ).
+        Eigen::VectorXd b;
     };
 
     /** Bounds lower <= z <= upper on the decision vector. */
     struct VariableBounds{
+        /// Lower bound on z = ( qddot, f, tau ), -qpOASES::INFTY where unbounded; -tau_max on the 12 torques.
         Eigen::Matrix<double, 42, 1> lower;
+        /// Upper bound on z, qpOASES::INFTY where unbounded; tau_max on the 12 torques.
         Eigen::Matrix<double, 42, 1> upper;
     };
 
     /** Model terms at the measured state, used by the constraints and the swing task. */
     struct MeasuredModelTerms{
-        Eigen::Matrix<double, 18, 18> massMatrix;         // M( q )
-        Eigen::Matrix<double, 18, 1>  nonlinearEffects;   // b( q, qdot ): Coriolis, centrifugal, gravity
-        Eigen::Matrix<double, 12, 18> footJacobian;       // J, four 3x18 foot Jacobians, world-aligned, FL, FR, RL, RR
-        Eigen::Matrix<double, 12, 1>  footJacobianRateTimesVelocity;    // Jdot qdot, same order
-        std::array<Eigen::Vector3d, 4> footPositions;     // p_i, odom
-        std::array<Eigen::Vector3d, 4> footVelocities;    // pdot_i = J_i qdot, odom
+        /// Joint-space mass matrix M( q ), shape ( 18, 18 ).
+        Eigen::Matrix<double, 18, 18> massMatrix;
+        /// Nonlinear effects b( q, qdot ): Coriolis, centrifugal and gravity terms, shape ( 18, ).
+        Eigen::Matrix<double, 18, 1>  nonlinearEffects;
+        /// Stacked foot Jacobian J: four 3x18 translational Jacobians, world-aligned, order FL, FR, RL, RR.
+        Eigen::Matrix<double, 12, 18> footJacobian;
+        /// Drift Jdot qdot of the stacked foot Jacobian, m/s^2, same foot order.
+        Eigen::Matrix<double, 12, 1>  footJacobianRateTimesVelocity;
+        /// Measured foot positions p_i, m, odom frame.
+        std::array<Eigen::Vector3d, 4> footPositions;
+        /// Measured foot velocities pdot_i = J_i qdot, m/s, odom frame.
+        std::array<Eigen::Vector3d, 4> footVelocities;
     };
 
 

@@ -42,34 +42,54 @@ namespace terrain_aware_legged_wbc{
 
     namespace{
 
-        constexpr double DEFAULT_CONTROL_RATE                    = 200.0;   // Hz: go2_description gazebo.yaml controller update_rate
-        constexpr double DEFAULT_CONTACT_MAX_AGE                 = 0.05;    // s: state_estimation.yaml foot_force_timeout
-        constexpr double DEFAULT_TERRAIN_TIMEOUT                 = 2.0;     // s: footholds.yaml terrain_timeout (5 Hz map)
-        constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE            = 0.0;     // s: source stamps after the node clock are rejected
-        constexpr int    DEFAULT_MAX_WORKING_SET_RECALCULATIONS  = 20;      // qpOASES nWSR of the reference WeightedWbc.cpp
-        constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]     = "go2_description";   // URDF and task.info, as the MPC
-        constexpr char   DEFAULT_ODOM_FRAME[]                    = "odom";  // state_estimation.yaml odom_frame
-        constexpr char   DEFAULT_BASE_FRAME[]                    = "base";  // state_estimation.yaml base_frame
-        constexpr char   DEFAULT_CONTACT_GEOMETRY[]              = "terrain";        // terrain | world_up
-        constexpr char   DEFAULT_CONTACT_FRAME_FALLBACK[]        = "world_up";       // world_up | reject (hand-off dropout, 2026-12-09)
-        constexpr char   DEFAULT_SAMPLE_TIME[]                   = "aligned_state";  // aligned_state | current_tick
-        constexpr char   DEFAULT_CONTACT_SWITCH_HANDLING[]       = "strict";         // strict | continuous (fall audit 2026-12-06, F3)
-        constexpr char   DEFAULT_CONTROL_CLOCK[]                 = "steady";         // steady | ros (F4)
-        constexpr char   DEFAULT_FRICTION_PYRAMID[]              = "inner";          // inner | outer (F6)
-        constexpr char   DEFAULT_REJECTED_TICK_RESPONSE[]        = "hold";           // hold | resend_last (R26)
-        constexpr char   DEFAULT_QP_REGULARISATION[]             = "none";           // none | qpoases (R21)
-        constexpr char   DEFAULT_JOINT_STATE_DUPLICATE_STAMPS[]  = "reject";         // reject | replace
-        constexpr double MISSING_COMMISSIONING_VALUE             = std::numeric_limits<double>::quiet_NaN();   // no default exists
+        /// Default update_rate, Hz (go2_description gazebo.yaml controller update_rate).
+        constexpr double DEFAULT_CONTROL_RATE                    = 200.0;
+        /// Default contact_max_age, s (state_estimation.yaml foot_force_timeout).
+        constexpr double DEFAULT_CONTACT_MAX_AGE                 = 0.05;
+        /// Default terrain_timeout, s (footholds.yaml terrain_timeout, 5 Hz map).
+        constexpr double DEFAULT_TERRAIN_TIMEOUT                 = 2.0;
+        /// Default clock_skew_tolerance, s; 0 rejects any source stamp after the node clock.
+        constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE            = 0.0;
+        /// Default max_working_set_recalculations: the qpOASES nWSR of the reference WeightedWbc.cpp.
+        constexpr int    DEFAULT_MAX_WORKING_SET_RECALCULATIONS  = 20;
+        /// Default robot_pkg holding the URDF and task.info, the same package the MPC loads.
+        constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]     = "go2_description";
+        /// Default odom_frame (state_estimation.yaml odom_frame).
+        constexpr char   DEFAULT_ODOM_FRAME[]                    = "odom";
+        /// Default base_name (state_estimation.yaml base_frame).
+        constexpr char   DEFAULT_BASE_FRAME[]                    = "base";
+        /// Default contact_geometry: terrain | world_up.
+        constexpr char   DEFAULT_CONTACT_GEOMETRY[]              = "terrain";
+        /// Default contact_frame_fallback: world_up | reject (hand-off dropout, 2026-12-09).
+        constexpr char   DEFAULT_CONTACT_FRAME_FALLBACK[]        = "world_up";
+        /// Default sample_time: aligned_state | current_tick.
+        constexpr char   DEFAULT_SAMPLE_TIME[]                   = "aligned_state";
+        /// Default contact_switch_handling: strict | continuous (fall audit 2026-12-06, F3).
+        constexpr char   DEFAULT_CONTACT_SWITCH_HANDLING[]       = "strict";
+        /// Default control_clock: steady | ros (F4).
+        constexpr char   DEFAULT_CONTROL_CLOCK[]                 = "steady";
+        /// Default friction_pyramid: inner | outer (F6).
+        constexpr char   DEFAULT_FRICTION_PYRAMID[]              = "inner";
+        /// Default rejected_tick_response: hold | resend_last (R26).
+        constexpr char   DEFAULT_REJECTED_TICK_RESPONSE[]        = "hold";
+        /// Default qp_regularisation: none | qpoases (R21).
+        constexpr char   DEFAULT_QP_REGULARISATION[]             = "none";
+        /// Default joint_state_duplicate_stamps: reject | replace.
+        constexpr char   DEFAULT_JOINT_STATE_DUPLICATE_STAMPS[]  = "reject";
+        /// Default of a commissioning parameter that has no default; NaN makes the node refuse to start until it is set.
+        constexpr double MISSING_COMMISSIONING_VALUE             = std::numeric_limits<double>::quiet_NaN();
 
+        /// Go2 effort-controller joint order FL, FR, RL, RR (hip, thigh, calf); the only accepted joints value.
         const std::vector<std::string> DEFAULT_JOINT_NAMES = { "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
                                                                "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
                                                                "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
                                                                "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" };
+        /// Foot frames of the URDF, order FL, FR, RL, RR; each must exist in the model.
         const std::vector<std::string> FOOT_FRAME_NAMES    = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };
 
 
         /**
-         * Is a source stamp inside the freshness window ending at a time?
+         * Decide whether a source stamp lies inside the freshness window ending at a time.
          *
          * @param stamp          s, source stamp.
          * @param time           s, the time it is judged at.
@@ -108,6 +128,13 @@ namespace terrain_aware_legged_wbc{
         }
 
 
+        /**
+         * Build a parameter descriptor with its description; every parameter except the live-tunable ones is read-only.
+         *
+         * @param description    Text shown by ros2 param describe and rqt.
+         * @param isLiveTunable  True for the tuning parameters that may be set while the node runs.
+         * @return               The descriptor, read_only = !isLiveTunable.
+         */
         rcl_interfaces::msg::ParameterDescriptor describeParameter( const std::string & description, bool isLiveTunable = false )
         {
             // core and design parameters are read once at startup: read_only makes rqt and ros2 param set refuse them
@@ -781,15 +808,6 @@ namespace terrain_aware_legged_wbc{
     }
 
 
-    /**
-     * Whether the last dispatched torque may be sent again on a rejected tick.
-     *
-     * @param hasLastTorque  A torque has been dispatched since the last input reset.
-     * @param now            s, node clock at the tick.
-     * @param lastTime       s, sample time of the last dispatched torque.
-     * @param maximumAge     s, state_max_age.
-     * @return               hasLastTorque and now - lastTime <= maximumAge.
-     */
     bool WbcNode::isLastTorqueResendable( bool hasLastTorque, double now, double lastTime, double maximumAge )
     {
 

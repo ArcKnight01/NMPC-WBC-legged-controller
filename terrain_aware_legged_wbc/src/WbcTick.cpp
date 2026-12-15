@@ -18,6 +18,12 @@ namespace terrain_aware_legged_wbc{
 
     namespace{
 
+        /**
+         * Build a rejected tick result that carries its reason and no torque.
+         *
+         * @param reason  Plain-text cause of the rejection.
+         * @return        isAccepted false, the reason, and zero torques.
+         */
         WbcTickResult rejectTick( const std::string & reason )
         {
             WbcTickResult result;

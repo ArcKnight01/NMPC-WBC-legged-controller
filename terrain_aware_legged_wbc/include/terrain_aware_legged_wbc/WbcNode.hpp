@@ -34,35 +34,88 @@ namespace terrain_aware_legged_wbc{
 
     /** One thresholded force sample of one foot. */
     struct ContactRecord{
-        double stamp;        // s, force-sensor stamp
-        double touchdown;    // s, stamp of the observed swing-to-stance edge; 0 when none
+        /// Force-sensor stamp, s.
+        double stamp;
+        /// Stamp of the observed swing-to-stance edge, s; 0 when none.
+        double touchdown;
+        /// Measured stance of the foot (the message's in_contact flag).
         bool   isInStance;
     };
 
     /** One elevation map at its stamp. */
     struct MapRecord{
-        double                           stamp;      // s
-        locomotion_reference::TerrainMap terrain;    // odom-frame elevation grid
+        /// Source stamp of the elevation map, s.
+        double                           stamp;
+        /// Elevation grid, odom frame.
+        locomotion_reference::TerrainMap terrain;
     };
 
     /** The contact frame frozen at a physical touchdown, kept until lift-off. */
     struct FrozenContact{
-        double          touchdown;    // s, touchdown stamp it belongs to
-        double          mapStamp;     // s, stamp of the map the normal came from
-        Eigen::Vector3d position;     // m, foot centre at touchdown, odom
-        Eigen::Matrix3d frame;        // R_WC, columns t_1, t_2, n
+        /// Touchdown stamp this contact belongs to, s; a different touchdown retires it.
+        double          touchdown;
+        /// Stamp of the map the normal came from, s.
+        double          mapStamp;
+        /// Foot centre at touchdown, m, odom frame.
+        Eigen::Vector3d position;
+        /// Contact frame R_WC with columns t_1, t_2, n.
+        Eigen::Matrix3d frame;
     };
 
     class WbcNode : public rclcpp::Node{
         public:
+            /**
+             * Load the model and task values, read every parameter once and create the interfaces and the control timer.
+             *
+             * @param options  Node options from the component container.
+             * @throws std::invalid_argument  if the joint order, model, torque limits, foot frames or a parameter is
+             *                                invalid, or any commissioning value is missing.
+             */
             explicit WbcNode( const rclcpp::NodeOptions& options );
 
         private:
             // callbacks: subscriptions only convert and store; the timer runs the tick
+
+            /**
+             * Admit a new MPC policy from its current writer, or reject it on ~/status.
+             *
+             * A policy is rejected when its writer is unknown or retired, its origin init_observation.time is stale,
+             * it is not newer than the stored one (epoch, then sequence and origin), a new writer's origin precedes
+             * the stored one, or it fails decodeWbcPolicy. A new writer or epoch retires the previous writer and
+             * clears the joint-rate history and the last dispatch.
+             *
+             * @param message      Flattened MPC policy.
+             * @param messageInfo  Receive information; its publisher GID identifies the writer.
+             */
             void policyCallback( ocs2_msgs::msg::MpcFlattenedController::ConstSharedPtr message, const rclcpp::MessageInfo & messageInfo );
+
+            /**
+             * Store a fresh odometry sample in baseRecords, or report its rejection on ~/status.
+             *
+             * @param message  Odometry with header frame odom_frame and child frame base_name, twist in the base frame.
+             */
             void odometryCallback( nav_msgs::msg::Odometry::ConstSharedPtr message );
+
+            /**
+             * Store a fresh, finite joint state in the controller joint order in jointRecords, or report its rejection.
+             *
+             * @param message  Joint state; a repeated stamp replaces the newest record only with joint_state_duplicate_stamps replace.
+             */
             void jointStatesCallback( sensor_msgs::msg::JointState::ConstSharedPtr message );
+
+            /**
+             * Store a fresh measured contact sample in its foot's contactRecords, or report its rejection.
+             *
+             * @param message  Measured contact of one foot; rejected unless foot_index < 4, the frame is set and
+             *                 0 <= touchdown_time <= stamp.
+             */
             void measuredContactCallback( traversability_aware_legged_interfaces::msg::MeasuredFootContact::ConstSharedPtr message );
+
+            /**
+             * Store a fresh odom-frame elevation map in mapRecords, or report its rejection (contact_geometry terrain only).
+             *
+             * @param message  Grid map with an elevation layer, header frame odom_frame.
+             */
             void elevationMapCallback( grid_map_msgs::msg::GridMap::ConstSharedPtr message );
 
             /**
@@ -79,6 +132,15 @@ namespace terrain_aware_legged_wbc{
             /** One control tick (the former timer body): true when a torque was published, false on a rejected tick. */
             bool dispatchControlTick();
 
+            /**
+             * Decide whether the last dispatched torque may be sent again on a rejected tick.
+             *
+             * @param hasLastTorque  A torque has been dispatched since the last input reset.
+             * @param now            s, node clock at the tick.
+             * @param lastTime       s, sample time of the last dispatched torque.
+             * @param maximumAge     s, state_max_age.
+             * @return               hasLastTorque and now - lastTime <= maximumAge.
+             */
             static bool isLastTorqueResendable( bool hasLastTorque, double now, double lastTime, double maximumAge );
 
             /**
@@ -111,70 +173,122 @@ namespace terrain_aware_legged_wbc{
             void resetInputs();
 
             // configuration (read once)
+            /// Controller joint order FL, FR, RL, RR (hip, thigh, calf); must equal the Go2 default order.
             std::vector<std::string> jointNames;
+            /// Required header frame of the odometry and the elevation map (odom_frame).
             std::string              odomFrame;
+            /// Required child frame of the odometry (base_name).
             std::string              baseFrame;
+            /// Fixed tick parameters; the live-tunable gains, weights and mu are rewritten between ticks.
             WbcTickParameters        tickParameters;
+            /// Oldest admissible odometry and joint-state stamp, and the largest derivative interval, s.
             double                   stateMaxAge;
+            /// Largest odometry to joint-state stamp difference, and the widest interpolation bracket, s.
             double                   stateMaxSkew;
+            /// Oldest admissible policy origin init_observation.time, s.
             double                   policyMaxAge;
+            /// Oldest admissible measured-contact stamp, s.
             double                   contactMaxAge;
+            /// Oldest admissible elevation map, at receipt and at a touchdown, s.
             double                   terrainTimeout;
-            double                   clockSkewTolerance;      // s, source stamps up to this far after the node clock are accepted
+            /// How far a source stamp may lie after the node clock and still be accepted, s.
+            double                   clockSkewTolerance;
+            /// Steady-clock budget from tick start to dispatch, s.
             double                   controlDeadline;
+            /// contact_geometry: terrain (true) | world_up (false).
             bool                     isTerrainContactGeometry;
-            bool                     isWorldUpFrameFallback;           // contact_frame_fallback: world_up
+            /// contact_frame_fallback: world_up (true) | reject (false).
+            bool                     isWorldUpFrameFallback;
+            /// sample_time: current_tick (true) | aligned_state (false).
             bool                     isCurrentTickSampleTime;
-            bool                     isContinuousAcrossSwitches;    // contact_switch_handling: continuous | strict
-            bool                     isLastTorqueResent;            // rejected_tick_response: resend_last | hold
-            bool                     isEqualJointStampReplaced;     // joint_state_duplicate_stamps: replace | reject
+            /// contact_switch_handling: continuous (true) | strict (false).
+            bool                     isContinuousAcrossSwitches;
+            /// rejected_tick_response: resend_last (true) | hold (false).
+            bool                     isLastTorqueResent;
+            /// joint_state_duplicate_stamps: replace (true) | reject (false).
+            bool                     isEqualJointStampReplaced;
 
             /** The last dispatched joint-rate reference and torque, for rejected_tick_response resend_last. */
             struct DispatchedCommand{
-                double                           time;                  // s, sample time
+                /// Sample time of the dispatched command, s.
+                double                           time;
+                /// policy_sequence of the policy the command was computed from.
                 uint64_t policySequence;
+                /// The published joint-rate reference and torque, re-sent unchanged.
                 traversability_aware_legged_interfaces::msg::JointEffortCommand command;
             };
+            /// Last dispatched command; cleared by a new policy writer or epoch and by an input reset.
             std::optional<DispatchedCommand> lastDispatch;
+            /// feedback_diagnostics: publish u_ff + K (x_meas - x_nom) on ~/evaluated_policy_input.
             bool                     isFeedbackDiagnosticEnabled;
 
             // models (separate measured and desired data)
+            /// Pinocchio model and data evaluated at the measured state.
             std::unique_ptr<ocs2::PinocchioInterface> measuredModel;
+            /// Copy of the model with its own data, evaluated at the planned state.
             std::unique_ptr<ocs2::PinocchioInterface> desiredModel;
 
             // stamped input records
+            /// Odometry records in stamp order, retained for state_max_age + contact_max_age.
             std::deque<StampedBase>                   baseRecords;
+            /// Joint-state records in stamp order, retained for state_max_age + contact_max_age.
             std::deque<StampedJoints>                 jointRecords;
+            /// Elevation maps in stamp order, retained for terrain_timeout + state_max_age.
             std::deque<MapRecord>                     mapRecords;
+            /// Measured contact records per foot (FL, FR, RL, RR) in stamp order, retained for state_max_age.
             std::array<std::deque<ContactRecord>, 4>  contactRecords;
+            /// Contact frame frozen at each foot's current touchdown; empty in swing or before the first frame.
             std::array<std::optional<FrozenContact>, 4> frozenContacts;
 
             // admitted policy and its identity
+            /// The admitted MPC policy; empty until the first one and after an input reset.
             std::optional<ocs2::PrimalSolution> policy;
+            /// DDS publisher GID (hexadecimal) of the admitted policy's writer.
             std::string                         policyWriter;
+            /// Earlier writers, whose policies are rejected from then on.
             std::set<std::string>               retiredPolicyWriters;
+            /// reset_epoch of the admitted policy.
             uint64_t                            policyEpoch    = 0;
+            /// policy_sequence of the admitted policy.
             uint64_t                            policySequence = 0;
+            /// Origin init_observation.time of the admitted policy, s.
             double                              policyOrigin   = 0.0;
 
             // tick state
+            /// Previous admitted policy sample, for the joint-rate backward difference.
             DesiredJointVelocityHistory jointVelocityHistory;
+            /// Number of control ticks run, reported on ~/status.
             uint64_t                    tickCount     = 0;
+            /// Node clock at the previous tick, s; a later tick at an earlier time resets the inputs.
             double                      lastClockTime = 0.0;
 
+            /// Subscription to the MPC policy (reliable, transient local, depth 1).
             rclcpp::Subscription<ocs2_msgs::msg::MpcFlattenedController>::SharedPtr                   policySubscription;
+            /// Subscription to the estimator odometry.
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr                                  odometrySubscription;
+            /// Subscription to the joint states.
             rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr                             jointStatesSubscription;
+            /// Subscription to the measured foot contact.
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::MeasuredFootContact>::SharedPtr measuredContactSubscription;
+            /// Subscription to the elevation map; created only for contact_geometry terrain.
             rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr                              elevationMapSubscription;
+            /// Publisher of the joint-rate reference and torque, every accepted tick.
             rclcpp::Publisher<traversability_aware_legged_interfaces::msg::JointEffortCommand>::SharedPtr commandPublisher;
+            /// Publisher of rejections and diagnostics on ~/status.
             rclcpp::Publisher<std_msgs::msg::String>::SharedPtr                                       statusPublisher;
+            /// Publisher of the evaluated feedback policy input; created only with feedback_diagnostics.
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                            evaluatedPolicyInputPublisher;
-            double statusFps = 0.0;    // publishers.status.fps, Hz; 0: every message
-            double lastStatusMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
-            double evaluatedPolicyInputFps = 0.0;    // publishers.evaluated_policy_input.fps, Hz; 0: every message
-            double lastEvaluatedPolicyInputMessageTime = -std::numeric_limits<double>::infinity();    // node clock, s
+            /// publishers.status.fps, Hz; 0: every message.
+            double statusFps = 0.0;
+            /// Node clock of the last published status message, s.
+            double lastStatusMessageTime = -std::numeric_limits<double>::infinity();
+            /// publishers.evaluated_policy_input.fps, Hz; 0: every message.
+            double evaluatedPolicyInputFps = 0.0;
+            /// Node clock of the last published evaluated-policy-input message, s.
+            double lastEvaluatedPolicyInputMessageTime = -std::numeric_limits<double>::infinity();
+            /// Control timer at update_rate, on the steady clock or the node clock (control_clock).
             rclcpp::TimerBase::SharedPtr                                                              controlTimer;
+            /// Keeps the live-tuning parameter callback registered.
             rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr                         tuningCallbackHandle;
     };
 
