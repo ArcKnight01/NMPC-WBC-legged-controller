@@ -39,12 +39,15 @@ from read_bags import ANALYSIS_ROOT, read_bag
 from trajectory_analysis import get_estimate_topic
 
 
+#: Topics read from each bag (ground truth, goals, planned path and both odometry estimates).
 TOPICS     = [ "/ground_truth/odom", "/goal_pose", "/path", "/odom", "/state_estimation/odom" ]
+
+#: Folder of the Gazebo worlds, whose meshes/<world>_heights.npz hold the exact ground truth height grids.
 WORLDS_DIR = ANALYSIS_ROOT.parents[ 2 ] / "worlds"       # traversability/worlds (this repository sits in traversability/src)
 
 
 def get_run_description( bag : pathlib.Path ) -> dict:
-    """The bag's sibling <bag>.run.yaml (fixed_route_test), or an empty dict."""
+    """Read the bag's sibling <bag>.run.yaml (fixed_route_test), or return an empty dict."""
 
 
     run_file = bag.parent / f"{bag.name}.run.yaml"
@@ -52,7 +55,7 @@ def get_run_description( bag : pathlib.Path ) -> dict:
 
 
 def get_goal_distances( truth : pd.DataFrame, goals : pd.DataFrame ) -> np.ndarray:
-    """d_i = min over t_i <= t < t_(i+1) of | p_truth( t ) - g_i | ( m ); nan when no ground truth falls in the window."""
+    """Compute d_i = min over t_i <= t < t_(i+1) of | p_truth( t ) - g_i | ( m ); nan when no ground truth falls in the window."""
 
 
     # pseudo-code:
@@ -70,7 +73,7 @@ def get_goal_distances( truth : pd.DataFrame, goals : pd.DataFrame ) -> np.ndarr
 
 
 def get_run( bag : str, label : str, tolerance : float, world : str = "" ) -> dict:
-    """The series and the per-goal table of one run."""
+    """Read the series and the per-goal table of one run."""
 
 
     data           = read_bag( bag, topics = TOPICS )
@@ -100,7 +103,7 @@ def get_run( bag : str, label : str, tolerance : float, world : str = "" ) -> di
 
 
 def plot_terrain( ax, description : dict ) -> None:
-    """Contours of the world's exact ground truth height, shifted by the spawn into the odom frame (if the world has one)."""
+    """Draw contours of the world's exact ground truth height, shifted by the spawn into the odom frame (if the world has one)."""
 
 
     world = pathlib.Path( str( description.get( "world", "" ) ) )
@@ -116,7 +119,7 @@ def plot_terrain( ax, description : dict ) -> None:
 
 
 def plot_runs( runs : list[ dict ] ) -> plt.Figure:
-    """One panel per run, shared axes: terrain, planned path, goals, estimate and ground truth."""
+    """Plot one panel per run, shared axes: terrain, planned path, goals, estimate and ground truth."""
 
 
     figure, axes = plt.subplots( 1, len( runs ), figsize = ( 8.0 * len( runs ), 8.0 ), sharex = True, sharey = True, squeeze = False )
@@ -146,6 +149,9 @@ def plot_runs( runs : list[ dict ] ) -> plt.Figure:
 
 
 def main() -> None:
+    """Plot the goal-pose runs given on the command line and write the figure and the per-goal table."""
+
+
     parser = argparse.ArgumentParser( description = __doc__, formatter_class = argparse.RawDescriptionHelpFormatter )
     parser.add_argument( "bags", nargs = "+", help = "bag folders (analysis/data/<name> or paths), e.g. the baseline first" )
     parser.add_argument( "--labels", nargs = "+", help = "one label per bag (default: bag names)" )

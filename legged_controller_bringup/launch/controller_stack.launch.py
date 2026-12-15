@@ -1,7 +1,7 @@
 """
 Created on Sun Dec 06 14:00:00 2026
 
-Starts the custom Go2 controller stack with one named parameter profile: state_estimation, gait_scheduler, mpc_node,
+Starts our MPC-WBC controller implementation with one named parameter profile: state_estimation, gait_scheduler, mpc_node,
 wbc_node and execution_interface. It does not start Gazebo, the robot, ros2_control or the controller switch.
 
 Usage: ros2 launch legged_controller_bringup controller_stack.launch.py [profile:=default] [odom_frame:=world] [terrain:=flat_ground]
@@ -39,7 +39,10 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 
+#: Folder of the parameter profiles (config/presets), one subfolder per profile.
 PROFILES_DIRECTORY = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "presets" )
+
+#: Folder of the run overlays (config/run_overlays) added by terrain:=flat_ground.
 RUN_OVERLAYS_DIRECTORY = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "run_overlays" )
 
 
@@ -233,9 +236,9 @@ def generate_launch_description() -> LaunchDescription:
 
     return LaunchDescription( [
         DeclareLaunchArgument( "profile",      default_value = "default", description = "Parameter profile, a preset folder of config/presets (default); empty: package configs only." ),
-        DeclareLaunchArgument( "odom_frame",   default_value = "",      description = "odom_frame of mpc_node and wbc_node: odom (our estimator) or world (ground truth); empty: the profile's." ),
-        DeclareLaunchArgument( "foothold_planner", default_value = "auto", description = "auto: start foothold_planner when the profile has footholds.yaml; false: never (the run starts its own, or has no map); true: required." ),
-        DeclareLaunchArgument( "terrain",      default_value = "",      description = "empty: the profile's MPC and WBC terrain settings; flat_ground: add config/run_overlays/flat_ground_{mpc,wbc}.yaml (no map, no foothold plan)." ),
+        DeclareLaunchArgument( "odom_frame",   default_value = "",      description = "Sets odom_frame of mpc_node and wbc_node: odom (our estimator) | world (ground truth); empty: the profile's." ),
+        DeclareLaunchArgument( "foothold_planner", default_value = "auto", description = "Chooses whether foothold_planner starts: auto (when the profile has footholds.yaml) | false (never: the run starts its own, or has no map) | true (required: an error without footholds.yaml)." ),
+        DeclareLaunchArgument( "terrain",      default_value = "",      description = "Selects the MPC and WBC terrain settings: flat_ground (add config/run_overlays/flat_ground_{mpc,wbc}.yaml: no map, no foothold plan); empty: the profile's." ),
         DeclareLaunchArgument( "use_sim_time", default_value = "true",  description = "Follow the simulation clock." ),
         DeclareLaunchArgument( "gait_parameters_file", default_value = "", description = "gait_scheduler overlay loaded after locomotion_reference's core and design files (gait.period, gait.preset); empty: none." ),
         DeclareLaunchArgument( "footholds_extra_parameters_file", default_value = "", description = "foothold_planner overlay loaded after the profile's footholds.yaml (sim: ground truth terrain topic); empty: none." ),

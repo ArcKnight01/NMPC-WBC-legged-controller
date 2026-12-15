@@ -3,4 +3,6 @@
 # (nonnegative, finite) and sends it with the next command. Every other parameter is read-only.
 execution_interface:
   ros__parameters:
-    default_kd: 5.5                 # N m s/rad; Legubiao quadruped_ros2_control baseline default_kd (go2_description config/gazebo.yaml); 0 = torque only
+
+    # Note: Legubiao quadruped_ros2_control baseline default_kd (go2_description config/gazebo.yaml).
+    default_kd: 5.5                 # unit: N m s/rad; Joint damping kd sent to the hardware with every torque; 0 = torque only.

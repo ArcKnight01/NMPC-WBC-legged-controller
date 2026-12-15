@@ -38,7 +38,7 @@ from read_bags import ANALYSIS_ROOT
 
 
 def read_last_message( bag : pathlib.Path, topic : str ):
-    """The last message of a topic in a bag, deserialized; None if the bag has no such topic."""
+    """Read the last message of a topic in a bag, deserialized; None if the bag has no such topic."""
 
 
     reader = rosbag2_py.SequentialReader()
@@ -55,7 +55,7 @@ def read_last_message( bag : pathlib.Path, topic : str ):
 
 
 def get_grid_map_layer( grid_map, name : str ) -> np.ndarray:
-    """A grid_map_msgs/GridMap layer as a [ row, column ] array, the circular buffer unrolled (row 0 at max x, column 0 at max y)."""
+    """Return a grid_map_msgs/GridMap layer as a [ row, column ] array, the circular buffer unrolled (row 0 at max x, column 0 at max y)."""
 
 
     a = grid_map.data[ list( grid_map.layers ).index( name ) ]
@@ -65,7 +65,7 @@ def get_grid_map_layer( grid_map, name : str ) -> np.ndarray:
 
 
 def get_grid_map_cell_centres( grid_map ) -> tuple[ np.ndarray, np.ndarray ]:
-    """x( row ), y( column ) of the cell centres: x = c_x + L_x / 2 - ( i + 1/2 ) r, y = c_y + L_y / 2 - ( j + 1/2 ) r."""
+    """Compute x( row ), y( column ) of the cell centres: x = c_x + L_x / 2 - ( i + 1/2 ) r, y = c_y + L_y / 2 - ( j + 1/2 ) r."""
 
 
     r, c = grid_map.info.resolution, grid_map.info.pose.position
@@ -76,7 +76,7 @@ def get_grid_map_cell_centres( grid_map ) -> tuple[ np.ndarray, np.ndarray ]:
 
 
 def get_ground_truth_heights( x : np.ndarray, y : np.ndarray, world : str, spawn : list ) -> np.ndarray | None:
-    """h_gt at the odom-frame cell centres ( x, y ): the world grid's nearest sample to ( x + spawn_x, y + spawn_y ); nan outside."""
+    """Sample h_gt at the odom-frame cell centres ( x, y ): the world grid's nearest sample to ( x + spawn_x, y + spawn_y ); nan outside."""
 
 
     heights = WORLDS_DIR / "meshes" / f"{pathlib.Path( world ).stem}_heights.npz"
@@ -95,7 +95,7 @@ def get_ground_truth_heights( x : np.ndarray, y : np.ndarray, world : str, spawn
 
 
 def plot_layer( ax, layer : np.ndarray, x : np.ndarray, y : np.ndarray, title : str, label : str, **options ) -> None:
-    """One map layer in the odom frame (x up, y left, as seen from above); unknown cells blue."""
+    """Plot one map layer in the odom frame (x up, y left, as seen from above); unknown cells blue."""
 
 
     extent = [ y[ 0 ] + ( y[ 0 ] - y[ 1 ] ) / 2, y[ -1 ] - ( y[ 0 ] - y[ 1 ] ) / 2, x[ -1 ] - ( x[ 0 ] - x[ 1 ] ) / 2, x[ 0 ] + ( x[ 0 ] - x[ 1 ] ) / 2 ]
@@ -108,7 +108,7 @@ def plot_layer( ax, layer : np.ndarray, x : np.ndarray, y : np.ndarray, title : 
 
 
 def plot_trajectories( ax, run : dict ) -> None:
-    """Ground truth, estimate, last planned path and goal poses, in the odom frame (horizontal axis y)."""
+    """Plot the ground truth, estimate, last planned path and goal poses, in the odom frame (horizontal axis y)."""
 
 
     if run[ "planned" ] is not None and len( run[ "planned" ] ):
@@ -121,6 +121,9 @@ def plot_trajectories( ax, run : dict ) -> None:
 
 
 def main() -> None:
+    """Plot the final elevation map and costmap of one bag against the exact ground truth height and write the map statistics."""
+
+
     parser = argparse.ArgumentParser( description = __doc__, formatter_class = argparse.RawDescriptionHelpFormatter )
     parser.add_argument( "bag", help = "bag folder (analysis/data/<name> or a path)" )
     parser.add_argument( "--map-topic", default = "/elevation_mapping_node/elevation_map_terrain" )

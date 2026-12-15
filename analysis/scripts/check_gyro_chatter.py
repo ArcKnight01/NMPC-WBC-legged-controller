@@ -34,11 +34,22 @@ import numpy as np
 from read_bags import read_bag
 
 
+#: IMU topic whose gyro samples are checked for chatter.
 IMU_TOPIC            = "/imu_sensor_broadcaster/imu"
+
+#: Ground-truth odometry topic, used only to select standing windows (evaluation only).
 TRUTH_TOPIC          = "/ground_truth/odom"
+
+#: Default half width of the local mean (--halfwidth), s.
 DEFAULT_HALFWIDTH    = 5e-3     # s: half width of the local mean ( 11 samples at 1 kHz )
+
+#: Default largest accepted window rms of the high-frequency residual (--threshold), rad/s.
 DEFAULT_THRESHOLD    = 0.05     # rad/s
+
+#: Default window length (--window), s.
 DEFAULT_WINDOW       = 5.0      # s
+
+#: Default limit on the median horizontal ground-truth speed of a standing window (--standing-speed), m/s.
 DEFAULT_STANDING_SPEED = 0.05   # m/s
 
 
@@ -208,6 +219,9 @@ def check_bag( bag : str, threshold : float, window : float, standing_speed : fl
 
 
 def main() -> None:
+    """Check every bag given on the command line and exit with status 1 when any bag fails."""
+
+
     parser = argparse.ArgumentParser( description = __doc__.split( "\n\n" )[ 1 ] )
     parser.add_argument( "bags", nargs = "+" )
     parser.add_argument( "--threshold", type = float, default = DEFAULT_THRESHOLD )

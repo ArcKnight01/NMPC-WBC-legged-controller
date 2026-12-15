@@ -37,7 +37,7 @@ from trajectory_analysis import get_estimate_topic
 
 
 def get_body_velocity( x : np.ndarray, y : np.ndarray, yaw : np.ndarray, t : np.ndarray ) -> tuple[ np.ndarray, np.ndarray ]:
-    """Forward and left body velocity from world positions: [ v_f, v_l ] = R( psi )^T [ dx/dt, dy/dt ]."""
+    """Compute the forward and left body velocity from world positions: [ v_f, v_l ] = R( psi )^T [ dx/dt, dy/dt ]."""
 
 
     vx, vy = np.gradient( x, t ), np.gradient( y, t )
@@ -45,7 +45,7 @@ def get_body_velocity( x : np.ndarray, y : np.ndarray, yaw : np.ndarray, t : np.
 
 
 def get_rolling_shake( v : np.ndarray, t : np.ndarray, window_s : float = 1.0 ) -> np.ndarray:
-    """1 s rolling standard deviation of v - ( 1 s moving mean of v ): the velocity content above about 1 Hz."""
+    """Compute the 1 s rolling standard deviation of v - ( 1 s moving mean of v ): the velocity content above about 1 Hz."""
 
 
     n = max( 3, int( round( window_s / np.median( np.diff( t ) ) ) ) )
@@ -54,7 +54,7 @@ def get_rolling_shake( v : np.ndarray, t : np.ndarray, window_s : float = 1.0 ) 
 
 
 def get_aligned_error( truth : pd.DataFrame, estimate : pd.DataFrame ) -> pd.DataFrame:
-    """Estimate error in the true body frame after aligning the estimate's start pose to the truth's: t, forward, left, heading."""
+    """Compute the estimate error in the true body frame after aligning the estimate's start pose to the truth's: t, forward, left, heading."""
 
 
     t0 = max( truth[ "t" ].iloc[ 0 ], estimate[ "t" ].iloc[ 0 ] )
@@ -75,7 +75,7 @@ def get_aligned_error( truth : pd.DataFrame, estimate : pd.DataFrame ) -> pd.Dat
 
 
 def read_foothold_invalid_fraction( bag : pathlib.Path, t_first_ns : int ) -> pd.DataFrame | None:
-    """Per /foothold_planner/foothold_plan: t and the fraction of footholds that are invalid or unknown."""
+    """Read, per /foothold_planner/foothold_plan message, t ( s after t_first_ns ), the fraction of footholds that are invalid or unknown, and the highest swing apex; None without that topic."""
 
 
     reader = rosbag2_py.SequentialReader()
@@ -95,6 +95,9 @@ def read_foothold_invalid_fraction( bag : pathlib.Path, t_first_ns : int ) -> pd
 
 
 def main() -> None:
+    """Plot the velocity, estimate error, attitude, height and foothold time series of one bag and write the run statistics."""
+
+
     parser = argparse.ArgumentParser( description = __doc__, formatter_class = argparse.RawDescriptionHelpFormatter )
     parser.add_argument( "bag", help = "bag folder (analysis/data/<name> or a path)" )
     parser.add_argument( "--output-dir", type = pathlib.Path, default = None, help = "default: analysis/figures/time_<bag>" )

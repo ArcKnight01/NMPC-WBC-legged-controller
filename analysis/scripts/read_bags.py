@@ -29,7 +29,10 @@ from rclpy.serialization import deserialize_message
 from rosidl_runtime_py.utilities import get_message
 
 
+#: Root folder of the analysis package (analysis/).
 ANALYSIS_ROOT = pathlib.Path( __file__ ).resolve().parents[ 1 ]
+
+#: Folder in which a bare bag name is looked up (analysis/data/).
 DATA_DIR      = ANALYSIS_ROOT / "data"
 
 
@@ -39,12 +42,16 @@ class BagData( dict ):
 
     def __init__( self, uri : pathlib.Path ) -> None:
         super().__init__()
+
+        #: Bag folder the data was read from.
         self.uri   = uri
+
+        #: Topic -> ( N, 2 ) x, y of the last nav_msgs/Path message on that topic.
         self.paths : dict[ str, np.ndarray ] = {}
 
 
 def get_euler( q ) -> tuple[ float, float, float ]:
-    """Roll, pitch, yaw ( rad ) of a quaternion message ( ZYX )."""
+    """Compute roll, pitch, yaw ( rad ) of a quaternion message ( ZYX )."""
 
 
     roll  = math.atan2( 2.0 * ( q.w * q.x + q.y * q.z ), 1.0 - 2.0 * ( q.x * q.x + q.y * q.y ) )
@@ -55,7 +62,7 @@ def get_euler( q ) -> tuple[ float, float, float ]:
 
 def flatten( message_type : str, m ) -> dict | None:
     """
-    Columns of one message of a known type; None for types kept only as paths or not flattened.
+    Flatten one message of a known type into columns; None for types kept only as paths or not flattened.
 
     Odometry: x y z roll pitch yaw (pose), vx vy vz wx wy wz (twist, in child_frame_id: the body for both /odom and
     ground truth). PoseStamped: x y z yaw. Twist / TwistStamped: vx vy wz. JointState: <joint>_position/_velocity/_effort. Imu: wx wy wz ax ay az
@@ -94,6 +101,9 @@ def flatten( message_type : str, m ) -> dict | None:
 
 
 def get_header_time_ns( m ) -> int | None:
+    """Return the header stamp of a message in ns, or None for a message without a header."""
+
+
     header = getattr( m, "header", None )
     if header is None:
         return None

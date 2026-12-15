@@ -6,7 +6,7 @@
 # 0 = torque only.
 execution_interface:
   ros__parameters:
-    command_timeout: 0.1               # s; WBC silence before the torques are zeroed
+    command_timeout: 0.1               # unit: s; WBC silence before the torques are zeroed.
 
     # Subscriber and publishers: topic names (the publishers are hardware commands, sent with every WBC command: no fps)
     subscribers:

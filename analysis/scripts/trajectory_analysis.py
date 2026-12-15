@@ -37,12 +37,15 @@ from plotting import get_plot_subplots, plot_time_series, plot_xy
 from read_bags import ANALYSIS_ROOT, read_bag
 
 
+#: Topics read from each bag in addition to the estimate topics.
 TOPICS = [ "/ground_truth/odom", "/cmd_vel", "/path", "/trajectory/commanded" ]   # deserialized, plus the estimate topic
+
+#: Odometry topic used as the estimate when the bag has no <bag>.run.yaml feedback_odometry.
 DEFAULT_ESTIMATE_TOPIC = "/odom"   # Legubiao's odometry; with our controller it stops at the hand-off, so the run's own is used
 
 
 def get_estimate_topic( bag : pathlib.Path ) -> str:
-    """The odometry the follower steered by: feedback_odometry in the bag's sibling <bag>.run.yaml, else /odom."""
+    """Return the odometry the follower steered by: feedback_odometry in the bag's sibling <bag>.run.yaml, else /odom."""
 
 
     # pseudo-code:
@@ -58,7 +61,7 @@ def get_estimate_topic( bag : pathlib.Path ) -> str:
 
 
 def get_polyline_distance( points : np.ndarray, polyline : np.ndarray ) -> np.ndarray:
-    """Distance ( m ) of each point ( N, 2 ) to the nearest segment of a polyline ( M, 2 )."""
+    """Compute the distance ( m ) of each point ( N, 2 ) to the nearest segment of a polyline ( M, 2 )."""
 
 
     # pseudo-code:
@@ -75,7 +78,7 @@ def get_polyline_distance( points : np.ndarray, polyline : np.ndarray ) -> np.nd
 
 
 def get_run( bag : str, label : str ) -> dict:
-    """The series and metrics of one run."""
+    """Read the series and compute the metrics of one run."""
 
 
     data           = read_bag( bag, topics = TOPICS + [ DEFAULT_ESTIMATE_TOPIC, "/state_estimation/odom" ] )
@@ -123,7 +126,7 @@ def get_run( bag : str, label : str ) -> dict:
 
 
 def plot_runs( runs : list[ dict ], show_commanded : bool = False ) -> dict:
-    """Figures overlaying every run ( one colour per run )."""
+    """Plot figures overlaying every run ( one colour per run )."""
 
 
     figures = {}
@@ -181,6 +184,9 @@ def plot_runs( runs : list[ dict ], show_commanded : bool = False ) -> dict:
 
 
 def main() -> None:
+    """Compare the runs given on the command line: write the metrics summary and one figure per plot."""
+
+
     parser = argparse.ArgumentParser( description = __doc__.split( "\n\n" )[ 1 ], formatter_class = argparse.RawDescriptionHelpFormatter )
     parser.add_argument( "bags", nargs = "+", help = "bag folders, or names in analysis/data/" )
     parser.add_argument( "--labels", nargs = "+", help = "one legend label per bag (default: the bag names)" )

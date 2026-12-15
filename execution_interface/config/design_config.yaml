@@ -2,4 +2,8 @@
 # config/core/core_param.yaml.
 execution_interface:
   ros__parameters:
+
+    # Selects the clock on which the watchdog measures WBC silence.
+    # - steady: real elapsed time (RCL_STEADY_TIME), for hardware.
+    # - ros: the node clock, simulated time with use_sim_time, which stops when the simulation stalls.
     watchdog_clock: ros             # steady (real time; hardware) | ros (node clock: simulated time in Gazebo, stops when the sim stalls)

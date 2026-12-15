@@ -33,6 +33,7 @@
 class ExecutionInterface : public rclcpp::Node
 {
 public:
+
     /**
      * Declare the parameters and create the publishers, the subscriptions and the watchdog timer.
      */
@@ -55,11 +56,13 @@ public:
         rcl_interfaces::msg::ParameterDescriptor descriptor;
         descriptor.read_only = true;
         commandTimeout = declare_parameter( "command_timeout", 0.1, descriptor );
+
         // Joint damping kd of the hardware PD law, N m s/rad; 0 = torque only (kp is always sent as 0)
         if ( !std::isfinite( commandTimeout ) || commandTimeout <= 0.0 )
         {
             throw std::invalid_argument( "command_timeout must be finite and positive" );
         }
+
         // default_kd is the Legubiao quadruped_ros2_control baseline's name; joint_damping is read for one release when set
         rcl_interfaces::msg::ParameterDescriptor tuningDescriptor;
         tuningDescriptor.description = "Joint damping kd sent with every torque, N m s/rad; live-tunable (>= 0, finite).";
@@ -74,6 +77,7 @@ public:
         {
             throw std::invalid_argument( "default_kd must be finite and non-negative" );
         }
+
         // Clock of the watchdog: steady (real elapsed time) or ros (the node clock: simulated time with use_sim_time,
         // which stops when the simulation stalls, so a stall the robot cannot feel does not zero the torques)
         const std::string clockName = declare_parameter( "watchdog_clock", std::string( "steady" ), descriptor );
@@ -106,6 +110,7 @@ public:
         const std::string jointEffortCommandTopicName = declare_parameter( "subscribers.joint_effort_command.topic_name", std::string( "ctrl_msgs/joint_effort_command" ), descriptor );
 
         torquePublisher   = create_publisher<std_msgs::msg::Float64MultiArray>( effortCommandTopicName, 10 );
+
         // Publishers of the hardware PD terms (forward command controllers on the velocity, kp and kd interfaces)
         velocityPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( velocityCommandTopicName, 10 );
         kpPublisher       = create_publisher<std_msgs::msg::Float64MultiArray>( kpCommandTopicName, 10 );
@@ -140,20 +145,44 @@ public:
     }
 
 private:
+
+    /// Number of actuated joints, the length of every forwarded command, in the effort controller's joint order.
     static constexpr std::size_t NUM_JOINTS = 12;
 
+    /// WBC silence after which the watchdog sends zero torques once ( command_timeout ), s.
     double              commandTimeout;
+
+    /// Joint damping kd sent with every torque ( default_kd, live-tunable ), N m s/rad.
     double              jointDamping;
+
+    /// Keeps the default_kd range-check callback registered for the node's lifetime.
     rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr tuningCallbackHandle;
+
+    /// Clock on which the watchdog measures WBC silence.
     rclcpp::Clock::SharedPtr watchdogClock;    // steady, or the node clock ( watchdog_clock )
+
+    /// Time of the last forwarded WBC command, on watchdogClock.
     rclcpp::Time        lastCommandTime;
+
+    /// Whether no WBC torque is being held (nothing forwarded yet, or zero torques already sent), so the watchdog stays silent.
     bool                isZeroed = true;     // nothing has been forwarded yet
 
+    /// Subscription to the WBC torque and planned joint-rate samples ( subscribers.joint_effort_command.topic_name ).
     rclcpp::Subscription<traversability_aware_legged_interfaces::msg::JointEffortCommand>::SharedPtr wbcSubscriber;
+
+    /// Publisher of the joint torques tau_cmd, N m, to the effort controller.
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    torquePublisher;
+
+    /// Publisher of the joint velocity targets qdot_cmd, rad/s, to the velocity forward command controller.
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    velocityPublisher;
+
+    /// Publisher of the hardware stiffness kp ( always 0 ) to the kp forward command controller.
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    kpPublisher;
+
+    /// Publisher of the hardware damping kd, N m s/rad, to the kd forward command controller.
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr    kdPublisher;
+
+    /// Timer that runs the watchdog every 20 ms on the watchdog clock.
     rclcpp::TimerBase::SharedPtr                                      watchdogTimer;
 
     /**
@@ -228,7 +257,7 @@ private:
     }
 
     /**
-     * Whether the WBC has been silent for longer than the timeout.
+     * Return whether the WBC has been silent for longer than the timeout.
      *
      * @param now              Time now, on the watchdog clock.
      * @param lastCommandTime  Time of the last forwarded command, on the same clock.
