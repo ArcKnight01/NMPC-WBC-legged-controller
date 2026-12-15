@@ -9,21 +9,21 @@ mpc_node:
     reference_file: ""                 # empty: <go2_description>/config/ocs2/reference.info
     urdf_file: ""                      # empty: <go2_description>/urdf/robot.urdf
     model_folder_cpp_ad: "ocs2_cpp_ad/terrain_aware_legged_mpc"   # relative to $HOME; the first start generates the libraries (minutes)
-    friction_cone_regularization: 25.0 # N^2, epsilon^2 of the smoothed cone (OCS2's default)
-    foot_radius: 0.02                  # m, Go2 foot sphere: foot-frame heights minus this are terrain heights
+    friction_cone_regularization: 25.0  # unit: N^2; Squared force smoothing parameter in the OCS2 friction cone. Source note: N^2, epsilon^2 of the smoothed cone (OCS2's default)
+    foot_radius: 0.02  # unit: m; Radius subtracted from the foot-frame height to obtain terrain height. Source note: m, Go2 foot sphere: foot-frame heights minus this are terrain heights
 
     # foothold height bias correction (design_config.yaml foothold_height_bias_correction)
-    foothold_height_bias_time_constant: 0.5        # s, first-order low-pass of the bias
-    foothold_height_bias_limit: 0.15               # m, largest |bias|
+    foothold_height_bias_time_constant: 0.5  # unit: s; Time constant of the first-order foothold height bias filter. Source note: s, first-order low-pass of the bias
+    foothold_height_bias_limit: 0.15  # unit: m; Maximum absolute foothold height bias. Source note: m, largest |bias|
 
     # swing-foot terrain clearance (design_config.yaml terrain_clearance): barrier values in config/tuning_config.yaml
 
     # input acceptance (sources: locomotion_reference footholds.yaml and state_estimation.yaml)
     clock_skew_tolerance: 0.02         # s; source stamps up to this far after the node clock count as fresh. Gazebo odometry led the
                                        # bridged /clock by 1-10 ms and the strict check skipped most MPC updates (2026-12-06). 0 = strict.
-    input_timeout: 0.1                 # s; odometry, joint states, gait schedule and foothold plan source age (footholds.yaml input_timeout)
-    cmd_vel_timeout: 0.5               # s; receipt age of the Twist command (footholds.yaml cmd_vel_timeout)
-    terrain_timeout: 2.0               # s; age of the map behind the foothold plan (footholds.yaml terrain_timeout)
+    input_timeout: 0.1  # unit: s; Maximum source age of the odometry, joint, gait and foothold inputs. Source note: s; odometry, joint states, gait schedule and foothold plan source age (footholds.yaml input_timeout)
+    cmd_vel_timeout: 0.5  # unit: s; Maximum age since receipt of the Twist command. Source note: s; receipt age of the Twist command (footholds.yaml cmd_vel_timeout)
+    terrain_timeout: 2.0  # unit: s; Maximum age of the map used by the foothold plan. Source note: s; age of the map behind the foothold plan (footholds.yaml terrain_timeout)
     odom_frame: odom                   # state_estimation.yaml odom_frame
 
     # Subscribers and publishers: topic names relative to the node namespace (launch remappings still apply, e.g.
@@ -52,7 +52,7 @@ mpc_node:
 mpc_reference:
   ros__parameters:
     # Rebuild and publish rate, Hz: the OCS2 MPC rate (mpcDesiredFrequency)
-    update_rate: 100.0
+    update_rate: 100.0  # unit: Hz; Rate at which MPC reference is rebuilt and published.
 
     # A cmd_vel older than this, s, is replaced by a zero command (OCS2's TargetManager keeps a twist for 0.2 s)
     command_timeout: 0.2

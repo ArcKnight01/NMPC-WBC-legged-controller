@@ -20,5 +20,5 @@ mpc_node:
     # roll at every knot. 1 aligns the base with the terrain (the previous behaviour), 0 holds it level. Gravity stays
     # vertical, so rolling with a cross slope moves the centre of mass toward the downhill feet.
     terrain_attitude:
-      pitch_weight: 1.0
-      roll_weight: 1.0
+      pitch_weight: 1.0  # unit: 1; Blend factor from level pitch (0) to terrain-aligned pitch (1).
+      roll_weight: 1.0  # unit: 1; Blend factor from level roll (0) to terrain-aligned roll (1).
