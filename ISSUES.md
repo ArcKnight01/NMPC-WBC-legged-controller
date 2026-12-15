@@ -123,6 +123,22 @@ in simulation.
 
 **Close when:** Each review item has a verified correction, a linked follow-up issue, or an accepted rationale.
 
+
+### [Review] CTL-CR-ROOT-0005 · Findings and unverified descriptions from the documentation audit
+<a id="ctl-cr-root-0005"></a>
+
+- Type: CR
+- Package: `Repository-wide`
+- Path: `docs/reviews/documentation_audit_2026-12-15.md`
+- Priority: P2
+
+**Question or problem:** The documentation audit found places where code and documented intent disagree. It also found suspected defects: launch-argument defaults in the state-estimation launch file that always override design and overlay files, a covariance-intersection fusion branch that skips the shared preprocessing, and foothold timing that mixes header stamps with node-clock arrival. Some symbols have meanings the sources do not establish.
+
+**Evidence:** [Documentation audit findings](docs/reviews/documentation_audit_2026-12-15.md) lists each candidate, with path, line, severity and proposed fix, plus the unverified symbols.
+
+**Required outcome:** Confirm or reject each candidate against the implementation. Route confirmed defects to their owning package. Supply or approve meanings for the unverified symbols. Behaviour, equation and pseudocode changes need owner approval.
+
+**Close when:** Each listed item has a verified correction, a linked follow-up issue, or an accepted rationale.
 ### [Review] CTL-DR-MPC-0001 · Decide how to expose the alternative mode schedule
 <a id="ctl-dr-mpc-0001"></a>
 
