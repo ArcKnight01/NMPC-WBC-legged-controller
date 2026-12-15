@@ -71,6 +71,7 @@ There are two profiles (simulation trial values; never on hardware): [`default`]
 | `mpc_node` `contact_constraints` | `building_blocks` | `ocs2` |
 | `mpc_node` `swing_trajectory_source` | `locomotion_reference` (our swing curve, terrain-aware apex) | `ocs2` (OCS2's swing spline) |
 | `mpc_node` `terrain_preview.enabled` | `true` (base height and tilt from the elevation map, since 2026-12-13) | `false` (from the foothold plan only) |
+| `mpc_node` `terrain_attitude.roll_weight` | `1.0` (reference roll aligned with the terrain) | `0.0` (reference roll held level; isolates the roll alignment, 2026-12-15) |
 
 `default` is not Legubiao quadruped_ros2_control baseline's configuration: it shares the baseline's MPC cost diagonals (`task.info`, `Q_diagonal` and `R_diagonal` in `terrain_aware_legged_mpc/config/tuning_config.yaml`) and its ROS-clock control tick, but uses our swing curve, our contact constraints, terrain contact normals, the inner friction pyramid and the elevation-map base preview. `robust` is closer to the baseline (OCS2 swing spline and contact constraints, outer pyramid, world-up contacts) while keeping our state estimator, WBC and the foothold plan.
 

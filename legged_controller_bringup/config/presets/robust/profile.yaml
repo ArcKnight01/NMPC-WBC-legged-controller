@@ -8,6 +8,8 @@
 #             quadruped_ros2_control baseline's pyramid, which admits the MPC's cone); default: terrain and inner
 #   mpc.yaml  contact_constraints ocs2 and swing_trajectory_source ocs2 (OCS2's swing spline); default: building_blocks and
 #             locomotion_reference (our swing curve, since 80f3c3a, 2026-12-10)
+#             terrain_attitude.roll_weight 0 (owner request 2026-12-15): reference roll held level, to isolate the
+#             roll alignment; pitch stays terrain-aligned (weight 1)
 #             terrain_preview.enabled false: base height and tilt reference from the foothold plan only, as before
 #             73def02 (2026-12-13), which added the elevation-map preview on by default
 base: default
