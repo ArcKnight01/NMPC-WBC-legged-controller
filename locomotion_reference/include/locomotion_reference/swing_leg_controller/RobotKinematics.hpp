@@ -12,6 +12,7 @@ namespace locomotion_reference
 
     /// Number of actuated joints, 3 per leg: hip, thigh, calf.
     constexpr int NUM_JOINTS = 12;
+
     /// Joint angles in the joint_names order (FL FR RL RR; hip thigh calf), rad.
     using JointVector = Eigen::Matrix<double, NUM_JOINTS, 1>;
 
@@ -21,10 +22,13 @@ namespace locomotion_reference
      */
     struct InverseKinematicsSettings
     {
+
         /// Newton iterations per solve.
         int    maximumIterations = 20;
+
         /// Stop when the foot is this close to the target, m.
         double tolerance         = 1e-5;
+
         /// Damping lambda of J^T ( J J^T + lambda^2 I )^-1, m; keeps steps bounded near singularities.
         double damping           = 1e-3;
     };
@@ -37,6 +41,7 @@ namespace locomotion_reference
     class RobotKinematics
     {
         public:
+
             /**
              * Load the URDF and look up the joints and foot frames.
              *
@@ -78,16 +83,22 @@ namespace locomotion_reference
                                                     double *                residual = nullptr ) const;
 
         private:
+
             /// Fixed-base Pinocchio model of the URDF; its world is the base link, so positions are in the base frame.
             pinocchio::Model                            model;
+
             /// Scratch for the algorithms.
             mutable pinocchio::Data                     data;
+
             /// Iteration limit, tolerance and damping of the inverse kinematics.
             InverseKinematicsSettings                   settings;
+
             /// Index of each joint in Pinocchio's configuration vector.
             std::array<int, NUM_JOINTS>                 qIndices;
+
             /// Index of each joint in Pinocchio's velocity vector (Jacobian column).
             std::array<int, NUM_JOINTS>                 vIndices;
+
             /// Frame of each foot, FL FR RL RR.
             std::array<pinocchio::FrameIndex, NUM_LEGS> footFrameIds;
 

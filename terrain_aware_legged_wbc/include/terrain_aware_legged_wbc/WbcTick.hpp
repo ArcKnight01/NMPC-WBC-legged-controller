@@ -29,100 +29,136 @@ namespace terrain_aware_legged_wbc{
 
     /** The previous admitted policy sample, kept by the node for the joint-rate backward difference. */
     struct DesiredJointVelocityHistory{
+
         /// Whether a previous sample is stored; false at startup and after a session, epoch or clock reset.
         bool        hasSample = false;
+
         /// Evaluation time of the previous sample, s.
         double      time      = 0.0;
+
         /// Planned mode of the previous sample.
         size_t      mode      = 0;
+
         /// Planned joint rates qdot_j* of the previous sample, rad/s.
         JointVector velocity  = JointVector::Zero();
+
         /// Joint acceleration qddot_j* returned for the previous sample, rad/s^2.
         JointVector acceleration = JointVector::Zero();
     };
 
     /** The desired joint acceleration of one tick, or the reason it is unavailable. */
     struct DesiredJointAccelerationResult{
+
         /// Whether qddot_j* could be formed this tick; false rejects the tick.
         bool        isAvailable = false;
+
         /// Plain-text cause when the acceleration is unavailable; published on ~/status.
         std::string reason;
+
         /// Desired joint acceleration qddot_j*, rad/s^2.
         JointVector acceleration = JointVector::Zero();
     };
 
     /** Non-owning pointers to the separate measured and desired Pinocchio models (and their data) of the node. */
     struct WbcModelWorkspaces{
+
         /// Model evaluated at the measured state.
         ocs2::PinocchioInterface * measuredModel;
+
         /// Model evaluated at the planned state.
         ocs2::PinocchioInterface * desiredModel;
     };
 
     /** Residual tolerances, one per physical row block, used to accept a reconstruction or a QP solution. */
     struct WbcAcceptanceTolerances{
+
         /// rcond floor of A_b and |cos pitch| floor of the measured chart, dimensionless, in (0, 1].
         double minimumReciprocalCondition;
+
         /// Velocity reconstruction residual | A_G v* - m h_bar* |, linear rows, kg m/s.
         double linearMomentum;
+
         /// Velocity reconstruction residual, angular rows, kg m^2/s.
         double angularMomentum;
+
         /// Acceleration reconstruction residual, linear rows, N.
         double linearMomentumRate;
+
         /// Acceleration reconstruction residual, angular rows, N m.
         double angularMomentumRate;
+
         /// QP residual of dynamics rows 0-2 (base translation), N.
         double baseForce;
+
         /// QP residual of dynamics rows 3-17 (base rotation and joints), N m.
         double generalizedTorque;
+
         /// QP residual of the planned-stance zero-acceleration rows, m/s^2.
         double stanceAcceleration;
+
         /// QP residual of the planned-swing zero-force rows, N.
         double swingForce;
+
         /// QP residual of the friction-pyramid rows (upper side), N.
         double frictionForce;
     };
 
     /** Fixed parameters of every tick, read once at startup. */
     struct WbcTickParameters{
+
         /// Total model mass, kg.
         double                  mass;
+
         /// Friction coefficient mu, dimensionless.
         double                  frictionCoefficient;
+
         /// friction_pyramid: outer (mu per face) | inner (mu / sqrt( 2 )).
         bool                    isOuterFrictionPyramid = false;
+
         /// Joint torque limits tau_max, N m, controller joint order.
         JointVector             torqueLimits;
+
         /// Swing gains and task weights.
         WbcTaskSettings         taskSettings;
+
         /// Residual tolerances that accept a reconstruction or a QP solution.
         WbcAcceptanceTolerances tolerances;
+
         /// qpOASES nWSR, the active-set iteration budget.
         int                     maximumWorkingSetRecalculations;
+
         /// qp_regularisation: qpoases | none.
         bool                    isQpRegularised = false;
     };
 
     /** The frozen inputs of one tick. */
     struct WbcTickInputs{
+
         /// Evaluation time of the sample and state, s.
         double                                   time;
+
         /// Measured rigid-body state s at time, OCS2 rigid-body order.
         terrain_aware_legged_mpc::RigidBodyState measuredState;
+
         /// Policy sample at time: x*, u* and the planned mode.
         NominalSample                            sample;
+
         /// Desired joint acceleration qddot_j* from the history, rad/s^2.
         JointVector                              jointAcceleration;
+
         /// Contact frames R_WC,i, order FL, FR, RL, RR.
         std::array<Eigen::Matrix3d, 4>           contactFrames;
     };
 
     /** The outcome of one tick: accepted torques, or the reason for rejection. */
     struct WbcTickResult{
+
         /// Whether the QP solution passed every acceptance check; only then is the torque dispatched.
         bool        isAccepted = false;
+
         /// Plain-text cause of a rejection; published on ~/status.
         std::string reason;
+
         /// Feedforward joint torques tau_ff, N m, controller joint order.
         JointVector torque = JointVector::Zero();
     };

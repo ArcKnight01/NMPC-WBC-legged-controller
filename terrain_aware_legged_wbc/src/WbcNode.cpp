@@ -44,38 +44,55 @@ namespace terrain_aware_legged_wbc{
 
         /// Default update_rate, Hz (go2_description gazebo.yaml controller update_rate).
         constexpr double DEFAULT_CONTROL_RATE                    = 200.0;
+
         /// Default contact_max_age, s (state_estimation.yaml foot_force_timeout).
         constexpr double DEFAULT_CONTACT_MAX_AGE                 = 0.05;
+
         /// Default terrain_timeout, s (footholds.yaml terrain_timeout, 5 Hz map).
         constexpr double DEFAULT_TERRAIN_TIMEOUT                 = 2.0;
+
         /// Default clock_skew_tolerance, s; 0 rejects any source stamp after the node clock.
         constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE            = 0.0;
+
         /// Default max_working_set_recalculations: the qpOASES nWSR of the reference WeightedWbc.cpp.
         constexpr int    DEFAULT_MAX_WORKING_SET_RECALCULATIONS  = 20;
+
         /// Default robot_pkg holding the URDF and task.info, the same package the MPC loads.
         constexpr char   DEFAULT_ROBOT_DESCRIPTION_PACKAGE[]     = "go2_description";
+
         /// Default odom_frame (state_estimation.yaml odom_frame).
         constexpr char   DEFAULT_ODOM_FRAME[]                    = "odom";
+
         /// Default base_name (state_estimation.yaml base_frame).
         constexpr char   DEFAULT_BASE_FRAME[]                    = "base";
+
         /// Default contact_geometry: terrain | world_up.
         constexpr char   DEFAULT_CONTACT_GEOMETRY[]              = "terrain";
+
         /// Default contact_frame_fallback: world_up | reject (hand-off dropout, 2026-12-09).
         constexpr char   DEFAULT_CONTACT_FRAME_FALLBACK[]        = "world_up";
+
         /// Default sample_time: aligned_state | current_tick.
         constexpr char   DEFAULT_SAMPLE_TIME[]                   = "aligned_state";
+
         /// Default contact_switch_handling: strict | continuous (fall audit 2026-12-06, F3).
         constexpr char   DEFAULT_CONTACT_SWITCH_HANDLING[]       = "strict";
+
         /// Default control_clock: steady | ros (F4).
         constexpr char   DEFAULT_CONTROL_CLOCK[]                 = "steady";
+
         /// Default friction_pyramid: inner | outer (F6).
         constexpr char   DEFAULT_FRICTION_PYRAMID[]              = "inner";
+
         /// Default rejected_tick_response: hold | resend_last (R26).
         constexpr char   DEFAULT_REJECTED_TICK_RESPONSE[]        = "hold";
+
         /// Default qp_regularisation: none | qpoases (R21).
         constexpr char   DEFAULT_QP_REGULARISATION[]             = "none";
+
         /// Default joint_state_duplicate_stamps: reject | replace.
         constexpr char   DEFAULT_JOINT_STATE_DUPLICATE_STAMPS[]  = "reject";
+
         /// Default of a commissioning parameter that has no default; NaN makes the node refuse to start until it is set.
         constexpr double MISSING_COMMISSIONING_VALUE             = std::numeric_limits<double>::quiet_NaN();
 
@@ -84,6 +101,7 @@ namespace terrain_aware_legged_wbc{
                                                                "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
                                                                "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
                                                                "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint" };
+
         /// Foot frames of the URDF, order FL, FR, RL, RR; each must exist in the model.
         const std::vector<std::string> FOOT_FRAME_NAMES    = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };
 
@@ -137,6 +155,7 @@ namespace terrain_aware_legged_wbc{
          */
         rcl_interfaces::msg::ParameterDescriptor describeParameter( const std::string & description, bool isLiveTunable = false )
         {
+
             // core and design parameters are read once at startup: read_only makes rqt and ros2 param set refuse them
             rcl_interfaces::msg::ParameterDescriptor descriptor;
             descriptor.description = description;
@@ -671,6 +690,7 @@ namespace terrain_aware_legged_wbc{
             {
                 if ( !frozenContacts[ i ] )
                 {
+
                     // An already-loaded foot may predate the estimator. Use contemporaneous measured stance evidence
                     // and a causal map, while keeping the unknown touchdown marker in the cached identity.
                     const double geometryTime = record.touchdown > 0.0 ? record.touchdown : time;
@@ -751,6 +771,7 @@ namespace terrain_aware_legged_wbc{
         std_msgs::msg::String message;
         message.data = "tick=" + std::to_string( tickCount ) + " writer=" + policyWriter + " epoch=" + std::to_string( policyEpoch ) +
                        " sequence=" + std::to_string( policySequence ) + " " + reason;
+
         // publishers.status.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
         const double statusClockTime = get_clock()->now().seconds();
         if ( !( statusFps > 0.0 && statusClockTime >= lastStatusMessageTime && statusClockTime - lastStatusMessageTime < 1.0 / statusFps ) )
@@ -903,6 +924,7 @@ namespace terrain_aware_legged_wbc{
                 const Eigen::VectorXd evaluated      = policy->controllerPtr_->computeInput( time, estimatedState );
                 std_msgs::msg::Float64MultiArray diagnostic;
                 diagnostic.data.assign( evaluated.data(), evaluated.data() + evaluated.size() );
+
                 // publishers.evaluated_policy_input.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
                 const double evaluatedPolicyInputClockTime = get_clock()->now().seconds();
                 if ( !( evaluatedPolicyInputFps > 0.0 && evaluatedPolicyInputClockTime >= lastEvaluatedPolicyInputMessageTime && evaluatedPolicyInputClockTime - lastEvaluatedPolicyInputMessageTime < 1.0 / evaluatedPolicyInputFps ) )

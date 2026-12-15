@@ -34,34 +34,47 @@ namespace locomotion_reference
 
     /// Default time between control steps: 200 Hz, the rate of the walking controller, s.
     constexpr double               DEFAULT_CONTROL_PERIOD        = 0.005;
+
     /// Default swing time fraction: swingTimeFraction in OCS2's task.info, 1.
     constexpr double               DEFAULT_SWING_TIME_FRACTION   = 0.85;
+
     /// Default input timeout: twenty control steps without any one input, s.
     constexpr double               DEFAULT_INPUT_TIMEOUT         = 0.1;
+
     /// Default IK warning residual: a foot target 1 cm out of reach is worth a warning, m.
     constexpr double               DEFAULT_IK_WARN_RESIDUAL      = 0.01;
+
     /// Default swing height: the Go2's swingHeight in OCS2's task.info, m.
     constexpr double               DEFAULT_SWING_HEIGHT          = 0.08;
+
     /// Default IK iteration limit: from the measured angles 2 to 3 Newton steps are enough.
     constexpr int                  DEFAULT_IK_MAXIMUM_ITERATIONS = 20;
+
     /// Default IK tolerance: far below the foot's size, m.
     constexpr double               DEFAULT_IK_TOLERANCE          = 1e-5;
+
     /// Default IK damping: keeps the step finite near a straight leg, m.
     constexpr double               DEFAULT_IK_DAMPING            = 1e-3;
+
     /// Default URDF path; empty: go2_description's urdf/robot.urdf.
     constexpr char                 DEFAULT_URDF_PATH[]           = "";
+
     /// Default foot frames, FL FR RL RR: the Go2 URDF's foot frames.
     const std::vector<std::string> DEFAULT_FOOT_FRAMES           = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };
 
     // Topics: relative, so a namespace or a remapping moves them without editing the code
     /// Default input topic of the gait schedule.
     constexpr char DEFAULT_GAIT_SCHEDULE_TOPIC[]   = "gait_scheduler/gait_schedule";
+
     /// Default input topic of the footholds.
     constexpr char DEFAULT_FOOTHOLDS_TOPIC[]       = "foothold_planner/footholds";
+
     /// Default input topic of the odometry.
     constexpr char DEFAULT_ODOMETRY_TOPIC[]        = "state_estimation/odom";
+
     /// Default input topic of the measured joint states.
     constexpr char DEFAULT_JOINT_STATES_TOPIC[]    = "joint_states";
+
     /// Default output topic of the joint angle references; resolves to /swing_leg_controller/joint_positions.
     constexpr char DEFAULT_JOINT_POSITIONS_TOPIC[] = "~/joint_positions";
 
@@ -384,6 +397,7 @@ namespace locomotion_reference
 
             if ( isLegInStance( contacts, leg ) )
             {
+
                 // Touchdown: the foot is planted where its swing ended
                 if ( isSwinging[ leg ] )
                 {
@@ -394,6 +408,7 @@ namespace locomotion_reference
             }
             else
             {
+
                 // 1. Lift-off: remember when, and where the foot left the ground (odom frame, so it stays fixed as the body moves)
                 if ( !isSwinging[ leg ] )
                 {

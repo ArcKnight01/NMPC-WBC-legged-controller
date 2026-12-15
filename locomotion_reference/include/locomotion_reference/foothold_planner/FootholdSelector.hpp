@@ -12,28 +12,40 @@ namespace locomotion_reference
      */
     struct FootholdSelectorParameters
     {
+
         /// Candidates lie within this distance of the nominal foothold, m.
         double searchRadius          = 0.10;
+
         /// Cost per m^2 of distance from the nominal foothold.
         double distanceWeight        = 100.0;
+
         /// Cost per m^2 of distance from the previous selection.
         double stickinessWeight      = 50.0;
+
         /// Neighbourhood radius used to detect step edges, m.
         double edgeRadius            = 0.05;
+
         /// Height spread above which a candidate counts as near an edge, m.
         double edgeSpreadThreshold   = 0.015;
+
         /// Cost per m of spread above the threshold.
         double edgeWeight            = 20.0;
+
         /// Cost per unit of ( 1 - traversability ).
         double traversabilityWeight  = 1.0;
+
         /// Cost per m^2 of height variance.
         double varianceWeight        = 100.0;
+
         /// Reject unknown or lethal score cells.
         bool   requireTraversability = false;
+
         /// q_missing: ( 1 - traversability ) charged where the score is missing (1: as bad as 0).
         double missingTraversabilityScore = 1.0;
+
         /// P_missing: variance charged where the variance is missing, m^2.
         double missingVariance       = 0.01;
+
         /// Added to the terrain height: the foot frame's height above the contact point, m (set in footholds.yaml).
         double footHeightOffset      = 0.0;
     };
@@ -44,16 +56,22 @@ namespace locomotion_reference
      */
     struct FootholdResult
     {
+
         /// Touchdown point, m, world x, y, z.
         Eigen::Vector3d position;
+
         /// Unit terrain surface normal at the touchdown point, world frame, +z up; +z when not from the map or unknown.
         Eigen::Vector3d normal;
+
         /// True when no candidate had a known height (no map data); false when known candidates were rejected.
         bool            isUnknown;
+
         /// False when the map had no data and the fallback height was used.
         bool            isFromMap;
+
         /// Score of the chosen candidate; 0 when not from the map.
         double          cost;
+
         /// True when the chosen cell lacks traversability or variance, or for the fallback: not a verified contact.
         bool            isProvisional = true;
     };
@@ -66,6 +84,7 @@ namespace locomotion_reference
     class FootholdSelector
     {
         public:
+
             /**
              * Store the search tuning.
              *
@@ -99,6 +118,7 @@ namespace locomotion_reference
                                            double                                  fallbackHeight ) const;
 
         private:
+
             /// Search radius, cost weights and foot height offset of the search.
             FootholdSelectorParameters parameters;
     };

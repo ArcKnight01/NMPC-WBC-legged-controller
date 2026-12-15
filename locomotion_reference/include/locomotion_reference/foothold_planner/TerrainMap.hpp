@@ -9,10 +9,13 @@ namespace locomotion_reference
     /// How a terrain estimate was obtained (item 10): from the 2 x 2 bilinear block, from the nearest valid cell, or not at all.
     enum class TerrainProvenance
     {
+
         /// No estimate: outside the map or no valid cell near.
         none,
+
         /// Bilinear interpolation of a 2 x 2 block whose four heights are valid.
         interpolated,
+
         /// The nearest valid cell among the containing cell and its 8 neighbours.
         nearest_cell
     };
@@ -24,12 +27,16 @@ namespace locomotion_reference
      */
     struct TerrainEstimate
     {
+
         /// Terrain height, m, world z.
         std::optional<double> height;
+
         /// Height variance, m^2: weighted mean of the support variances.
         std::optional<double> variance;
+
         /// Traversability of the worst supporting cell, in [ 0, 1 ], 1 = easy.
         std::optional<double> traversability;
+
         /// Which support the estimate came from.
         TerrainProvenance     provenance = TerrainProvenance::none;
     };
@@ -86,6 +93,7 @@ namespace locomotion_reference
     class TerrainMap
     {
         public:
+
             /**
              * Build an empty map: every query returns std::nullopt.
              */
@@ -240,14 +248,19 @@ namespace locomotion_reference
             int getColumns() const;
 
         private:
+
             /// World position of the centre of cell ( 0, 0 ), m.
             Eigen::Vector2d origin;
+
             /// Cell size, m.
             double          resolution;
+
             /// Terrain height per cell, m, world z; rows along +x, columns along +y; NaN where unknown.
             Eigen::MatrixXf elevation;
+
             /// Height variance per cell, m^2; NaN where unknown; empty (0 x 0) when the layer is missing.
             Eigen::MatrixXf variance;
+
             /// Traversability per cell in [ 0, 1 ], 1 = easy; NaN where unknown; empty (0 x 0) when the layer is missing.
             Eigen::MatrixXf traversability;
     };

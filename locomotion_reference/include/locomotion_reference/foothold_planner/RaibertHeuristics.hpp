@@ -13,6 +13,7 @@ namespace locomotion_reference
      */
     struct RaibertParameters
     {
+
         /// Where the hips are relative to the center of the robot, m, body frame, FL FR RL RR.
         std::array<Eigen::Vector2d, NUM_LEGS> hipOffsets;
 
@@ -28,6 +29,7 @@ namespace locomotion_reference
     class RaibertHeuristics
     {
         public:
+
             /**
              * Store the hip offsets and the nominal height.
              *
@@ -49,6 +51,7 @@ namespace locomotion_reference
                                                                            double            stanceDuration ) const;
 
         private:
+
             /// Hip offsets and nominal height of the heuristic.
             RaibertParameters parameters;
     };

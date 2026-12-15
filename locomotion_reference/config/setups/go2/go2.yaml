@@ -4,6 +4,7 @@
 /**:
   ros__parameters:
     geometry:
+
       # Nominal foot position of each leg relative to the body center: x = leg_offset_x, y = leg_offset_y + thigh_offset.
       nominal_foot_offsets:
         front_left:  [ 0.1934,  0.142]    # unit: m; Nominal foot position [x, y] of the front left leg, body frame.

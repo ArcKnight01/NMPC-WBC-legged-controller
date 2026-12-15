@@ -29,56 +29,78 @@ namespace locomotion_reference
 
     /// Default time between planning steps: 100 Hz, faster than a swing changes, s.
     constexpr double DEFAULT_PLANNING_PERIOD              = 0.01;
+
     /// Default velocity filter time constant: velocityFilterTime in OCS2's task.info, s.
     constexpr double DEFAULT_RAIBERT_VELOCITY_FILTER_TIME = 0.5;
+
     /// Default clock skew tolerance: mpc.yaml clock_skew_tolerance, s.
     constexpr double DEFAULT_CLOCK_SKEW_TOLERANCE         = 0.02;
+
     /// Default input timeout: ten planning steps without schedule or odometry, s.
     constexpr double DEFAULT_INPUT_TIMEOUT                = 0.1;
+
     /// Default commanded-twist timeout: an operator command older than this means stand still, s.
     constexpr double DEFAULT_CMD_VEL_TIMEOUT              = 0.5;
+
     /// Default terrain timeout: ten updates of the 5 Hz elevation map, s.
     constexpr double DEFAULT_TERRAIN_TIMEOUT              = 2.0;
+
     /// Default nominal body height: the Go2's comHeight in OCS2's reference.info, m.
     constexpr double DEFAULT_RAIBERT_NOMINAL_HEIGHT       = 0.35;
 
     // Foothold selector: the starting values for the Go2 on the rough course, the same as FootholdSelectorParameters'
     /// Default search radius: candidates within this distance of the nominal foothold, m.
     constexpr double DEFAULT_SELECTOR_SEARCH_RADIUS          = 0.10;
+
     /// Default cost per m^2 of distance from the nominal foothold.
     constexpr double DEFAULT_SELECTOR_DISTANCE_WEIGHT        = 100.0;
+
     /// Default cost per m^2 of distance from the previous selection.
     constexpr double DEFAULT_SELECTOR_STICKINESS_WEIGHT      = 50.0;
+
     /// Default neighbourhood radius used to detect step edges, m.
     constexpr double DEFAULT_SELECTOR_EDGE_RADIUS            = 0.05;
+
     /// Default height spread above which a candidate counts as near an edge, m.
     constexpr double DEFAULT_SELECTOR_EDGE_SPREAD_THRESHOLD  = 0.015;
+
     /// Default cost per m of spread above the threshold.
     constexpr double DEFAULT_SELECTOR_EDGE_WEIGHT            = 20.0;
+
     /// Default cost per unit of ( 1 - traversability ).
     constexpr double DEFAULT_SELECTOR_TRAVERSABILITY_WEIGHT  = 1.0;
+
     /// Default cost per m^2 of height variance.
     constexpr double DEFAULT_SELECTOR_VARIANCE_WEIGHT        = 100.0;
+
     /// Default swing apex h_min: the task file's swingHeight (OCS2 task.info, Go2), m.
     constexpr double DEFAULT_SWING_APEX_MINIMUM_HEIGHT       = 0.08;
+
     /// Default swing apex h_max: conservative starting value, not measured, m.
     constexpr double DEFAULT_SWING_APEX_MAXIMUM_HEIGHT       = 0.20;
+
     /// Default swing apex clearance d_c: conservative starting value, not measured, m.
     constexpr double DEFAULT_SWING_APEX_CLEARANCE            = 0.05;
+
     /// Default foot height offset, set in footholds.yaml: the Go2 foot frame is the centre of a 0.02 m sphere, m.
     constexpr double DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET     = 0.0;
 
     // Topics: relative, so a namespace or a remapping moves them without editing the code
     /// Default input topic of the gait schedule.
     constexpr char DEFAULT_GAIT_SCHEDULE_TOPIC[] = "gait_scheduler/gait_schedule";
+
     /// Default input topic of the odometry.
     constexpr char DEFAULT_ODOMETRY_TOPIC[]      = "state_estimation/odom";
+
     /// Default input topic of the commanded base twist.
     constexpr char DEFAULT_CMD_VEL_TOPIC[]       = "cmd_vel";
+
     /// Default input topic of the elevation map.
     constexpr char DEFAULT_TERRAIN_TOPIC[]       = "elevation_mapping_node/elevation_map_raw";
+
     /// Default output topic of the footholds; resolves to /foothold_planner/footholds.
     constexpr char DEFAULT_FOOTHOLDS_TOPIC[]     = "~/footholds";
+
     /// Default output topic of the foothold plan; resolves to /foothold_planner/foothold_plan.
     constexpr char DEFAULT_FOOTHOLD_PLAN_TOPIC[] = "~/foothold_plan";
 
@@ -625,6 +647,7 @@ namespace locomotion_reference
                 }
             }
         }
+
         // publishers.foothold_plan.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )
         const double footholdPlanClockTime = get_clock()->now().seconds();
         if ( !( footholdPlanFps > 0.0 && footholdPlanClockTime >= lastFootholdPlanMessageTime && footholdPlanClockTime - lastFootholdPlanMessageTime < 1.0 / footholdPlanFps ) )

@@ -13,10 +13,13 @@ namespace locomotion_reference
 
     /// Newton iterations of the inverse kinematics; from the measured angles 2 to 3 are enough.
     constexpr int    INVERSE_KINEMATICS_ITERATIONS = 20;
+
     /// Stop once the foot is this close to its target, m.
     constexpr double INVERSE_KINEMATICS_TOLERANCE  = 1e-6;
+
     /// Damping of the damped least squares step, keeps the step finite near a straight leg, m.
     constexpr double INVERSE_KINEMATICS_DAMPING    = 1e-3;
+
     /// Step of the second difference for Jdot * qdot, s.
     constexpr double BIAS_DIFFERENCE_STEP          = 1e-4;
 

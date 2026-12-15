@@ -28,32 +28,42 @@ namespace terrain_aware_legged_wbc{
 
     /** One odometry sample at its source stamp, with the twist rotated into the odom frame. */
     struct StampedBase{
+
         /// Source stamp of the odometry, s, ROS time of the estimator.
         double             stamp;
+
         /// Base orientation R_WB as a unit quaternion.
         Eigen::Quaterniond orientation;
+
         /// Base position, m, odom frame.
         Eigen::Vector3d    position;
+
         /// Base linear velocity, m/s, odom axes.
         Eigen::Vector3d    linearWorld;
+
         /// Base angular velocity, rad/s, odom axes.
         Eigen::Vector3d    angularWorld;
     };
 
     /** One joint-state sample at its source stamp, in the controller joint order. */
     struct StampedJoints{
+
         /// Source stamp of the joint state, s, ROS time of the joint-state broadcaster.
         double                                 stamp;
+
         /// Joint positions (rad) and velocities (rad/s), order FL, FR, RL, RR (hip, thigh, calf).
         terrain_aware_legged_mpc::JointVectors values;
     };
 
     /** The nominal policy sample at one time: x*, u* and the planned mode, never blended. */
     struct NominalSample{
+
         /// Planned state x*, shape (24,): normalized momentum, then q*.
         Eigen::VectorXd state;
+
         /// Planned input u*, shape (24,): four contact forces (N, odom), then joint rates (rad/s).
         Eigen::VectorXd input;
+
         /// Planned contact mode, bits 3..0 = FL, FR, RL, RR.
         size_t          mode;
     };

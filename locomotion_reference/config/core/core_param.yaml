@@ -5,6 +5,7 @@
 # foothold_planner (the key below must equal the node name). The robot geometry comes from setups/go2/go2.yaml.
 foothold_planner:
   ros__parameters:
+
     # update_rate (foothold updates, Hz): legged_controller_bringup config/setups/go2/go2.yaml
 
     # How old an input may be before it counts as lost (s)
@@ -34,6 +35,7 @@ foothold_planner:
         fps: 0.0                                               # unit: Hz; Most foothold plan messages per second; 0 publishes every plan.
 
     raibert:
+
       # Note: the Go2's comHeight in OCS2's reference.info.
       nominal_height: 0.35          # unit: m; Body height used for the Raibert gain sqrt( h / g ) and the flat-ground fallback.
 
@@ -49,6 +51,7 @@ foothold_planner:
                                           # score of 0 (missing never lowers the cost).
       # Note: conservative, not measured.
       missing_variance: 0.01        # unit: m^2; P_missing: variance charged where a candidate has no variance.
+
       # Note: measured in Gazebo: the foot frame is 0.020 m above the surface; OCS2 task.info footRadius.
       foot_height_offset: 0.02      # unit: m; Added to the terrain height: the Go2 foot frame is the centre of its 0.02 m collision sphere.
 
@@ -56,6 +59,7 @@ foothold_planner:
     # swing from the planted foothold to the planned one, above the straight line between them, raised until the curve clears the map.
     # Read by the MPC with swing_trajectory_source: locomotion_reference. h_max and d_c are conservative starting values, not measured.
     swing_apex:
+
       # Note: the task file's swingHeight.
       minimum_height: 0.08        # unit: m; h_min: flat-ground apex.
       maximum_height: 0.20        # unit: m; h_max: the largest apex the terrain may raise a swing to.
@@ -66,8 +70,10 @@ foothold_planner:
 # them, but the node reads them once and ignores later sets; only gait.preset (design_config.yaml) is live.
 gait_scheduler:
   ros__parameters:
+
     # Parameters for the Gait- defines how the robot will walk
     gait:
+
       # Note: was 0.6 (2026-12-07): faster touchdowns, 4 Hz per diagonal pair.
       period: 0.5         # unit: s; The period, or how long it takes to go one full gait cycle.
 
@@ -90,12 +96,14 @@ gait_scheduler:
 # parameter callback, so ros2 param set accepts them but the node does not use the new value; restart to change.
 swing_leg_controller:
   ros__parameters:
+
     # update_rate (control steps, Hz), joints and feet: legged_controller_bringup config/setups/go2/go2.yaml
 
     # Note: swingTimeFraction in OCS2's task.info.
     swing_time_fraction: 0.85   # unit: 1; Fraction of the swing the foot trajectory takes, after which the foot holds the foothold.
 
     swing:
+
       # Note: the Go2's swingHeight in OCS2's task.info.
       height: 0.08              # unit: m; How high the foot rises above the straight lift-off-to-touchdown line at mid-swing.
 

@@ -5,6 +5,7 @@
 # (a bringup preset's wbc_tuning.yaml holds labelled comparison values).
 wbc_node:
   ros__parameters:
+
     # task weights w_r >= 0, applied once as sqrt( w_r ) on each task row.
     # Labelled comparison only: task.info's reference row multipliers (swingLeg 100, baseAccel 1, contactForce 0.05)
     # correspond to w = 10000, 1, 0.0025 under this convention.

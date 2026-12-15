@@ -12,12 +12,16 @@ namespace locomotion_reference
      */
     struct BaseState
     {
+
         /// Base position, m, world frame.
         Eigen::Vector3d    p = Eigen::Vector3d::Zero();
+
         /// Base orientation as a unit quaternion, world frame.
         Eigen::Quaterniond q = Eigen::Quaterniond::Identity();
+
         /// Base linear velocity, m/s, world frame.
         Eigen::Vector3d    v = Eigen::Vector3d::Zero();
+
         /// Base angular velocity, rad/s, world frame.
         Eigen::Vector3d    w = Eigen::Vector3d::Zero();
     };
@@ -28,8 +32,10 @@ namespace locomotion_reference
      */
     struct Twist
     {
+
         /// Linear velocity, m/s, body frame.
         Eigen::Vector3d v = Eigen::Vector3d::Zero();
+
         /// Angular velocity, rad/s, body frame.
         Eigen::Vector3d w = Eigen::Vector3d::Zero();
     };
@@ -40,12 +46,16 @@ namespace locomotion_reference
      */
     enum class Leg
     {
+
         /// Front left leg, index 0.
         FrontLeft,
+
         /// Front right leg, index 1.
         FrontRight,
+
         /// Rear left leg, index 2.
         RearLeft,
+
         /// Rear right leg, index 3.
         RearRight
     };
@@ -58,10 +68,13 @@ namespace locomotion_reference
      */
     struct ContactSchedule
     {
+
         /// Length of the window from eventTimes[ 0 ], s.
         double               horizon = 0.0;
+
         /// Start time of each contact mask, s (ROS time); eventTimes[ 0 ] is the stamp.
         std::vector<double>  eventTimes;
+
         /// Contact mask of each interval, the same length as eventTimes.
         std::vector<uint8_t> contacts;
     };

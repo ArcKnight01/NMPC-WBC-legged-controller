@@ -12,12 +12,16 @@ namespace locomotion_reference
      */
     struct LegGeometry
     {
+
         /// Hip joint position, m, body frame; e.g. ( +-0.1934, +-0.0465, 0 ) on the Go2.
         Eigen::Vector3d hipPosition;
+
         /// Thigh joint position relative to the hip joint, m, hip frame; e.g. ( 0, +-0.0955, 0 ).
         Eigen::Vector3d thighOffset;
+
         /// Thigh joint to calf joint, straight down the thigh, m.
         double          thighLength;
+
         /// Calf joint to the foot, straight down the calf, m.
         double          calfLength;
     };
@@ -28,10 +32,13 @@ namespace locomotion_reference
      */
     struct JointReference
     {
+
         /// Desired joint angles, hip thigh calf, rad.
         Eigen::Vector3d positions;
+
         /// Desired joint velocities, hip thigh calf, rad/s.
         Eigen::Vector3d velocities;
+
         /// Desired joint accelerations, hip thigh calf, rad/s^2; the feedforward of the tracking law.
         Eigen::Vector3d accelerations;
     };
@@ -42,8 +49,10 @@ namespace locomotion_reference
      */
     struct JointState
     {
+
         /// Measured joint angles, hip thigh calf, rad.
         Eigen::Vector3d positions;
+
         /// Measured joint velocities, hip thigh calf, rad/s.
         Eigen::Vector3d velocities;
     };
@@ -55,6 +64,7 @@ namespace locomotion_reference
     class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests and the unwired SwingLegController use it; the swing node uses RobotKinematics. See CODE_REVIEW.md" )]] LegKinematics
     {
         public:
+
             /**
              * Store the leg's geometry.
              *
@@ -101,6 +111,7 @@ namespace locomotion_reference
                                                     const Eigen::Vector3d & jointSeed ) const;
 
         private:
+
             /// The leg's hip position, thigh offset and link lengths, m, used by every kinematic computation.
             LegGeometry geometry;
     };

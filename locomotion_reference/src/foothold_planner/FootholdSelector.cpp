@@ -20,6 +20,7 @@ namespace locomotion_reference
     // Swing progress range checked by computeSwingApexHeight; outside it the foot is lifting off or touching down
     /// First swing progress s checked by computeSwingApexHeight, 1.
     constexpr double FIRST_CHECKED_PROGRESS = 0.15;
+
     /// Last swing progress s checked by computeSwingApexHeight, 1.
     constexpr double LAST_CHECKED_PROGRESS  = 0.85;
 
@@ -27,6 +28,7 @@ namespace locomotion_reference
     // stay about half a cell apart, never more than the maximum so the cost per call stays bounded
     /// Fewest swing samples checked by computeSwingApexHeight.
     constexpr int MINIMUM_APEX_SAMPLE_COUNT = 15;
+
     /// Most swing samples checked by computeSwingApexHeight.
     constexpr int MAXIMUM_APEX_SAMPLE_COUNT = 256;
 

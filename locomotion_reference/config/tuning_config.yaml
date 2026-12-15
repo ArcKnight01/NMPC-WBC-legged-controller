@@ -3,6 +3,7 @@
 # foothold_planner range-checks it (nonnegative, finite) and uses it from the next plan. Every other parameter is read-only.
 foothold_planner:
   ros__parameters:
+
     # FootholdSelector cost per candidate p (FootholdSelector.hpp)
     selector:
       distance_weight: 100.0        # unit: m^-2; Cost per m^2 of distance from the nominal foothold.

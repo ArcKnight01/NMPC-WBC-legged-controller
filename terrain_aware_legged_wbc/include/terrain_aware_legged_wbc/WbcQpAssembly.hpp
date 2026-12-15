@@ -21,56 +21,74 @@ namespace terrain_aware_legged_wbc{
 
     /** Constraint rows lowerA <= A z <= upperA; an equality has equal bounds. */
     struct ConstraintRows{
+
         /// Constraint matrix acting on z, shape ( n_c, 42 ).
         Eigen::MatrixXd A;
+
         /// Lower row bounds, shape ( n_c, ).
         Eigen::VectorXd lowerA;
+
         /// Upper row bounds, shape ( n_c, ); equal to lowerA on an equality row.
         Eigen::VectorXd upperA;
     };
 
     /** The qpOASES result: the two returned statuses are kept separately, so each can be checked on its own. */
     struct QpSolution{
+
         /// qpOASES::returnValue of QProblem::init; SUCCESSFUL_RETURN when solved.
         int                          status;
+
         /// Primal solution z* = ( qddot, f, tau ); NaN until getPrimalSolution fills it.
         Eigen::Matrix<double, 42, 1> solution;
+
         /// qpOASES::returnValue of getPrimalSolution.
         int                          primalStatus;
     };
 
     /** Swing PD gains and the three task weights of the weighted QP. */
     struct WbcTaskSettings{
+
         /// Swing-foot position gain, s^-2.
         double kp;
+
         /// Swing-foot velocity gain, s^-1.
         double kd;
+
         /// Base acceleration task weight w_base >= 0, cost per (m/s^2)^2 and (rad/s^2)^2.
         double baseWeight;
+
         /// Swing-foot task weight w_swing >= 0, cost per (m/s^2)^2.
         double swingWeight;
+
         /// Contact-force task weight w_force >= 0, cost per N^2.
         double forceWeight;
     };
 
     /** The hard constraints of one tick, all built from the same frozen contact snapshot. */
     struct WbcConstraintsResult{
+
         /// Equality blocks: dynamics (18 rows), planned-stance zero acceleration, planned-swing zero force; 30 rows in all.
         std::vector<Task> equalities;
+
         /// Planned-stance inner friction pyramid, 5 rows per stance foot (may be empty).
         InequalityTask    friction;
+
         /// Independent bounds on z; the torque limits act on z[30:42].
         VariableBounds    bounds;
     };
 
     /** The weighted QP in the form qpOASES reads: objective, constraint rows and variable bounds. */
     struct WeightedQp{
+
         /// Hessian, the Gram matrix A_w^T A_w of the stacked weighted tasks, shape ( 42, 42 ).
         Eigen::MatrixXd H;
+
         /// Gradient -A_w^T b_w, shape ( 42, ).
         Eigen::VectorXd g;
+
         /// Constraint rows: the equality rows, then the friction rows.
         ConstraintRows  rows;
+
         /// Variable bounds lower <= z <= upper.
         VariableBounds  bounds;
     };

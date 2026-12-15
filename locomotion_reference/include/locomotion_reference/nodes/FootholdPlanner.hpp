@@ -47,6 +47,7 @@ namespace locomotion_reference
     class FootholdPlanner : public rclcpp::Node
     {
         public:
+
             /**
              * Load the parameters, build the core objects, and create the subscriptions, the publishers and the timer.
              *
@@ -56,101 +57,140 @@ namespace locomotion_reference
             explicit FootholdPlanner( const rclcpp::NodeOptions & options );
 
         private:
+
             /// Name of the grid map layer read as the traversability score (traversability_layer).
             std::string traversabilityLayer;
 
             // parameters
             /// Time between planning steps, s: 1 / update_rate, or the deprecated planning_period.
             double planningPeriod;
+
             /// Time constant tau of the low-pass filter on the base velocity (raibert.velocity_filter_time), s.
             double velocityFilterTime;
+
             /// Nominal body height h (raibert.nominal_height), m; sets the flat-ground fallback height p_z - h.
             double nominalHeight;
+
             /// Age of the gait schedule or odometry after which no footholds are published (input_timeout), s.
             double inputTimeout;
+
             /// How far an input stamp may lie after the node clock and still count as fresh (clock_skew_tolerance), s.
             double clockSkewTolerance;
+
             /// Age of the commanded twist after which the plan is for standing still (cmd_vel_timeout), s.
             double cmdVelTimeout;
+
             /// Age of the elevation map after which the plan is on flat ground (terrain_timeout), s.
             double terrainTimeout;
 
             // core objects
             /// Nominal (Raibert) foothold of every leg.
             std::unique_ptr<RaibertHeuristics> raibertHeuristics;
+
             /// Moves each nominal foothold onto the terrain; rebuilt when a selector weight is tuned live.
             std::unique_ptr<FootholdSelector>  footholdSelector;
+
             /// Selector parameters (selector.*); the weights are live-tunable.
             FootholdSelectorParameters         selectorParameters;
+
             /// Handle that keeps the live selector-weight tuning callback registered.
             rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr tuningCallbackHandle;
+
             /// Latest converted elevation map, odom frame; the empty map until a valid map arrives.
             std::shared_ptr<const TerrainMap>  terrain;
+
             /// Empty map, used while the map is stale, from another frame, or failed to convert.
             std::shared_ptr<const TerrainMap>  emptyTerrain;
 
             // latest inputs, converted (nothing until the first message arrives), and when each arrived (node clock)
             /// Latest valid gait schedule; reset when an invalid schedule arrives.
             std::optional<ContactSchedule> latestGaitSchedule;
+
             /// Latest base state, odom frame.
             std::optional<BaseState>       latestOdometry;
+
             /// Latest commanded twist, body frame.
             std::optional<Twist>           latestCmdVel;
+
             /// Frame of the latest odometry; the map must share it and the plan is stamped in it.
             std::string                    odometryFrameId;
+
             /// Header stamp of the latest valid gait schedule; zero until one arrives.
             rclcpp::Time gaitScheduleTime{ 0, 0, RCL_ROS_TIME };
+
             /// Header stamp of the latest odometry; zero until one arrives.
             rclcpp::Time odometryTime{ 0, 0, RCL_ROS_TIME };
+
             /// Node-clock arrival time of the latest commanded twist; zero until one arrives.
             rclcpp::Time cmdVelTime{ 0, 0, RCL_ROS_TIME };
+
             /// Header stamp of the map in use; zero until one arrives.
             rclcpp::Time terrainTime{ 0, 0, RCL_ROS_TIME };
+
             /// Header of the map in use; copied into the plan.
             std_msgs::msg::Header                                                    terrainHeader;
+
             /// Last valid schedule; its session, revision and phases go into the plan.
             traversability_aware_legged_interfaces::msg::GaitSchedule::ConstSharedPtr gaitRecord;
 
             // planning state
             /// Low-pass filtered horizontal base velocity v_f, m/s, odom frame.
             Eigen::Vector3d                                    filteredBaseVelocity = Eigen::Vector3d::Zero();
+
             /// Last tick's selection of each leg during swing, m, odom x, y; reset while a leg is in stance.
             std::array<std::optional<Eigen::Vector2d>, NUM_LEGS> previousSelections;
+
             /// Chosen foothold of each leg at the latest planning tick, odom frame.
             std::array<FootholdResult, NUM_LEGS>               latestFootholds;
+
             /// The foothold each leg last landed on, m, odom frame (none before its first swing).
             std::array<std::optional<Eigen::Vector3d>, NUM_LEGS> plantedFootholds;
+
             /// Stance of each leg at the previous planning tick.
             std::array<bool, NUM_LEGS>                         wasInStance = { true, true, true, true };
+
             /// Swing apex h_min (swing_apex.minimum_height), m.
             double swingApexMinimumHeight = 0.0;
+
             /// Swing apex h_max (swing_apex.maximum_height), m.
             double swingApexMaximumHeight = 0.0;
+
             /// Swing apex clearance d_c (swing_apex.clearance), m.
             double swingApexClearance     = 0.0;
+
             /// Foot height offset delta (selector.foot_height_offset), m.
             double footHeightOffset       = 0.0;
 
             /// Subscription to the gait schedule.
             rclcpp::Subscription<traversability_aware_legged_interfaces::msg::GaitSchedule>::SharedPtr gaitScheduleSubscription;
+
             /// Subscription to the odometry.
             rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr                                   odometrySubscription;
+
             /// Subscription to the commanded twist.
             rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr                                 cmdVelSubscription;
+
             /// Subscription to the elevation map.
             rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr                               terrainSubscription;
+
             /// Publisher of the footholds table (12 values, odom frame).
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                             footholdsPublisher;
+
             /// Publisher of the foothold plan.
             rclcpp::Publisher<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr    footholdPlanPublisher;
+
             /// Most footholds messages per second (publishers.footholds.fps), Hz; 0 publishes every message.
             double footholdsFps = 0.0;
+
             /// Node-clock time of the last published footholds message, s.
             double lastFootholdsMessageTime = -std::numeric_limits<double>::infinity();
+
             /// Most foothold plan messages per second (publishers.foothold_plan.fps), Hz; 0 publishes every message.
             double footholdPlanFps = 0.0;
+
             /// Node-clock time of the last published foothold plan, s.
             double lastFootholdPlanMessageTime = -std::numeric_limits<double>::infinity();
+
             /// Timer that runs a planning step every planningPeriod, on the node clock.
             rclcpp::TimerBase::SharedPtr                                                               planningTimer;
 

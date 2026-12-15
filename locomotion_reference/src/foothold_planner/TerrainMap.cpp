@@ -214,6 +214,7 @@ namespace locomotion_reference
         }
         else
         {
+
             // some neighbours unknown: nearest valid cell within one cell of the containing cell
             const int containingRow = std::clamp( static_cast<int>( std::lround( rowCoordinate ) ), 0, rows - 1 );
             const int containingCol = std::clamp( static_cast<int>( std::lround( colCoordinate ) ), 0, cols - 1 );

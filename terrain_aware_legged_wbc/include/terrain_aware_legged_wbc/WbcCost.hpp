@@ -22,14 +22,19 @@ namespace terrain_aware_legged_wbc{
 
     /** Model terms at the desired state ( q*, qdot* ), used by the tasks. */
     struct DesiredModelTerms{
+
         /// Centroidal momentum matrix A_G( q* ), shape ( 6, 18 ).
         Eigen::Matrix<double, 6, 18>   centroidalMomentumMatrix;
+
         /// Centroidal momentum matrix rate Adot_G( q*, qdot* ), shape ( 6, 18 ).
         Eigen::Matrix<double, 6, 18>   centroidalMomentumMatrixRate;
+
         /// Desired centre of mass p_G*, m, odom frame.
         Eigen::Vector3d                comPosition;
+
         /// Desired foot positions p_i* = FK_i( q* ), m, odom frame.
         std::array<Eigen::Vector3d, 4> footPositions;
+
         /// Desired foot velocities pdot_i* = J_i( q* ) qdot*, m/s, odom frame.
         std::array<Eigen::Vector3d, 4> footVelocities;
     };
