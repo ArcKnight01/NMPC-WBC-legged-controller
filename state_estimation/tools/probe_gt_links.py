@@ -54,7 +54,13 @@ SPIN_TIMEOUT_S       = 0.05
 
 
 class LinkProbe:
-    """Collect Gazebo link poses together with the latest joint state."""
+    """Manages the samples of the ground-truth link probe: Gazebo link poses paired with the latest joint state.
+
+    Fed by the joint-state and Gazebo pose callbacks; a pose message is kept only once the robot, its FL_foot link and
+    a joint state are present, so every sample can be compared with forward kinematics.
+
+    @see design.md
+    """
 
 
     def __init__( self ) -> None:

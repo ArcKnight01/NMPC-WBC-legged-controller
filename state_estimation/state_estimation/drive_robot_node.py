@@ -96,7 +96,16 @@ SENSOR_QOS  = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history =
 
 
 class DriveRobotNode( Node ):
-    """Publish the active schedule segment as control inputs."""
+    """Implements the drive_robot node: publishes an open-loop command schedule as control inputs.
+
+    The schedule is built once from the parameters. After the controller subscribes and discovery_margin_s of sim time
+    has passed, the first transition command is resent until a joint moves by joint_motion_rad (the controller may miss
+    a short pulse); the schedule clock starts then, or the node gives up after first_command_timeout_s. The timer runs on
+    the steady clock while segment timing uses sim time. The active segment name is published for the recorder.
+
+    @see design.md
+    @see ../pseudocode/drive_robot_node.md
+    """
 
 
     def __init__( self ) -> None:

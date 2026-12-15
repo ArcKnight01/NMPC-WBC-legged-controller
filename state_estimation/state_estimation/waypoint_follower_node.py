@@ -89,12 +89,17 @@ DEFAULT_WAYPOINT_TIMEOUT_S = 60.0
 #: QoS of the command and event publishers: reliable, because commands and events must not be lost.
 COMMAND_QOS  = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST, depth = 10 )
 
-#: QoS of the feedback subscription.
+#: QoS of the feedback subscription: reliable, to connect to the reliable odometry publishers (state_estimation,
+#: ground_truth); only the newest pose is kept, so the depth of 10 only buffers.
 FEEDBACK_QOS = QoSProfile( reliability = ReliabilityPolicy.RELIABLE, history = HistoryPolicy.KEEP_LAST, depth = 10 )
 
 
 class FollowerPhase( StrEnum ):
-    """Phase of the follower at the current corner."""
+    """Represents the follower's phase at the current corner: walking to it, or holding a zero command there.
+
+    @see design.md
+    @see ../pseudocode/waypoint_follower_node.md
+    """
 
     #: Walking toward the current corner.
     MOVE  = "move"
@@ -104,7 +109,11 @@ class FollowerPhase( StrEnum ):
 
 
 class FollowerEvent( StrEnum ):
-    """Event published on waypoint_follower/events."""
+    """Represents the events published as JSON on waypoint_follower/events for offline evaluation.
+
+    @see design.md
+    @see ../pseudocode/waypoint_follower_node.md
+    """
 
     #: Origin fixed, waypoints published.
     START      = "start"
@@ -123,7 +132,16 @@ class FollowerEvent( StrEnum ):
 
 
 class WaypointFollowerNode( Node ):
-    """Walk a square of waypoints with proportional velocity commands."""
+    """Implements the waypoint_follower node: walks a square of waypoints with proportional velocity commands.
+
+    The square is fixed at the feedback pose once the controller subscribes and an events subscriber is found (or
+    event_subscriber_wait_s expires), so the START event that defines the origin reaches the recorder. The feedback
+    callback only stores the newest planar pose; the control timer computes the command, advances the MOVE/DWELL
+    phase and publishes the events.
+
+    @see design.md
+    @see ../pseudocode/waypoint_follower_node.md
+    """
 
 
     def __init__( self ) -> None:

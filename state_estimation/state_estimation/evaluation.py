@@ -52,18 +52,13 @@ ENDPOINT_TOLERANCE   = 1e-9
 
 @dataclass( frozen = True )
 class Trajectory:
-    """Poses and body-frame twist on a common time base.
+    """Represents a base trajectory (pose and body-frame linear velocity) sampled on one time base.
 
-    Attributes
-    ----------
-    times : np.ndarray
-        (N,), s.
-    positions : np.ndarray
-        World/odom-frame positions, (N, 3).
-    rotations : np.ndarray
-        R_world_base, (N, 3, 3).
-    velocity_body : np.ndarray
-        Linear velocity in the base frame, (N, 3).
+    Used for both the estimate and the ground truth; row i of every array is the same sample. Positions and
+    orientations are in the world/odom frame, the velocity in the base frame.
+
+    @see design.md
+    @see ../pseudocode/evaluation.md
     """
 
     #: Sample times, s, shape (N,).
@@ -81,20 +76,13 @@ class Trajectory:
 
 @dataclass( frozen = True )
 class ErrorSeries:
-    """Per-sample errors on the ground-truth time base.
+    """Represents the per-sample estimation errors over one evaluation window, on the ground-truth time base.
 
-    Attributes
-    ----------
-    times : np.ndarray
-        (N,), s, relative to the window start.
-    position_error : np.ndarray
-        p_est - p_gt, world frame, (N, 3).
-    velocity_error_body : np.ndarray
-        v_est - v_gt, each in its own base frame, (N, 3).
-    euler_error : np.ndarray
-        (roll, pitch, yaw)_est - (roll, pitch, yaw)_gt, wrapped, rad, (N, 3).
-    truth, estimate : Trajectory
-        The aligned, time-matched trajectories that produced the errors.
+    Built by compute_error_series after the estimate is aligned to the truth at the window start (translation and yaw
+    only), so every error after that instant is drift. Keeps the aligned, time-matched trajectories it was computed from.
+
+    @see design.md
+    @see ../pseudocode/evaluation.md
     """
 
     #: Sample times relative to the window start, s, shape (N,).

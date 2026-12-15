@@ -37,24 +37,19 @@ MAX_OFFSET_SAMPLES = 20000
 
 @dataclass
 class OdometryLog:
-    """Odometry samples as arrays.
+    """Represents one recorded nav_msgs/Odometry stream as stamp-sorted arrays.
 
-    Attributes
-    ----------
-    times : np.ndarray
-        Header stamps, s, (N,).
-    positions : np.ndarray
-        Pose position, (N, 3).
-    quaternions_wxyz : np.ndarray
-        Pose orientation (w, x, y, z), (N, 4).
-    linear_twist, angular_twist : np.ndarray
-        Twist as published (frame given by child_frame_id convention), (N, 3).
+    Row i of every array belongs to the same message; rows are sorted by header stamp (stable), so samples with equal
+    stamps keep their recording order. Positions are in the message's header frame (odom or world), m.
+
+    @see design.md
+    @see ../pseudocode/bag_reader.md
     """
 
     #: Header stamps, s, shape (N,).
     times            : np.ndarray
 
-    #: Pose position, shape (N, 3).
+    #: Pose position, m, header frame, shape (N, 3).
     positions        : np.ndarray
 
     #: Pose orientation as a quaternion (w, x, y, z), shape (N, 4).
@@ -69,31 +64,14 @@ class OdometryLog:
 
 @dataclass
 class RunLog:
-    """Everything recorded in one run.
+    """Represents every stream of one recorded run as stamp-sorted NumPy arrays.
 
-    Attributes
-    ----------
-    imu_times : np.ndarray
-        (N,).
-    imu_quaternions_wxyz, imu_accel, imu_gyro : np.ndarray
-        (N, 4), (N, 3), (N, 3).
-    joint_times : np.ndarray
-        (M,).
-    joint_names : list[str]
-    joint_positions : np.ndarray
-        (M, J), columns follow joint_names.
-    force_times : list[np.ndarray]
-        Per foot FL, FR, RL, RR, (K_i,).
-    force_vectors : list[np.ndarray]
-        Per foot, (K_i, 3), N.
-    joint_velocities : np.ndarray | None
-        (M, J), rad/s, columns follow joint_names; None if the joint states
-        carry no velocities. Used by the rolling-foot term.
-    estimate, ground_truth : OdometryLog | None
-    segments : list[tuple[float, str]]
-        (stamp time, segment name) whenever the driver's segment changes. The
-        segment topic has no header, so its receive time is mapped to stamp
-        time with the median IMU (stamp - receive) offset.
+    Built by load_run_log. Each stream keeps its own time base (header stamps, simulation
+    time, s); nothing is resampled here. The driver segment topic has no header, so its receive times are shifted to
+    stamp time by the median IMU (stamp - receive) offset over the first MAX_OFFSET_SAMPLES IMU messages.
+
+    @see design.md
+    @see ../pseudocode/bag_reader.md
     """
 
     #: IMU header stamps, s, shape (N,).
@@ -102,10 +80,10 @@ class RunLog:
     #: IMU orientation as a quaternion (w, x, y, z), shape (N, 4).
     imu_quaternions_wxyz : np.ndarray
 
-    #: IMU linear acceleration, shape (N, 3).
+    #: IMU specific force (sensor_msgs/Imu linear_acceleration), m/s^2, IMU frame, shape (N, 3).
     imu_accel            : np.ndarray
 
-    #: IMU angular velocity, shape (N, 3).
+    #: IMU angular velocity, rad/s, IMU frame, shape (N, 3).
     imu_gyro             : np.ndarray
 
     #: Joint-state header stamps, s, shape (M,).
@@ -114,7 +92,7 @@ class RunLog:
     #: Joint names; they order the columns of joint_positions and joint_velocities.
     joint_names          : list
 
-    #: Joint positions, shape (M, J), columns follow joint_names.
+    #: Joint positions, rad, shape (M, J), columns follow joint_names.
     joint_positions      : np.ndarray
 
     #: Force-message stamps per foot, order FL, FR, RL, RR, s, each of shape (K_i,).
@@ -123,7 +101,7 @@ class RunLog:
     #: Force vectors per foot, order FL, FR, RL, RR, N, each of shape (K_i, 3).
     force_vectors        : list
 
-    #: Joint velocities, rad/s, shape (M, J); None if the joint states carry no velocities (used by the rolling-foot term).
+    #: Joint velocities, rad/s, shape (M, J); None if the first joint state has none; a missing name counts as 0 (rolling-foot term).
     joint_velocities     : np.ndarray | None  = None
 
     #: Recorded state estimate, or None if the estimate topic is absent.

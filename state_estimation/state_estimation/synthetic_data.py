@@ -42,24 +42,13 @@ DEFAULT_GYRO_BIAS       = ( 0.002, -0.001, 0.003 )
 
 @dataclass( frozen = True )
 class SyntheticLog:
-    """Ground truth and measurements for one synthetic run.
+    """Represents one synthetic trotting run: the true trajectory and the noisy, biased measurements generated from it.
 
-    Attributes
-    ----------
-    times : np.ndarray
-        (N,).
-    positions, velocities : np.ndarray
-        True base position and world-frame velocity, (N, 3).
-    rotations : np.ndarray
-        True R_world_base, (N, 3, 3).
-    foot_positions_world : np.ndarray
-        True foot positions, (N, 4, 3).
-    contact_flags : np.ndarray
-        True stance flags, (N, 4).
-    accel_measured, gyro_measured : np.ndarray
-        Noisy, biased IMU samples, body frame, (N, 3).
-    foot_positions_body_measured : np.ndarray
-        Noisy forward-kinematics foot positions, base frame, (N, 4, 3).
+    Immutable; row k of every array is the same instant. The truth is in the world frame and the measurements in the
+    base frame, generated with constant IMU biases so the filter's bias estimates can be checked.
+
+    @see design.md
+    @see ../pseudocode/synthetic_data.md
     """
 
     #: Sample times, s, shape (N,).

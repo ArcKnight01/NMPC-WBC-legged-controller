@@ -28,18 +28,14 @@ DEFAULT_FOOT_FRAMES = FOOT_FRAME_NAMES
 
 @dataclass( frozen = True )
 class LegKinematicsModel:
-    """Pinocchio model plus the lookups needed for foot forward kinematics.
+    """Represents the fixed-base Pinocchio model of the robot and the lookups that foot forward kinematics needs.
 
-    Attributes
-    ----------
-    model : pinocchio.Model
-        Fixed-base model: the URDF root link ("base") is the reference frame.
-    data : pinocchio.Data
-        Workspace for the model.
-    joint_q_index : dict[str, int]
-        Joint name -> index in the configuration vector q.
-    foot_frame_ids : tuple[int, ...]
-        Frame ids for FL, FR, RL, RR feet.
+    Built once by load_leg_kinematics_model and shared. The URDF is loaded without a root joint, so the root link
+    ("base") is the reference frame and every frame placement comes out in the base frame. The data workspace is
+    mutated by every kinematics call, so one instance must not be used from two threads at once.
+
+    @see design.md
+    @see ../../pseudocode/urdf_model.md
     """
 
     #: Fixed-base Pinocchio model; the URDF root link ("base") is the reference frame.

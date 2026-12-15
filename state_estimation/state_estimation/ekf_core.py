@@ -78,11 +78,13 @@ WORLD_UP  = np.array( [ 0.0, 0.0, 1.0 ] )
 
 
 class OrientationSource( str, Enum ):
-    """Where the base orientation comes from after start-up.
+    """Represents the choice of base-orientation source after start-up (the orientation_source parameter).
 
-    FILTER   : gyro integration corrected by the leg kinematics only (the IMU orientation is used at start-up).
-    IMU_TILT : also a measurement update with the IMU's roll and pitch (the gravity direction); heading stays the filter's.
-    IMU_FULL : also a measurement update with the IMU's full orientation, heading included.
+    In every case the IMU orientation initializes the filter and is used during the no-contact hold; the choice decides
+    whether it is also fused as a measurement afterwards. The string values are the parameter spellings.
+
+    @see design.md
+    @see ../pseudocode/ekf_core.md
     """
 
     #: Gyro integration corrected by the leg kinematics only; the IMU orientation is used at start-up.
@@ -114,34 +116,13 @@ class OrientationSource( str, Enum ):
 
 @dataclass( frozen = True )
 class EkfNoise:
-    """Noise and initial-uncertainty parameters (all standard deviations).
+    """Represents the process, measurement and initial-uncertainty parameters of the EKF.
 
-    Attributes
-    ----------
-    accel_noise : float
-        Accelerometer white noise, m/s^2/sqrt(Hz).
-    gyro_noise : float
-        Gyroscope white noise, rad/s/sqrt(Hz).
-    accel_bias_walk : float
-        Accelerometer bias random walk, m/s^3/sqrt(Hz).
-    gyro_bias_walk : float
-        Gyroscope bias random walk, rad/s^2/sqrt(Hz).
-    foot_stance_walk : float
-        How far a stance foot may drift (slip), m/sqrt(s). Raise on sand.
-    foot_swing_walk : float
-        Swing-foot drift, m/sqrt(s). Large, so swing feet carry no information.
-    position_walk : float
-        Small base-position process noise for numerical conditioning, m/sqrt(s).
-    kinematics_noise : float
-        Forward-kinematics foot-position measurement noise, m.
-    orientation_noise : float
-        IMU orientation measurement noise (OrientationSource IMU_TILT and IMU_FULL), rad per axis.
-    foot_height_noise : float
-        Stance-foot height pseudo-measurement noise (foot_height_measurement), m. Default 0.1: legubiao's task.info
-        kalmanFilter footHeightSensorNoise 0.01, which its filter uses as a variance.
-    init_velocity, init_roll_pitch, init_yaw, init_foot, init_accel_bias,
-    init_gyro_bias, init_position : float
-        Initial standard deviations for the corresponding states.
+    Every field is a standard deviation (continuous-time densities for the random walks and white noise); the filter
+    squares them when it builds Q, R and P_0. Immutable: the node builds a new instance when a tuning parameter changes.
+
+    @see design.md
+    @see ../pseudocode/ekf_core.md
     """
 
     #: Accelerometer white noise, m/s^2/sqrt(Hz).
@@ -198,24 +179,13 @@ class EkfNoise:
 
 @dataclass( frozen = True )
 class EkfState:
-    """Nominal state plus error-state covariance.
+    """Represents one EKF estimate: the nominal state and the covariance of the 27-dimensional error state.
 
-    Attributes
-    ----------
-    position : np.ndarray
-        p, base position in the world frame, (3,).
-    velocity : np.ndarray
-        v, base velocity in the world frame, (3,).
-    rotation : np.ndarray
-        R = R_world_base, (3, 3).
-    foot_positions : np.ndarray
-        d, foot positions in the world frame, (4, 3), rows FL, FR, RL, RR.
-    accel_bias : np.ndarray
-        b_a, (3,).
-    gyro_bias : np.ndarray
-        b_g, (3,).
-    covariance : np.ndarray
-        P, error-state covariance, (27, 27).
+    Immutable; every prediction and update returns a new instance. The rotation error is defined on the right,
+    R = R_hat Exp(dtheta), and the covariance is ordered by the IDX_ slices [dp, dv, dtheta, dd_FL..dd_RR, db_a, db_g].
+
+    @see design.md
+    @see ../pseudocode/ekf_core.md
     """
 
     #: Base position p, m, world frame, shape (3,).

@@ -22,7 +22,14 @@ from state_estimation.evaluation import compute_euler_zyx
 
 
 class TwistFrame( StrEnum ):
-    """Frame the published odometry twist is expressed in."""
+    """Represents the frame the published odometry twist is expressed in (the twist_frame parameter).
+
+    The pose is always odom -> base; only the twist changes. REP 105 puts it in the child (base) frame, while the OCS2
+    controller's FromOdomTopic reads it in the odom/world frame.
+
+    @see design.md
+    @see ../pseudocode/odometry_output.md
+    """
 
     #: Twist in the child (base) frame, as REP 105 specifies.
     BASE  = "base"

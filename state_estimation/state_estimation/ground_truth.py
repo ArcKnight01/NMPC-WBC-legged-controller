@@ -33,16 +33,10 @@ WINDOW_SIZE = 3
 
 @dataclass( frozen = True )
 class PoseSample:
-    """One world-frame pose.
+    """Represents one simulator pose of the base in the world frame at one stamp.
 
-    Attributes
-    ----------
-    time : float
-        Stamp, s.
-    position : np.ndarray
-        p, (3,).
-    rotation : np.ndarray
-        R_world_base, (3, 3).
+    @see design.md
+    @see ../pseudocode/ground_truth.md
     """
 
     #: Stamp, s.
@@ -57,22 +51,13 @@ class PoseSample:
 
 @dataclass( frozen = True )
 class GroundTruthSample:
-    """Ground-truth pose and twist at one time.
+    """Represents the ground-truth base pose and twist at one stamp.
 
-    Attributes
-    ----------
-    time : float
-        Stamp, s.
-    position : np.ndarray
-        Base position, world frame, (3,).
-    rotation : np.ndarray
-        R_world_base, (3, 3).
-    velocity_world : np.ndarray
-        Base linear velocity, world frame, (3,).
-    velocity_body : np.ndarray
-        R^T v_world, base frame, (3,).
-    angular_velocity_body : np.ndarray
-        Base angular velocity, base frame, (3,).
+    The pose is the middle sample of a three-pose window; the velocities are its central differences, so the sample is
+    produced one pose period after its stamp.
+
+    @see design.md
+    @see ../pseudocode/ground_truth.md
     """
 
     #: Stamp, s.
@@ -200,7 +185,14 @@ def compute_central_difference_sample( previous : PoseSample, current : PoseSamp
 
 
 class GroundTruthDifferentiator:
-    """Keep the last three poses and emit central-difference samples."""
+    """Manages a three-pose window and turns each new pose into a central-difference ground-truth sample.
+
+    Owns the window only; it is filled by update_with_pose, one call per received pose. Duplicate stamps (closer than
+    min_dt) are dropped and a gap larger than max_gap restarts the window, so no difference spans a dropout.
+
+    @see design.md
+    @see ../pseudocode/ground_truth.md
+    """
 
 
     def __init__( self, min_dt : float = 1e-6, max_gap : float = 0.2 ) -> None:

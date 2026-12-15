@@ -65,51 +65,29 @@ MIN_QUATERNION_NORM   = 0.5
 
 @dataclass( frozen = True )
 class ReplayInputs:
-    """Per-IMU-sample filter inputs.
+    """Represents the filter inputs of a recorded run, aligned to the IMU stamps.
 
-    Attributes
-    ----------
-    times : np.ndarray
-        IMU stamps, (N,).
-    accel, gyro : np.ndarray
-        IMU samples, body frame, (N, 3).
-    quaternions_wxyz : np.ndarray
-        IMU orientation, (N, 4): initialization, the no-contact hold, and the
-        measurement update when orientation_source is not FILTER.
-    foot_positions_body : np.ndarray
-        Forward kinematics from the latest joint state, (N, 4, 3).
-    force_magnitudes : np.ndarray
-        Latest |f| per foot, (N, 4).
-    force_age : np.ndarray
-        t_imu - t_force per foot, s, (N, 4); inf before the first force.
-    joints_available : np.ndarray
-        True once a joint state has arrived, (N,).
-    foot_angular_velocities_body : np.ndarray | None
-        Foot angular velocity relative to the base from the latest joint
-        state, base axes, rad/s, (N, 4, 3); None if the bag has no joint
-        velocities. Used by the rolling-foot term.
-    leg_jacobians_body : np.ndarray | None
-        J_j,i from the latest joint state, m/rad, (N, 4, 3, 3); for
-        kinematic_update stance.
-    foot_velocities_body : np.ndarray | None
-        r_dot_i = J_j,i q_dot_i from the latest joint state, m/s, (N, 4, 3);
-        None if the bag has no joint velocities (the slip test then sees zero
-        leg velocity).
+    Built once by build_replay_inputs (forward kinematics, Jacobians and force lookups are the expensive part) and
+    reused unchanged across many noise settings while tuning. Row k of every array belongs to IMU sample k and uses the
+    latest joint state and force reading at or before that stamp; base-frame quantities are in the base axes.
+
+    @see design.md
+    @see ../pseudocode/replay.md
     """
 
     #: IMU stamps, s, shape (N,).
     times                        : np.ndarray
 
-    #: IMU linear acceleration, base frame, shape (N, 3).
+    #: IMU specific force, m/s^2, base frame, shape (N, 3).
     accel                        : np.ndarray
 
-    #: IMU angular velocity, base frame, shape (N, 3).
+    #: IMU angular velocity, rad/s, base frame, shape (N, 3).
     gyro                         : np.ndarray
 
     #: IMU orientation (w, x, y, z), shape (N, 4): initialization, the no-contact hold, and the orientation update.
     quaternions_wxyz             : np.ndarray
 
-    #: Forward-kinematics foot positions from the latest joint state, base frame, shape (N, 4, 3).
+    #: Forward-kinematics foot positions from the latest joint state, m, base frame, shape (N, 4, 3).
     foot_positions_body : np.ndarray
 
     #: Latest contact-force magnitude |f| per foot, N, shape (N, 4).
@@ -127,7 +105,8 @@ class ReplayInputs:
     #: Leg Jacobians J_j,i from the latest joint state, m/rad, shape (N, 4, 3, 3); for kinematic_update stance.
     leg_jacobians_body           : np.ndarray | None = None
 
-    #: Foot velocities r_dot_i = J_j,i q_dot_i, m/s, base frame, shape (N, 4, 3); None without joint velocities.
+    #: Foot velocities r_dot_i = J_j,i q_dot_i, m/s, base frame, shape (N, 4, 3); None without joint velocities (the slip
+    #: test then sees zero leg velocity).
     foot_velocities_body         : np.ndarray | None = None
 
 

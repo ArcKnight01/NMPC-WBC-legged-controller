@@ -54,7 +54,14 @@ QUARTER_TURN      = 0.5 * 3.141592653589793
 
 
 class ControllerCommand( IntEnum ):
-    """FSM transition command the controller reads from control_input_msgs/Inputs.command."""
+    """Represents the FSM transition codes the controller reads from control_input_msgs/Inputs.command.
+
+    The integer values are the controller's codes; a code acts once when it is sent, so the driver holds it only for
+    command_hold_s and then returns to NONE.
+
+    @see design.md
+    @see ../pseudocode/gait_commands.md
+    """
 
     #: No transition.
     NONE          = 0
@@ -70,7 +77,11 @@ class ControllerCommand( IntEnum ):
 
 
 class Scenario( StrEnum ):
-    """Open-loop command schedule the driver can run."""
+    """Represents the open-loop command schedules the driver can run (the scenario parameter).
+
+    @see design.md
+    @see ../pseudocode/gait_commands.md
+    """
 
     #: Stand still for stand_time.
     STAND      = "stand"
@@ -95,7 +106,11 @@ class Scenario( StrEnum ):
 
 
 class TurnMode( StrEnum ):
-    """How the schedules turn a corner."""
+    """Represents how the schedules turn a corner (the turn_mode parameter).
+
+    @see design.md
+    @see ../pseudocode/gait_commands.md
+    """
 
     #: Keep walking forward while turning (radius about v / w).
     ARC      = "arc"
@@ -106,18 +121,13 @@ class TurnMode( StrEnum ):
 
 @dataclass( frozen = True )
 class CommandSegment:
-    """One constant-command stretch of a schedule.
+    """Represents one stretch of a schedule over which the stick values stay constant.
 
-    Attributes
-    ----------
-    name : str
-        Label used in logs and results (e.g. "forward_1").
-    duration : float
-        Length, s (simulation time).
-    command : ControllerCommand
-        FSM command sent for the first command_hold_s (default COMMAND_HOLD_S) of the segment, NONE for none.
-    lx, ly, rx : float
-        Stick values held for the whole segment, each in [-1, 1].
+    Immutable; a schedule is the ordered list of segments built by build_schedule. The FSM command, if any, is sent
+    only for the first command_hold_s of the segment; the sticks are held for its whole duration.
+
+    @see design.md
+    @see ../pseudocode/gait_commands.md
     """
 
     #: Label used in logs and results (e.g. "forward_1").

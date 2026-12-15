@@ -114,7 +114,14 @@ def convert_pose_v_message_to_seconds( message : Pose_V ) -> float:
 
 
 class GroundTruthNode( Node ):
-    """Bridge Gazebo poses to nav_msgs/Odometry with finite-difference twist."""
+    """Implements the ground_truth node: Gazebo base poses republished as nav_msgs/Odometry for evaluation only.
+
+    Owns a GroundTruthDifferentiator fed from the Gazebo Pose_V callback; the twist comes from central differences, so
+    each message is one pose period late. Never broadcast on TF, so the estimate cannot consume ground truth.
+
+    @see design.md
+    @see ../pseudocode/ground_truth_node.md
+    """
 
 
     def __init__( self ) -> None:

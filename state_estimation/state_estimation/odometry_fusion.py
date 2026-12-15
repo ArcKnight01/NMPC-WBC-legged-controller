@@ -38,7 +38,13 @@ from typing_extensions import deprecated
 
 # PROPOSED (implemented 2026-12-06, not wired; review): 03_state_estimation/03_odometry_fusion_and_output.md, "Choosing omega" (determinant and trace criteria)
 class IntersectionCriterion( StrEnum ):
-    """Proposed. Criterion that chooses the covariance-intersection weight omega."""
+    """Represents the criterion that chooses the covariance-intersection weight omega (external_odometry_criterion).
+
+    Proposed. Read by the node only when external_odometry_update is covariance_intersection.
+
+    @see design.md
+    @see ../pseudocode/odometry_fusion.md
+    """
 
     #: Minimize -log det Lambda( omega ): the volume of the fused ellipsoid.
     DETERMINANT = "determinant"
@@ -49,7 +55,11 @@ class IntersectionCriterion( StrEnum ):
 
 # 03_state_estimation/03_odometry_fusion_and_output.md, "Validation on FAST-LIO (2026-12-07): the sequential pose update"
 class OdometryUpdate( StrEnum ):
-    """How a gated external odometry pose enters the filter."""
+    """Represents how a gated external odometry pose enters the filter (external_odometry_update).
+
+    @see design.md
+    @see ../pseudocode/odometry_fusion.md
+    """
 
     #: Ordinary EKF update with R_odo (alg:se-update-state-with-odometry-sequential); the default.
     SEQUENTIAL              = "sequential"
@@ -60,7 +70,14 @@ class OdometryUpdate( StrEnum ):
 
 # 03_state_estimation/03_odometry_fusion_and_output.md, "Source-agnostic external odometry" (eq:se-odometry-covariance-layout)
 class OdometryCovarianceLayout( StrEnum ):
-    """Order and rotation convention of the source's pose covariance."""
+    """Represents the block order and rotation convention of an external source's 6x6 pose covariance.
+
+    The covariance is reordered and its rotation block converted to the filter's right (body-axis) error before use;
+    the source is chosen by external_odometry_covariance_layout.
+
+    @see design.md
+    @see ../pseudocode/odometry_fusion.md
+    """
 
     #: ( position, rotation ), rotation about the fixed parent axes (REP 103 / nav_msgs); VIO and localizers.
     NAV_MSGS = "nav_msgs"
@@ -71,7 +88,11 @@ class OdometryCovarianceLayout( StrEnum ):
 
 # 03_state_estimation/03_odometry_fusion_and_output.md, "Source-agnostic external odometry" (eq:se-odometry-selection)
 class OdometryDegreesOfFreedom( StrEnum ):
-    """Which pose components of the external odometry are fused."""
+    """Represents which pose components of the external odometry are fused (external_odometry_dof).
+
+    @see design.md
+    @see ../pseudocode/odometry_fusion.md
+    """
 
     #: All six components ( position and rotation ).
     POSE          = "pose"

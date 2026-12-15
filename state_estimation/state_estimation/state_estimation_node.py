@@ -127,7 +127,9 @@ from state_estimation.ros_conversions import (
 
 #: Default of max_dt: larger gaps between IMU stamps reset the time reference instead of propagating, s.
 MAX_DT              = 0.1
-WARN_THROTTLE_S     = 5.0   # s between repeated missing-force warnings
+
+#: Shortest time between repeated missing-force warnings, so a lost sensor does not flood the log, s.
+WARN_THROTTLE_S     = 5.0
 
 #: IMU quaternion norm below which the orientation is treated as unset (identity).
 MIN_QUATERNION_NORM = 0.5
@@ -236,7 +238,18 @@ DEFAULT_GRAVITY                     = GRAVITY
 
 
 class StateEstimationNode( Node ):
-    """Wire ROS topics to the ROS-independent EKF functions."""
+    """Implements the state_estimation node: converts sensor messages and calls the ROS-independent EKF building blocks.
+
+    Owns the current EkfState and the sensor caches (latest joint state or a short joint-state history, per-foot force
+    and contact records, a filter pose history for delayed external odometry). The IMU callback propagates the state and
+    runs the correction ticks; the joint-state, foot-force and external-odometry callbacks only update the caches. The
+    executor chosen by the executor parameter runs every callback on one thread, so the state needs no locking. After
+    construction every parameter except the tuning ones is made read-only; tuning changes apply from the next sample
+    (init_* at the next (re)initialization).
+
+    @see design.md
+    @see ../pseudocode/state_estimation_node.md
+    """
 
 
     def __init__( self ) -> None:

@@ -30,25 +30,14 @@ from state_estimation.gait_commands import MAX_FORWARD_SPEED, MAX_LATERAL_SPEED,
 
 @dataclass( frozen = True )
 class FollowerGains:
-    """Waypoint-follower settings.
+    """Represents the gains and limits of the proportional waypoint follower.
 
-    Attributes
-    ----------
-    gain : float
-        Proportional gain k, 1/s.
-    max_speed : float
-        Commanded speed limit, m/s.
-    min_speed : float
-        Commanded speed floor while outside the tolerance, m/s (the controller
-        stops stepping below 0.03 m/s).
-    tolerance : float
-        A waypoint counts as reached when |e_xy| < tolerance, m (per the
-        feedback source, which is what the robot "knows").
-    yaw_gain : float
-        Heading-hold gain, 1/s: w_cmd = k_psi * wrap(psi0 - psi).
-    max_yaw_rate : float
-        Heading-hold limit, rad/s; kept below the controller's 0.2 rad/s
-        stepping threshold so heading hold alone never forces stepping.
+    Immutable. The speed floor and the yaw-rate limit are tied to the controller's stepping thresholds: below
+    0.03 m/s it stops stepping, and heading hold stays under 0.2 rad/s so it never forces stepping on its own. The
+    tolerance is judged on the feedback source, which is what the robot knows, not on ground truth.
+
+    @see design.md
+    @see ../pseudocode/waypoint_follower.md
     """
 
     #: Proportional position gain, 1/s.

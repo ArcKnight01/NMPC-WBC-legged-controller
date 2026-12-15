@@ -63,53 +63,70 @@ def generate_launch_description() -> LaunchDescription:
 
     return LaunchDescription(
         [
-            DeclareLaunchArgument( "urdf_path", default_value = default_urdf, description = "Go2 URDF the leg kinematics are built from" ),
-            DeclareLaunchArgument( "output_topic", default_value = "/state_estimation/odom", description = "Topic the EKF publishes nav_msgs/Odometry on" ),
-            DeclareLaunchArgument( "use_sim_time", default_value = "true", description = "Use the Gazebo /clock (false on hardware)" ),
+            DeclareLaunchArgument( "urdf_path", default_value = default_urdf, description = "Selects the URDF the leg kinematics are built from; empty: the go2_description URDF, or no path if that "
+                                   "package is not installed (the node then stops at start-up)" ),
+            DeclareLaunchArgument( "output_topic", default_value = "/state_estimation/odom", description = "Sets the topic of the published nav_msgs/Odometry estimate (publishers.odometry.topic_name); /odom "
+                                   "with twist_frame world feeds the OCS2 controller's FromOdomTopic" ),
+            DeclareLaunchArgument( "use_sim_time", default_value = "true", description = "Selects the clock of all three nodes: true (Gazebo /clock) | false (wall clock, on hardware)" ),
             DeclareLaunchArgument( "publish_tf",
                                    default_value = "false",
-                                   description   = "Broadcast odom -> base from the estimate" ),
+                                   description   = "Selects whether the estimator broadcasts odom -> base on TF: true (broadcast from the estimate) | "
+                                                   "false (no broadcast; another node provides it)" ),
             DeclareLaunchArgument( "twist_frame",
                                    default_value = "base",
-                                   description   = "Odometry twist frame: base (REP 105) or world (OCS2 FromOdomTopic)" ),
+                                   description   = "Selects the frame of the published odometry twist: base (the child frame, REP 105) | world (the "
+                                                   "odom/world frame, for the OCS2 controller's FromOdomTopic)" ),
             DeclareLaunchArgument( "bridge_foot_forces",
                                    default_value = "true",
-                                   description   = "Bridge the Gazebo foot force sensors to /foot_force/{FL,FR,RL,RR}" ),
+                                   description   = "Selects whether the Gazebo foot force sensors are bridged: true (ros_gz_bridge publishes "
+                                                   "/foot_force/{FL,FR,RL,RR} as WrenchStamped) | false (no bridge; contacts need another force source)" ),
             DeclareLaunchArgument( "publish_ground_truth",
                                    default_value = "true",
-                                   description   = "Republish the Gazebo base pose/velocity as nav_msgs/Odometry on /ground_truth/odom" ),
-            DeclareLaunchArgument( "world_name", default_value = "empty", description = "Gazebo world name (the SDF <world name>) whose pose topic the ground truth node reads" ),
+                                   description   = "Selects whether the ground_truth node runs: true (Gazebo base pose and finite-difference twist on "
+                                                   "/ground_truth/odom, never on TF) | false (no ground truth)" ),
+            DeclareLaunchArgument( "world_name", default_value = "empty", description = "Sets the Gazebo world name (the SDF <world name>) whose /world/<name>/dynamic_pose/info topic the "
+                                   "ground_truth node reads" ),
             DeclareLaunchArgument( "config_file",
                                    default_value = config,
-                                   description   = "Core parameter file for the EKF node" ),
+                                   description   = "Selects the core parameter file of the EKF node, loaded first" ),
             DeclareLaunchArgument( "setup_file", default_value = os.path.join( get_package_share_directory( "legged_controller_bringup" ), "config", "setups", "go2", "go2.yaml" ),
-                                   description = "Robot setup (legged_controller_bringup config/setups/go2/go2.yaml), loaded after config_file" ),
-            DeclareLaunchArgument( "tuning_file", default_value = tuning, description = "EKF noise values (live-tunable), loaded after design_file" ),
+                                   description = "Selects the robot setup file, loaded after config_file (default legged_controller_bringup "
+                                                 "config/setups/go2/go2.yaml)" ),
+            DeclareLaunchArgument( "tuning_file", default_value = tuning, description = "Selects the EKF noise file (live-tunable values), loaded after design_file" ),
             DeclareLaunchArgument( "design_file",
                                    default_value = design,
-                                   description   = "Design selector file for the EKF node, loaded after config_file" ),
+                                   description   = "Selects the design selector file of the EKF node, loaded after setup_file" ),
             DeclareLaunchArgument( "overlay_config_file",
                                    default_value = LaunchConfiguration( "config_file" ),
-                                   description   = "Parameter file loaded after config_file (for example a bringup profile's state_estimation.yaml); default config_file, no change" ),
+                                   description   = "Selects a parameter file loaded after tuning_file, for example a bringup profile's "
+                                                   "state_estimation.yaml; the launch arguments below still override it; default: config_file again (no change)" ),
             DeclareLaunchArgument( "imu_decimation",
                                    default_value = "2",
-                                   description   = "Process every Nth IMU message (same default as config/state_estimation.yaml)" ),
+                                   description   = "Sets the correction tick to every Nth IMU period (stamp) or message (count), 1; overrides "
+                                                   "config/core/core_param.yaml (same default)" ),
             DeclareLaunchArgument( "rolling_foot_radius",
                                    default_value = "0.02",
-                                   description   = "Foot sphere radius for the rolling-foot term, m; 0 turns it off (same default as config/state_estimation.yaml)" ),
+                                   description   = "Sets the foot sphere radius of the rolling-foot term, m; 0 turns the term off; overrides "
+                                                   "config/core/core_param.yaml (same default)" ),
             DeclareLaunchArgument( "orientation_source",
                                    default_value = "imu_tilt",
-                                   description   = "filter, imu_tilt or imu_full: whether the IMU orientation output corrects the attitude (same default as config/state_estimation.yaml)" ),
+                                   description   = "Selects the source of the base orientation after start-up: filter (gyro and leg kinematics; IMU "
+                                                   "orientation only at start-up and in the no-contact hold) | imu_tilt (also the IMU roll and pitch as a measurement) | "
+                                                   "imu_full (also the full IMU orientation, heading included); overrides config/design_config.yaml (same default)" ),
             DeclareLaunchArgument( "sensor_qos_depth",
                                    default_value = "1",
-                                   description   = "Queue depth of the sensor subscriptions; smaller drops stale samples (lower latency) (same default as config/state_estimation.yaml)" ),
+                                   description   = "Sets the queue depth of the sensor subscriptions; 1 keeps only the newest sample (lowest latency); "
+                                                   "overrides config/core/core_param.yaml (same default)" ),
             DeclareLaunchArgument( "external_odometry_topic", default_value = "",
-                                   description = "nav_msgs/Odometry fused at the correction tick (FAST-LIO /Odometry, a VIO or a localizer); empty = off" ),
+                                   description = "Sets the nav_msgs/Odometry topic fused at the correction tick (FAST-LIO /Odometry, a VIO or "
+                                                 "a localizer); empty: no external odometry is fused" ),
             DeclareLaunchArgument( "external_odometry_covariance_layout", default_value = "nav_msgs",
-                                   description = "nav_msgs ((position, rotation), fixed-axis rotation) or fast_lio ((rotation, position), body-axis rotation)" ),
+                                   description = "Selects the order and rotation convention of the external odometry pose covariance: "
+                                                 "nav_msgs ((position, rotation), fixed-axis rotation) | fast_lio ((rotation, position), body-axis rotation)" ),
             DeclareLaunchArgument( "run_estimator",
                                    default_value = "true",
-                                   description   = "Start the EKF node (false: bridges and ground truth only, e.g. to record for offline replay)" ),
+                                   description   = "Selects whether the EKF node starts: true (estimator, bridges and ground truth) | false (bridges and "
+                                                   "ground truth only, e.g. to record for offline replay)" ),
             Node(
                 package    = "state_estimation",
                 executable = "ground_truth_node",
