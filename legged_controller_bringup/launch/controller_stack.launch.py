@@ -16,7 +16,7 @@ package's own config. An empty profile uses the package configs only, so wbc_nod
 commissioning values until a filled file is given.
 
 Arguments (each is described in full by its DeclareLaunchArgument below):
-- profile (default default, the one profile; the earlier ones were deleted on 2026-12-14).
+- profile (default default; robust is the alternative, sim_terrain_robust of 2026-12-06 (robust WBC, OCS2 swing, no map preview), see config/presets/robust/profile.yaml; the earlier profiles were deleted on 2026-12-14).
 - Run settings that used to be separate profiles: odom_frame (default empty: the profile's; odom for our estimator,
   world for ground-truth odometry; set on mpc_node and wbc_node), foothold_planner (default auto: start it when the
   profile has footholds.yaml; false: never, for runs that start their own or have no map; true: required) and terrain
