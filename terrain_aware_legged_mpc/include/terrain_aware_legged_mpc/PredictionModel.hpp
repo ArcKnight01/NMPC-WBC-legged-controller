@@ -44,8 +44,8 @@ namespace terrain_aware_legged_mpc{
      *     p_i = data.oMf[ foot frame i ].translation        (i = FL, FR, RL, RR)
      *
      * The single double-valued foot forward kinematics of the MPC. It supplies the moment arms of
-     * buildStateDerivative and the foot height of the position-feedback terms in BuildingBlockZeroVelocityConstraint
-     * and BuildingBlockNormalVelocityConstraint (BuildingBlockTerms.hpp). The code also calls
+     * buildStateDerivative and the foot height of the position-feedback terms in StanceFootZeroVelocityConstraint
+     * and SwingFootVerticalVelocityConstraint (MpcProblemTerms.hpp). The code also calls
      * pinocchio::updateFramePlacements, without which data.oMf would hold stale frame placements. Inside the OCS2
      * problem the same quantity, with derivatives, comes from buildFootKinematics (OptimalControlProblem.hpp).
      *

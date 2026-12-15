@@ -9,14 +9,14 @@ Conventions shared by both paths: world frame W (ROS frame ID `odom`), ZYX Euler
 Every run-time choice is in one block of `MpcNode`'s constructor, marked REVIEW:
 
 ```cpp
-observationImplementation = Implementation::BuildingBlocks;         // buildCentroidalState              or convertRigidBodyStateToCentroidalState
+observationImplementation = Implementation::Project;         // buildCentroidalState              or convertRigidBodyStateToCentroidalState
 terrainSource             = TerrainSource::FootholdPlan;            // FlatGround, MeasuredStanceFeet (T1) or FootholdPlan (T2)
 const SwingHeightSource swingHeightSource = SwingHeightSource::TerrainAware;   // TerrainAware or Ocs2FlatGround
 
 ProblemImplementation problemImplementation;
-problemImplementation.predictionModel    = Implementation::Ocs2;    // LeggedRobotDynamicsAD               or BuildingBlockCentroidalDynamics
-problemImplementation.trackingCost       = Implementation::Ocs2;    // LeggedRobotStateInputQuadraticCost  or BuildingBlockTrackingCost
-problemImplementation.frictionCone       = Implementation::Ocs2;    // FrictionConeConstraint (normal z)   or BuildingBlockFrictionConeConstraint (terrain normal)
+problemImplementation.predictionModel    = Implementation::Ocs2;    // LeggedRobotDynamicsAD               or CentroidalDynamics
+problemImplementation.trackingCost       = Implementation::Ocs2;    // LeggedRobotStateInputQuadraticCost  or QuadraticStateInputTrackingCost
+problemImplementation.frictionCone       = Implementation::Ocs2;    // FrictionConeConstraint (normal z)   or TerrainAlignedFrictionConeConstraint (terrain normal)
 problemImplementation.contactConstraints = Implementation::Ocs2;    // OCS2 CppAD contact constraints      or the BuildingBlock ones
 ```
 
@@ -27,12 +27,12 @@ Changing one line and rebuilding switches the path; nothing else changes. These 
 | Step | Building blocks | OCS2 | Default | Compared | Companion |
 |---|---|---|---|---|---|
 | Rigid-body to centroidal state | `buildCentroidalState` (q, v, A_G, h_G, yaw unwrap) | `convertRigidBodyStateToCentroidalState` (`computeCentroidalStateFromRbdModel`) + `computeUnwrappedYaw` | building blocks | 1e-9 (`TestCentroidalObservation`) | CentroidalObservation 9, 9a |
-| Prediction model | `BuildingBlockCentroidalDynamics` (`buildStateDerivative`, FD linearization) | `LeggedRobotDynamicsAD` (CppAD) | OCS2 | flow map 1e-8, linearization 1e-5 (`TestPredictionModel`, `TestBuildingBlockTerms`) | BuildingBlockTerms 2, PredictionModel 8 |
-| Tracking cost | `BuildingBlockTrackingCost` (residuals, stage cost, `computeFootForceReference`) | `LeggedRobotStateInputQuadraticCost` | OCS2 | value and quadratic approximation 1e-9 | BuildingBlockTerms 3, CostManager 1-4 |
-| Friction cone | `BuildingBlockFrictionConeConstraint` (contact frame from the terrain normal, FD) | `FrictionConeConstraint` (normal fixed to z) | OCS2 | equal on flat ground; the building-block cone tilts on a slope | BuildingBlockTerms 4, ConstraintsManager 4-8 |
-| Zero force | `BuildingBlockZeroForceConstraint` (analytic) | `ZeroForceConstraint` | OCS2 | equal | BuildingBlockTerms 5 |
-| Zero velocity | `BuildingBlockZeroVelocityConstraint` (`computeFootJacobian`, `buildGeneralizedVelocityFromCentroidalState`, FD) | `ZeroVelocityConstraintCppAd` { b = 0, Av = I, Ax( 2, 2 ) = k_p } | OCS2 | equal to OCS2's mapping foot velocity, plus the gain term | BuildingBlockTerms 6 |
-| Normal velocity | `BuildingBlockNormalVelocityConstraint` (FD) | `NormalVelocityConstraintCppAd` + `LeggedRobotPreComputation` | OCS2 | same swing planner on both | BuildingBlockTerms 7 |
+| Prediction model | `CentroidalDynamics` (`buildStateDerivative`, FD linearization) | `LeggedRobotDynamicsAD` (CppAD) | OCS2 | flow map 1e-8, linearization 1e-5 (`TestPredictionModel`, `TestMpcProblemTerms`) | MpcProblemTerms 2, PredictionModel 8 |
+| Tracking cost | `QuadraticStateInputTrackingCost` (residuals, stage cost, `computeFootForceReference`) | `LeggedRobotStateInputQuadraticCost` | OCS2 | value and quadratic approximation 1e-9 | MpcProblemTerms 3, CostManager 1-4 |
+| Friction cone | `TerrainAlignedFrictionConeConstraint` (contact frame from the terrain normal, FD) | `FrictionConeConstraint` (normal fixed to z) | OCS2 | equal on flat ground; the building-block cone tilts on a slope | MpcProblemTerms 4, ConstraintsManager 4-8 |
+| Zero force | `SwingFootZeroForceConstraint` (analytic) | `ZeroForceConstraint` | OCS2 | equal | MpcProblemTerms 5 |
+| Zero velocity | `StanceFootZeroVelocityConstraint` (`computeFootJacobian`, `buildGeneralizedVelocityFromCentroidalState`, FD) | `ZeroVelocityConstraintCppAd` { b = 0, Av = I, Ax( 2, 2 ) = k_p } | OCS2 | equal to OCS2's mapping foot velocity, plus the gain term | MpcProblemTerms 6 |
+| Normal velocity | `SwingFootVerticalVelocityConstraint` (FD) | `NormalVelocityConstraintCppAd` + `LeggedRobotPreComputation` | OCS2 | same swing planner on both | MpcProblemTerms 7 |
 | Swing heights | `buildSwingHeightSequences` (support heights, footholds, minus r_foot) | `SwingTrajectoryPlanner::update( modeSchedule, 0 )` | terrain aware | `TestReferenceManager` | ReferenceManager 19a, 19e |
 | Terrain plane | T2 `FootholdPlan`, T1 `MeasuredStanceFeet`, `FlatGround` | (none in OCS2) | T2 (REVIEW) | `TestReferenceManager` | ReferenceManager 4a-4f |
 
@@ -46,7 +46,7 @@ The contact-constraint switch moves all three contact constraints together; `Leg
 | `computeUnwrappedAngle`, `computeUnwrappedYaw` | `moduloAngleWithReference` | 1e-9 over a sweep, except exactly at ref ± π |
 | `convertZyxEulerAnglesToQuaternion`, `computeRotationMatrixFromZyxEulerAngles` | `getQuaternionFromEulerAnglesZyx`, `getRotationMatrixFromZyxEulerAngles` | round trips 1e-12 (`TestMessageConversions`) |
 | `computeBaseMomentumMatrixInverse` (closed form) | `computeFloatingBaseCentroidalMomentumMatrixInverse` | closed form times A_b = I to 1e-9 |
-| `buildGeneralizedVelocityFromCentroidalState` | `CentroidalModelPinocchioMapping::getPinocchioJointVelocity` | round-off (`TestBuildingBlockTerms`) |
+| `buildGeneralizedVelocityFromCentroidalState` | `CentroidalModelPinocchioMapping::getPinocchioJointVelocity` | round-off (`TestMpcProblemTerms`) |
 | `computeContactModeFromFlags`, `computeContactFlagsFromMode` | `stanceLeg2ModeNumber`, `modeNumber2StanceLeg` | same bit layout; round trip tested |
 | `computeRelaxedBarrierPenalty`, `computeCombinedFrictionConeCost` | `RelaxedBarrierPenalty` inside `StateInputSoftConstraint`, one term per foot | same formula; continuity tested |
 | `integrateStateDerivative`, `computeRungeKutta2Step` | the SQP's RK2 integrator (`SensitivityIntegratorType::RK2`) | not swappable: the integrator is inside the solver |

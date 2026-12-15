@@ -53,7 +53,7 @@ Eigen::Vector3d getSurfaceNormal( const Foothold & foothold )
 
 This is the future contact geometry at the planned foothold, kept separate from the current contact geometry the WBC uses.
 
-Not yet called in the solve: `BuildingBlockFrictionConeConstraint` takes one normal for all feet, the terrain-plane normal (`ReferenceManager.md` block 4f); a per-foot normal from the foothold plan is the next refinement (REVIEW).
+Not yet called in the solve: `TerrainAlignedFrictionConeConstraint` takes one normal for all feet, the terrain-plane normal (`ReferenceManager.md` block 4f); a per-foot normal from the foothold plan is the next refinement (REVIEW).
 
 ## 3. Get the friction coefficient
 
@@ -224,7 +224,7 @@ double computeFrictionConeValue( const Eigen::Vector3d & contactFrameForce,
 
 $\epsilon^2$ keeps the square root differentiable at zero force and moves the zero tangential-force crossing to $f^C_{i,z} = \epsilon/\mu = 16.7$ N, a margin.
 
-Interchangeable in the solve: blocks 4 to 8 with the terrain normal run as `BuildingBlockFrictionConeConstraint` (`BuildingBlockTerms.md` block 4), or OCS2's `FrictionConeConstraint` evaluates the cone with the normal fixed to z.
+Interchangeable in the solve: blocks 4 to 8 with the terrain normal run as `TerrainAlignedFrictionConeConstraint` (`MpcProblemTerms.md` block 4), or OCS2's `FrictionConeConstraint` evaluates the cone with the normal fixed to z.
 
 ## 9. Zero force on a swing foot
 
@@ -252,7 +252,7 @@ Eigen::Vector3d computeZeroForceResidual( const Eigen::Vector3d & force )
 
 A hard equality; OCS2 projects it out of each QP.
 
-Interchangeable: `BuildingBlockZeroForceConstraint` or OCS2's `ZeroForceConstraint` (`BuildingBlockTerms.md` block 5).
+Interchangeable: `SwingFootZeroForceConstraint` or OCS2's `ZeroForceConstraint` (`MpcProblemTerms.md` block 5).
 
 ## 10. Zero velocity on a stance foot
 
@@ -281,7 +281,7 @@ Eigen::Vector3d computeZeroVelocityResidual( const Eigen::MatrixXd & footJacobia
 
 A hard equality: a stance foot neither slides nor lifts.
 
-Interchangeable: `BuildingBlockZeroVelocityConstraint` (with $\mathbf J_i$ from `computeFootJacobian` and $\dot{\mathbf q}$ from `buildGeneralizedVelocityFromCentroidalState`) or OCS2's `ZeroVelocityConstraintCppAd` (`BuildingBlockTerms.md` block 6); both add the `positionErrorGain` term on z.
+Interchangeable: `StanceFootZeroVelocityConstraint` (with $\mathbf J_i$ from `computeFootJacobian` and $\dot{\mathbf q}$ from `buildGeneralizedVelocityFromCentroidalState`) or OCS2's `ZeroVelocityConstraintCppAd` (`MpcProblemTerms.md` block 6); both add the `positionErrorGain` term on z.
 
 ## 11. Track the swing curve along the normal
 
@@ -311,7 +311,7 @@ double computeNormalVelocityResidual( const Eigen::Vector3d & footVelocity,
 
 The running controller enforces only the vertical component, $\mathbf n = \mathbf e_z$.
 
-Interchangeable: `BuildingBlockNormalVelocityConstraint` or OCS2's `NormalVelocityConstraintCppAd` (`BuildingBlockTerms.md` block 7); both use $\mathbf n = \mathbf e_z$ and the swing planner's terrain-aware heights.
+Interchangeable: `SwingFootVerticalVelocityConstraint` or OCS2's `NormalVelocityConstraintCppAd` (`MpcProblemTerms.md` block 7); both use $\mathbf n = \mathbf e_z$ and the swing planner's terrain-aware heights.
 
 ## 12. Touch down at the planned foothold (tentative)
 
@@ -382,4 +382,4 @@ A target-design addition; as an inequality it would be softened with the relaxed
 
 - Blocks 14 to 18 (convex foothold regions) moved to `FootholdRegionConstraints.md` and blocks 19 to 23 (signed distance field collision) to `SwingCollisionConstraints.md` on Dec 7th, 2026.
 
-- OCS2's `FrictionConeConstraint::setSurfaceNormalInWorld` throws "not implemented", so the terrain-normal cone is `BuildingBlockFrictionConeConstraint`.
+- OCS2's `FrictionConeConstraint::setSurfaceNormalInWorld` throws "not implemented", so the terrain-normal cone is `TerrainAlignedFrictionConeConstraint`.

@@ -264,7 +264,7 @@ $$
 - Inputs: $\mathbf s$, the rigid-body state; $\psi_{k-1}$, the previous yaw; the robot model; $m$.
 - Outputs: $\mathbf x_{\mathrm{est}} \in \mathbb R^{24}$.
 
-**Building blocks** (`Implementation::BuildingBlocks`, default):
+**Building blocks** (`Implementation::Project`, default):
 
 ```cpp
 Eigen::VectorXd buildCentroidalState( const RigidBodyState &     rigidBodyState,

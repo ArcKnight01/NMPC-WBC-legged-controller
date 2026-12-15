@@ -47,7 +47,7 @@ The building-block comparison view describes finite differences and a plane
 normal. Current code uses an analytic derivative and a per-foot contact normal.
 Confirm which behavior the Design view should specify.
 
-[Building-block MPC terms](terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp)
+[Building-block MPC terms](terrain_aware_legged_mpc/src/MpcProblemTerms.cpp)
 
 <!-- go2-decision: diagram-labels-vs-code -->
 
@@ -1003,129 +1003,129 @@ in simulation.
 
 **Close when:** Record the verified boundary or a tested and approved resolution.
 
-### [Open] CTL-CR-MPC-0038 · Review class: terrain_aware_legged_mpc::BuildingBlockCentroidalDynamics
+### [Open] CTL-CR-MPC-0038 · Review class: terrain_aware_legged_mpc::CentroidalDynamics
 <a id="ctl-cr-mpc-0038"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this class against the approved design and its linked representations. Part: Symbol naming
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L67>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockCentroidalDynamics%22%2C67%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D67%26anchor%3DL67.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L67>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ACentroidalDynamics%22%2C67%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D67%26anchor%3DL67.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0039 · Review class: terrain_aware_legged_mpc::BuildingBlockCentroidalDynamics
+### [Open] CTL-CR-MPC-0039 · Review class: terrain_aware_legged_mpc::CentroidalDynamics
 <a id="ctl-cr-mpc-0039"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this class against the approved design and its linked representations. Part: Entire item
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L67>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockCentroidalDynamics%22%2C67%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D67%26anchor%3DL67.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L67>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ACentroidalDynamics%22%2C67%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D67%26anchor%3DL67.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0040 · Review method declaration: BuildingBlockCentroidalDynamics * clone() const override
+### [Open] CTL-CR-MPC-0040 · Review method declaration: CentroidalDynamics * clone() const override
 <a id="ctl-cr-mpc-0040"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Other. Additional information: Ne
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L84>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockCentroidalDynamics%3A%3Aclone%22%2C84%5D%2C%22Other%22%2C%22Ne%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D84%26anchor%3DL84.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L84>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ACentroidalDynamics%3A%3Aclone%22%2C84%5D%2C%22Other%22%2C%22Ne%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D84%26anchor%3DL84.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0041 · Review class: terrain_aware_legged_mpc::BuildingBlockTrackingCost
+### [Open] CTL-CR-MPC-0041 · Review class: terrain_aware_legged_mpc::QuadraticStateInputTrackingCost
 <a id="ctl-cr-mpc-0041"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this class against the approved design and its linked representations. Part: Symbol naming
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L147>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockTrackingCost%22%2C147%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D147%26anchor%3DL147.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L147>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AQuadraticStateInputTrackingCost%22%2C147%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D147%26anchor%3DL147.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0042 · Review field: terrain_aware_legged_mpc::BuildingBlockTrackingCost::referenceManager
+### [Open] CTL-CR-MPC-0042 · Review field: terrain_aware_legged_mpc::QuadraticStateInputTrackingCost::referenceManager
 <a id="ctl-cr-mpc-0042"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this field against the approved design and its linked representations. Part: Traceability and documentation
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L230>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockTrackingCost%3A%3AreferenceManager%22%2C230%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D230%26anchor%3DL230.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L230>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AQuadraticStateInputTrackingCost%3A%3AreferenceManager%22%2C230%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D230%26anchor%3DL230.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0043 · Review class: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint
+### [Open] CTL-CR-MPC-0043 · Review class: terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint
 <a id="ctl-cr-mpc-0043"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this class against the approved design and its linked representations. Part: Symbol naming
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L261>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%22%2C261%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D261%26anchor%3DL261.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L261>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ATerrainAlignedFrictionConeConstraint%22%2C261%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D261%26anchor%3DL261.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0044 · Review field: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::referenceManager
+### [Open] CTL-CR-MPC-0044 · Review field: terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint::referenceManager
 <a id="ctl-cr-mpc-0044"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this field against the approved design and its linked representations. Part: Traceability and documentation
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L343>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3AreferenceManager%22%2C343%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D343%26anchor%3DL343.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L343>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ATerrainAlignedFrictionConeConstraint%3A%3AreferenceManager%22%2C343%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D343%26anchor%3DL343.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0045 · Review method declaration: BuildingBlockFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager, const ConstraintParameters & parameters,
+### [Open] CTL-CR-MPC-0045 · Review method declaration: TerrainAlignedFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager, const ConstraintParameters & parameters,
 <a id="ctl-cr-mpc-0045"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Symbol naming
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L271>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3ABuildingBlockFrictionConeConstraint%22%2C271%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D271%26anchor%3DL271.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L271>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ATerrainAlignedFrictionConeConstraint%3A%3ATerrainAlignedFrictionConeConstraint%22%2C271%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D271%26anchor%3DL271.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
@@ -1136,12 +1136,12 @@ in simulation.
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Mathematics and assumptions
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L318>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3AgetLinearApproximation%22%2C318%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D318%26anchor%3DL318.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L318>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ATerrainAlignedFrictionConeConstraint%3A%3AgetLinearApproximation%22%2C318%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D318%26anchor%3DL318.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
@@ -1152,156 +1152,156 @@ in simulation.
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Mathematics and assumptions
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L330>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3AgetQuadraticApproximation%22%2C330%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D330%26anchor%3DL330.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L330>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ATerrainAlignedFrictionConeConstraint%3A%3AgetQuadraticApproximation%22%2C330%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D330%26anchor%3DL330.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0048 · Review method declaration: BuildingBlockFrictionConeConstraint( const BuildingBlockFrictionConeConstraint & other ) = default
+### [Open] CTL-CR-MPC-0048 · Review method declaration: TerrainAlignedFrictionConeConstraint( const TerrainAlignedFrictionConeConstraint & other ) = default
 <a id="ctl-cr-mpc-0048"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this method declaration against the approved design and its linked representations. Part: Symbol naming
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L340>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockFrictionConeConstraint%3A%3ABuildingBlockFrictionConeConstraint%22%2C340%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D340%26anchor%3DL340.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L340>). Console review key: %5B%22Method%20declaration%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ATerrainAlignedFrictionConeConstraint%3A%3ATerrainAlignedFrictionConeConstraint%22%2C340%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D340%26anchor%3DL340.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0049 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::clone
+### [Open] CTL-CR-MPC-0049 · Review function: terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint::clone
 <a id="ctl-cr-mpc-0049"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Path: `terrain_aware_legged_mpc/src/MpcProblemTerms.cpp`
 - Priority: P2
 
 **Question or problem:** Review this function against the approved design and its linked representations. Part: Other. Additional information: Unsure why cloning is needed.
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L203>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C203%5D%2C%22Other%22%2C%22Unsure%20why%20cloning%20is%20needed.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D203%26anchor%3DL203.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/MpcProblemTerms.cpp#L203>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FMpcProblemTerms.cpp%22%2C203%5D%2C%22Other%22%2C%22Unsure%20why%20cloning%20is%20needed.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FMpcProblemTerms.cpp%26line%3D203%26anchor%3DL203.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0050 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::getNumConstraints
+### [Open] CTL-CR-MPC-0050 · Review function: terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint::getNumConstraints
 <a id="ctl-cr-mpc-0050"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Path: `terrain_aware_legged_mpc/src/MpcProblemTerms.cpp`
 - Priority: P2
 
 **Question or problem:** Review this function against the approved design and its linked representations. Part: Mathematics and assumptions. Additional information: This function just returns 1.
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L215>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C215%5D%2C%22Mathematics%20and%20assumptions%22%2C%22This%20function%20just%20returns%201.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D215%26anchor%3DL215.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/MpcProblemTerms.cpp#L215>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FMpcProblemTerms.cpp%22%2C215%5D%2C%22Mathematics%20and%20assumptions%22%2C%22This%20function%20just%20returns%201.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FMpcProblemTerms.cpp%26line%3D215%26anchor%3DL215.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0051 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::getValue
+### [Open] CTL-CR-MPC-0051 · Review function: terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint::getValue
 <a id="ctl-cr-mpc-0051"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Path: `terrain_aware_legged_mpc/src/MpcProblemTerms.cpp`
 - Priority: P2
 
 **Question or problem:** Review this function against the approved design and its linked representations. Part: Traceability and documentation. Additional information: pseudo code and equation reference aren't tracing correctly.
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L221>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C221%5D%2C%22Traceability%20and%20documentation%22%2C%22pseudo%20code%20and%20equation%20reference%20aren't%20tracing%20correctly.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D221%26anchor%3DL221.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/MpcProblemTerms.cpp#L221>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FMpcProblemTerms.cpp%22%2C221%5D%2C%22Traceability%20and%20documentation%22%2C%22pseudo%20code%20and%20equation%20reference%20aren't%20tracing%20correctly.%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FMpcProblemTerms.cpp%26line%3D221%26anchor%3DL221.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0052 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::getLinearApproximation
+### [Open] CTL-CR-MPC-0052 · Review function: terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint::getLinearApproximation
 <a id="ctl-cr-mpc-0052"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Path: `terrain_aware_legged_mpc/src/MpcProblemTerms.cpp`
 - Priority: P2
 
 **Question or problem:** Review this function against the approved design and its linked representations. Part: Traceability and documentation. Additional information: No associated equation/formula
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L242>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C242%5D%2C%22Traceability%20and%20documentation%22%2C%22No%20associated%20equation%2Fformula%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D242%26anchor%3DL242.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/MpcProblemTerms.cpp#L242>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FMpcProblemTerms.cpp%22%2C242%5D%2C%22Traceability%20and%20documentation%22%2C%22No%20associated%20equation%2Fformula%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FMpcProblemTerms.cpp%26line%3D242%26anchor%3DL242.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0053 · Review function: terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint::getQuadraticApproximation
+### [Open] CTL-CR-MPC-0053 · Review function: terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint::getQuadraticApproximation
 <a id="ctl-cr-mpc-0053"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp`
+- Path: `terrain_aware_legged_mpc/src/MpcProblemTerms.cpp`
 - Priority: P2
 
 **Question or problem:** Review this function against the approved design and its linked representations. Part: Traceability and documentation
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/BuildingBlockTerms.cpp#L263>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FBuildingBlockTerms.cpp%22%2C263%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FBuildingBlockTerms.cpp%26line%3D263%26anchor%3DL263.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/src/MpcProblemTerms.cpp#L263>). Console review key: %5B%22Function%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Fsrc%2FMpcProblemTerms.cpp%22%2C263%5D%2C%22Traceability%20and%20documentation%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Fsrc%252FMpcProblemTerms.cpp%26line%3D263%26anchor%3DL263.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0054 · Review class: terrain_aware_legged_mpc::BuildingBlockZeroForceConstraint
+### [Open] CTL-CR-MPC-0054 · Review class: terrain_aware_legged_mpc::SwingFootZeroForceConstraint
 <a id="ctl-cr-mpc-0054"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this class against the approved design and its linked representations. Part: Symbol naming
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L363>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockZeroForceConstraint%22%2C363%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D363%26anchor%3DL363.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L363>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ASwingFootZeroForceConstraint%22%2C363%5D%2C%22Symbol%20naming%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D363%26anchor%3DL363.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0055 · Review field: terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint::positionErrorGain
+### [Open] CTL-CR-MPC-0055 · Review field: terrain_aware_legged_mpc::StanceFootZeroVelocityConstraint::positionErrorGain
 <a id="ctl-cr-mpc-0055"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this field against the approved design and its linked representations. Part: Mathematics and assumptions
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L534>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockZeroVelocityConstraint%3A%3ApositionErrorGain%22%2C534%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D534%26anchor%3DL534.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L534>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AStanceFootZeroVelocityConstraint%3A%3ApositionErrorGain%22%2C534%5D%2C%22Mathematics%20and%20assumptions%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D534%26anchor%3DL534.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0056 · Review class: terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint
+### [Open] CTL-CR-MPC-0056 · Review class: terrain_aware_legged_mpc::StanceFootZeroVelocityConstraint
 <a id="ctl-cr-mpc-0056"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this class against the approved design and its linked representations. Part: Other. Additional information: CTL-CR-MPC-0055
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L453>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockZeroVelocityConstraint%22%2C453%5D%2C%22Other%22%2C%22CTL-CR-MPC-0055%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D453%26anchor%3DL453.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L453>). Console review key: %5B%22Class%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AStanceFootZeroVelocityConstraint%22%2C453%5D%2C%22Other%22%2C%22CTL-CR-MPC-0055%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D453%26anchor%3DL453.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
@@ -1323,17 +1323,17 @@ in simulation.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0058 · Review field: terrain_aware_legged_mpc::BuildingBlockNormalVelocityConstraint::positionErrorGain
+### [Open] CTL-CR-MPC-0058 · Review field: terrain_aware_legged_mpc::SwingFootVerticalVelocityConstraint::positionErrorGain
 <a id="ctl-cr-mpc-0058"></a>
 
 - Type: CR
 - Package: `terrain_aware_legged_mpc`
-- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp`
 - Priority: P2
 
 **Question or problem:** Review this field against the approved design and its linked representations. Part: Entire item
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp#L639>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FBuildingBlockTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ABuildingBlockNormalVelocityConstraint%3A%3ApositionErrorGain%22%2C639%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FBuildingBlockTerms.hpp%26line%3D639%26anchor%3DL639.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcProblemTerms.hpp#L639>). Console review key: %5B%22Field%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FMpcProblemTerms.hpp%22%2C%22terrain_aware_legged_mpc%3A%3ASwingFootVerticalVelocityConstraint%3A%3ApositionErrorGain%22%2C639%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FMpcProblemTerms.hpp%26line%3D639%26anchor%3DL639.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
@@ -1899,7 +1899,7 @@ in simulation.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
 
-### [Open] CTL-CR-MPC-0094 · Review enum value: terrain_aware_legged_mpc::Implementation::BuildingBlocks
+### [Open] CTL-CR-MPC-0094 · Review enum value: terrain_aware_legged_mpc::Implementation::Project
 <a id="ctl-cr-mpc-0094"></a>
 
 - Type: CR
@@ -1909,7 +1909,7 @@ in simulation.
 
 **Question or problem:** Review this enum value against the approved design and its linked representations. Part: Entire item
 
-**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L115>). Console review key: %5B%22Enum%20value%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AImplementation%3A%3ABuildingBlocks%22%2C115%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D115%26anchor%3DL115.
+**Evidence:** [Indexed source](<terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/ReferenceManager.hpp#L115>). Console review key: %5B%22Enum%20value%22%2C%5B%22NMPC-WBC-legged-controller%22%2C%22terrain_aware_legged_mpc%2Finclude%2Fterrain_aware_legged_mpc%2FReferenceManager.hpp%22%2C%22terrain_aware_legged_mpc%3A%3AImplementation%3A%3AProject%22%2C115%5D%2C%22Entire%20item%22%2C%22%22%5D. Console review target: %23file%3Frepo%3DNMPC-WBC-legged-controller%26path%3Dterrain_aware_legged_mpc%252Finclude%252Fterrain_aware_legged_mpc%252FReferenceManager.hpp%26line%3D115%26anchor%3DL115.
 
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 

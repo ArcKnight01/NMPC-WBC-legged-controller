@@ -1,5 +1,5 @@
 /**
-Comparison of each building-block term of the optimal control problem (BuildingBlockTerms) with the OCS2 class it can
+Comparison of each building-block term of the optimal control problem (MpcProblemTerms) with the OCS2 class it can
 replace, on the Go2 model with identical inputs: values and derivatives
 */
 
@@ -23,7 +23,7 @@ replace, on the Go2 model with identical inputs: values and derivatives
 #include <ocs2_legged_robot/gait/ModeSequenceTemplate.h>
 
 #include "Go2TestModel.hpp"
-#include "terrain_aware_legged_mpc/BuildingBlockTerms.hpp"
+#include "terrain_aware_legged_mpc/MpcProblemTerms.hpp"
 #include "terrain_aware_legged_mpc/PredictionModel.hpp"
 
 
@@ -70,7 +70,7 @@ namespace
 }
 
 
-TEST( BuildingBlockTerms, FiniteDifferenceJacobianOfAKnownFunction )
+TEST( MpcProblemTerms, FiniteDifferenceJacobianOfAKnownFunction )
 {
     const auto function = []( const Eigen::VectorXd & z ) { return Eigen::Vector2d( z( 0 ) * z( 0 ), z( 0 ) * z( 1 ) ).eval(); };
 
@@ -83,14 +83,14 @@ TEST( BuildingBlockTerms, FiniteDifferenceJacobianOfAKnownFunction )
 }
 
 
-TEST( BuildingBlockTerms, DynamicsLinearizationMatchesOcs2 )
+TEST( MpcProblemTerms, DynamicsLinearizationMatchesOcs2 )
 {
     terrain_aware_legged_mpc_test::Go2TestModel model = terrain_aware_legged_mpc_test::loadGo2TestModel( 0 );
     const Eigen::VectorXd x = buildExampleState();
     const Eigen::VectorXd u = buildExampleInput();
     const Eigen::Vector3d gravity( 0.0, 0.0, -9.81 );
 
-    terrain_aware_legged_mpc::BuildingBlockCentroidalDynamics buildingBlocks( model.pinocchioInterface, model.centroidalModelInfo.robotMass, gravity );
+    terrain_aware_legged_mpc::CentroidalDynamics buildingBlocks( model.pinocchioInterface, model.centroidalModelInfo.robotMass, gravity );
     const ocs2::VectorFunctionLinearApproximation explicitLinearization = buildingBlocks.linearApproximation( 0.0, x, u, ocs2::PreComputation() );
 
     // OCS2's analytic linearization (PinocchioCentroidalDynamics, the double version of LeggedRobotDynamicsAD)
@@ -111,7 +111,7 @@ TEST( BuildingBlockTerms, DynamicsLinearizationMatchesOcs2 )
 }
 
 
-TEST( BuildingBlockTerms, TrackingCostMatchesOcs2 )
+TEST( MpcProblemTerms, TrackingCostMatchesOcs2 )
 {
     terrain_aware_legged_mpc_test::Go2TestModel model = terrain_aware_legged_mpc_test::loadGo2TestModel( 0 );
     const Eigen::VectorXd x = buildExampleState();
@@ -127,7 +127,7 @@ TEST( BuildingBlockTerms, TrackingCostMatchesOcs2 )
     Eigen::MatrixXd R = Eigen::MatrixXd::Identity( 24, 24 ) * 0.01;
     Q( 3, 7 ) = Q( 7, 3 ) = 0.5;
 
-    const terrain_aware_legged_mpc::BuildingBlockTrackingCost         buildingBlocks( Q, R, model.centroidalModelInfo.robotMass, Eigen::Vector3d( 0.0, 0.0, -9.81 ), *referenceManager );
+    const terrain_aware_legged_mpc::QuadraticStateInputTrackingCost         buildingBlocks( Q, R, model.centroidalModelInfo.robotMass, Eigen::Vector3d( 0.0, 0.0, -9.81 ), *referenceManager );
     const ocs2::legged_robot::LeggedRobotStateInputQuadraticCost      ocs2Cost( Q, R, model.centroidalModelInfo, *referenceManager );
 
     const ocs2::ScalarFunctionQuadraticApproximation explicitApproximation = buildingBlocks.getQuadraticApproximation( TEST_TIME, x, u, targets, ocs2::PreComputation() );
@@ -141,7 +141,7 @@ TEST( BuildingBlockTerms, TrackingCostMatchesOcs2 )
 }
 
 
-TEST( BuildingBlockTerms, FrictionConeAndZeroForceMatchOcs2OnFlatGround )
+TEST( MpcProblemTerms, FrictionConeAndZeroForceMatchOcs2OnFlatGround )
 {
     terrain_aware_legged_mpc_test::Go2TestModel model = terrain_aware_legged_mpc_test::loadGo2TestModel( 0 );
     const Eigen::VectorXd x = buildExampleState();
@@ -152,7 +152,7 @@ TEST( BuildingBlockTerms, FrictionConeAndZeroForceMatchOcs2OnFlatGround )
     for ( std::size_t i = 0; i < 4; i++ )
     {
         // friction cone (stance feet FL, RR): normal z before any terrain reference, so OCS2's cone is the same cone
-        const terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint buildingBlockCone( *referenceManager, { 0.3, 25.0 }, i );
+        const terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint buildingBlockCone( *referenceManager, { 0.3, 25.0 }, i );
         const ocs2::legged_robot::FrictionConeConstraint                    ocs2Cone( *referenceManager, ocs2::legged_robot::FrictionConeConstraint::Config( 0.3, 25.0 ),
                                                                                       i, model.centroidalModelInfo );
 
@@ -162,7 +162,7 @@ TEST( BuildingBlockTerms, FrictionConeAndZeroForceMatchOcs2OnFlatGround )
                      - ocs2Cone.getQuadraticApproximation( TEST_TIME, x, u, preComputation ).dfdu ).norm(), 0.0, 1e-6 );
 
         // zero force (swing feet FR, RL)
-        const terrain_aware_legged_mpc::BuildingBlockZeroForceConstraint buildingBlockZeroForce( *referenceManager, i );
+        const terrain_aware_legged_mpc::SwingFootZeroForceConstraint buildingBlockZeroForce( *referenceManager, i );
         const ocs2::legged_robot::ZeroForceConstraint                    ocs2ZeroForce( *referenceManager, i, model.centroidalModelInfo );
 
         EXPECT_EQ( buildingBlockZeroForce.isActive( TEST_TIME ), ocs2ZeroForce.isActive( TEST_TIME ) );
@@ -173,7 +173,7 @@ TEST( BuildingBlockTerms, FrictionConeAndZeroForceMatchOcs2OnFlatGround )
 }
 
 
-TEST( BuildingBlockTerms, TerrainConeUsesTheTerrainNormal )
+TEST( MpcProblemTerms, TerrainConeUsesTheTerrainNormal )
 {
     terrain_aware_legged_mpc_test::Go2TestModel model = terrain_aware_legged_mpc_test::loadGo2TestModel( 0 );
     const Eigen::VectorXd x = buildExampleState();
@@ -189,7 +189,7 @@ TEST( BuildingBlockTerms, TerrainConeUsesTheTerrainNormal )
     alongNormal.segment<3>( 0 ) = 100.0 * normal;
     vertical.segment<3>( 0 )    = Eigen::Vector3d( 0.0, 0.0, 100.0 );
 
-    const terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint cone( *referenceManager, { 0.3, 25.0 }, 0 );
+    const terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint cone( *referenceManager, { 0.3, 25.0 }, 0 );
     const double valueAlongNormal = cone.getValue( TEST_TIME, x, alongNormal, ocs2::PreComputation() )( 0 );
     const double valueVertical    = cone.getValue( TEST_TIME, x, vertical, ocs2::PreComputation() )( 0 );
 
@@ -198,7 +198,7 @@ TEST( BuildingBlockTerms, TerrainConeUsesTheTerrainNormal )
 }
 
 
-TEST( BuildingBlockTerms, ConeUsesEachFootsFootholdNormalAfterItsTouchdown )
+TEST( MpcProblemTerms, ConeUsesEachFootsFootholdNormalAfterItsTouchdown )
 {
     const Eigen::VectorXd x = buildExampleState();
     auto referenceManager   = buildReferenceManager( x );
@@ -224,7 +224,7 @@ TEST( BuildingBlockTerms, ConeUsesEachFootsFootholdNormalAfterItsTouchdown )
     // the cone follows: a force along the foothold normal sits at mu f_n - eps after FR's touchdown, inside less before
     Eigen::VectorXd alongNormal = Eigen::VectorXd::Zero( 24 );
     alongNormal.segment<3>( 3 ) = 100.0 * tilted;
-    const terrain_aware_legged_mpc::BuildingBlockFrictionConeConstraint cone( *referenceManager, { 0.3, 25.0 }, 1 );
+    const terrain_aware_legged_mpc::TerrainAlignedFrictionConeConstraint cone( *referenceManager, { 0.3, 25.0 }, 1 );
     EXPECT_NEAR( cone.getValue( 0.9, x, alongNormal, ocs2::PreComputation() )( 0 ), 0.3 * 100.0 - 5.0, 1e-9 );
     EXPECT_LT( cone.getValue( 0.1, x, alongNormal, ocs2::PreComputation() )( 0 ), 0.3 * 100.0 - 5.0 );
 
@@ -233,7 +233,7 @@ TEST( BuildingBlockTerms, ConeUsesEachFootsFootholdNormalAfterItsTouchdown )
 }
 
 
-TEST( BuildingBlockTerms, ZeroVelocityIsTheFootVelocityFromOcs2sMapping )
+TEST( MpcProblemTerms, ZeroVelocityIsTheFootVelocityFromOcs2sMapping )
 {
     terrain_aware_legged_mpc_test::Go2TestModel model = terrain_aware_legged_mpc_test::loadGo2TestModel( 0 );
     const Eigen::VectorXd x = buildExampleState();
@@ -257,11 +257,11 @@ TEST( BuildingBlockTerms, ZeroVelocityIsTheFootVelocityFromOcs2sMapping )
         const Eigen::Vector3d ocs2FootVelocity = pinocchio::getFrameVelocity( pinocchioModel, pinocchioData, pinocchioModel.getFrameId( terrain_aware_legged_mpc::FOOT_FRAME_NAMES[ i ] ),
                                                                               pinocchio::LOCAL_WORLD_ALIGNED ).linear();
 
-        const terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint zeroVelocity( *referenceManager, model.pinocchioInterface, model.centroidalModelInfo.robotMass, 0.0, i );
+        const terrain_aware_legged_mpc::StanceFootZeroVelocityConstraint zeroVelocity( *referenceManager, model.pinocchioInterface, model.centroidalModelInfo.robotMass, 0.0, i );
         EXPECT_NEAR( ( zeroVelocity.getValue( TEST_TIME, x, u, ocs2::PreComputation() ) - ocs2FootVelocity ).norm(), 0.0, 1e-8 );
 
         // the position gain adds k_p * p_z to the vertical row, as OCS2's Ax( 2, 2 ) = k_p
-        const terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint withGain( *referenceManager, model.pinocchioInterface, model.centroidalModelInfo.robotMass, 2.0, i );
+        const terrain_aware_legged_mpc::StanceFootZeroVelocityConstraint withGain( *referenceManager, model.pinocchioInterface, model.centroidalModelInfo.robotMass, 2.0, i );
         const double footHeight = pinocchioData.oMf[ pinocchioModel.getFrameId( terrain_aware_legged_mpc::FOOT_FRAME_NAMES[ i ] ) ].translation().z();
         EXPECT_NEAR( withGain.getValue( TEST_TIME, x, u, ocs2::PreComputation() )( 2 ), ocs2FootVelocity.z() + 2.0 * footHeight, 1e-8 );
     }

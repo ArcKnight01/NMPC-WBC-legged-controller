@@ -172,7 +172,7 @@ terrain_aware_legged_mpc/
 
 ## Key Files
 
-- [`include/terrain_aware_legged_mpc/`](include/terrain_aware_legged_mpc/): one header per diagram subcomponent, plus `BuildingBlockTerms.hpp` (the building-block dynamics, cost and constraint classes); [`pseudocode/`](pseudocode/) holds the matching companions, starting at [`CentroidalObservation.md`](pseudocode/CentroidalObservation.md).
+- [`include/terrain_aware_legged_mpc/`](include/terrain_aware_legged_mpc/): one header per diagram subcomponent, plus `MpcProblemTerms.hpp` (the building-block dynamics, cost and constraint classes); [`pseudocode/`](pseudocode/) holds the matching companions, starting at [`CentroidalObservation.md`](pseudocode/CentroidalObservation.md).
 - [`src/MpcNode.cpp`](src/MpcNode.cpp): the node and its MPC loop.
 - [`docs/ocs2_equivalence_audit.md`](docs/ocs2_equivalence_audit.md): which building block has an OCS2 counterpart and how they compare.
 - [`config/mpc.yaml`](config/mpc.yaml), [`launch/mpc.launch.py`](launch/mpc.launch.py).

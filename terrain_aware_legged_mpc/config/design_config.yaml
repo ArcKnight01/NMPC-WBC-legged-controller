@@ -5,28 +5,28 @@ mpc_node:
 
     # startup selections (read once; see the comment block in MpcNode.cpp for the alternatives)
     # Selects which implementation converts the measured state into the centroidal observation.
-    # - building_blocks: buildCentroidalState, the equation-reference steps written out.
-    # - ocs2: OCS2's convertRigidBodyStateToCentroidalState.
+    # - building_blocks: Project implementation: buildCentroidalState, the equation-reference steps written out.
+    # - ocs2: OCS2 baseline: OCS2's convertRigidBodyStateToCentroidalState.
     observation_implementation: building_blocks   # building_blocks | ocs2
 
     # Selects the centroidal dynamics the solver predicts with.
-    # - ocs2: OCS2's LeggedRobotDynamicsAD (CppAD derivatives).
-    # - building_blocks: BuildingBlockCentroidalDynamics (finite-difference derivatives, slower inside the solver).
+    # - ocs2: OCS2 baseline: OCS2's LeggedRobotDynamicsAD (CppAD derivatives).
+    # - building_blocks: Project implementation: CentroidalDynamics (finite-difference derivatives, slower inside the solver).
     prediction_model: ocs2                         # ocs2 | building_blocks
 
     # Selects the quadratic state-input tracking cost.
-    # - ocs2: OCS2's LeggedRobotStateInputQuadraticCost.
-    # - building_blocks: BuildingBlockTrackingCost.
+    # - ocs2: OCS2 baseline: OCS2's LeggedRobotStateInputQuadraticCost.
+    # - building_blocks: Project implementation: QuadraticStateInputTrackingCost.
     tracking_cost: ocs2                            # ocs2 | building_blocks
 
     # Selects the friction cone constraint and the contact normal it uses.
-    # - building_blocks: per-foot contact normal, eq:mpc-contact-normal.
-    # - ocs2: OCS2's FrictionConeConstraint with the normal along z.
+    # - building_blocks: Project implementation: per-foot contact normal, eq:mpc-contact-normal.
+    # - ocs2: OCS2 baseline: OCS2's FrictionConeConstraint with the normal along z.
     friction_cone: building_blocks                 # building_blocks | ocs2
 
     # Selects the contact (zero-force and foot-velocity) constraints.
-    # - ocs2: OCS2's CppAD contact constraints.
-    # - building_blocks: the building-block contact constraints.
+    # - ocs2: OCS2 baseline: OCS2's CppAD contact constraints.
+    # - building_blocks: Project implementation: the building-block contact constraints.
     contact_constraints: ocs2                      # ocs2 | building_blocks
 
     # Selects the terrain the MPC reference follows.

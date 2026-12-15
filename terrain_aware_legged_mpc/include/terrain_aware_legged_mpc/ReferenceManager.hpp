@@ -112,7 +112,7 @@ namespace terrain_aware_legged_mpc{
         Ocs2,
 
         /// This package's building blocks (finite-difference derivatives inside the solver).
-        BuildingBlocks
+        Project
     };
 
 

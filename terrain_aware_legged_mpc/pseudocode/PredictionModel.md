@@ -119,7 +119,7 @@ Eigen::Matrix<double, 3, 18> computeFootJacobian( ocs2::PinocchioInterface & pin
 }
 ```
 
-The $\mathbf J_i$ of the building-block contact constraints (`BuildingBlockTerms.md` blocks 6 and 7); the OCS2 path gets the same foot velocity from `buildFootKinematics` (`OptimalControlProblem.md` block 3), which differentiates the CppAD forward kinematics.
+The $\mathbf J_i$ of the building-block contact constraints (`MpcProblemTerms.md` blocks 6 and 7); the OCS2 path gets the same foot velocity from `buildFootKinematics` (`OptimalControlProblem.md` block 3), which differentiates the CppAD forward kinematics.
 
 ## 3. Compute the centre of mass
 
@@ -284,7 +284,7 @@ $$
 - Inputs: $\mathbf x$, $\mathbf u$; the robot model; $m$ (kg).
 - Outputs: $\dot{\mathbf q} \in \mathbb R^{18}$, ($\dot{\mathbf p}_b$, $\dot{\boldsymbol\theta}_b$, $\dot{\mathbf q}_j$).
 
-**Building blocks** (used by `BuildingBlockTerms.md` blocks 6 and 7):
+**Building blocks** (used by `MpcProblemTerms.md` blocks 6 and 7):
 
 ```cpp
 Eigen::VectorXd buildGeneralizedVelocityFromCentroidalState( const Eigen::VectorXd &    state,
@@ -312,7 +312,7 @@ Eigen::VectorXd buildGeneralizedVelocityFromCentroidalState( const Eigen::Vector
 // qdot = ocs2::CentroidalModelPinocchioMapping::getPinocchioJointVelocity( x, u )
 ```
 
-The same chain as the base and joint rows of block 8; the two agree to round-off (`TestBuildingBlockTerms`).
+The same chain as the base and joint rows of block 8; the two agree to round-off (`TestMpcProblemTerms`).
 
 ## 8. Build the state derivative
 
@@ -360,7 +360,7 @@ Eigen::VectorXd buildStateDerivative( const Eigen::VectorXd &    state,
 //     (inside ocs2::legged_robot::LeggedRobotDynamicsAD; CppAD derivatives)
 ```
 
-Centroidal dynamics for the momentum, kinematics for the pose and joints; in the solve the building-block path wraps this function in `BuildingBlockCentroidalDynamics` (`BuildingBlockTerms.md` block 2).
+Centroidal dynamics for the momentum, kinematics for the pose and joints; in the solve the building-block path wraps this function in `CentroidalDynamics` (`MpcProblemTerms.md` block 2).
 
 ## 9. Integrate one interval
 

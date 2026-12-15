@@ -1,5 +1,5 @@
 /**
- * @file BuildingBlockTerms.hpp
+ * @file MpcProblemTerms.hpp
  * @brief Declarations of the building-block path of the optimal control problem: OCS2 dynamics, cost and
  *        constraint classes whose values come from this package's building blocks (PredictionModel,
  *        CostManager, ConstraintsManager) instead of OCS2's single calls. Each class is interchangeable with
@@ -62,9 +62,9 @@ namespace terrain_aware_legged_mpc{
      *     flow map:     xdot = buildStateDerivative( x, u, model, m, g )
      *     linearized:   A = d xdot / dx,  B = d xdot / du        (computeFiniteDifferenceJacobian)
      *
-     * @see ../../pseudocode/BuildingBlockTerms.md
+     * @see ../../pseudocode/MpcProblemTerms.md
      */
-    class BuildingBlockCentroidalDynamics final : public ocs2::SystemDynamicsBase{
+    class CentroidalDynamics final : public ocs2::SystemDynamicsBase{
         public:
 
             /**
@@ -74,14 +74,14 @@ namespace terrain_aware_legged_mpc{
              * @param robotMass           m, total robot mass, kg.
              * @param gravity             g, gravity vector in W, m/s^2.
              */
-            BuildingBlockCentroidalDynamics( const ocs2::PinocchioInterface & pinocchioInterface, double robotMass, const Eigen::Vector3d & gravity );
+            CentroidalDynamics( const ocs2::PinocchioInterface & pinocchioInterface, double robotMass, const Eigen::Vector3d & gravity );
 
             /**
              * Copy this term for another solver thread.
              *
              * @return  A new copy, owned by the caller.
              */
-            BuildingBlockCentroidalDynamics * clone() const override;
+            CentroidalDynamics * clone() const override;
 
             /**
              * Compute the state derivative xdot = buildStateDerivative( x, u, model, m, g ).
@@ -114,7 +114,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @param other  Term to copy.
              */
-            BuildingBlockCentroidalDynamics( const BuildingBlockCentroidalDynamics & other ) = default;
+            CentroidalDynamics( const CentroidalDynamics & other ) = default;
 
             /// Pinocchio model, own copy because each solver thread clones the problem.
             ocs2::PinocchioInterface pinocchioInterface;
@@ -142,9 +142,9 @@ namespace terrain_aware_legged_mpc{
      *     l       = computeTrackingStageCost( dx, du, Q, R )
      *     derivatives (exact): dl/dx = Q dx, dl/du = R du, d2l/dx2 = Q, d2l/du2 = R, d2l/dudx = 0
      *
-     * @see ../../pseudocode/BuildingBlockTerms.md
+     * @see ../../pseudocode/MpcProblemTerms.md
      */
-    class BuildingBlockTrackingCost final : public ocs2::StateInputCost{
+    class QuadraticStateInputTrackingCost final : public ocs2::StateInputCost{
         public:
 
             /**
@@ -156,7 +156,7 @@ namespace terrain_aware_legged_mpc{
              * @param gravity           g, gravity vector in W, m/s^2.
              * @param referenceManager  Source of the planned contact flags; kept by pointer, not owned.
              */
-            BuildingBlockTrackingCost( const Eigen::MatrixXd & stateWeight, const Eigen::MatrixXd & inputWeight, double robotMass,
+            QuadraticStateInputTrackingCost( const Eigen::MatrixXd & stateWeight, const Eigen::MatrixXd & inputWeight, double robotMass,
                                        const Eigen::Vector3d & gravity, const TerrainAwareReferenceManager & referenceManager );
 
             /**
@@ -164,7 +164,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @return  A new copy, owned by the caller.
              */
-            BuildingBlockTrackingCost * clone() const override;
+            QuadraticStateInputTrackingCost * clone() const override;
 
             /**
              * Compute the tracking stage cost l = 1/2 dx^T Q dx + 1/2 du^T R du.
@@ -200,7 +200,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @param other  Term to copy.
              */
-            BuildingBlockTrackingCost( const BuildingBlockTrackingCost & other ) = default;
+            QuadraticStateInputTrackingCost( const QuadraticStateInputTrackingCost & other ) = default;
 
             /**
              * Compute the state and input deviations from the references, with u_ref the gravity-compensating forces of the stance feet.
@@ -256,9 +256,9 @@ namespace terrain_aware_legged_mpc{
      *     curvature the relaxed-barrier penalty leaves the internal tangential forces undamped: in TestMpcSolve the
      *     standing policy drifted to +-3.6 N fore-aft squeeze, while OCS2's cone keeps it at 0.006 N.
      *
-     * @see ../../pseudocode/BuildingBlockTerms.md
+     * @see ../../pseudocode/MpcProblemTerms.md
      */
-    class BuildingBlockFrictionConeConstraint final : public ocs2::StateInputConstraint{
+    class TerrainAlignedFrictionConeConstraint final : public ocs2::StateInputConstraint{
         public:
 
             /**
@@ -268,7 +268,7 @@ namespace terrain_aware_legged_mpc{
              * @param parameters        Friction coefficient mu (1) and cone regularization epsilon^2 (N^2).
              * @param contactIndex      i, foot index, order FL, FR, RL, RR.
              */
-            BuildingBlockFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager, const ConstraintParameters & parameters,
+            TerrainAlignedFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager, const ConstraintParameters & parameters,
                                                  std::size_t contactIndex );
 
             /**
@@ -276,7 +276,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @return  A new copy, owned by the caller.
              */
-            BuildingBlockFrictionConeConstraint * clone() const override;
+            TerrainAlignedFrictionConeConstraint * clone() const override;
 
             /**
              * Report whether foot i is in stance at t (the cone applies only to stance feet).
@@ -337,7 +337,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @param other  Term to copy.
              */
-            BuildingBlockFrictionConeConstraint( const BuildingBlockFrictionConeConstraint & other ) = default;
+            TerrainAlignedFrictionConeConstraint( const TerrainAlignedFrictionConeConstraint & other ) = default;
 
             /// Source of the contact flags and contact normals; not owned.
             const TerrainAwareReferenceManager * referenceManager;
@@ -358,9 +358,9 @@ namespace terrain_aware_legged_mpc{
      *     active when c_i = 0
      *     r_i = computeZeroForceResidual( f_i ),   dr/du = selection of f_i (exact), dr/dx = 0
      *
-     * @see ../../pseudocode/BuildingBlockTerms.md
+     * @see ../../pseudocode/MpcProblemTerms.md
      */
-    class BuildingBlockZeroForceConstraint final : public ocs2::StateInputConstraint{
+    class SwingFootZeroForceConstraint final : public ocs2::StateInputConstraint{
         public:
 
             /**
@@ -369,14 +369,14 @@ namespace terrain_aware_legged_mpc{
              * @param referenceManager  Source of the contact flags; kept by pointer, not owned.
              * @param contactIndex      i, foot index, order FL, FR, RL, RR.
              */
-            BuildingBlockZeroForceConstraint( const TerrainAwareReferenceManager & referenceManager, std::size_t contactIndex );
+            SwingFootZeroForceConstraint( const TerrainAwareReferenceManager & referenceManager, std::size_t contactIndex );
 
             /**
              * Copy this term for another solver thread.
              *
              * @return  A new copy, owned by the caller.
              */
-            BuildingBlockZeroForceConstraint * clone() const override;
+            SwingFootZeroForceConstraint * clone() const override;
 
             /**
              * Report whether foot i is in swing at t (the zero-force constraint applies only to swing feet).
@@ -425,7 +425,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @param other  Term to copy.
              */
-            BuildingBlockZeroForceConstraint( const BuildingBlockZeroForceConstraint & other ) = default;
+            SwingFootZeroForceConstraint( const SwingFootZeroForceConstraint & other ) = default;
 
             /// Source of the contact flags; not owned.
             const TerrainAwareReferenceManager * referenceManager;
@@ -448,9 +448,9 @@ namespace terrain_aware_legged_mpc{
      *     r_i,z += k_p * FK_i( q )_z                             (positionErrorGain; 0 in the Go2 task.info)
      *     linearized: dr/dx, dr/du by finite differences
      *
-     * @see ../../pseudocode/BuildingBlockTerms.md
+     * @see ../../pseudocode/MpcProblemTerms.md
      */
-    class BuildingBlockZeroVelocityConstraint final : public ocs2::StateInputConstraint{
+    class StanceFootZeroVelocityConstraint final : public ocs2::StateInputConstraint{
         public:
 
             /**
@@ -462,7 +462,7 @@ namespace terrain_aware_legged_mpc{
              * @param positionErrorGain   k_p, gain on the foot height added to the vertical residual, s^-1.
              * @param contactIndex        i, foot index, order FL, FR, RL, RR.
              */
-            BuildingBlockZeroVelocityConstraint( const TerrainAwareReferenceManager & referenceManager, const ocs2::PinocchioInterface & pinocchioInterface,
+            StanceFootZeroVelocityConstraint( const TerrainAwareReferenceManager & referenceManager, const ocs2::PinocchioInterface & pinocchioInterface,
                                                  double robotMass, double positionErrorGain, std::size_t contactIndex );
 
             /**
@@ -470,7 +470,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @return  A new copy, owned by the caller.
              */
-            BuildingBlockZeroVelocityConstraint * clone() const override;
+            StanceFootZeroVelocityConstraint * clone() const override;
 
             /**
              * Report whether foot i is in stance at t (the zero-velocity constraint applies only to stance feet).
@@ -519,7 +519,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @param other  Term to copy.
              */
-            BuildingBlockZeroVelocityConstraint( const BuildingBlockZeroVelocityConstraint & other ) = default;
+            StanceFootZeroVelocityConstraint( const StanceFootZeroVelocityConstraint & other ) = default;
 
             /// Source of the contact flags; not owned.
             const TerrainAwareReferenceManager * referenceManager;
@@ -553,9 +553,9 @@ namespace terrain_aware_legged_mpc{
      *     r_i    += k_p * ( FK_i( q )_z - referenceManager.getSwingHeightReference( i, t ) )
      *     linearized: dr/dx, dr/du by finite differences
      *
-     * @see ../../pseudocode/BuildingBlockTerms.md
+     * @see ../../pseudocode/MpcProblemTerms.md
      */
-    class BuildingBlockNormalVelocityConstraint final : public ocs2::StateInputConstraint{
+    class SwingFootVerticalVelocityConstraint final : public ocs2::StateInputConstraint{
         public:
 
             /**
@@ -567,7 +567,7 @@ namespace terrain_aware_legged_mpc{
              * @param positionErrorGain   k_p, gain on the foot height error added to the residual, s^-1.
              * @param contactIndex        i, foot index, order FL, FR, RL, RR.
              */
-            BuildingBlockNormalVelocityConstraint( TerrainAwareReferenceManager & referenceManager, const ocs2::PinocchioInterface & pinocchioInterface,
+            SwingFootVerticalVelocityConstraint( TerrainAwareReferenceManager & referenceManager, const ocs2::PinocchioInterface & pinocchioInterface,
                                                    double robotMass, double positionErrorGain, std::size_t contactIndex );
 
             /**
@@ -575,7 +575,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @return  A new copy, owned by the caller.
              */
-            BuildingBlockNormalVelocityConstraint * clone() const override;
+            SwingFootVerticalVelocityConstraint * clone() const override;
 
             /**
              * Report whether foot i is in swing at t (the normal-velocity constraint applies only to swing feet).
@@ -624,7 +624,7 @@ namespace terrain_aware_legged_mpc{
              *
              * @param other  Term to copy.
              */
-            BuildingBlockNormalVelocityConstraint( const BuildingBlockNormalVelocityConstraint & other ) = default;
+            SwingFootVerticalVelocityConstraint( const SwingFootVerticalVelocityConstraint & other ) = default;
 
             /// Source of the contact flags and swing references, not owned; non-const because getSwingHeightReference reads OCS2's non-const getSwingTrajectoryPlanner().
             TerrainAwareReferenceManager *   referenceManager;

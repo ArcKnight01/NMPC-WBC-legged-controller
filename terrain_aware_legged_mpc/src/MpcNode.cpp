@@ -195,8 +195,8 @@ namespace terrain_aware_legged_mpc{
         // Both paths of every pair compute the same quantity (docs/ocs2_equivalence_audit.md); the building blocks spell
         // out the intermediate steps of the equation reference and are slower inside the solver (finite differences).
         //   observation_implementation: building_blocks (buildCentroidalState) | ocs2 (convertRigidBodyStateToCentroidalState)
-        //   prediction_model:           ocs2 (LeggedRobotDynamicsAD)              | building_blocks (BuildingBlockCentroidalDynamics)
-        //   tracking_cost:              ocs2 (LeggedRobotStateInputQuadraticCost) | building_blocks (BuildingBlockTrackingCost)
+        //   prediction_model:           ocs2 (LeggedRobotDynamicsAD)              | building_blocks (CentroidalDynamics)
+        //   tracking_cost:              ocs2 (LeggedRobotStateInputQuadraticCost) | building_blocks (QuadraticStateInputTrackingCost)
         //   friction_cone:              ocs2 (FrictionConeConstraint, normal z)   | building_blocks (per-foot contact normal)
         //   contact_constraints:        ocs2 (CppAD contact constraints)          | building_blocks
         //   terrain_source:             foothold_plan (T2) | measured_stance_feet (T1) | flat_ground
@@ -211,7 +211,7 @@ namespace terrain_aware_legged_mpc{
             }
             if ( strategy == "building_blocks" )
             {
-                return Implementation::BuildingBlocks;
+                return Implementation::Project;
             }
             throw std::invalid_argument( std::string( name ) + " must be ocs2 or building_blocks" );
         };
@@ -255,7 +255,7 @@ namespace terrain_aware_legged_mpc{
         }
         const SwingTrajectorySource swingTrajectorySource = swingTrajectorySourceName == "locomotion_reference" ? SwingTrajectorySource::LocomotionReference
                                                                                                             : SwingTrajectorySource::Ocs2;
-        if ( swingTrajectorySource == SwingTrajectorySource::LocomotionReference && problemImplementation.contactConstraints != Implementation::BuildingBlocks )
+        if ( swingTrajectorySource == SwingTrajectorySource::LocomotionReference && problemImplementation.contactConstraints != Implementation::Project )
         {
             throw std::invalid_argument( "swing_trajectory_source locomotion_reference needs contact_constraints building_blocks "
                                          "(OCS2's normal-velocity constraint reads only OCS2's swing spline)" );
@@ -995,7 +995,7 @@ namespace terrain_aware_legged_mpc{
 
         // Observation: two interchangeable implementations (observationImplementation)
         Eigen::VectorXd estimatedState;
-        if ( observationImplementation == Implementation::BuildingBlocks )
+        if ( observationImplementation == Implementation::Project )
         {
             estimatedState = buildCentroidalState( rigidBodyState, previousYaw.value_or( rigidBodyState( 0 ) ),
                                                    *pinocchioInterface, centroidalModelInfo.robotMass );

@@ -1578,7 +1578,7 @@ Eigen::Vector3d getContactNormal( size_t leg, double time ) const
 }
 ```
 
-Thread-safe; the building-block friction cone (`BuildingBlockTerms.md` block 4) reads it during the solve, for its own foot and the time of the node.
+Thread-safe; the building-block friction cone (`MpcProblemTerms.md` block 4) reads it during the solve, for its own foot and the time of the node.
 
 ## 19e. Update the swing planner before each solve
 

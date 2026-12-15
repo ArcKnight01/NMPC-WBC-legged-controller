@@ -1,6 +1,6 @@
 /**
 Assembly of the OCS2 optimal control problem from the prediction model, the cost and the constraints. Each term is
-OCS2's class or the building-block class of BuildingBlockTerms.hpp, chosen by ProblemImplementation.
+OCS2's class or the building-block class of MpcProblemTerms.hpp, chosen by ProblemImplementation.
 */
 
 #include "terrain_aware_legged_mpc/OptimalControlProblem.hpp"
@@ -27,7 +27,7 @@ OCS2's class or the building-block class of BuildingBlockTerms.hpp, chosen by Pr
 #include <ocs2_legged_robot/dynamics/LeggedRobotDynamicsAD.h>
 #include <ocs2_pinocchio_interface/PinocchioEndEffectorKinematicsCppAd.h>
 
-#include "terrain_aware_legged_mpc/BuildingBlockTerms.hpp"
+#include "terrain_aware_legged_mpc/MpcProblemTerms.hpp"
 
 
 namespace terrain_aware_legged_mpc
@@ -703,12 +703,12 @@ namespace terrain_aware_legged_mpc
         // Companion: ../pseudocode/OptimalControlProblem.md#setpredictionmodel-pseudocode
         // pseudo-code:
         // Ocs2:            problem.dynamicsPtr = LeggedRobotDynamicsAD( pinocchioInterface, centroidalModelInfo, "dynamics", modelSettings )
-        // BuildingBlocks:  problem.dynamicsPtr = BuildingBlockCentroidalDynamics( pinocchioInterface, m, g )
+        // Project:  problem.dynamicsPtr = CentroidalDynamics( pinocchioInterface, m, g )
 
 
-        if ( implementation == Implementation::BuildingBlocks )
+        if ( implementation == Implementation::Project )
         {
-            problem.dynamicsPtr = std::make_unique<BuildingBlockCentroidalDynamics>( pinocchioInterface, centroidalModelInfo.robotMass, gravity );
+            problem.dynamicsPtr = std::make_unique<CentroidalDynamics>( pinocchioInterface, centroidalModelInfo.robotMass, gravity );
             return;
         }
 
@@ -732,15 +732,15 @@ namespace terrain_aware_legged_mpc
         // Companion: ../pseudocode/OptimalControlProblem.md#settrackingcost-pseudocode
         // pseudo-code:
         // Ocs2:            cost = LeggedRobotStateInputQuadraticCost( Q, R, centroidalModelInfo, referenceManager )
-        // BuildingBlocks:  cost = BuildingBlockTrackingCost( Q, R, m, g, referenceManager )
+        // Project:  cost = QuadraticStateInputTrackingCost( Q, R, m, g, referenceManager )
         //
         // problem.costPtr->add( "baseTrackingCost", cost )
 
 
-        if ( implementation == Implementation::BuildingBlocks )
+        if ( implementation == Implementation::Project )
         {
             problem.costPtr->add( "baseTrackingCost",
-                                  std::make_unique<BuildingBlockTrackingCost>( stateWeight, inputWeight, centroidalModelInfo.robotMass, gravity, referenceManager ) );
+                                  std::make_unique<QuadraticStateInputTrackingCost>( stateWeight, inputWeight, centroidalModelInfo.robotMass, gravity, referenceManager ) );
             return;
         }
 
@@ -809,7 +809,7 @@ namespace terrain_aware_legged_mpc
         // Companion: ../pseudocode/OptimalControlProblem.md#setfrictionconeconstraint-pseudocode
         // pseudo-code:
         // Ocs2:            frictionCone = FrictionConeConstraint( referenceManager, Config( mu, epsilon^2 ), contactIndex, centroidalModelInfo )
-        // BuildingBlocks:  frictionCone = BuildingBlockFrictionConeConstraint( referenceManager, ( mu, epsilon^2 ), contactIndex )
+        // Project:  frictionCone = TerrainAlignedFrictionConeConstraint( referenceManager, ( mu, epsilon^2 ), contactIndex )
         //
         // penalty      = std::make_unique<ocs2::RelaxedBarrierPenalty>( ocs2::RelaxedBarrierPenalty::Config( w, delta ) )
         //
@@ -819,9 +819,9 @@ namespace terrain_aware_legged_mpc
 
 
         std::unique_ptr<ocs2::StateInputConstraint> frictionCone;
-        if ( implementation == Implementation::BuildingBlocks )
+        if ( implementation == Implementation::Project )
         {
-            frictionCone = std::make_unique<BuildingBlockFrictionConeConstraint>( referenceManager, parameters.constraints, contactIndex );
+            frictionCone = std::make_unique<TerrainAlignedFrictionConeConstraint>( referenceManager, parameters.constraints, contactIndex );
         }
         else
         {
@@ -859,21 +859,21 @@ namespace terrain_aware_legged_mpc
         // zero-velocity configuration: b = 0, Av = I, Ax( 2, 2 ) = k_p when k_p != 0
         //
         // Ocs2:            ZeroForceConstraint, ZeroVelocityCppAd( configuration ), NormalVelocityCppAd
-        // BuildingBlocks:  BuildingBlockZeroForceConstraint, BuildingBlockZeroVelocityConstraint( k_p ),
-        //                  BuildingBlockNormalVelocityConstraint( k_p )
+        // Project:  SwingFootZeroForceConstraint, StanceFootZeroVelocityConstraint( k_p ),
+        //                  SwingFootVerticalVelocityConstraint( k_p )
         //
         // each added as footName + "_zeroForce", "_zeroVelocity", "_normalVelocity"
 
 
-        if ( implementation == Implementation::BuildingBlocks )
+        if ( implementation == Implementation::Project )
         {
             problem.equalityConstraintPtr->add( footName + "_zeroForce",
-                                                std::make_unique<BuildingBlockZeroForceConstraint>( referenceManager, contactIndex ) );
+                                                std::make_unique<SwingFootZeroForceConstraint>( referenceManager, contactIndex ) );
             problem.equalityConstraintPtr->add( footName + "_zeroVelocity",
-                                                std::make_unique<BuildingBlockZeroVelocityConstraint>( referenceManager, pinocchioInterface, centroidalModelInfo.robotMass,
+                                                std::make_unique<StanceFootZeroVelocityConstraint>( referenceManager, pinocchioInterface, centroidalModelInfo.robotMass,
                                                                                                        positionErrorGain, contactIndex ) );
             problem.equalityConstraintPtr->add( footName + "_normalVelocity",
-                                                std::make_unique<BuildingBlockNormalVelocityConstraint>( referenceManager, pinocchioInterface, centroidalModelInfo.robotMass,
+                                                std::make_unique<SwingFootVerticalVelocityConstraint>( referenceManager, pinocchioInterface, centroidalModelInfo.robotMass,
                                                                                                          positionErrorGain, contactIndex ) );
             return;
         }

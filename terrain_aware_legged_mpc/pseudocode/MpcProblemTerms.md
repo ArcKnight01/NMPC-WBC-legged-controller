@@ -1,6 +1,6 @@
-# BuildingBlockTerms
+# MpcProblemTerms
 
-[`BuildingBlockTerms.hpp`](../include/terrain_aware_legged_mpc/BuildingBlockTerms.hpp)
+[`MpcProblemTerms.hpp`](../include/terrain_aware_legged_mpc/MpcProblemTerms.hpp)
 
 Each block below shows both interchangeable paths of one term of the optimal control problem: the **Building blocks** stub, made from this package's functions so every intermediate step of the equation reference runs in the solve, and the **OCS2** stub, the single library class it replaces. One field of `ProblemImplementation` picks a path, and the fields are set in one place, the implementation-choices block of `MpcNode`'s constructor (REVIEW). The default is OCS2 for every term.
 
@@ -8,7 +8,7 @@ Each block below shows both interchangeable paths of one term of the optimal con
 
 <a id="computefinitedifferencejacobian-pseudocode"></a>
 
-[contract:mpc-central-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-central-jacobian) · [`mpc_alt_pred_bb` / `der`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefinitedifferencejacobian) · [`terrain_aware_legged_mpc::computeFiniteDifferenceJacobian()`](../src/BuildingBlockTerms.cpp#L19) · Exact · live first-party derivative path.
+[contract:mpc-central-jacobian](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-central-jacobian) · [`mpc_alt_pred_bb` / `der`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computefinitedifferencejacobian) · [`terrain_aware_legged_mpc::computeFiniteDifferenceJacobian()`](../src/MpcProblemTerms.cpp#L19) · Exact · live first-party derivative path.
 
 
 $$
@@ -44,10 +44,10 @@ $$
 - Inputs: $\mathbf x \in \mathbb R^{24}$, the centroidal state; $\mathbf u \in \mathbb R^{24}$, the input; the Pinocchio model; $m$ (kg); $\mathbf g$ (m/s², W).
 - Outputs: $\dot{\mathbf x} \in \mathbb R^{24}$ and its linearization $(\mathbf A, \mathbf B)$.
 
-**Building blocks** (`Implementation::BuildingBlocks`):
+**Building blocks** (`Implementation::Project`):
 
 ```cpp
-class BuildingBlockCentroidalDynamics final : public ocs2::SystemDynamicsBase
+class CentroidalDynamics final : public ocs2::SystemDynamicsBase
 {
 
 
@@ -65,7 +65,7 @@ class BuildingBlockCentroidalDynamics final : public ocs2::SystemDynamicsBase
 //     flow map and linearization from PinocchioCentroidalDynamicsAD, CppAD code generation
 ```
 
-`buildStateDerivative` is PredictionModel block 8, built from blocks 1 to 7; both paths agree to 1e-5 in the linearization (`TestBuildingBlockTerms`).
+`buildStateDerivative` is PredictionModel block 8, built from blocks 1 to 7; both paths agree to 1e-5 in the linearization (`TestMpcProblemTerms`).
 
 ## 3. Track the state and input references
 
@@ -79,7 +79,7 @@ $$
 **Building blocks**:
 
 ```cpp
-class BuildingBlockTrackingCost final : public ocs2::StateInputCost
+class QuadraticStateInputTrackingCost final : public ocs2::StateInputCost
 {
 
 
@@ -117,7 +117,7 @@ $$
 **Building blocks**:
 
 ```cpp
-class BuildingBlockFrictionConeConstraint final : public ocs2::StateInputConstraint
+class TerrainAlignedFrictionConeConstraint final : public ocs2::StateInputConstraint
 {
 
 
@@ -153,7 +153,7 @@ $$
 **Building blocks**:
 
 ```cpp
-class BuildingBlockZeroForceConstraint final : public ocs2::StateInputConstraint
+class SwingFootZeroForceConstraint final : public ocs2::StateInputConstraint
 {
 
 
@@ -184,7 +184,7 @@ $$
 **Building blocks**:
 
 ```cpp
-class BuildingBlockZeroVelocityConstraint final : public ocs2::StateInputConstraint
+class StanceFootZeroVelocityConstraint final : public ocs2::StateInputConstraint
 {
 
 
@@ -220,7 +220,7 @@ $$
 **Building blocks**:
 
 ```cpp
-class BuildingBlockNormalVelocityConstraint final : public ocs2::StateInputConstraint
+class SwingFootVerticalVelocityConstraint final : public ocs2::StateInputConstraint
 {
 
 
@@ -254,42 +254,42 @@ Both paths read the same swing planner, so the terrain-aware swing heights reach
 
 - Timing on this machine (Go2, synthetic inputs, one SQP iteration per solve): LQ approximation about 24 ms with every term OCS2, about 73 ms with every term building blocks; see `docs/ocs2_equivalence_audit.md`.
 
-## `terrain_aware_legged_mpc::BuildingBlockTrackingCost::computeDeviations()`
+## `terrain_aware_legged_mpc::QuadraticStateInputTrackingCost::computeDeviations()`
 
 <a id="computedeviations-pseudocode"></a>
 
-[contract:mpc-tracking-deviations](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-tracking-deviations) · [`mpc_alt_cost_bb` / `dev`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedeviations) · [`terrain_aware_legged_mpc::BuildingBlockTrackingCost::computeDeviations()`](../src/BuildingBlockTerms.cpp#L117) · Exact · live first-party tracking variant.
+[contract:mpc-tracking-deviations](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-tracking-deviations) · [`mpc_alt_cost_bb` / `dev`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computedeviations) · [`terrain_aware_legged_mpc::QuadraticStateInputTrackingCost::computeDeviations()`](../src/MpcProblemTerms.cpp#L117) · Exact · live first-party tracking variant.
 
 Sample the desired state and planned contact flags. Recompute input force references from the scheduled stance count and then form both tracking residuals.
 
-## `terrain_aware_legged_mpc::BuildingBlockTrackingCost::getQuadraticApproximation()`
+## `terrain_aware_legged_mpc::QuadraticStateInputTrackingCost::getQuadraticApproximation()`
 
 <a id="mpc-tracking-quadratic-pseudocode"></a>
 
-[contract:mpc-tracking-quadratic](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-tracking-quadratic) · [`mpc_alt_cost_bb` / `qa`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-tracking-quadratic) · [`terrain_aware_legged_mpc::BuildingBlockTrackingCost::getQuadraticApproximation()`](../src/BuildingBlockTerms.cpp#L164) · Exact · first-party selected implementation substep.
+[contract:mpc-tracking-quadratic](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-tracking-quadratic) · [`mpc_alt_cost_bb` / `qa`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-tracking-quadratic) · [`terrain_aware_legged_mpc::QuadraticStateInputTrackingCost::getQuadraticApproximation()`](../src/MpcProblemTerms.cpp#L164) · Exact · first-party selected implementation substep.
 
 Evaluate the tracking cost at the supplied state and input. Set first derivatives to $Q\Delta x$ and $R\Delta u$, Hessian blocks to $Q$ and $R$, and the mixed block to zero.
 
-## `terrain_aware_legged_mpc::BuildingBlockZeroForceConstraint::getValue()`
+## `terrain_aware_legged_mpc::SwingFootZeroForceConstraint::getValue()`
 
 <a id="mpc-swing-force-adapter-pseudocode"></a>
 
-[contract:mpc-swing-force-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-force-adapter) · [`mpc_alt_contact_bb` / `zf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-swing-force-adapter) · [`terrain_aware_legged_mpc::BuildingBlockZeroForceConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L320) · Exact · first-party selected implementation substep.
+[contract:mpc-swing-force-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-force-adapter) · [`mpc_alt_contact_bb` / `zf`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-swing-force-adapter) · [`terrain_aware_legged_mpc::SwingFootZeroForceConstraint::getValue()`](../src/MpcProblemTerms.cpp#L320) · Exact · first-party selected implementation substep.
 
 Extract the force triple for the selected foot and return that triple as the zero-force residual. Mode activation belongs to the adapter activation method.
 
-## `terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint::getValue()`
+## `terrain_aware_legged_mpc::StanceFootZeroVelocityConstraint::getValue()`
 
 <a id="mpc-stance-velocity-adapter-pseudocode"></a>
 
-[contract:mpc-stance-velocity-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-stance-velocity-adapter) · [`mpc_alt_contact_bb` / `zv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-stance-velocity-adapter) · [`terrain_aware_legged_mpc::BuildingBlockZeroVelocityConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L383) · Exact · first-party selected implementation substep.
+[contract:mpc-stance-velocity-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-stance-velocity-adapter) · [`mpc_alt_contact_bb` / `zv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-stance-velocity-adapter) · [`terrain_aware_legged_mpc::StanceFootZeroVelocityConstraint::getValue()`](../src/MpcProblemTerms.cpp#L383) · Exact · first-party selected implementation substep.
 
 Reconstruct $q,v$, evaluate the translational Jacobian, and return $J_i v+k_p p_{i,z}e_z$. The height contribution vanishes at zero gain.
 
-## `terrain_aware_legged_mpc::BuildingBlockNormalVelocityConstraint::getValue()`
+## `terrain_aware_legged_mpc::SwingFootVerticalVelocityConstraint::getValue()`
 
 <a id="mpc-swing-velocity-adapter-pseudocode"></a>
 
-[contract:mpc-swing-velocity-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-velocity-adapter) · [`mpc_alt_contact_bb` / `nv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-swing-velocity-adapter) · [`terrain_aware_legged_mpc::BuildingBlockNormalVelocityConstraint::getValue()`](../src/BuildingBlockTerms.cpp#L460) · Exact · first-party selected implementation substep.
+[contract:mpc-swing-velocity-adapter](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#contract:mpc-swing-velocity-adapter) · [`mpc_alt_contact_bb` / `nv`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpc-swing-velocity-adapter) · [`terrain_aware_legged_mpc::SwingFootVerticalVelocityConstraint::getValue()`](../src/MpcProblemTerms.cpp#L460) · Exact · first-party selected implementation substep.
 
 Reconstruct the world foot velocity and subtract the swing planner’s vertical velocity. Add $k_p(p_{i,z}-p_{i,z}^{ref})$ when the supplied gain is nonzero.

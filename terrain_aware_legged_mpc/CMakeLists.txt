@@ -52,7 +52,7 @@ add_library(mpc_core SHARED
   src/PredictionModel.cpp
   src/OptimalControlProblem.cpp
   src/MpcSolver.cpp
-  src/BuildingBlockTerms.cpp)
+  src/MpcProblemTerms.cpp)
 target_include_directories(mpc_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -130,7 +130,7 @@ if(BUILD_TESTING)
   ament_add_gtest(test_prediction_model test/TestPredictionModel.cpp)
   target_link_libraries(test_prediction_model mpc_core)
   ament_target_dependencies(test_prediction_model ament_index_cpp)
-  ament_add_gtest(test_building_block_terms test/TestBuildingBlockTerms.cpp)
+  ament_add_gtest(test_building_block_terms test/TestMpcProblemTerms.cpp)
   target_link_libraries(test_building_block_terms mpc_core)
   ament_target_dependencies(test_building_block_terms ament_index_cpp)
   ament_add_gtest(test_frame_rotations test/TestFrameRotations.cpp)

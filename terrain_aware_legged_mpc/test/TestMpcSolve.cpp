@@ -223,10 +223,10 @@ TEST( MpcSolve, BuildingBlockImplementationsReachTheOcs2Policy )
     for ( int term = 0; term < 5; ++term )
     {
         ProblemImplementation implementation;
-        implementation.predictionModel    = ( term == 0 || term == 4 ) ? Implementation::BuildingBlocks : Implementation::Ocs2;
-        implementation.trackingCost       = ( term == 1 || term == 4 ) ? Implementation::BuildingBlocks : Implementation::Ocs2;
-        implementation.frictionCone       = ( term == 2 || term == 4 ) ? Implementation::BuildingBlocks : Implementation::Ocs2;
-        implementation.contactConstraints = ( term == 3 || term == 4 ) ? Implementation::BuildingBlocks : Implementation::Ocs2;
+        implementation.predictionModel    = ( term == 0 || term == 4 ) ? Implementation::Project : Implementation::Ocs2;
+        implementation.trackingCost       = ( term == 1 || term == 4 ) ? Implementation::Project : Implementation::Ocs2;
+        implementation.frictionCone       = ( term == 2 || term == 4 ) ? Implementation::Project : Implementation::Ocs2;
+        implementation.contactConstraints = ( term == 3 || term == 4 ) ? Implementation::Project : Implementation::Ocs2;
         const char * names[] = { "prediction_model", "tracking_cost", "friction_cone", "contact_constraints", "all four" };
         SCOPED_TRACE( names[ term ] );
 
@@ -302,7 +302,7 @@ TEST( MpcSolve, ImplementationMixesUnderAPlannedTrot )
     };
 
     struct Mix{ const char * name; ProblemImplementation implementation; };
-    const Implementation O = Implementation::Ocs2, B = Implementation::BuildingBlocks;
+    const Implementation O = Implementation::Ocs2, B = Implementation::Project;
     const std::vector<Mix> mixes = { { "all ocs2",                 { O, O, O, O } },
                                      { "prediction_model",         { B, O, O, O } },
                                      { "tracking_cost",            { O, B, O, O } },

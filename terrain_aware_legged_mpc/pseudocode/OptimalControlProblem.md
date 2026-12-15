@@ -4,7 +4,7 @@
 
 ![MPC: Optimal Control Problem](../../docs/diagrams/components/MPC/subcomponents/Optimal_Control_Problem/mpc_optimal_control_problem.svg)
 
-Every term has two interchangeable implementations, picked per term by `ProblemImplementation` (set in the implementation-choices block of `MpcNode`'s constructor, REVIEW; OCS2 by default): OCS2's class, or the building-block class of [`BuildingBlockTerms.md`](BuildingBlockTerms.md), which runs this package's functions step by step.
+Every term has two interchangeable implementations, picked per term by `ProblemImplementation` (set in the implementation-choices block of `MpcNode`'s constructor, REVIEW; OCS2 by default): OCS2's class, or the building-block class of [`MpcProblemTerms.md`](MpcProblemTerms.md), which runs this package's functions step by step.
 
 ## 1. Set the prediction model
 
@@ -34,7 +34,7 @@ void setPredictionModel( ocs2::OptimalControlProblem &             problem,
     // Ocs2:            problem.dynamicsPtr = std::make_unique<ocs2::legged_robot::LeggedRobotDynamicsAD>( pinocchioInterface,
     //                                                                                                    centroidalModelInfo,
     //                                                                                                    "dynamics", modelSettings )
-    // BuildingBlocks:  problem.dynamicsPtr = std::make_unique<BuildingBlockCentroidalDynamics>( pinocchioInterface, m, g )
+    // Project:  problem.dynamicsPtr = std::make_unique<CentroidalDynamics>( pinocchioInterface, m, g )
     //                  (buildStateDerivative, finite-difference linearization)
 }
 ```
@@ -69,7 +69,7 @@ void setTrackingCost( ocs2::OptimalControlProblem &   problem,
     // pseudo-code:
     // Ocs2:            cost = std::make_unique<ocs2::legged_robot::LeggedRobotStateInputQuadraticCost>( Q, R, centroidalModelInfo,
     //                                                                                                  referenceManager )
-    // BuildingBlocks:  cost = std::make_unique<BuildingBlockTrackingCost>( Q, R, m, g, referenceManager )
+    // Project:  cost = std::make_unique<QuadraticStateInputTrackingCost>( Q, R, m, g, referenceManager )
     //
     // problem.costPtr->add( "baseTrackingCost", cost )
 }
@@ -150,7 +150,7 @@ void setFrictionConeConstraint( ocs2::OptimalControlProblem &           problem,
     //                                     referenceManager,
     //                                     ocs2::legged_robot::FrictionConeConstraint::Config( mu, epsilon^2 ),
     //                                     contactIndex, centroidalModelInfo )                       (normal fixed to z)
-    // BuildingBlocks:  frictionCone = std::make_unique<BuildingBlockFrictionConeConstraint>( referenceManager, ( mu, epsilon^2 ),
+    // Project:  frictionCone = std::make_unique<TerrainAlignedFrictionConeConstraint>( referenceManager, ( mu, epsilon^2 ),
     //                                                                                        contactIndex )   (terrain normal)
     //
     // penalty      = std::make_unique<ocs2::RelaxedBarrierPenalty>( ocs2::RelaxedBarrierPenalty::Config( w, delta ) )
@@ -206,10 +206,10 @@ void setContactConstraints( ocs2::OptimalControlProblem &                       
     //     problem.equalityConstraintPtr->add( footName + "_normalVelocity",
     //         std::make_unique<ocs2::legged_robot::NormalVelocityConstraintCppAd>( referenceManager, footKinematics, contactIndex ) )
     //
-    // BuildingBlocks: the same three names with
-    //     BuildingBlockZeroForceConstraint( referenceManager, contactIndex )
-    //     BuildingBlockZeroVelocityConstraint( referenceManager, pinocchioInterface, m, k_p, contactIndex )
-    //     BuildingBlockNormalVelocityConstraint( referenceManager, pinocchioInterface, m, k_p, contactIndex )
+    // Project: the same three names with
+    //     SwingFootZeroForceConstraint( referenceManager, contactIndex )
+    //     StanceFootZeroVelocityConstraint( referenceManager, pinocchioInterface, m, k_p, contactIndex )
+    //     SwingFootVerticalVelocityConstraint( referenceManager, pinocchioInterface, m, k_p, contactIndex )
     //
     // OCS2's default Config is empty, which leaves the zero-velocity constraint without coefficients, so b and Av
     // must be given. With k_p != 0 the stance term pulls the foot frame to z = 0 of W (flat ground, and 0.02 m

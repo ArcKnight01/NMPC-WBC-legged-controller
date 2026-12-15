@@ -129,7 +129,7 @@ double computeTrackingStageCost( const Eigen::VectorXd & stateDeviation,
 
 Its quadratic model is exact: gradient $\mathbf Q\delta\mathbf x$, $\mathbf R\delta\mathbf u$ and Hessian $\mathbf Q$, $\mathbf R$.
 
-Interchangeable in the solve: blocks 1 to 4 run as `BuildingBlockTrackingCost` (`BuildingBlockTerms.md` block 3), or OCS2's `LeggedRobotStateInputQuadraticCost` computes the same cost in one class (`OptimalControlProblem.md` block 2).
+Interchangeable in the solve: blocks 1 to 4 run as `QuadraticStateInputTrackingCost` (`MpcProblemTerms.md` block 3), or OCS2's `LeggedRobotStateInputQuadraticCost` computes the same cost in one class (`OptimalControlProblem.md` block 2).
 
 ## 5. Track the swing-foot positions (tentative)
 

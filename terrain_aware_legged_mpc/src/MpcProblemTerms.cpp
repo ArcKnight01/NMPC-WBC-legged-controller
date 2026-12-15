@@ -3,7 +3,7 @@ Building-block path of the optimal control problem: OCS2 dynamics, cost and cons
 this package's building blocks, interchangeable with OCS2's classes
 */
 
-#include "terrain_aware_legged_mpc/BuildingBlockTerms.hpp"
+#include "terrain_aware_legged_mpc/MpcProblemTerms.hpp"
 
 #include <pinocchio/fwd.hpp>
 
@@ -23,7 +23,7 @@ namespace terrain_aware_legged_mpc
 
 
         // Reference: contract:mpc-central-jacobian
-        // Companion: ../pseudocode/BuildingBlockTerms.md#computefinitedifferencejacobian-pseudocode
+        // Companion: ../pseudocode/MpcProblemTerms.md#computefinitedifferencejacobian-pseudocode
         // pseudo-code:
         // for each coordinate j of z:
         //     J[ :, j ] = ( g( z + eps * e_j ) - g( z - eps * e_j ) ) / ( 2 * eps )
@@ -52,20 +52,20 @@ namespace terrain_aware_legged_mpc
 
     // 2. Prediction model
 
-    BuildingBlockCentroidalDynamics::BuildingBlockCentroidalDynamics( const ocs2::PinocchioInterface & pinocchioInterface, double robotMass,
+    CentroidalDynamics::CentroidalDynamics( const ocs2::PinocchioInterface & pinocchioInterface, double robotMass,
                                                                       const Eigen::Vector3d & gravity )
         : pinocchioInterface( pinocchioInterface ), robotMass( robotMass ), gravity( gravity )
     {
     }
 
 
-    BuildingBlockCentroidalDynamics * BuildingBlockCentroidalDynamics::clone() const
+    CentroidalDynamics * CentroidalDynamics::clone() const
     {
-        return new BuildingBlockCentroidalDynamics( *this );
+        return new CentroidalDynamics( *this ); // Traceability: interface-only
     }
 
 
-    ocs2::vector_t BuildingBlockCentroidalDynamics::computeFlowMap( ocs2::scalar_t /*time*/, const ocs2::vector_t & state, const ocs2::vector_t & input,
+    ocs2::vector_t CentroidalDynamics::computeFlowMap( ocs2::scalar_t /*time*/, const ocs2::vector_t & state, const ocs2::vector_t & input,
                                                                     const ocs2::PreComputation & /*preComputation*/ )
     {
 
@@ -78,7 +78,7 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::VectorFunctionLinearApproximation BuildingBlockCentroidalDynamics::linearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
+    ocs2::VectorFunctionLinearApproximation CentroidalDynamics::linearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                                   const ocs2::vector_t & input,
                                                                                                   const ocs2::PreComputation & preComputation )
     {
@@ -101,27 +101,27 @@ namespace terrain_aware_legged_mpc
 
     // 3. Cost
 
-    BuildingBlockTrackingCost::BuildingBlockTrackingCost( const Eigen::MatrixXd & stateWeight, const Eigen::MatrixXd & inputWeight, double robotMass,
+    QuadraticStateInputTrackingCost::QuadraticStateInputTrackingCost( const Eigen::MatrixXd & stateWeight, const Eigen::MatrixXd & inputWeight, double robotMass,
                                                           const Eigen::Vector3d & gravity, const TerrainAwareReferenceManager & referenceManager )
         : stateWeight( stateWeight ), inputWeight( inputWeight ), robotMass( robotMass ), gravity( gravity ), referenceManager( &referenceManager )
     {
     }
 
 
-    BuildingBlockTrackingCost * BuildingBlockTrackingCost::clone() const
+    QuadraticStateInputTrackingCost * QuadraticStateInputTrackingCost::clone() const
     {
-        return new BuildingBlockTrackingCost( *this );
+        return new QuadraticStateInputTrackingCost( *this ); // Traceability: interface-only
     }
 
 
-    std::pair<Eigen::VectorXd, Eigen::VectorXd> BuildingBlockTrackingCost::computeDeviations( ocs2::scalar_t time, const ocs2::vector_t & state,
+    std::pair<Eigen::VectorXd, Eigen::VectorXd> QuadraticStateInputTrackingCost::computeDeviations( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                               const ocs2::vector_t & input,
                                                                                               const ocs2::TargetTrajectories & targetTrajectories ) const
     {
 
 
         // Reference: contract:mpc-tracking-deviations
-        // Companion: ../pseudocode/BuildingBlockTerms.md#computedeviations-pseudocode
+        // Companion: ../pseudocode/MpcProblemTerms.md#computedeviations-pseudocode
         // pseudo-code:
         // c     = referenceManager.getContactFlags( t )
         // x_ref = targetTrajectories.getDesiredState( t )
@@ -145,7 +145,7 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::scalar_t BuildingBlockTrackingCost::getValue( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::vector_t & input,
+    ocs2::scalar_t QuadraticStateInputTrackingCost::getValue( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::vector_t & input,
                                                         const ocs2::TargetTrajectories & targetTrajectories, const ocs2::PreComputation & /*preComputation*/ ) const
     {
 
@@ -161,7 +161,7 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::ScalarFunctionQuadraticApproximation BuildingBlockTrackingCost::getQuadraticApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
+    ocs2::ScalarFunctionQuadraticApproximation QuadraticStateInputTrackingCost::getQuadraticApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                                      const ocs2::vector_t & input,
                                                                                                      const ocs2::TargetTrajectories & targetTrajectories,
                                                                                                      const ocs2::PreComputation & /*preComputation*/ ) const
@@ -169,7 +169,7 @@ namespace terrain_aware_legged_mpc
 
 
         // Reference: contract:mpc-tracking-quadratic
-        // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-tracking-quadratic-pseudocode
+        // Companion: ../pseudocode/MpcProblemTerms.md#mpc-tracking-quadratic-pseudocode
         // pseudo-code:
         // l = computeTrackingStageCost( dx, du, Q, R )
         // dl/dx = Q dx, dl/du = R du, d2l/dx2 = Q, d2l/du2 = R, d2l/dudx = 0
@@ -192,7 +192,7 @@ namespace terrain_aware_legged_mpc
 
     // 4. Constraints
 
-    BuildingBlockFrictionConeConstraint::BuildingBlockFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager,
+    TerrainAlignedFrictionConeConstraint::TerrainAlignedFrictionConeConstraint( const TerrainAwareReferenceManager & referenceManager,
                                                                               const ConstraintParameters & parameters, std::size_t contactIndex )
         : ocs2::StateInputConstraint( ocs2::ConstraintOrder::Quadratic ), referenceManager( &referenceManager ), parameters( parameters ),
           contactIndex( contactIndex )
@@ -200,25 +200,25 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    BuildingBlockFrictionConeConstraint * BuildingBlockFrictionConeConstraint::clone() const
+    TerrainAlignedFrictionConeConstraint * TerrainAlignedFrictionConeConstraint::clone() const
     {
-        return new BuildingBlockFrictionConeConstraint( *this );
+        return new TerrainAlignedFrictionConeConstraint( *this ); // Traceability: interface-only
     }
 
 
-    bool BuildingBlockFrictionConeConstraint::isActive( ocs2::scalar_t time ) const
+    bool TerrainAlignedFrictionConeConstraint::isActive( ocs2::scalar_t time ) const
     {
         return referenceManager->getContactFlags( time )[ contactIndex ];
     }
 
 
-    std::size_t BuildingBlockFrictionConeConstraint::getNumConstraints( ocs2::scalar_t /*time*/ ) const
+    std::size_t TerrainAlignedFrictionConeConstraint::getNumConstraints( ocs2::scalar_t /*time*/ ) const
     {
-        return 1;
+        return 1; // Traceability: interface-only
     }
 
 
-    ocs2::vector_t BuildingBlockFrictionConeConstraint::getValue( ocs2::scalar_t time, const ocs2::vector_t & /*state*/, const ocs2::vector_t & input,
+    ocs2::vector_t TerrainAlignedFrictionConeConstraint::getValue( ocs2::scalar_t time, const ocs2::vector_t & /*state*/, const ocs2::vector_t & input,
                                                                   const ocs2::PreComputation & /*preComputation*/ ) const
     {
 
@@ -239,14 +239,14 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::VectorFunctionLinearApproximation BuildingBlockFrictionConeConstraint::getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
+    ocs2::VectorFunctionLinearApproximation TerrainAlignedFrictionConeConstraint::getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                                          const ocs2::vector_t & input,
                                                                                                          const ocs2::PreComputation & preComputation ) const
     {
 
-
+        // Reference: contract:mpc-friction-cone-linear-approximation
         // pseudo-code:
-        // dh/df_i = R_WC computeFrictionConeGradient( f_C ) (analytic), dh/dx = 0
+        // Evaluate the quadratic approximation and return its value and first derivatives only.
 
 
         const ocs2::VectorFunctionQuadraticApproximation quadratic = getQuadraticApproximation( time, state, input, preComputation );
@@ -260,12 +260,12 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::VectorFunctionQuadraticApproximation BuildingBlockFrictionConeConstraint::getQuadraticApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
+    ocs2::VectorFunctionQuadraticApproximation TerrainAlignedFrictionConeConstraint::getQuadraticApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                                                const ocs2::vector_t & input,
                                                                                                                const ocs2::PreComputation & /*preComputation*/ ) const
     {
 
-
+        // Reference: contract:mpc-friction-cone-quadratic-approximation
         // pseudo-code:
         // n_i = referenceManager.getContactNormal( i, t ),  R_WC = buildContactFrame( x axis of W, n_i ),  f_C = R_WC^T f_i
         // h = computeFrictionConeValue( f_C ),  dh/df_i = R_WC dh/df_C,  d2h/df_i2 = R_WC d2h/df_C2 R_WC^T,  x terms 0
@@ -293,37 +293,37 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    BuildingBlockZeroForceConstraint::BuildingBlockZeroForceConstraint( const TerrainAwareReferenceManager & referenceManager, std::size_t contactIndex )
+    SwingFootZeroForceConstraint::SwingFootZeroForceConstraint( const TerrainAwareReferenceManager & referenceManager, std::size_t contactIndex )
         : ocs2::StateInputConstraint( ocs2::ConstraintOrder::Linear ), referenceManager( &referenceManager ), contactIndex( contactIndex )
     {
     }
 
 
-    BuildingBlockZeroForceConstraint * BuildingBlockZeroForceConstraint::clone() const
+    SwingFootZeroForceConstraint * SwingFootZeroForceConstraint::clone() const
     {
-        return new BuildingBlockZeroForceConstraint( *this );
+        return new SwingFootZeroForceConstraint( *this ); // Traceability: interface-only
     }
 
 
-    bool BuildingBlockZeroForceConstraint::isActive( ocs2::scalar_t time ) const
+    bool SwingFootZeroForceConstraint::isActive( ocs2::scalar_t time ) const
     {
         return !referenceManager->getContactFlags( time )[ contactIndex ];
     }
 
 
-    std::size_t BuildingBlockZeroForceConstraint::getNumConstraints( ocs2::scalar_t /*time*/ ) const
+    std::size_t SwingFootZeroForceConstraint::getNumConstraints( ocs2::scalar_t /*time*/ ) const
     {
-        return 3;
+        return 3; // Traceability: interface-only
     }
 
 
-    ocs2::vector_t BuildingBlockZeroForceConstraint::getValue( ocs2::scalar_t /*time*/, const ocs2::vector_t & /*state*/, const ocs2::vector_t & input,
+    ocs2::vector_t SwingFootZeroForceConstraint::getValue( ocs2::scalar_t /*time*/, const ocs2::vector_t & /*state*/, const ocs2::vector_t & input,
                                                                const ocs2::PreComputation & /*preComputation*/ ) const
     {
 
 
         // Reference: contract:mpc-swing-force-adapter
-        // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-swing-force-adapter-pseudocode
+        // Companion: ../pseudocode/MpcProblemTerms.md#mpc-swing-force-adapter-pseudocode
         // pseudo-code:
         // r_i = computeZeroForceResidual( f_i )
 
@@ -332,7 +332,7 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::VectorFunctionLinearApproximation BuildingBlockZeroForceConstraint::getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
+    ocs2::VectorFunctionLinearApproximation SwingFootZeroForceConstraint::getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                                       const ocs2::vector_t & input,
                                                                                                       const ocs2::PreComputation & preComputation ) const
     {
@@ -353,7 +353,7 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    BuildingBlockZeroVelocityConstraint::BuildingBlockZeroVelocityConstraint( const TerrainAwareReferenceManager & referenceManager,
+    StanceFootZeroVelocityConstraint::StanceFootZeroVelocityConstraint( const TerrainAwareReferenceManager & referenceManager,
                                                                               const ocs2::PinocchioInterface & pinocchioInterface, double robotMass,
                                                                               double positionErrorGain, std::size_t contactIndex )
         : ocs2::StateInputConstraint( ocs2::ConstraintOrder::Linear ), referenceManager( &referenceManager ), pinocchioInterface( pinocchioInterface ),
@@ -362,31 +362,31 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    BuildingBlockZeroVelocityConstraint * BuildingBlockZeroVelocityConstraint::clone() const
+    StanceFootZeroVelocityConstraint * StanceFootZeroVelocityConstraint::clone() const
     {
-        return new BuildingBlockZeroVelocityConstraint( *this );
+        return new StanceFootZeroVelocityConstraint( *this ); // Traceability: interface-only
     }
 
 
-    bool BuildingBlockZeroVelocityConstraint::isActive( ocs2::scalar_t time ) const
+    bool StanceFootZeroVelocityConstraint::isActive( ocs2::scalar_t time ) const
     {
         return referenceManager->getContactFlags( time )[ contactIndex ];
     }
 
 
-    std::size_t BuildingBlockZeroVelocityConstraint::getNumConstraints( ocs2::scalar_t /*time*/ ) const
+    std::size_t StanceFootZeroVelocityConstraint::getNumConstraints( ocs2::scalar_t /*time*/ ) const
     {
-        return 3;
+        return 3; // Traceability: interface-only
     }
 
 
-    ocs2::vector_t BuildingBlockZeroVelocityConstraint::getValue( ocs2::scalar_t /*time*/, const ocs2::vector_t & state, const ocs2::vector_t & input,
+    ocs2::vector_t StanceFootZeroVelocityConstraint::getValue( ocs2::scalar_t /*time*/, const ocs2::vector_t & state, const ocs2::vector_t & input,
                                                                   const ocs2::PreComputation & /*preComputation*/ ) const
     {
 
 
         // Reference: contract:mpc-stance-velocity-adapter
-        // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-stance-velocity-adapter-pseudocode
+        // Companion: ../pseudocode/MpcProblemTerms.md#mpc-stance-velocity-adapter-pseudocode
         // pseudo-code:
         // q    = getConfigurationFromCentroidalState( x )
         // qdot = buildGeneralizedVelocityFromCentroidalState( x, u, model, m )
@@ -410,12 +410,12 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::VectorFunctionLinearApproximation BuildingBlockZeroVelocityConstraint::getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
+    ocs2::VectorFunctionLinearApproximation StanceFootZeroVelocityConstraint::getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                                          const ocs2::vector_t & input,
                                                                                                          const ocs2::PreComputation & preComputation ) const
     {
 
-
+        // Reference: contract:mpc-stance-velocity-linear-approximation
         // pseudo-code:
         // dr/dx, dr/du by finite differences
 
@@ -430,7 +430,7 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    BuildingBlockNormalVelocityConstraint::BuildingBlockNormalVelocityConstraint( TerrainAwareReferenceManager & referenceManager,
+    SwingFootVerticalVelocityConstraint::SwingFootVerticalVelocityConstraint( TerrainAwareReferenceManager & referenceManager,
                                                                                   const ocs2::PinocchioInterface & pinocchioInterface, double robotMass,
                                                                                   double positionErrorGain, std::size_t contactIndex )
         : ocs2::StateInputConstraint( ocs2::ConstraintOrder::Linear ), referenceManager( &referenceManager ), pinocchioInterface( pinocchioInterface ),
@@ -439,31 +439,31 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    BuildingBlockNormalVelocityConstraint * BuildingBlockNormalVelocityConstraint::clone() const
+    SwingFootVerticalVelocityConstraint * SwingFootVerticalVelocityConstraint::clone() const
     {
-        return new BuildingBlockNormalVelocityConstraint( *this );
+        return new SwingFootVerticalVelocityConstraint( *this ); // Traceability: interface-only
     }
 
 
-    bool BuildingBlockNormalVelocityConstraint::isActive( ocs2::scalar_t time ) const
+    bool SwingFootVerticalVelocityConstraint::isActive( ocs2::scalar_t time ) const
     {
         return !referenceManager->getContactFlags( time )[ contactIndex ];
     }
 
 
-    std::size_t BuildingBlockNormalVelocityConstraint::getNumConstraints( ocs2::scalar_t /*time*/ ) const
+    std::size_t SwingFootVerticalVelocityConstraint::getNumConstraints( ocs2::scalar_t /*time*/ ) const
     {
-        return 1;
+        return 1; // Traceability: interface-only
     }
 
 
-    ocs2::vector_t BuildingBlockNormalVelocityConstraint::getValue( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::vector_t & input,
+    ocs2::vector_t SwingFootVerticalVelocityConstraint::getValue( ocs2::scalar_t time, const ocs2::vector_t & state, const ocs2::vector_t & input,
                                                                     const ocs2::PreComputation & /*preComputation*/ ) const
     {
 
 
         // Reference: contract:mpc-swing-velocity-adapter
-        // Companion: ../pseudocode/BuildingBlockTerms.md#mpc-swing-velocity-adapter-pseudocode
+        // Companion: ../pseudocode/MpcProblemTerms.md#mpc-swing-velocity-adapter-pseudocode
         // pseudo-code:
         // v_i    = computeFootJacobian( model, q, i ) * buildGeneralizedVelocityFromCentroidalState( x, u, model, m )
         // v_ref  = ( 0, 0, referenceManager.getSwingHeightRateReference( i, t ) )      (OCS2's spline or our swing curve)
@@ -489,7 +489,7 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    ocs2::VectorFunctionLinearApproximation BuildingBlockNormalVelocityConstraint::getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
+    ocs2::VectorFunctionLinearApproximation SwingFootVerticalVelocityConstraint::getLinearApproximation( ocs2::scalar_t time, const ocs2::vector_t & state,
                                                                                                            const ocs2::vector_t & input,
                                                                                                            const ocs2::PreComputation & preComputation ) const
     {

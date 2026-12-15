@@ -20,9 +20,9 @@ Proposed changes to the MPC diagrams in `EECE555x_Project_Diagrams` (`high level
 
 `Optimal_Control_Problem/subcomponents` (`Prediction_Model`, `Cost`, `Constraints`): each of these terms now has an OCS2 class and a building-block class, chosen per term by `ProblemImplementation`:
 
-- Prediction model: `LeggedRobotDynamicsAD` / `BuildingBlockCentroidalDynamics`.
-- Tracking cost: `LeggedRobotStateInputQuadraticCost` / `BuildingBlockTrackingCost`.
-- Friction cone: `FrictionConeConstraint` (normal z) / `BuildingBlockFrictionConeConstraint` (terrain normal).
+- Prediction model: `LeggedRobotDynamicsAD` / `CentroidalDynamics`.
+- Tracking cost: `LeggedRobotStateInputQuadraticCost` / `QuadraticStateInputTrackingCost`.
+- Friction cone: `FrictionConeConstraint` (normal z) / `TerrainAlignedFrictionConeConstraint` (terrain normal).
 - Zero force, zero velocity, normal velocity: `ZeroForceConstraint`, `ZeroVelocityConstraintCppAd`, `NormalVelocityConstraintCppAd` / the three `BuildingBlock…Constraint` classes.
 
 Suggested: one new legend entry, **interchangeable pair (OCS2 ⇄ building blocks)**, drawn as a box whose label has both names on two lines, and the annotation listing both classes. Fewer boxes than drawing each term twice.
