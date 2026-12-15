@@ -138,11 +138,13 @@ def build_launch_actions( context : LaunchContext, *args : object, **kwargs : ob
             PythonLaunchDescriptionSource(
                 [ PathJoinSubstitution( [ FindPackageShare( "ros_gz_sim" ), "launch", "gz_sim.launch.py" ] ) ]
             ),
+
             # -r: run immediately, -s: server only (no GUI)
             launch_arguments = [ ( "gz_args", [ f" -r -s -v {verbosity} {world_path}" ] ), ( "on_exit_shutdown", "true" ) ],
         ),
         robot_state_publisher,
         gz_spawn_entity,
+
         # same chain as gz_quadruped_playground's ocs2.launch.py
         joint_state_broadcaster,
         RegisterEventHandler( event_handler = OnProcessExit( target_action = joint_state_broadcaster, on_exit = [ imu_sensor_broadcaster ] ) ),
@@ -169,13 +171,17 @@ def generate_launch_description() -> LaunchDescription:
 
     return LaunchDescription(
         [
-            DeclareLaunchArgument( "pkg_description", default_value = "go2_description", description = "Package with xacro/robot.xacro" ),
-            DeclareLaunchArgument( "height", default_value = "0.5", description = "Initial spawn height, m" ),
-            DeclareLaunchArgument( "world", default_value = "default", description = "gz_quadruped_playground world (worlds/<world>.sdf); default.sdf names its world 'empty'" ),
-            DeclareLaunchArgument( "gz_verbosity", default_value = "2", description = "gz sim -v level (0-4)" ),
-            DeclareLaunchArgument( "external_sensors", default_value = "false", description = "Lidar and cameras on the Go2 (go2_sim.launch.py: true)" ),
-            DeclareLaunchArgument( "controller_params_file", default_value = "", description = "Extra parameter file for the ocs2_quadruped_controller spawner" ),
-            DeclareLaunchArgument( "spawner_timeout", default_value = "1800", description = "Seconds the ocs2_quadruped_controller spawner waits for load_controller (first start compiles CppAD)" ),
+            DeclareLaunchArgument( "pkg_description", default_value = "go2_description", description = "Selects the package whose xacro/robot.xacro is expanded (with GAZEBO true) into the robot description" ),
+            DeclareLaunchArgument( "height", default_value = "0.5", description = "Sets the height at which the robot is spawned, m" ),
+            DeclareLaunchArgument( "world", default_value = "default", description = "Selects the gz_quadruped_playground world, worlds/<world>.sdf; default.sdf names its world 'empty', which the "
+                                   "ground_truth node's world_name must match" ),
+            DeclareLaunchArgument( "gz_verbosity", default_value = "2", description = "Sets the Gazebo server log level (gz sim -v), 0 to 4; higher is more verbose" ),
+            DeclareLaunchArgument( "external_sensors", default_value = "false", description = "Selects whether the Go2 description includes the lidar and cameras: true (as go2_sim.launch.py) | false "
+                                   "(no external sensors)" ),
+            DeclareLaunchArgument( "controller_params_file", default_value = "", description = "Selects an extra parameter file passed to the ocs2_quadruped_controller spawner (--param-file); empty: "
+                                   "no extra file" ),
+            DeclareLaunchArgument( "spawner_timeout", default_value = "1800", description = "Sets how long the ocs2_quadruped_controller spawner waits for load_controller, s; the first start compiles "
+                                   "the CppAD libraries (about 3.5 min on a 4-core VM)" ),
             OpaqueFunction( function = build_launch_actions ),
         ]
     )

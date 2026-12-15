@@ -102,7 +102,7 @@ def generate_launch_description() -> LaunchDescription:
                                                    "state_estimation.yaml; the launch arguments below still override it; default: config_file again (no change)" ),
             DeclareLaunchArgument( "imu_decimation",
                                    default_value = "2",
-                                   description   = "Sets the correction tick to every Nth IMU period (stamp) or message (count), 1; overrides "
+                                   description   = "Sets the correction tick to every Nth IMU period (stamp) or message (count); overrides "
                                                    "config/core/core_param.yaml (same default)" ),
             DeclareLaunchArgument( "rolling_foot_radius",
                                    default_value = "0.02",
