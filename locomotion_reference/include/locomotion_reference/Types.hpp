@@ -8,7 +8,12 @@ namespace locomotion_reference
 {
 
     /**
-     * The base state. ALL IN WORLD FRAME.
+     * Represents the measured state of the floating base, every quantity in the world (odom) frame.
+     *
+     * convertOdometryMessageToBaseState fills it from the odometry and rotates the body-frame twist into the world frame
+     * on the way, so no consumer has to know the estimator's twist frame.
+     *
+     * @see design.md
      */
     struct BaseState
     {
@@ -28,7 +33,9 @@ namespace locomotion_reference
 
 
     /**
-     * A base twist. THIS ONE IS IN BODY FRAME.
+     * Represents a base twist in the body frame (unlike BaseState); the commanded velocity (cmd_vel) is carried in it.
+     *
+     * @see design.md
      */
     struct Twist
     {
@@ -42,7 +49,12 @@ namespace locomotion_reference
 
 
     /**
-     * This stores which leg maps to which number: FrontLeft 0, FrontRight 1, RearLeft 2, RearRight 3.
+     * Enumerates the legs in the index order of every per-leg array and contact-mask bit: FrontLeft 0, FrontRight 1,
+     * RearLeft 2, RearRight 3.
+     *
+     * Note: the package indexes legs with plain integers in this order; no function in it takes this enum.
+     *
+     * @see design.md
      */
     enum class Leg
     {
@@ -62,9 +74,13 @@ namespace locomotion_reference
 
 
     /**
-     * The contact schedule of a GaitSchedule message, without the message type. contacts[ k ] holds from
-     * eventTimes[ k ] until eventTimes[ k + 1 ] (the last one until the end of the horizon); a contact mask has
-     * bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR, 1 = stance.
+     * Represents the contact schedule of a GaitSchedule message without the ROS message type.
+     *
+     * contacts[ k ] holds from eventTimes[ k ] until eventTimes[ k + 1 ] (the last one until eventTimes[ 0 ] + horizon);
+     * a contact mask has bit 3 FL, bit 2 FR, bit 1 RL, bit 0 RR, 1 = stance. Times are ROS time, s.
+     *
+     * @see design.md
+     * @see ../../pseudocode/GaitScheduleLookup.md
      */
     struct ContactSchedule
     {

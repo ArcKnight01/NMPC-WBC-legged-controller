@@ -12,7 +12,8 @@
         rear_left:   [-0.1934,  0.142]    # unit: m; Nominal foot position [x, y] of the rear left leg, body frame.
         rear_right:  [-0.1934, -0.142]    # unit: m; Nominal foot position [x, y] of the rear right leg, body frame.
 
-      # Leg links for the inverse kinematics; the signs of x and y come from the leg (front +x, left +y)
+      # Leg links of the Go2; the signs of x and y come from the leg (front +x, left +y)
+      # Note: no node in this package reads these five keys; the swing node takes its link geometry from the URDF.
       leg_offset_x: 0.1934    # hip joint along x from the body center
       leg_offset_y: 0.0465    # hip joint along y from the body center
       thigh_offset: 0.0955    # thigh joint along y from the hip joint

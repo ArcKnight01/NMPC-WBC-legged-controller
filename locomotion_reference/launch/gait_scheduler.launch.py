@@ -1,13 +1,14 @@
 """
 Created on Fri Dec 04 19:31:23 2026
 
-Starts gait_scheduler, which publishes the trot's contact schedule, in its own component container.
+Starts gait_scheduler, which publishes the configured gait's contact schedule, in its own component container.
 
 Usage: ros2 launch locomotion_reference gait_scheduler.launch.py
 
 Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
-design_file (default config/design_config.yaml) and overlay_parameters_file (default empty: none; for example a gait
-period or preset written by the fixed-route test).
+setup_file (default legged_controller_bringup config/setups/go2/go2.yaml), design_file (default
+config/design_config.yaml) and overlay_parameters_file (default empty: none; for example a gait period or preset
+written by the fixed-route test).
 
 @author: Matt Geisel, Aidan Carrier
 """
@@ -30,8 +31,9 @@ def generate_launch_description() -> LaunchDescription:
     Returns
     -------
     LaunchDescription
-        The launch arguments use_sim_time, namespace, parameters_file, design_file and overlay_parameters_file, and the
-        container that loads locomotion_reference::GaitScheduler with core_param.yaml, design_config.yaml and the overlay.
+        The launch arguments use_sim_time, namespace, parameters_file, setup_file, design_file and
+        overlay_parameters_file, and the container that loads locomotion_reference::GaitScheduler with those files in
+        that order (an empty overlay skipped).
     """
 
 
@@ -58,6 +60,7 @@ def build_container( context ):
     """Build the gait_scheduler container, with the overlay appended when overlay_parameters_file is not empty."""
     overlay = LaunchConfiguration( "overlay_parameters_file" ).perform( context )
     return (
+
         # The node is a composable component, loaded into its own container; the standalone executable
         # ( ros2 run locomotion_reference gait_scheduler ) runs the same class
         ComposableNodeContainer(

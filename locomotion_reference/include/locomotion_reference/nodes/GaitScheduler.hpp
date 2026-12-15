@@ -12,11 +12,17 @@ namespace locomotion_reference
 {
 
     /**
-     * This node is responsible for publishing a schedule of when each foot will touch the ground.
+     * Implements the gait_scheduler node: publishes the contact schedule of the configured gait over one period from now.
+     *
+     * Runs one timer on the node clock; the gait.preset callback and the timer share gaitParameters and revision on the
+     * node's single-threaded executor.
      *
      * Publishes
      *   ~/gait_schedule ( /gait_scheduler/gait_schedule )  traversability_aware_legged_interfaces/GaitSchedule
-     *                   the gait's contact masks over one period from now ( stand, walk, trot or configured )
+     *                   the gait's contact masks over one period from now ( stand, walk, trot, pace, bound or configured )
+     *
+     * @see design.md
+     * @see ../../../pseudocode/GaitScheduler.md
      */
     class GaitScheduler : public rclcpp::Node
     {

@@ -6,7 +6,8 @@ Starts swing_leg_controller, which turns the footholds into joint angle referenc
 Usage: ros2 launch locomotion_reference swing_leg_controller.launch.py
 
 Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
-geometry_file (default config/setups/go2/go2.yaml) and design_file (default config/design_config.yaml).
+geometry_file (default config/setups/go2/go2.yaml), setup_file (default legged_controller_bringup
+config/setups/go2/go2.yaml) and design_file (default config/design_config.yaml).
 
 @author: Matt Geisel, Aidan Carrier
 """
@@ -29,8 +30,8 @@ def generate_launch_description() -> LaunchDescription:
     Returns
     -------
     LaunchDescription
-        The launch arguments use_sim_time, namespace, parameters_file, geometry_file and design_file, and the container
-        that loads locomotion_reference::SwingLegControllerNode with core_param.yaml, setups/go2/go2.yaml and design_config.yaml.
+        The launch arguments use_sim_time, namespace, parameters_file, geometry_file, setup_file and design_file, and
+        the container that loads locomotion_reference::SwingLegControllerNode with those files in that order.
     """
 
 

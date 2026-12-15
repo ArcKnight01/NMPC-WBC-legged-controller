@@ -93,7 +93,7 @@ namespace locomotion_reference
         RCLCPP_INFO( get_logger(), "swing_leg_controller started" );
 
 
-        // Load the parameters (swing.yaml and geometry.yaml)
+        // Load the parameters (core_param.yaml and the robot setup file, which lists the joints)
         rcl_interfaces::msg::ParameterDescriptor descriptor;
 
         // update_rate (Hz) is the Legubiao quadruped_ros2_control baseline's name; control_period (s) is read for one release when set

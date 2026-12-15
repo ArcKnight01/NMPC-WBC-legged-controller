@@ -22,8 +22,13 @@ namespace locomotion_reference
 
 
     /**
-     * Height, variance and traversability at one position, all from the same supporting cells
-     * (alg:locomotion-query-terrain-estimate). A field is std::nullopt when its layer is missing on the support.
+     * Represents the height, variance and traversability at one position, all from the same supporting cells
+     * (alg:locomotion-query-terrain-estimate).
+     *
+     * A field is std::nullopt when its layer is missing on the support; every field is empty when provenance is none.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/TerrainMap.md
      */
     struct TerrainEstimate
     {
@@ -79,16 +84,20 @@ namespace locomotion_reference
 
 
     /**
-     * A ROS-free, axis-aligned height map in the world (odom) frame.
+     * Represents an axis-aligned height map in the world (odom) frame, with optional variance and traversability layers.
      *
+     * Immutable after construction; the planner replaces the whole map when a new elevation map arrives. ROS-free.
      * Cell ( i, j ) has its centre at
      *     x = origin.x() + i * resolution
      *     y = origin.y() + j * resolution
      * so row index i grows with +x and column index j grows with +y.
      * Unknown cells hold NaN in every layer.
      *
-     * The controller fills it from the elevation map (grid_map_msgs/GridMap); converting
-     * grid_map's own index convention into this one is the caller's job.
+     * foothold_planner fills it from the elevation map (grid_map_msgs/GridMap) through convertGridMapToTerrainMap, which
+     * converts grid_map's own index convention into this one.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/TerrainMap.md
      */
     class TerrainMap
     {

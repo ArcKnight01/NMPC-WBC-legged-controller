@@ -18,7 +18,10 @@ namespace locomotion_reference
 
 
     /**
-     * Settings of the damped least squares inverse kinematics
+     * Represents the settings of the damped least squares inverse kinematics.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/RobotKinematics.md
      */
     struct InverseKinematicsSettings
     {
@@ -35,8 +38,15 @@ namespace locomotion_reference
 
 
     /**
-     * Leg kinematics of the whole robot from its URDF, with Pinocchio. Fixed-base model: every position is in the base
-     * frame (the URDF root link). Pure C++, no ROS.
+     * Implements the leg kinematics of the whole robot from its URDF with Pinocchio: foot forward kinematics and
+     * per-leg damped least squares inverse kinematics.
+     *
+     * Fixed-base model built once at construction: every position is in the base frame (the URDF root link). The const
+     * methods write the shared Pinocchio scratch data, so one instance must not be used from two threads at once.
+     * ROS-free.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/RobotKinematics.md
      */
     class RobotKinematics
     {

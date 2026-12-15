@@ -9,7 +9,10 @@ namespace locomotion_reference
 {
 
     /**
-     * Feedback gains of a swing leg control law
+     * Represents the feedback gains of a swing leg control law.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/SwingLegController.md
      */
     struct SwingLegGains
     {
@@ -23,8 +26,14 @@ namespace locomotion_reference
 
 
     /**
-     * A swing leg control law: the joint accelerations that drive a swing leg's joints onto their reference.
-     * The whole-body controller turns these accelerations into joint torques through its swing leg task.
+     * Defines the interface of a swing leg control law: the joint accelerations that drive a swing leg's joints onto
+     * their reference.
+     *
+     * Intended for the whole-body controller's swing leg task, which would turn the accelerations into joint torques; no
+     * running node uses it (see the deprecation note).
+     *
+     * @see design.md
+     * @see ../../../pseudocode/SwingLegController.md
      */
     class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests build it through buildSwingLegController. See CODE_REVIEW.md" )]] SwingLegController
     {
@@ -48,7 +57,9 @@ namespace locomotion_reference
 
 
     /**
-     * A proportional-derivative (PD) law on the joint errors, with the reference acceleration fed forward.
+     * Implements a proportional-derivative (PD) law on the joint errors, with the reference acceleration fed forward.
+     *
+     * @see ../../../pseudocode/SwingLegController.md
      */
     class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests build it through buildSwingLegController. See CODE_REVIEW.md" )]] PdSwingLegController : public SwingLegController
     {
@@ -79,8 +90,10 @@ namespace locomotion_reference
 
 
     /**
-     * The project's own swing leg law. It starts as the PD law, so that selecting it changes nothing until
-     * computeJointAcceleration is replaced.
+     * Implements the project's own swing leg law; currently identical to the PD law, so selecting it changes nothing
+     * until computeJointAcceleration is replaced.
+     *
+     * @see ../../../pseudocode/SwingLegController.md
      */
     class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests build it through buildSwingLegController. See CODE_REVIEW.md" )]] CustomSwingLegController : public SwingLegController
     {

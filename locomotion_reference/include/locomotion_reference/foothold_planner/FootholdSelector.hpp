@@ -8,7 +8,14 @@ namespace locomotion_reference
 {
 
     /**
-     * Tuning of the foothold search. Defaults are starting values for the Go2 on the rough course.
+     * Represents the tuning of the foothold search: the search radius, the cost weights, the missing-data charges and
+     * the foot height offset.
+     *
+     * Defaults are starting values for the Go2 on the rough course; foothold_planner overwrites every field from its
+     * parameters (selector.*).
+     *
+     * @see design.md
+     * @see ../../../pseudocode/FootholdSelector.md
      */
     struct FootholdSelectorParameters
     {
@@ -37,7 +44,7 @@ namespace locomotion_reference
         /// Cost per m^2 of height variance.
         double varianceWeight        = 100.0;
 
-        /// Reject unknown or lethal score cells.
+        /// Strict mode: score only the raw containing cell and reject candidates whose traversability is missing or <= 0.
         bool   requireTraversability = false;
 
         /// q_missing: ( 1 - traversability ) charged where the score is missing (1: as bad as 0).
@@ -46,13 +53,19 @@ namespace locomotion_reference
         /// P_missing: variance charged where the variance is missing, m^2.
         double missingVariance       = 0.01;
 
-        /// Added to the terrain height: the foot frame's height above the contact point, m (set in footholds.yaml).
+        /// Added to the terrain height: the foot frame's height above the contact point, m (selector.foot_height_offset).
         double footHeightOffset      = 0.0;
     };
 
 
     /**
-     * The chosen touchdown point and the terrain surface normal there.
+     * Represents the outcome of one foothold search: the touchdown point, the terrain normal there and how far the map
+     * supports them.
+     *
+     * Every field is set by solveFoothold on both of its branches (map candidate or fallback).
+     *
+     * @see design.md
+     * @see ../../../pseudocode/FootholdSelector.md
      */
     struct FootholdResult
     {
@@ -78,8 +91,13 @@ namespace locomotion_reference
 
 
     /**
-     * Moves a nominal (Raibert) foothold to the best nearby spot on the terrain map and sets its height.
-     * Pure C++, no ROS.
+     * Implements the foothold search: moves a nominal (Raibert) foothold to the cheapest nearby cell of the terrain map
+     * and sets its height and terrain normal.
+     *
+     * Holds only its parameters; foothold_planner rebuilds it when a weight is tuned live. ROS-free.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/FootholdSelector.md
      */
     class FootholdSelector
     {
@@ -100,10 +118,13 @@ namespace locomotion_reference
              *   + edgeWeight * max( 0, spread( p, edgeRadius ) - edgeSpreadThreshold )
              *   + traversabilityWeight * ( 1 - traversability( p ) )     (missing: missingTraversabilityScore)
              *   + varianceWeight * variance( p )                         (missing: missingVariance)
-             * skip candidates whose elevation is unknown, and return the cheapest, with
+             * (the edge term only where the spread is known), skip candidates whose elevation is unknown, and return the
+             * cheapest, with
              *     z = elevation( p ) + footHeightOffset,  normal = terrain surface normal at p (+z when unknown).
-             * When no candidate has a valid elevation (empty map, unmapped area), return the nominal x, y with
-             *     z = fallbackHeight + footHeightOffset, normal = +z, isFromMap = false.
+             * With requireTraversability, height, variance and score come from the raw containing cell and a candidate
+             * whose traversability is missing or <= 0 is rejected; otherwise they come from queryTerrainEstimate.
+             * When no candidate is accepted (empty map, unmapped area, or every known candidate rejected), return the
+             * nominal x, y with z = fallbackHeight + footHeightOffset, normal = +z, isFromMap = false.
              *
              * @param nominal            Raibert foothold, world x, y, m.
              * @param terrain            Height map, world frame.

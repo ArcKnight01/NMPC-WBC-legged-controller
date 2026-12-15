@@ -9,22 +9,30 @@ namespace locomotion_reference
 {
 
     /**
-     * Geometry of the Raibert heuristic: the hip offsets and the nominal body height.
+     * Represents the geometry of the Raibert heuristic: the nominal foot offsets and the nominal body height.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/RaibertHeuristics.md
      */
     struct RaibertParameters
     {
 
-        /// Where the hips are relative to the center of the robot, m, body frame, FL FR RL RR.
+        /// Nominal foot position hip_i of each leg relative to the body centre, x y, m, body frame, FL FR RL RR.
         std::array<Eigen::Vector2d, NUM_LEGS> hipOffsets;
 
-        /// How high the robot wants to be off the ground, m.
+        /// Nominal body height h above the ground, m; sets the pendulum gain sqrt( h / g ) and the foothold depth -h.
         double nominalHeight = 0;
     };
 
 
     /**
-     * Computes the nominal (Raibert) foothold of every leg from the base state, the commanded twist and the stance
-     * duration. Pure C++, no ROS.
+     * Implements the Raibert foothold heuristic: the nominal foothold of every leg from the base state, the commanded
+     * twist and the stance duration.
+     *
+     * Holds only its parameters, set at construction, so every call is a pure function of its arguments. ROS-free.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/RaibertHeuristics.md
      */
     class RaibertHeuristics
     {
@@ -33,7 +41,7 @@ namespace locomotion_reference
             /**
              * Store the hip offsets and the nominal height.
              *
-             * @param parameters  Hip offsets relative to the body centre (m, body frame) and the nominal body height (m).
+             * @param parameters  Nominal foot offsets relative to the body centre (m, body frame) and the nominal body height (m).
              */
             RaibertHeuristics( const RaibertParameters & parameters );
 
@@ -44,7 +52,8 @@ namespace locomotion_reference
              * @param targetTwist     Commanded twist, body frame; only its linear velocity v_cmd (m/s) is used.
              * @param state           Base state, world frame; its orientation q and velocity v (m/s) are used.
              * @param stanceDuration  Stance duration T, s.
-             * @return                Body-frame footholds, m, indexed by the Leg enum (FL FR RL RR).
+             * @return                Footholds in the frame of state.q (the body, or the heading frame the planner passes),
+             *                        relative to the base position, m, FL FR RL RR.
              */
             std::array<Eigen::Vector3d, NUM_LEGS> computeNominalFootholds( const Twist &     targetTwist,
                                                                            const BaseState & state,

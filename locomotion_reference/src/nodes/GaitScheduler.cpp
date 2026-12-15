@@ -22,7 +22,7 @@
 namespace locomotion_reference
 {
 
-    // Defaults: OCS2's trot, so a missing gait.yaml still gives a sensible gait
+    // Defaults: OCS2's trot, so a node started without a parameter file still gives a sensible gait
     /// Default gait period: one full gait cycle of OCS2's Go2 trot, s.
     constexpr double          DEFAULT_GAIT_PERIOD           = 0.6;
 
@@ -58,7 +58,8 @@ namespace locomotion_reference
         session = boost::uuids::to_string( boost::uuids::random_generator()() );
 
 
-        // Load the relevant parameters from the .yaml file
+        // Gait, rate and topic parameters (core_param.yaml, design_config.yaml); read once, except gait.preset, which
+        // the callback below accepts at run time
         rcl_interfaces::msg::ParameterDescriptor descriptor;
 
         descriptor.description = "Gait period: time of one full gait cycle, s.";
@@ -171,11 +172,10 @@ namespace locomotion_reference
         //         phase id k = computeGaitPhaseIndex( t, T, computeEventPhases( beta, phi ) ) + k
 
 
-        // Get the current time
         const rclcpp::Time stamp = now();
         const double       tNow  = stamp.seconds();
 
-        // Wait for the clock to start
+        // Time zero: the simulation clock has not started yet (use_sim_time before the first /clock message)
         if ( tNow == 0 )
         {
             return;

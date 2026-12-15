@@ -13,7 +13,13 @@ namespace locomotion_reference
 
 
     /**
-     * Gait parameters common to all legs: the duty factor beta and the per-leg phase offsets delta_i (FL FR RL RR).
+     * Represents a periodic gait by the duty factor beta, common to all legs, and the per-leg phase offsets delta_i
+     * (FL FR RL RR).
+     *
+     * Valid when isGaitValid accepts it together with the period; the period itself is held by the caller.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/GaitSchedule.md
      */
     struct GaitParameters
     {

@@ -6,7 +6,10 @@ namespace locomotion_reference
 {
 
     /**
-     * Desired foot motion at one instant of the swing, in the same frame as the start and end positions
+     * Represents the desired foot motion at one instant of the swing, in the same frame as the start and end positions.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/SwingTrajectory.md
      */
     struct FootReference
     {
@@ -23,8 +26,13 @@ namespace locomotion_reference
 
 
     /**
-     * The swing foot curve: a smooth blend along the straight line from lift-off to touchdown, raised by a bump that
-     * reaches the swing height at mid-swing. Pure C++, no ROS.
+     * Implements the swing foot curve: a smooth blend along the straight line from lift-off to touchdown, raised by a
+     * bump that reaches the swing height at mid-swing.
+     *
+     * Holds only the default swing height; every call is a pure function of its arguments. ROS-free.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/SwingTrajectory.md
      */
     class SwingTrajectory
     {

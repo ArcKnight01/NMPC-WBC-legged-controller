@@ -59,7 +59,9 @@ namespace locomotion_reference
     Twist convertTwistMessageToTwist( const geometry_msgs::msg::Twist & message );
 
     /**
-     * Convert elevation_mapping_cupy's grid map into the ROS-free TerrainMap (from TerrainMapReceiver::convert).
+     * Convert elevation_mapping_cupy's grid map into the ROS-free TerrainMap.
+     *
+     * Note: adapted from TerrainMapReceiver::convert.
      *
      * grid_map: index ( 0, 0 ) of the unwrapped map is its maximum x, maximum y corner, and the data matrices are a
      * circular buffer starting at getStartIndex(). getPosition( buffer index ) accounts for both, so every cell is placed
@@ -67,8 +69,9 @@ namespace locomotion_reference
      * ( x_min, y_min ) the centre of the minimum corner cell. Missing variance / traversability layers stay empty (0 x 0),
      * which TerrainMap reads as "no layer".
      *
-     * @param gridMap  Grid map with an "elevation" layer and optional "variance" and "traversability" layers, odom frame.
-     * @return         The same cells as a TerrainMap, odom frame.
+     * @param gridMap              Grid map with an "elevation" layer and optional "variance" and score layers, odom frame.
+     * @param traversabilityLayer  Name of the layer copied as the traversability score (traversability_layer).
+     * @return                     The same cells as a TerrainMap, odom frame.
      */
     TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer = "traversability" );
 
@@ -83,9 +86,9 @@ namespace locomotion_reference
 
     /**
      * Convert the chosen footholds into the foothold plan message: per leg, the touchdown position, the terrain surface
-     * normal there and whether both came from the map.
+     * normal there, is_valid (from isFromMap) and is_unknown (from isUnknown). isProvisional and cost are not carried.
      *
-     * @param footholds  Chosen touchdown point (m), unit terrain normal and isFromMap of each leg, odom frame.
+     * @param footholds  Chosen touchdown point (m), unit terrain normal, isFromMap and isUnknown of each leg, odom frame.
      * @param stamp      Header stamp: the time the plan was computed.
      * @param frameId    Header frame_id: the odom frame of the positions and normals.
      * @return           The message, footholds in the order FL, FR, RL, RR.

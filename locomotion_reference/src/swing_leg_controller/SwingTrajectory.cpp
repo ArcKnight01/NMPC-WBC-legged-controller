@@ -1,7 +1,8 @@
 /**
-This class is responsible for planning the trajectory of a leg
+The swing foot curve and its timing
 
-It takes in the final foot position, starting foot position, and gait and plans the path
+It takes the lift-off and touchdown foot positions, the time since lift-off and the swing duration, and returns the
+desired foot position, velocity and acceleration; computeSwingDuration and computeSwingTime give the timing
 */
 
 #include "locomotion_reference/swing_leg_controller/SwingTrajectory.hpp"

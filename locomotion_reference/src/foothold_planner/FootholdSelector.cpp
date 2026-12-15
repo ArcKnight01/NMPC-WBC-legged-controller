@@ -1,5 +1,5 @@
 /**
-This class is responsible for getting an actually feasible spot to put down the foot
+The foothold search: moves the nominal foothold to a nearby spot of the terrain map that is cheap to stand on
 
 It takes in the target (Raibert) foot position and the terrain map, and returns the best nearby spot with its height.
 It also holds the swing apex height planner, which raises the swing so the foot clears the terrain on the way.

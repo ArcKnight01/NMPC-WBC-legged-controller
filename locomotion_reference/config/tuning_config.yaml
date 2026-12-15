@@ -1,5 +1,5 @@
 # Tuning values of locomotion_reference: weights that are changed while the robot runs. Loaded after
-# design_config.yaml (then a bringup preset's footholds.yaml). Each can be set live (rqt_reconfigure, ros2 param set):
+# design_config.yaml (then any overlay). Each can be set live (rqt_reconfigure, ros2 param set):
 # foothold_planner range-checks it (nonnegative, finite) and uses it from the next plan. Every other parameter is read-only.
 foothold_planner:
   ros__parameters:

@@ -25,7 +25,10 @@ namespace locomotion_reference
 {
 
     /**
-     * This node plans where each foot lands at its next touchdown.
+     * Implements the foothold_planner node: plans where each foot lands at its next touchdown and the swing apex to it.
+     *
+     * Callbacks only store the latest inputs; the planning timer (node clock) does all the work. All callbacks run on
+     * one single-threaded executor, so the stored state needs no lock.
      *
      * Subscribes
      *   gait_scheduler/gait_schedule              traversability_aware_legged_interfaces/GaitSchedule   when each foot lands
@@ -43,6 +46,9 @@ namespace locomotion_reference
      *   1. RaibertHeuristics: nominal foothold per leg from the base state, the commanded twist and the stance duration
      *   2. FootholdSelector:  moves each nominal foothold to the best nearby spot on the TerrainMap and sets its height
      *                         and terrain normal
+     *
+     * @see design.md
+     * @see ../../../pseudocode/FootholdPlanner.md
      */
     class FootholdPlanner : public rclcpp::Node
     {
@@ -102,7 +108,8 @@ namespace locomotion_reference
             /// Empty map, used while the map is stale, from another frame, or failed to convert.
             std::shared_ptr<const TerrainMap>  emptyTerrain;
 
-            // latest inputs, converted (nothing until the first message arrives), and when each arrived (node clock)
+            // latest inputs, converted (nothing until the first message arrives), and their times: header stamps, except
+            // cmd_vel, which has no header and uses its node-clock arrival
             /// Latest valid gait schedule; reset when an invalid schedule arrives.
             std::optional<ContactSchedule> latestGaitSchedule;
 
@@ -195,14 +202,15 @@ namespace locomotion_reference
             rclcpp::TimerBase::SharedPtr                                                               planningTimer;
 
             /**
-             * Store the latest gait schedule and when it arrived.
+             * Store the latest gait schedule and its header stamp; an invalid schedule (no session, no contacts, or
+             * phase_ids / event_times of another length) clears the stored one.
              *
              * @param message  Gait schedule from gait_scheduler.
              */
             void gaitScheduleCallback( const traversability_aware_legged_interfaces::msg::GaitSchedule::SharedPtr message );
 
             /**
-             * Store the latest base state (odom frame), its frame name and when it arrived.
+             * Store the latest base state (odom frame), its frame name and its header stamp.
              *
              * @param message  Odometry: pose in the odom frame, twist in the base frame.
              */
@@ -216,8 +224,9 @@ namespace locomotion_reference
             void cmdVelCallback( const geometry_msgs::msg::Twist::SharedPtr message );
 
             /**
-             * Convert the elevation map into a TerrainMap and store it with its arrival time; warn once when its frame
-             * differs from the odometry frame.
+             * Convert the elevation map into a TerrainMap and store it with its header; a message that fails to convert,
+             * lacks the "elevation" layer, or lacks a configured non-default score layer leaves the empty map in use. The
+             * frame is compared with the odometry frame at planning time.
              *
              * @param message  Elevation map with an "elevation" layer, odom frame.
              */
@@ -230,10 +239,11 @@ namespace locomotion_reference
             void planningTimerCallback();
 
             /**
-             * Compute the age of an input.
+             * Compute the age of an input against the node clock.
              *
-             * @param arrival  Arrival time on the node clock; zero when it never arrived.
-             * @return         Age, s; infinite when it never arrived.
+             * @param arrival  The input's time: its header stamp (schedule, odometry, map) or its node-clock arrival
+             *                 (cmd_vel); zero when it never arrived.
+             * @return         Age, s; negative for a stamp after the node clock; infinite when it never arrived.
              */
             double computeAge( const rclcpp::Time & arrival ) const;
     };

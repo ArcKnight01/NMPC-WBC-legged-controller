@@ -1,7 +1,7 @@
 """
 Basic matplotlib plot: actual (ground-truth) path of our controller vs the baseline on the terrain-course loop.
 
-Usage: python3 plot_vs_baseline.py <output.png> <controller bag> <baseline bag>
+Usage: python3 test.py <output.png> <controller bag> <baseline bag>
 """
 import sys
 

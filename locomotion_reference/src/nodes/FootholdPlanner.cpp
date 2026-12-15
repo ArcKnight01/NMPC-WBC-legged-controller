@@ -82,7 +82,7 @@ namespace locomotion_reference
     /// Default swing apex clearance d_c: conservative starting value, not measured, m.
     constexpr double DEFAULT_SWING_APEX_CLEARANCE            = 0.05;
 
-    /// Default foot height offset, set in footholds.yaml: the Go2 foot frame is the centre of a 0.02 m sphere, m.
+    /// Default foot height offset: none; core_param.yaml sets 0.02 m, the radius of the Go2 foot sphere, m.
     constexpr double DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET     = 0.0;
 
     // Topics: relative, so a namespace or a remapping moves them without editing the code
@@ -122,7 +122,7 @@ namespace locomotion_reference
         RCLCPP_INFO( get_logger(), "foothold_planner started" );
 
 
-        // Load the parameters (footholds.yaml and geometry.yaml)
+        // Load the parameters (core_param.yaml, setups/go2/go2.yaml, design_config.yaml, tuning_config.yaml and overlays)
         // every parameter is read once at startup ( read_only ), except the selector weights ( tuning_config.yaml ),
         // which can be set live: the callback below range-checks them and rebuilds the selector for the next plan
         rcl_interfaces::msg::ParameterDescriptor descriptor;

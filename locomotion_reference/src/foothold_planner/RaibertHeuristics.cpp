@@ -1,7 +1,8 @@
 /**
-This class is responsible for determining the optimal position of each foot
+The Raibert foothold heuristic: the nominal touchdown point of each foot, before the terrain is considered
 
-It takes in the current state of the robot & returns where the leg should contact the ground
+It takes the base state, the commanded twist and the stance duration, and also holds the low-pass filter on the base
+velocity that feeds the heuristic's feedback term
 */
 
 #include "locomotion_reference/foothold_planner/RaibertHeuristics.hpp"
@@ -40,26 +41,25 @@ namespace locomotion_reference
         // p_i  = ( xy_i, -h )
 
 
-        // Generate an empty array to store all of the vectors
         std::array<Eigen::Vector3d, NUM_LEGS> footholds;
 
-        // Calculate the gain (k) of how tall the pendulum is (s)
+        // Pendulum gain k = sqrt( h / g ), s
         // Uses the nominal height instead of the measured height so the gain stays steady
         const double gain = std::sqrt( parameters.nominalHeight / GRAVITY );
 
         // Convert robot velocity into body frame (state.v is in world frame)
         const Eigen::Vector3d v = state.q.inverse() * state.v;
 
-        // Get the command velocity (already in body frame)
+        // The command is already in the body (heading) frame
         const Eigen::Vector3d v_cmd = targetTwist.v;
 
-        // Get the stance duration
         const double T = stanceDuration;
 
 
         // Go through each foothold and figure out where it should be
         for ( int i = 0; i < NUM_LEGS; ++i )
         {
+
             // Only x and y come from the Raibert formula
             // The (T / 2) term uses the commanded velocity, not the measured one: in a static walk the body sways sideways
             // at up to about 0.25 m/s to stay over the feet on the ground, and with a long stance (0.9 s) the measured

@@ -71,7 +71,7 @@ foothold_planner:
 gait_scheduler:
   ros__parameters:
 
-    # Parameters for the Gait- defines how the robot will walk
+    # The configured gait, used when gait.preset (design_config.yaml) is empty; the node refuses an invalid one at startup
     gait:
 
       # Note: was 0.6 (2026-12-07): faster touchdowns, 4 Hz per diagonal pair.
@@ -79,8 +79,8 @@ gait_scheduler:
 
       duty_factor: 0.5    # unit: 1; Fraction of the cycle each foot is on the ground; 0.5 is a trot (two feet down at all times).
 
-      # phi_i: offset angles for each leg (FL, FR, RL, RR)
-      phi: [0.0, 0.5, 0.5, 0.0]
+      # Note: phi_i = delta_i are fractions of the period, not angles; [ 0, 0.5, 0.5, 0 ] is the trot.
+      phi: [0.0, 0.5, 0.5, 0.0]   # unit: 1; Phase offset of each leg (FL, FR, RL, RR) as a fraction of the period, in [ 0, 1 ).
 
 
     # update_rate (gait schedule publications, Hz): legged_controller_bringup config/setups/go2/go2.yaml
@@ -129,7 +129,7 @@ swing_leg_controller:
     urdf_path:   ""
 
     ik:
-      maximum_iterations: 20   # Damped least squares Newton iterations per leg and step.
+      maximum_iterations: 20   # unit: 1; Damped least squares Newton iterations per leg and control step.
       tolerance: 0.00001       # unit: m; Stop when the foot is this close to the target.
       damping: 0.001           # unit: m; Damping of the least squares step near singularities.
       warn_residual: 0.01      # unit: m; Warn when a foot target is further than this out of reach.

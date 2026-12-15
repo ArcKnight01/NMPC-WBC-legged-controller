@@ -6,8 +6,9 @@ Starts foothold_planner, which plans each leg's next touchdown point on the elev
 Usage: ros2 launch locomotion_reference foothold_planner.launch.py
 
 Arguments: use_sim_time (default true), namespace (default empty), parameters_file (default config/core/core_param.yaml),
-geometry_file (default config/setups/go2/go2.yaml), design_file (default config/design_config.yaml), overlay_parameters_file
-and extra_overlay_parameters_file (default empty).
+geometry_file (default config/setups/go2/go2.yaml), setup_file (default legged_controller_bringup
+config/setups/go2/go2.yaml), design_file (default config/design_config.yaml), tuning_file (default
+config/tuning_config.yaml), overlay_parameters_file and extra_overlay_parameters_file (default empty).
 
 @author: Matt Geisel, Aidan Carrier
 """
@@ -30,8 +31,9 @@ def generate_launch_description() -> LaunchDescription:
     Returns
     -------
     LaunchDescription
-        The launch arguments use_sim_time, namespace, geometry_file and parameters_file, and the container
-        that loads locomotion_reference::FootholdPlanner with core_param.yaml, setups/go2/go2.yaml, design_config.yaml, tuning_config.yaml and the overlays.
+        The launch arguments use_sim_time, namespace, parameters_file, geometry_file, setup_file, design_file,
+        tuning_file, overlay_parameters_file and extra_overlay_parameters_file, and the container that loads
+        locomotion_reference::FootholdPlanner with those files in that order (empty overlays skipped).
     """
 
 

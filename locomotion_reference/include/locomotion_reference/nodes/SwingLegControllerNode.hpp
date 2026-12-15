@@ -22,7 +22,10 @@ namespace locomotion_reference
 {
 
     /**
-     * This node turns the footholds into joint angle references for the legs.
+     * Implements the swing_leg_controller node: turns the footholds into joint angle references for the legs.
+     *
+     * Callbacks only store the latest inputs with their node-clock arrival times; the control timer (node clock) does
+     * the work and keeps the per-leg swing state (lift-off time and position, planted position) between steps.
      *
      * Subscribes
      *   gait_scheduler/gait_schedule  traversability_aware_legged_interfaces/GaitSchedule  which legs swing, and until when
@@ -41,6 +44,9 @@ namespace locomotion_reference
      *   stance leg:  holds the foot where its swing ended (odom frame) through the same IK, so the reference is continuous
      *                at touchdown and lift-off; before the leg's first swing it repeats the measured angles
      * If any input is older than input_timeout, nothing is published (downstream must not act on a frozen reference).
+     *
+     * @see design.md
+     * @see ../../../pseudocode/SwingLegControllerNode.md
      */
     class SwingLegControllerNode : public rclcpp::Node
     {

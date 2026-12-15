@@ -8,7 +8,11 @@ namespace locomotion_reference
 {
 
     /**
-     * Geometry of one leg: a hip (abduction) joint about x, then a thigh joint and a calf joint about y. Body frame, m.
+     * Represents the geometry of one leg: a hip (abduction) joint about x, then a thigh joint and a calf joint about y.
+     * Body frame, m.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/LegKinematics.md
      */
     struct LegGeometry
     {
@@ -28,7 +32,9 @@ namespace locomotion_reference
 
 
     /**
-     * Desired joint motion of one leg, joints in the order hip, thigh, calf
+     * Represents the desired joint motion of one leg, joints in the order hip, thigh, calf.
+     *
+     * @see design.md
      */
     struct JointReference
     {
@@ -45,7 +51,9 @@ namespace locomotion_reference
 
 
     /**
-     * Measured joint motion of one leg, joints in the order hip, thigh, calf
+     * Represents the measured joint motion of one leg, joints in the order hip, thigh, calf.
+     *
+     * @see design.md
      */
     struct JointState
     {
@@ -59,7 +67,13 @@ namespace locomotion_reference
 
 
     /**
-     * Kinematics of one leg relative to the body: forward kinematics, its Jacobian, and numerical inverse kinematics
+     * Implements the analytic kinematics of one leg relative to the body: forward kinematics, its Jacobian, the bias
+     * acceleration and numerical inverse kinematics.
+     *
+     * Holds only the leg geometry. Not used by the running nodes (see the deprecation note); RobotKinematics replaces it.
+     *
+     * @see design.md
+     * @see ../../../pseudocode/LegKinematics.md
      */
     class [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests and the unwired SwingLegController use it; the swing node uses RobotKinematics. See CODE_REVIEW.md" )]] LegKinematics
     {
