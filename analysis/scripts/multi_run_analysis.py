@@ -5,10 +5,12 @@ Repeated runs of one test, combined to average out run-to-run noise. Each --grou
 (e.g. three runs of the same settings). Per group:
     goal_trajectories_multi.png  every run's ground truth and estimate overlaid on the terrain, the mean ground-truth
                                  path, the goals, and the goals reached per run and on average
-    final_maps_mean.png          the final elevation map, its error against the exact ground truth height, its variance
-                                 and the costmap's footprint cost, each averaged over the group's runs on one odom grid
-    heading_events.png           reference, ground-truth and estimated heading, and ground-truth cross-track error with
-                                 the waypoint advances, with time measured from each run's first event (stumble or
+    final_maps_mean.png          the final elevation, its reported variance and the costmap's footprint cost (lethal cells
+                                 bright red), each averaged over the group's runs on one odom grid (cells need 2 valid runs)
+    elevation_error_mean.png     the mean signed and root-mean-square error of the final elevation against the exact ground
+                                 truth height (cm)
+    heading_events.png           route, simulator and estimated yaw (degrees, unwrapped), the simulator's cross-track error and
+                                 the waypoints passed (a step), with time measured from each run's first event (stumble or
                                  turn-back), so the order of events can be read across runs
     bspline_debug.png            with follower_reference bspline: every published B-spline reference, the estimate's
                                  distance to the reference in force, and the command
@@ -18,12 +20,17 @@ Repeated runs of one test, combined to average out run-to-run noise. Each --grou
         [--map-topic /elevation_mapping_node/elevation_map_terrain] [--costmap-topic /costmap] [--tolerance 0.5]
         [--pass-radius 0.6] [--tilt-limit 0.35] [--cross-track-limit 0.5] [--turn-back-limit 2.0]
         [--world go2_terrain_course] [--output-dir ../figures/multi_<first label>] [--show]
+Figures follow traversability docs/coding-standards/plotting-format.md (figure_format.py): title, subtitle from the run
+settings, legend below the panels, caption leading with the result.
 A bag is a folder in analysis/data/ or a path (traversability's analysis/data holds the route-test bags). Ground truth
 is shifted by its first sample into the odom frame and is used for evaluation only.
 The reference path is the route of <bag>.run.yaml (route_start_frame, fixed routes) or, without one, the goals sent.
 """
 import argparse
 import pathlib
+import matplotlib
+import matplotlib.lines
+import matplotlib.patches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -31,6 +38,8 @@ import rosbag2_py
 from rclpy.serialization import deserialize_message
 from rosidl_runtime_py.utilities import get_message
 from matplotlib.colors import LogNorm
+from figure_format import ( ESTIMATE_STYLE, LETHAL_COLOR, NO_DATA_COLOR, ROUTE_STYLE, SIMULATOR_STYLE, START_STYLE, create_figure,
+                            finish_figure, get_group_subtitles, get_result_line, insert_gaps, set_panel_heading )
 from goal_trajectory_analysis import get_run, plot_terrain
 from map_analysis import get_grid_map_cell_centres, get_grid_map_layer, get_ground_truth_heights, read_last_message
 from read_bags import ANALYSIS_ROOT, read_bag
@@ -298,84 +307,207 @@ def accumulate_on_grid( total : np.ndarray, count : np.ndarray, x : np.ndarray, 
     np.add.at( count, ( i[ valid ], j[ valid ] ), 1 )
 
 
+def get_group_heading( label : str, runs : list[ dict ] ) -> str:
+    """A panel heading: the group label with underscores as spaces and the run count."""
+
+
+    return f"{label.replace( '_', ' ' )}  ({len( runs )} run{'s' if len( runs ) > 1 else ''})"
+
+
 def plot_trajectory_groups( groups : list[ tuple[ str, list[ dict ] ] ] ) -> plt.Figure:
-    """One panel per group: terrain, each run's ground truth and estimate, the mean ground-truth path and the goals."""
+    """One panel per group: terrain, the commanded route, each run's estimate and simulator trajectory, their mean and the start."""
 
 
-    figure, axes = plt.subplots( 1, len( groups ), figsize = ( 8.0 * len( groups ), 8.0 ), sharex = True, sharey = True, squeeze = False )
+    all_runs = [ r for _, runs in groups for r in runs ]
+    subtitle, details = get_group_subtitles( groups )
+    heading_lines = 1 + max( d.count( "\n" ) + 1 if d else 0 for d in details.values() )
+    multi = any( len( runs ) > 1 for _, runs in groups )
+    figure, axes = create_figure( "Following the waypoint route" if len( groups ) == 1 else "Waypoint route following, compared",
+                                  subtitle, 1, len( groups ), heading_lines = heading_lines, panel_size = ( 6.5, 6.5 ),
+                                  legend_lines = 2, caption_lines = 2 + len( groups ), wspace = 0.25 )
+    handles, bounds = {}, []
     for ax, ( label, runs ) in zip( axes[ 0 ], groups ):
         plot_terrain( ax, runs[ 0 ][ "description" ] )
-        for k, run in enumerate( runs ):
-            ax.plot( run[ "estimate" ][ "x" ], run[ "estimate" ][ "y" ], "-.", color = "tab:blue", alpha = 0.45, linewidth = 1.0,
-                     label = "estimate (each run)" if k == 0 else None )
-            ax.plot( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], "-", color = "tab:red", alpha = 0.45, linewidth = 1.2,
-                     label = "ground truth (each run)" if k == 0 else None )
-        mean = compute_mean_path( [ r[ "truth" ][ [ "x", "y" ] ].to_numpy() for r in runs ] )
-        ax.plot( mean[ :, 0 ], mean[ :, 1 ], "-", color = "darkred", linewidth = 2.5, label = "ground truth, mean of runs (equal arc length, up to the shortest run)" )
         reference = get_reference_path( runs[ 0 ] )
         goals = runs[ 0 ][ "goals" ]
-        if goals is not None:
-            ax.quiver( goals[ "x" ], goals[ "y" ], np.cos( goals[ "yaw" ] ), np.sin( goals[ "yaw" ] ), color = "tab:green",
-                       angles = "xy", scale_units = "xy", scale = 3.0, width = 0.006, label = "goal poses" )
-            for i, ( gx, gy ) in enumerate( zip( goals[ "x" ], goals[ "y" ] ) ):
-                ax.annotate( str( i + 1 ), ( gx, gy ), textcoords = "offset points", xytext = ( 6, 6 ), color = "darkgreen", fontsize = 9 )
-        elif reference is not None:
-            ax.plot( reference[ :, 0 ], reference[ :, 1 ], "o--", color = "tab:green", markersize = 4, label = "route" )
-        ax.plot( 0.0, 0.0, "k^", markersize = 9, label = "spawn" )
-        reached = [ int( r[ "table" ][ "reached" ].sum() ) for r in runs if "table" in r ]
-        total = len( runs[ 0 ][ "table" ] ) if "table" in runs[ 0 ] else 0
-        summary = f", goals reached {reached} of {total} (mean {np.mean( reached ):.1f})" if reached else ""
-        ax.set_title( f"{label}: {len( runs )} runs{summary}", fontsize = 10 )
-        ax.set_xlabel( "x (m, odom)" )
-        ax.set_ylabel( "y (m, odom)" )
-        ax.set_aspect( "equal" )
-        ax.grid( alpha = 0.3 )
-        ax.legend( loc = "best", fontsize = 8 )
-    figure.suptitle( "Repeated runs: trajectories overlaid, with the mean ground-truth path (ground truth shifted by the spawn)" )
-    figure.tight_layout()
-    return figure
-
-
-def plot_mean_maps( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict, map_topic : str, costmap_topic : str ) -> plt.Figure:
-    """One row per group, one column per layer: the layer averaged over the group's runs on the common odom grid."""
-
-
-    names = [ "elevation", "elevation error", "variance", "footprint cost" ]
-    shape = ( int( round( ( GRID_BOUNDS[ 1 ] - GRID_BOUNDS[ 0 ] ) / GRID_CELL ) ), int( round( ( GRID_BOUNDS[ 3 ] - GRID_BOUNDS[ 2 ] ) / GRID_CELL ) ) )
-    extent = [ GRID_BOUNDS[ 0 ], GRID_BOUNDS[ 1 ], GRID_BOUNDS[ 2 ], GRID_BOUNDS[ 3 ] ]
-    figure, axes = plt.subplots( len( groups ), len( names ), figsize = ( 6.0 * len( names ), 6.5 * len( groups ) ), squeeze = False )
-    for row, ( label, runs ) in zip( axes, groups ):
-        sums = { n : ( np.zeros( shape ), np.zeros( shape ) ) for n in names }
+        if reference is not None:
+            handles[ "Commanded route" ], = ax.plot( reference[ :, 0 ], reference[ :, 1 ], marker = "o", markersize = 4, label = "Commanded route", **ROUTE_STYLE )
+        elif goals is not None:
+            handles[ "Commanded goals" ], = ax.plot( goals[ "x" ], goals[ "y" ], marker = "o", markersize = 5, label = "Commanded goals", **ROUTE_STYLE )
         for run in runs:
-            for name, ( x, y, layer ) in get_final_layers( bags[ id( run ) ], map_topic, costmap_topic, run ).items():
-                accumulate_on_grid( *sums[ name ], x, y, layer )
-        for ax, name in zip( row, names ):
-            total, count = sums[ name ]
-            mean = np.where( count > 0, total / np.maximum( count, 1 ), np.nan )
-            options = { "elevation" : { "cmap" : "terrain" }, "elevation error" : { "cmap" : "RdBu_r", "vmin" : -0.15, "vmax" : 0.15 },
-                        "variance" : { "cmap" : "viridis", "norm" : LogNorm() if np.nanmax( mean, initial = 0 ) > 0 else None },
-                        "footprint cost" : { "cmap" : "Greys" } }[ name ]
-            image = ax.imshow( np.ma.masked_invalid( mean.T ), extent = extent, origin = "lower", interpolation = "nearest", **options )
-            plt.colorbar( image, ax = ax, shrink = 0.7 )
+            handles[ "Estimated trajectory" ], = ax.plot( run[ "estimate" ][ "x" ], run[ "estimate" ][ "y" ], alpha = 0.9 if len( runs ) == 1 else 0.5,
+                                                          label = "Estimated trajectory", **{ **ESTIMATE_STYLE, "linewidth" : 1.8 if len( runs ) == 1 else 1.0 } )
+            handles[ "Simulator trajectory" ], = ax.plot( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], alpha = 0.9 if len( runs ) == 1 else 0.5,
+                                                          label = "Simulator trajectory", **{ **SIMULATOR_STYLE, "linewidth" : 1.8 if len( runs ) == 1 else 1.0 } )
+        if len( runs ) > 1:
+            mean = compute_mean_path( [ r[ "truth" ][ [ "x", "y" ] ].to_numpy() for r in runs ] )
+            handles[ "Simulator trajectory, mean of runs" ], = ax.plot( mean[ :, 0 ], mean[ :, 1 ], color = "#5c0a0a", linewidth = 2.6,
+                                                                        label = "Simulator trajectory, mean of runs" )
+        handles[ "Start" ], = ax.plot( 0.0, 0.0, label = "Start", **START_STYLE )
+        set_panel_heading( ax, get_group_heading( label, runs ), details[ label ] )
+        ax.set_xlabel( "x position (m)" )
+        ax.set_ylabel( "y position (m)" )
+        traces = np.vstack( [ r[ k ][ [ "x", "y" ] ].to_numpy() for r in runs for k in ( "truth", "estimate" ) ]
+                            + ( [ reference ] if reference is not None else [] ) )
+        bounds.append( ( np.nanmin( traces, axis = 0 ) - 0.8, np.nanmax( traces, axis = 0 ) + 0.8 ) )
+        ax.set_aspect( "equal" )
+        ax.grid( alpha = 0.25 )
+    low, high = np.min( [ b[ 0 ] for b in bounds ], axis = 0 ), np.max( [ b[ 1 ] for b in bounds ], axis = 0 )
+    for ax in axes[ 0 ]:                                  # the same limits in every panel
+        ax.set_xlim( low[ 0 ], high[ 0 ] )
+        ax.set_ylim( low[ 1 ], high[ 1 ] )
+    notes = []
+    if len( groups ) > 1:
+        notes += [ f"{label.replace( '_', ' ' )}: {get_result_line( runs ) or 'no recorded result'}" for label, runs in groups ]
+    notes.append( "Simulator path: scoring only, shifted to the start for this overlay." )
+    if multi:
+        notes.append( "Mean of runs: equal arc length, up to the shortest run." )
+    result = get_result_line( groups[ 0 ][ 1 ] ) if len( groups ) == 1 else "Each panel's recorded result is listed below."
+    return finish_figure( figure, list( handles.values() ), result, notes )
+
+
+def get_mean_layers( runs : list[ dict ], bags : dict, map_topic : str, costmap_topic : str ) -> dict:
+    """Each layer's sum and count over the runs on the common grid, plus the footprint cost's lethal ( inf ) count per cell."""
+
+
+    shape = ( int( round( ( GRID_BOUNDS[ 1 ] - GRID_BOUNDS[ 0 ] ) / GRID_CELL ) ), int( round( ( GRID_BOUNDS[ 3 ] - GRID_BOUNDS[ 2 ] ) / GRID_CELL ) ) )
+    names = [ "elevation", "elevation error", "squared elevation error", "variance", "footprint cost", "lethal" ]
+    sums = { n : ( np.zeros( shape ), np.zeros( shape ) ) for n in names }
+    for run in runs:
+        layers = get_final_layers( bags[ id( run ) ], map_topic, costmap_topic, run )
+        for name, ( x, y, layer ) in layers.items():
+            if name == "variance":
+                layer = np.where( layer < 100.0, layer, np.nan )          # the mapper's reset-range variance is excluded
+            if name == "footprint cost":
+                accumulate_on_grid( *sums[ "lethal" ], x, y, np.where( np.isnan( layer ), np.nan, np.isinf( layer ).astype( float ) ) )
+            accumulate_on_grid( *sums[ name ], x, y, layer )
+            if name == "elevation error":
+                accumulate_on_grid( *sums[ "squared elevation error" ], x, y, layer ** 2 )
+    return sums
+
+
+def get_cell_mean( total : np.ndarray, count : np.ndarray, minimum_runs : int ) -> np.ndarray:
+    """The cell mean S / N where at least minimum_runs runs contributed; blank ( NaN ) elsewhere."""
+
+
+    return np.where( count >= minimum_runs, total / np.maximum( count, 1 ), np.nan )
+
+
+def plot_mean_maps( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict, map_topic : str, costmap_topic : str ) -> tuple[ plt.Figure, plt.Figure ]:
+    """
+    Two figures, one row per group on the common odom grid: the final maps ( elevation, reported variance, footprint cost with
+    lethal cells bright red ) and the elevation error against the simulator terrain ( mean signed, root mean square ).
+    Cells with fewer than two valid runs are blank; a group of one run shows its final snapshot.
+    """
+
+
+    extent = [ GRID_BOUNDS[ 0 ], GRID_BOUNDS[ 1 ], GRID_BOUNDS[ 2 ], GRID_BOUNDS[ 3 ] ]
+    all_runs = [ r for _, runs in groups for r in runs ]
+    subtitle, details = get_group_subtitles( groups )
+    heading_lines = 1 + max( d.count( "\n" ) + 1 if d else 0 for d in details.values() )
+    sums = { label : get_mean_layers( runs, bags, map_topic, costmap_topic ) for label, runs in groups }
+    minimum = { label : 2 if len( runs ) > 1 else 1 for label, runs in groups }
+    means = { label : { name : get_cell_mean( *sums[ label ][ name ], minimum[ label ] ) for name in sums[ label ] } for label, _ in groups }
+    finite = lambda name : np.concatenate( [ m[ name ][ np.isfinite( m[ name ] ) ].ravel() for m in means.values() ] + [ np.array( [] ) ] )
+    elevation, variance = finite( "elevation" ), finite( "variance" )
+    cost = finite( "footprint cost" )
+    limits = { "elevation" : ( np.percentile( elevation, 1 ), np.percentile( elevation, 99 ) ) if elevation.size else ( 0.0, 1.0 ),
+               "variance" : ( max( np.percentile( variance, 1 ), 1e-6 ), max( np.percentile( variance, 99 ), 1e-5 ) ) if variance.size else ( 1e-6, 1e-3 ),
+               "footprint cost" : ( max( cost.min(), 1e-3 ), max( cost.max(), 1.1 ) ) if cost.size else ( 1.0, 10.0 ) }
+    snapshot = "the last recorded terrain map" + ( " and costmap" if any( sums[ label ][ "footprint cost" ][ 1 ].any() for label, _ in groups ) else "" ) + " of each bag"
+    runs_note = "; ".join( f"{label.replace( '_', ' ' )}: {len( runs )} run{'s' if len( runs ) > 1 else ''}"
+                           + ( ", cells need 2 valid runs" if len( runs ) > 1 else ", one snapshot, not an average" ) for label, runs in groups )
+
+    has_cost = any( sums[ label ][ "footprint cost" ][ 1 ].any() for label, _ in groups )
+    valid = np.any( [ sums[ label ][ "elevation" ][ 1 ] > 0 for label, _ in groups ], axis = 0 )
+    if valid.any():                                       # crop to the mapped cells, with a 0.5 m margin
+        i, j = np.nonzero( valid )
+        extent_view = [ GRID_BOUNDS[ 0 ] + GRID_CELL * i.min() - 0.5, GRID_BOUNDS[ 0 ] + GRID_CELL * ( i.max() + 1 ) + 0.5,
+                        GRID_BOUNDS[ 2 ] + GRID_CELL * j.min() - 0.5, GRID_BOUNDS[ 2 ] + GRID_CELL * ( j.max() + 1 ) + 0.5 ]
+    else:
+        extent_view = extent
+    maps, map_axes = create_figure( "Final terrain maps", subtitle, len( groups ), 3 if has_cost else 2, heading_lines = heading_lines + 1, panel_size = ( 5.4, 5.4 ),
+                                    legend_lines = 1, caption_lines = 5 + len( groups ) // 2, wspace = 0.45, hspace = 0.3 + 0.12 * heading_lines )
+    for row, ( label, runs ) in zip( map_axes, groups ):
+        panels = [ ( "Mean elevation", "elevation", { "cmap" : "terrain", "vmin" : limits[ "elevation" ][ 0 ], "vmax" : limits[ "elevation" ][ 1 ] },
+                     "Elevation (m)" ),
+                   ( "Mean reported elevation variance", "variance", { "cmap" : "viridis", "norm" : LogNorm( *limits[ "variance" ] ) },
+                     "Variance (m², log scale)" ),
+                   ( "Mean footprint cost", "footprint cost", { "cmap" : "Greys", "norm" : LogNorm( *limits[ "footprint cost" ] ) },
+                     "Cost per metre (log scale)" ) ][ : 3 if has_cost else 2 ]
+        for column, ( ax, ( title, name, options, unit ) ) in enumerate( zip( row, panels ) ):
+            ax.set_facecolor( NO_DATA_COLOR )
+            image = ax.imshow( np.ma.masked_invalid( means[ label ][ name ].T ), extent = extent, origin = "lower", interpolation = "nearest", **options )
+            maps.colorbar( image, ax = ax, label = unit, shrink = 0.8 )
+            if name == "footprint cost":
+                lethal = sums[ label ][ "lethal" ][ 0 ] > 0
+                ax.imshow( np.ma.masked_where( ~lethal.T, np.ones_like( lethal.T, dtype = float ) ), extent = extent, origin = "lower",
+                           interpolation = "nearest", cmap = matplotlib.colors.ListedColormap( [ LETHAL_COLOR ] ) )
             for run in runs:
-                ax.plot( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], "-", color = "lime", linewidth = 0.8, alpha = 0.7 )
-            ax.set_title( f"{label}: {name}, mean of {int( count.max() ) if count.any() else 0} runs per cell", fontsize = 9 )
+                ax.plot( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], color = SIMULATOR_STYLE[ "color" ], linewidth = 0.8, alpha = 0.8 )
+            set_panel_heading( ax, title, "\n".join( filter( None, [ get_group_heading( label, runs ) ] + [ details[ label ] ] ) ) )
+            if not sums[ label ][ name ][ 1 ].any():
+                ax.text( 0.5, 0.5, f"No map recorded on\n{map_topic}", transform = ax.transAxes, ha = "center", va = "center", color = "#475569" )
+            ax.set_xlim( extent_view[ 0 ], extent_view[ 1 ] )
+            ax.set_ylim( extent_view[ 2 ], extent_view[ 3 ] )
             ax.set_aspect( "equal" )
-            ax.set_xlabel( "x (m, odom)" )
-            ax.set_ylabel( "y (m, odom)" )
-    figure.suptitle( "Final maps averaged over repeated runs (elevation error: median offset removed; ground truth for evaluation only)" )
-    figure.tight_layout()
-    return figure
+            ax.set_xlabel( "x position (m)" )
+            ax.set_ylabel( "y position (m)" )
+    handles = [ matplotlib.patches.Patch( color = LETHAL_COLOR, label = "Lethal in any run" ) ] * has_cost + [
+                matplotlib.lines.Line2D( [], [], color = SIMULATOR_STYLE[ "color" ], linewidth = 1.0, label = "Simulator trajectory (scoring only)" ),
+                matplotlib.patches.Patch( color = NO_DATA_COLOR, label = "No data" ) ]
+    finish_figure( maps, handles, f"Final maps from {snapshot} ({map_topic}), on one 5 cm odom-frame grid.",
+                   [ runs_note + "." ] + ( [] if has_cost else [ f"No footprint costmap was recorded ({costmap_topic} absent: planner off)." ] ) + [
+                     "Variance is the mapper's mean reported variance (reset-range values of 100 m² and above excluded), not the spread across runs.",
+                     "Footprint cost averages only finite nonlethal costs." * has_cost + " Colour limits are shared across rows (1st to 99th percentile)." ] )
+
+    errors, error_axes = create_figure( "Mapped elevation error against the simulator terrain", subtitle, len( groups ), 2, heading_lines = heading_lines + 1,
+                                        panel_size = ( 5.6, 5.6 ), legend_lines = 1, caption_lines = 4 + len( groups ), wspace = 0.35, hspace = 0.3 + 0.12 * heading_lines )
+    summary = []
+    for row, ( label, runs ) in zip( error_axes, groups ):
+        signed, squared = means[ label ][ "elevation error" ] * 100.0, means[ label ][ "squared elevation error" ] * 1e4
+        rms = np.sqrt( squared )
+        valid = np.isfinite( signed )
+        summary.append( f"{label.replace( '_', ' ' )}: {int( valid.sum() ):,} cells, mean absolute error {np.nanmean( np.abs( signed ) ):.1f} cm, "
+                        f"RMS error {np.sqrt( np.nanmean( squared ) ):.1f} cm" if valid.any() else f"{label.replace( '_', ' ' )}: no valid cells" )
+        for column, ( ax, ( title, values, options, unit ) ) in enumerate( zip( row, [
+                ( "Mean signed error", signed, { "cmap" : "RdBu_r", "vmin" : -5.0, "vmax" : 5.0 }, "Map − simulator terrain (cm)" ),
+                ( "Root-mean-square error", rms, { "cmap" : "viridis", "vmin" : 0.0, "vmax" : 5.0 }, "Error magnitude (cm)" ) ] ) ):
+            ax.set_facecolor( NO_DATA_COLOR )
+            image = ax.imshow( np.ma.masked_invalid( values.T ), extent = extent, origin = "lower", interpolation = "nearest", **options )
+            errors.colorbar( image, ax = ax, label = unit, shrink = 0.8, extend = "both" if title.startswith( "Mean" ) else "max" )
+            set_panel_heading( ax, title, "\n".join( filter( None, [ get_group_heading( label, runs ) ] + [ details[ label ] ] ) ) )
+            if not valid.any():
+                ax.text( 0.5, 0.5, f"No map recorded on\n{map_topic}", transform = ax.transAxes, ha = "center", va = "center", color = "#475569" )
+            ax.set_xlim( extent_view[ 0 ], extent_view[ 1 ] )
+            ax.set_ylim( extent_view[ 2 ], extent_view[ 3 ] )
+            ax.set_aspect( "equal" )
+            ax.set_xlabel( "x position (m)" )
+            ax.set_ylabel( "y position (m)" )
+    finish_figure( errors, [ matplotlib.patches.Patch( color = NO_DATA_COLOR, label = "No data" ) ], summary[ 0 ] + "." if len( summary ) == 1 else
+                   "Per group, summary errors below include all valid cells.",
+                   ( summary if len( summary ) > 1 else [] ) +
+                   [ "Simulator terrain is the scoring reference. Each map's median offset is removed (odometry frame height vs world).",
+                     "Colour bars saturate at 5 cm; summary errors are computed before clipping. " + runs_note + "." ] )
+    return maps, errors
 
 
 def plot_heading_events( groups : list[ tuple[ str, list[ dict ] ] ], arguments ) -> tuple[ plt.Figure, list[ dict ] ]:
-    """Per group: heading (reference, ground truth, estimate) and cross-track error with waypoint advances, time from the first event."""
+    """
+    Per group, stacked on one time axis from when both the simulator and estimate streams were available: base yaw ( route, simulator, estimate; degrees, unwrapped ),
+    the simulator's cross-track error to the route, and the waypoints passed ( a step ).
+    """
 
 
-    figure, axes = plt.subplots( 2, len( groups ), figsize = ( 8.0 * len( groups ), 8.0 ), sharex = "col", squeeze = False )
-    rows = []
+    all_runs = [ r for _, runs in groups for r in runs ]
+    subtitle, details = get_group_subtitles( groups )
+    heading_lines = 1 + max( d.count( "\n" ) + 1 if d else 0 for d in details.values() )
+    figure, axes = create_figure( "Base yaw, route error and waypoints over time", subtitle, 3, len( groups ), heading_lines = heading_lines,
+                                  panel_size = ( 7.0, 2.8 ), legend_lines = 1, caption_lines = 4 + len( groups ), hspace = 0.35, wspace = 0.25,
+                                  height_ratios = [ 1.3, 1, 0.7 ] )
+    rows, handles, kinds = [], {}, []
     for column, ( label, runs ) in enumerate( groups ):
-        top, bottom = axes[ 0 ][ column ], axes[ 1 ][ column ]
+        top, middle, bottom = axes[ 0 ][ column ], axes[ 1 ][ column ], axes[ 2 ][ column ]
         for k, run in enumerate( runs ):
             reference = get_reference_path( run )
             truth, estimate = run[ "truth" ], run[ "estimate" ]
@@ -385,15 +517,26 @@ def plot_heading_events( groups : list[ tuple[ str, list[ dict ] ] ], arguments 
             d = compute_cross_track_error( xy, reference )
             psi_ref = compute_reference_heading( xy, reference )
             t_event, kind = find_first_event( truth, d, psi_ref, arguments.tilt_limit, arguments.cross_track_limit, arguments.turn_back_limit )
+            kinds.append( f"{label.replace( '_', ' ' )} run {k + 1}: " + ( f"first event {kind} at {t_event - truth[ 't' ].iloc[ 0 ]:.1f} s"
+                                                                          if kind != "none" else "no stumble, off-route or turn-back event" ) )
             advances = compute_waypoint_advances( truth, reference[ 1: ], arguments.pass_radius )
-            color = f"C{k}"
-            top.plot( truth[ "t" ] - t_event, np.unwrap( psi_ref ), ":", color = color, linewidth = 1.0, label = "reference" if k == 0 else None )
-            top.plot( truth[ "t" ] - t_event, np.unwrap( truth[ "yaw" ] ), "-", color = color, linewidth = 1.5, label = "ground truth" if k == 0 else None )
-            top.plot( estimate[ "t" ] - t_event, np.unwrap( estimate[ "yaw" ] ), "--", color = color, linewidth = 1.0, label = "estimate" if k == 0 else None )
-            bottom.plot( truth[ "t" ] - t_event, d, "-", color = color, linewidth = 1.2, label = f"run {k + 1}: first {kind}" )
-            for i, t_i in enumerate( advances ):
-                bottom.axvline( t_i - t_event, color = color, alpha = 0.25, linewidth = 0.8 )
-                bottom.annotate( str( i + 1 ), ( t_i - t_event, 0 ), color = color, fontsize = 7 )
+            alpha = 1.0 if len( runs ) == 1 else 0.6
+            t_origin = max( truth[ "t" ].iloc[ 0 ], estimate[ "t" ].iloc[ 0 ] )
+            t_truth, t_estimate = truth[ "t" ].to_numpy() - t_origin, estimate[ "t" ].to_numpy() - t_origin
+            if kind != "none":
+                for ax in ( top, middle, bottom ):
+                    handles[ "First event" ] = ax.axvline( t_event - t_origin, color = "#7c3aed", linestyle = ( 0, ( 4, 2, 1, 2 ) ),
+                                                           linewidth = 1.2, label = "First event (stumble, off route or turn-back)" )
+            handles[ "Route heading" ], = top.plot( *insert_gaps( t_truth, np.degrees( np.unwrap( psi_ref ) ), 0.5 ), alpha = alpha,
+                                                    label = "Route heading", **{ **ROUTE_STYLE, "linewidth" : 1.4 } )
+            handles[ "Simulator yaw" ], = top.plot( *insert_gaps( t_truth, np.degrees( np.unwrap( truth[ "yaw" ] ) ), 0.5 ), alpha = alpha,
+                                                    label = "Simulator yaw and route distance", **{ **SIMULATOR_STYLE, "linewidth" : 1.6 } )
+            handles[ "Estimated yaw" ], = top.plot( *insert_gaps( t_estimate, np.degrees( np.unwrap( estimate[ "yaw" ] ) ), 0.5 ), alpha = alpha,
+                                                    label = "Estimated yaw", **{ **ESTIMATE_STYLE, "linewidth" : 1.6 } )
+            middle.plot( *insert_gaps( t_truth, d, 0.5 ), alpha = alpha, **{ **SIMULATOR_STYLE, "linewidth" : 1.4 } )
+            bottom.step( np.concatenate( [ [ t_truth[ 0 ] ], np.asarray( advances ) - t_origin, [ t_truth[ -1 ] ] ] ),
+                         np.concatenate( [ [ 0 ], np.arange( 1, len( advances ) + 1 ), [ len( advances ) ] ] ),
+                         where = "post", color = "#475569", linewidth = 1.6, alpha = alpha )
             yaw_error = np.angle( np.exp( 1j * ( np.interp( truth[ "t" ].iloc[ -1 ], estimate[ "t" ], np.unwrap( estimate[ "yaw" ] ) )
                                                     - truth[ "yaw" ].iloc[ -1 ] ) ) )
             position_error = np.hypot( estimate[ "x" ].iloc[ -1 ] - truth[ "x" ].iloc[ -1 ], estimate[ "y" ].iloc[ -1 ] - truth[ "y" ].iloc[ -1 ] )
@@ -401,18 +544,26 @@ def plot_heading_events( groups : list[ tuple[ str, list[ dict ] ] ], arguments 
                            "waypoints" : len( reference ) - 1, "first_event" : kind, "first_event_s" : t_event - truth[ "t" ].iloc[ 0 ],
                            "cross_track_mean_m" : float( np.mean( d ) ), "cross_track_max_m" : float( np.max( d ) ),
                            "final_yaw_error_deg" : float( np.degrees( yaw_error ) ), "final_position_error_m" : float( position_error ) } )
-        for ax in ( top, bottom ):
-            ax.axvline( 0.0, color = "k", linewidth = 1.0 )
-            ax.grid( alpha = 0.3 )
-            ax.legend( loc = "best", fontsize = 7 )
-        top.set_title( f"{label}: heading (dotted reference, solid ground truth, dashed estimate)", fontsize = 9 )
-        top.set_ylabel( "yaw (rad, unwrapped)" )
-        bottom.set_title( "ground-truth cross-track error; vertical lines: waypoint advances", fontsize = 9 )
-        bottom.set_ylabel( "cross-track error (m)" )
-        bottom.set_xlabel( "time from the first event (s)" )
-    figure.suptitle( "Order of events: estimate leaving a steady ground truth (estimator) vs both turning together (reference or controller)" )
-    figure.tight_layout()
-    return figure, rows
+        middle.axhline( arguments.cross_track_limit, color = "#94a3b8", linestyle = ":", linewidth = 1.0 )
+        for ax in ( top, middle, bottom ):
+            ax.grid( alpha = 0.25 )
+        set_panel_heading( top, get_group_heading( label, runs ), details[ label ] )
+        top.set_ylabel( "Unwrapped base yaw (°)" )
+        middle.set_ylabel( "Simulator distance\nto route (m)" )
+        bottom.set_ylabel( "Waypoints passed" )
+        bottom.set_xlabel( "Time since both streams were available (simulation s)" )
+    if len( groups ) > 1:
+        for r in range( 3 ):
+            low = min( a.get_ylim()[ 0 ] for a in axes[ r ] )
+            high = max( a.get_ylim()[ 1 ] for a in axes[ r ] )
+            for a in axes[ r ]:
+                a.set_ylim( low, high )
+    result = get_result_line( groups[ 0 ][ 1 ] ) if len( groups ) == 1 else "Each panel's recorded result is listed below."
+    notes = ( [ f"{label.replace( '_', ' ' )}: {get_result_line( runs ) or 'no recorded result'}" for label, runs in groups ] if len( groups ) > 1 else [] ) + kinds + [
+        f"First event: tilt over {arguments.tilt_limit} rad, simulator over {arguments.cross_track_limit} m from the route (dotted line), or a turn-back.",
+        "Yaw is unwrapped, in degrees, with no heading offset removed; the estimate is in its odometry frame, the simulator in the world frame (scoring only).",
+        "Gaps mark missing samples (over 0.5 s)." ]
+    return finish_figure( figure, list( handles.values() ), result, notes ), rows
 
 
 def read_all_paths( bag : pathlib.Path, topic : str ) -> list[ tuple[ float, np.ndarray ] ]:
@@ -446,17 +597,23 @@ def plot_bspline_debug( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict
     references = { id( r ) : read_all_paths( bags[ id( r ) ], "/waypoint_follower/reference" ) for _, runs in groups for r in runs }
     if not any( references.values() ):
         return None
-    figure, axes = plt.subplots( 3, len( groups ), figsize = ( 8.0 * len( groups ), 13.0 ), squeeze = False,
-                                 gridspec_kw = { "height_ratios" : [ 2.2, 1, 1 ] } )
+    all_runs = [ r for _, runs in groups for r in runs ]
+    subtitle, details = get_group_subtitles( groups )
+    heading_lines = 1 + max( d.count( "\n" ) + 1 if d else 0 for d in details.values() )
+    figure, axes = create_figure( "B-spline follower references and tracking", subtitle, 3, len( groups ), heading_lines = heading_lines,
+                                  panel_size = ( 7.5, 3.4 ), legend_lines = 2, caption_lines = 2, hspace = 0.4, wspace = 0.25,
+                                  height_ratios = [ 2.2, 1, 1 ] )
+    handles = {}
     for column, ( label, runs ) in enumerate( groups ):
         top, middle, bottom = axes[ 0 ][ column ], axes[ 1 ][ column ], axes[ 2 ][ column ]
         plot_terrain( top, runs[ 0 ][ "description" ] )
         for k, run in enumerate( runs ):
-            color, paths = f"C{k}", references[ id( run ) ]
+            paths = references[ id( run ) ]
             for _, xy in paths[ :: max( 1, len( paths ) // 40 ) ]:
-                top.plot( xy[ :, 0 ], xy[ :, 1 ], "-", color = "grey", linewidth = 0.5, alpha = 0.4 )
-            top.plot( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], "-", color = color, linewidth = 1.5, label = f"run {k + 1} ground truth" )
-            top.plot( run[ "estimate" ][ "x" ], run[ "estimate" ][ "y" ], "--", color = color, linewidth = 1.0 )
+                handles[ "Published B-spline references" ], = top.plot( xy[ :, 0 ], xy[ :, 1 ], "-", color = "#64748b", linewidth = 0.6, alpha = 0.5,
+                                                                        label = "Published B-spline references (every 40th)" )
+            handles[ "Estimated trajectory" ], = top.plot( run[ "estimate" ][ "x" ], run[ "estimate" ][ "y" ], label = "Estimated trajectory", **ESTIMATE_STYLE )
+            handles[ "Simulator trajectory" ], = top.plot( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], label = "Simulator trajectory (scoring only)", **SIMULATOR_STYLE )
             if not paths:
                 continue
             times = np.array( [ t for t, _ in paths ] )
@@ -468,25 +625,24 @@ def plot_bspline_debug( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict
                 rows = np.flatnonzero( in_force == j )
                 if len( paths[ j ][ 1 ] ) >= 2:
                     error[ rows ] = compute_cross_track_error( estimate[ [ "x", "y" ] ].to_numpy()[ rows ], paths[ j ][ 1 ] )
-            middle.plot( estimate[ "t" ] - t0, error, "-", color = color, linewidth = 1.0, label = f"run {k + 1}" )
+            middle.plot( *insert_gaps( estimate[ "t" ] - t0, error, 0.5 ), **{ **ESTIMATE_STYLE, "linewidth" : 1.2 } )
             command = run.get( "command" )
             if command is not None:
-                bottom.plot( command[ "t" ] - t0, command[ "vx" ], "-", color = color, linewidth = 1.0, label = f"run {k + 1} v_x" )
-                bottom.plot( command[ "t" ] - t0, command[ "vy" ], ":", color = color, linewidth = 1.0, label = f"run {k + 1} v_y" )
-                bottom.plot( command[ "t" ] - t0, command[ "wz" ], "--", color = color, linewidth = 0.8, label = f"run {k + 1} w_z" )
-        top.set_title( f"{label}: B-spline references (grey, every published one), ground truth (solid), estimate (dashed)", fontsize = 9 )
+                handles[ "v_x" ], = bottom.plot( *insert_gaps( command[ "t" ] - t0, command[ "vx" ], 0.5 ), "-", color = "#0f172a", linewidth = 1.0, label = "Command v_x (m/s)" )
+                handles[ "v_y" ], = bottom.plot( *insert_gaps( command[ "t" ] - t0, command[ "vy" ], 0.5 ), ":", color = "#7c3aed", linewidth = 1.2, label = "Command v_y (m/s)" )
+                handles[ "w_z" ], = bottom.plot( *insert_gaps( command[ "t" ] - t0, command[ "wz" ], 0.5 ), "--", color = "#d97706", linewidth = 1.0, label = "Command ω_z (rad/s)" )
+        set_panel_heading( top, get_group_heading( label, runs ), details[ label ] )
         top.set_aspect( "equal" )
-        top.legend( loc = "best", fontsize = 7 )
-        middle.set_title( "estimate's distance to the reference in force (what the follower tracks)", fontsize = 9 )
-        middle.set_ylabel( "m" )
-        bottom.set_title( "command /cmd_vel: v_x, v_y (m/s), w_z (rad/s)", fontsize = 9 )
-        bottom.set_xlabel( "time from the run start (s)" )
+        top.set_xlabel( "x position (m)" )
+        top.set_ylabel( "y position (m)" )
+        middle.set_ylabel( "Estimate to reference\nin force (m)" )
+        bottom.set_ylabel( "/cmd_vel" )
+        bottom.set_xlabel( "Time since the simulator stream started (simulation s)" )
         for ax in ( middle, bottom ):
-            ax.grid( alpha = 0.3 )
-            ax.legend( loc = "best", fontsize = 6, ncol = 3 )
-    figure.suptitle( "B-spline follower debugging (ground truth for evaluation only)" )
-    figure.tight_layout()
-    return figure
+            ax.grid( alpha = 0.25 )
+    return finish_figure( figure, list( handles.values() ), get_result_line( groups[ 0 ][ 1 ] ) if len( groups ) == 1 else "Per group, see the panels.",
+                          [ "Distance to the reference in force: the estimate against the latest published B-spline, which is what the follower tracks.",
+                            "Simulator trajectory: scoring only, shifted to the start. Gaps mark missing samples (over 0.5 s)." ] )
 
 
 def main() -> None:
@@ -522,8 +678,10 @@ def main() -> None:
 
     output = arguments.output_dir or ANALYSIS_ROOT / "figures" / f"multi_{groups[ 0 ][ 0 ]}"
     output.mkdir( parents = True, exist_ok = True )
-    plot_trajectory_groups( groups ).savefig( output / "goal_trajectories_multi.png", dpi = 180 )
-    plot_mean_maps( groups, bags, arguments.map_topic, arguments.costmap_topic ).savefig( output / "final_maps_mean.png", dpi = 120 )
+    plot_trajectory_groups( groups ).savefig( output / "goal_trajectories_multi.png", dpi = 150 )
+    maps, errors = plot_mean_maps( groups, bags, arguments.map_topic, arguments.costmap_topic )
+    maps.savefig( output / "final_maps_mean.png", dpi = 130 )
+    errors.savefig( output / "elevation_error_mean.png", dpi = 130 )
     figure, rows = plot_heading_events( groups, arguments )
     figure.savefig( output / "heading_events.png", dpi = 150 )
     bspline = plot_bspline_debug( groups, bags )

@@ -149,7 +149,7 @@ def plot_terrain( ax, description : dict ) -> None:
     x, y = grid[ "x_axis" ] - spawn[ 0 ], grid[ "y_axis" ] - spawn[ 1 ]
     image = ax.contourf( x, y, grid[ "height" ].T, levels = 20, cmap = "terrain", alpha = 0.45 )
     ax.contour( x, y, grid[ "height" ].T, levels = 20, colors = "k", linewidths = 0.3, alpha = 0.4 )
-    plt.colorbar( image, ax = ax, label = "terrain height (m, exact ground truth)", shrink = 0.7 )
+    plt.colorbar( image, ax = ax, label = "Simulator terrain height (m)", shrink = 0.7 )
 
 
 def plot_runs( runs : list[ dict ] ) -> plt.Figure:
