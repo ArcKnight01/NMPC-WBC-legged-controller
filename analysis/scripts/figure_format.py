@@ -194,7 +194,17 @@ def create_figure( title : str, subtitle_lines : list[ str ], rows : int, column
 
     width_estimate = max( panel_size[ 0 ] * columns + SIDE_MARGIN * 2.0, 9.0 )
     characters = int( ( width_estimate - 2.0 * SIDE_MARGIN ) * 72.0 / ( 10.5 * 0.56 ) )
-    subtitle_lines = [ part for line in subtitle_lines for part in ( textwrap.wrap( line, characters ) or [ "" ] ) ]
+    wrapped = []
+    for line in subtitle_lines:                           # wrap between "  ·  " items, then inside an item that is still too long
+        current = ""
+        for item in line.split( "  ·  " ):
+            if current and len( current ) + 5 + len( item ) > characters:
+                wrapped.append( current )
+                current = item
+            else:
+                current = f"{current}  ·  {item}" if current else item
+        wrapped += textwrap.wrap( current, characters ) or [ "" ]
+    subtitle_lines = wrapped
     header = TITLE_HEIGHT + SUBTITLE_LINE * len( subtitle_lines ) + ( 0.45 if panel_titles else 0.2 ) + 0.2 * ( heading_lines - 1 )
     footer = LEGEND_LINE * legend_lines + 0.35 + CAPTION_LINE * ( caption_lines + 1 ) + 0.3
     width  = max( panel_size[ 0 ] * columns + SIDE_MARGIN * 2.0, 9.0 )
