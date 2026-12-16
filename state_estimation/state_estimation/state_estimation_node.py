@@ -467,6 +467,10 @@ class StateEstimationNode( Node ):
         #: Largest rotation increment mismatch per sample before the odometry sample is rejected, rad.
         self.__external_odometry_increment_rotation_max = float( self.declare_parameter( "external_odometry_increment_rotation_max", 0.05 ).value )
 
+        #: Anchor policy on a rejected sequential sample (owner test C4, 2026-12-16): reanchor (approved, eq:se-odometry-increment-reference)
+        #: re-anchors T_WO at the filter pose; keep leaves T_WO unchanged and only advances the increment reference.
+        self.__external_odometry_rejection_anchor = str( self.declare_parameter( "external_odometry_rejection_anchor", "reanchor" ).value )
+
         #: Criterion that chooses the covariance-intersection weight omega.
         self.__external_odometry_criterion     = IntersectionCriterion( self.declare_parameter( "external_odometry_criterion", "determinant" ).value )
 
@@ -989,6 +993,8 @@ class StateEstimationNode( Node ):
         #     r = compute_delayed_odometry_residual( p_hat( t_o ), R_hat( t_o ), p_B, R_B )
         #     x, eta, m = update_state_with_selected_odometry( x, r, R_odo, R_hat( t_o ), dof )
         #     reference = ( p_B, R_B, compute_post_update_pose( p_hat( t_o ), R_hat( t_o ), p^-, R^-, p^+, R^+ ) )
+        # else if rejection_anchor = keep:                               eq:se-odometry-increment-reference-keep (C4 test)
+        #     reference = ( p_B, R_B, p_hat( t_o ), R_hat( t_o ) )         T_WO unchanged
         # else:                                                          eq:se-odometry-increment-reference
         #     increment the external odometry rejection count
         #     T_WO = compute_odometry_anchor_transform( p_hat( t_o ), R_hat( t_o ), T_body_B, p_odo, R_odo )
@@ -1054,6 +1060,11 @@ class StateEstimationNode( Node ):
             # Record the gate result before applying the existing anchor policy.
             self.__external_odometry_rejection_count += 1
 
+            # rejected, keep (C4 test, eq:se-odometry-increment-reference-keep): T_WO unchanged; the increment reference advances to this
+            # sample, so the next increment is gated afresh. A persistent frame jump is then fused at the next sample (no reacquisition step).
+            if self.__external_odometry_rejection_anchor == "keep":
+                self.__external_odometry_previous = ( base_position, base_rotation, estimate_position, estimate_rotation )
+                return nothing
             # rejected: re-anchor at the filter pose at t_o, so a persistent jump is absorbed by T_WO instead of fused at the next sample
             self.__transform_world_odom       = compute_odometry_anchor_transform( estimate_position, estimate_rotation,
                                                                                    self.__transform_body_base, odom_position, odom_rotation )

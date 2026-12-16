@@ -548,6 +548,8 @@ def fuse_external_odometry( self, stamp : float ) -> tuple[ float, int ]:
     # first usable sample: initialize the anchor and increment reference
     # otherwise: transform the source pose and evaluate the increment gate
     # consistent: apply the delayed residual update and save the post-update reference
+    # rejected and rejection_anchor = keep (C4 test, eq:se-odometry-increment-reference-keep): increment the count,
+    #     reference <- ( p_B, R_B, p_hat( t_o ), R_hat( t_o ) ), T_WO unchanged, return
     # rejected: increment the count, re-anchor and reset the reference as in eq:se-odometry-increment-reference
 ```
 
