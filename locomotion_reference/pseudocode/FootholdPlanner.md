@@ -66,8 +66,15 @@ FootholdPlanner::FootholdPlanner( const rclcpp::NodeOptions & options ) : Node( 
     descriptor.description = "Input topic of the elevation map (elevation, variance and traversability layers).";
     const std::string terrainTopic = declare_parameter( "terrain_topic", std::string( DEFAULT_TERRAIN_TOPIC ), descriptor );
 
-    traversabilityLayer = declare_parameter( "traversability_layer", std::string( "traversability" ) );
-    if ( traversabilityLayer.empty() || traversabilityLayer == "elevation" || traversabilityLayer == "variance" )
+    elevationLayer = declare_parameter( "elevation_layer", std::string( "elevation" ), descriptor );
+    varianceLayer = declare_parameter( "variance_layer", std::string( "variance" ), descriptor );
+    if ( elevationLayer.empty() || varianceLayer.empty() || elevationLayer == varianceLayer )
+    {
+        throw std::invalid_argument( "elevation_layer and variance_layer must name two distinct layers" );
+    }
+
+    traversabilityLayer = declare_parameter( "traversability_layer", std::string( "traversability" ), descriptor );
+    if ( traversabilityLayer.empty() || traversabilityLayer == elevationLayer || traversabilityLayer == varianceLayer )
     {
         throw std::invalid_argument( "traversability_layer must name a distinct score layer" );
     }
@@ -289,14 +296,14 @@ No command, or one older than `cmd_vel_timeout`, means standing still.
 ## 5. Store the terrain map
 
 $$
-\mathcal M \leftarrow \operatorname{convertGridMapToTerrainMap}(m)
+\mathcal M \leftarrow \operatorname{convertGridMapToTerrainMap}(m,\ \ell_\tau,\ \ell_z,\ \ell_{\sigma^2})
 $$
 
 $$
 t_{\mathcal M} \leftarrow t_{now}
 $$
 
-- Inputs: $m$, the grid map with an `elevation` layer and optional `variance` and `traversability` layers, odom frame.
+- Inputs: $m$, the grid map with the height layer $\ell_z$ (`elevation_layer`, default `elevation`; e.g. the custom mapper's filtered `filled_elevation` on `elevation_map_terrain`) and optional variance layer $\ell_{\sigma^2}$ (`variance_layer`, default `variance`) and score layer $\ell_\tau$ (`traversability_layer`), odom frame.
 - Outputs: the stored terrain map and its arrival time.
 
 <!-- CODE src/nodes/FootholdPlanner.cpp FootholdPlanner::terrainCallback -->
@@ -308,7 +315,7 @@ void FootholdPlanner::terrainCallback( const grid_map_msgs::msg::GridMap::Shared
 
     // pseudo-code:
     // terrain = empty                                     (a failed message never leaves an older map in use)
-    // grid map = message's elevation, variance and traversability layers; ignore the message without an elevation layer
+    // grid map = message's elevation_layer, variance_layer and traversability layers; ignore the message without elevation_layer
     // terrainHeader = message header,  terrainTime = message stamp
     // terrain = convertGridMapToTerrainMap( grid map )     (frame checked against the odometry at planning)
 
@@ -316,15 +323,15 @@ void FootholdPlanner::terrainCallback( const grid_map_msgs::msg::GridMap::Shared
     // only the layers the selector uses; fromMessage also undoes the message's circular buffer offset
     terrain = emptyTerrain;
     grid_map::GridMap gridMap;
-    if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { "elevation", "variance", traversabilityLayer }, false, false ) )
+    if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { elevationLayer, varianceLayer, traversabilityLayer }, false, false ) )
     {
         RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "Could not convert the terrain GridMap message" );
         return;
     }
 
-    if ( !gridMap.exists( "elevation" ) )
+    if ( !gridMap.exists( elevationLayer ) )
     {
-        RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "The terrain GridMap has no 'elevation' layer; it is ignored" );
+        RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "The terrain GridMap has no '%s' layer; it is ignored", elevationLayer.c_str() );
         return;
     }
 
@@ -340,7 +347,7 @@ void FootholdPlanner::terrainCallback( const grid_map_msgs::msg::GridMap::Shared
     // as the odometry topic (ground truth vs the state estimator), or footholds land on the wrong part of the map.
     terrainHeader = message->header;
     terrainTime = message->header.stamp;
-    terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap, traversabilityLayer ) );
+    terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap, traversabilityLayer, elevationLayer, varianceLayer ) );
 }
 ```
 

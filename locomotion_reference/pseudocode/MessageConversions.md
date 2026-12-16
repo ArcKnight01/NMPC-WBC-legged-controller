@@ -176,13 +176,18 @@ $$
 (i, j) = \operatorname{round}\!\left(\frac{\mathbf x(r_b, c_b) - \mathbf o}{r}\right)
 $$
 
-- Inputs: the grid map, with centre $\mathbf c_{map}$, length $\mathbf L$ and resolution $r$ (m); $\mathbf x(r_b, c_b)$, the centre of buffer cell $(r_b, c_b)$.
-- Outputs: the terrain map, with $\mathbf o$ the centre of the minimum-$x$, minimum-$y$ cell; missing variance or traversability layers stay 0×0.
+$$
+z(i, j) = m_{\ell_z}(r_b, c_b),\qquad \sigma^2(i, j) = m_{\ell_{\sigma^2}}(r_b, c_b),\qquad \tau(i, j) = m_{\ell_\tau}(r_b, c_b)
+$$
+
+- Inputs: the grid map, with centre $\mathbf c_{map}$, length $\mathbf L$ and resolution $r$ (m); $\mathbf x(r_b, c_b)$, the centre of buffer cell $(r_b, c_b)$; the layer names $\ell_z$ (`elevation_layer`, default `elevation`), $\ell_{\sigma^2}$ (`variance_layer`, default `variance`) and $\ell_\tau$ (`traversability_layer`).
+- Outputs: the terrain map, with $\mathbf o$ the centre of the minimum-$x$, minimum-$y$ cell; missing variance or traversability layers stay 0×0. The layer names only choose which grid map layer is copied; every cell is placed as above.
 
 <!-- CODE src/nodes/MessageConversions.cpp convertGridMapToTerrainMap -->
 
 ```cpp
-TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap )
+TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer,
+                                       const std::string & elevationLayer, const std::string & varianceLayer )
 {
 
 
@@ -190,7 +195,8 @@ TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap )
     // origin = map centre - length / 2 + resolution / 2            centre of the minimum x, minimum y cell
     // for each buffer index ( r, c ) with a position ( x, y ):
     //     ( i, j ) = round( ( ( x, y ) - origin ) / resolution )
-    //     copy the elevation, variance and traversability of ( r, c ) into ( i, j )
+    //     copy layer elevationLayer, varianceLayer and traversabilityLayer of ( r, c ) into elevation, variance and
+    //     traversability of ( i, j )
 
 
     const grid_map::Size  size       = gridMap.getSize();

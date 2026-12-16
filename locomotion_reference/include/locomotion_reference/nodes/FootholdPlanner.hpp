@@ -66,6 +66,8 @@ namespace locomotion_reference
 
             /// Name of the grid map layer read as the traversability score (traversability_layer).
             std::string traversabilityLayer;
+            std::string elevationLayer;   // elevation_layer: the grid map layer read as the height, m
+            std::string varianceLayer;    // variance_layer: the grid map layer read as the height variance, m^2
 
             // parameters
             /// Time between planning steps, s: 1 / update_rate, or the deprecated planning_period.

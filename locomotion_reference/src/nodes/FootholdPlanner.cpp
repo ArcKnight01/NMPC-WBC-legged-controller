@@ -197,8 +197,18 @@ namespace locomotion_reference
             terrainTopic = deprecatedTerrainTopic;
         }
 
+        descriptor.description = "Grid map layer read as the height, m (e.g. filled_elevation for the custom mapper's filtered heights).";
+        elevationLayer = declare_parameter( "elevation_layer", std::string( "elevation" ), descriptor );
+        descriptor.description = "Grid map layer read as the height variance, m^2 (e.g. filled_variance with filled_elevation).";
+        varianceLayer = declare_parameter( "variance_layer", std::string( "variance" ), descriptor );
+        if ( elevationLayer.empty() || varianceLayer.empty() || elevationLayer == varianceLayer )
+        {
+            throw std::invalid_argument( "elevation_layer and variance_layer must name two distinct layers" );
+        }
+
+        descriptor.description = "Grid map layer read as the traversability score.";
         traversabilityLayer = declare_parameter( "traversability_layer", std::string( "traversability" ), descriptor );
-        if ( traversabilityLayer.empty() || traversabilityLayer == "elevation" || traversabilityLayer == "variance" )
+        if ( traversabilityLayer.empty() || traversabilityLayer == elevationLayer || traversabilityLayer == varianceLayer )
         {
             throw std::invalid_argument( "traversability_layer must name a distinct score layer" );
         }
@@ -445,7 +455,7 @@ namespace locomotion_reference
 
         // pseudo-code:
         // terrain = empty                                     (a failed message never leaves an older map in use)
-        // grid map = message's elevation, variance and traversability layers; ignore the message without an elevation layer
+        // grid map = message's elevation_layer, variance_layer and traversability layers; ignore the message without elevation_layer
         // terrainHeader = message header,  terrainTime = message stamp
         // terrain = convertGridMapToTerrainMap( grid map )     (frame checked against the odometry at planning)
 
@@ -453,15 +463,15 @@ namespace locomotion_reference
         // only the layers the selector uses; fromMessage also undoes the message's circular buffer offset
         terrain = emptyTerrain;
         grid_map::GridMap gridMap;
-        if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { "elevation", "variance", traversabilityLayer }, false, false ) )
+        if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { elevationLayer, varianceLayer, traversabilityLayer }, false, false ) )
         {
             RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "Could not convert the terrain GridMap message" );
             return;
         }
 
-        if ( !gridMap.exists( "elevation" ) )
+        if ( !gridMap.exists( elevationLayer ) )
         {
-            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "The terrain GridMap has no 'elevation' layer; it is ignored" );
+            RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "The terrain GridMap has no '%s' layer; it is ignored", elevationLayer.c_str() );
             return;
         }
 
@@ -477,7 +487,7 @@ namespace locomotion_reference
         // as the odometry topic (ground truth vs the state estimator), or footholds land on the wrong part of the map.
         terrainHeader = message->header;
         terrainTime = message->header.stamp;
-        terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap, traversabilityLayer ) );
+        terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap, traversabilityLayer, elevationLayer, varianceLayer ) );
     }
 
 

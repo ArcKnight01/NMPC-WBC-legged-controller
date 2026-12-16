@@ -4,6 +4,8 @@ foothold_planner:
     subscribers:
       terrain:
         topic_name: elevation_mapping_node/elevation_map_terrain
+    elevation_layer: elevation                    # unit: m; grid map layer read as the height; filled_elevation: the custom mapper's filtered heights
+    variance_layer: variance                      # unit: m^2; grid map layer read as the height variance; filled_variance with filled_elevation
     traversability_layer: geometric_traversability
     selector:
       require_traversability: false   # owner decision 2026-12-13 (was true): a zero or missing score is charged by w_t, not rejected

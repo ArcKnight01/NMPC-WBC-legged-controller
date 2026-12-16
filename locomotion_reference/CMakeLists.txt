@@ -138,6 +138,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_raibert_heuristics foothold_planner_core)
   ament_add_gtest(test_foothold_selector test/foothold_planner/TestFootholdSelector.cpp)
   target_link_libraries(test_foothold_selector foothold_planner_core swing_leg_controller_core)
+  ament_add_gtest(test_message_conversions test/nodes/TestMessageConversions.cpp)   # layer choice of the grid map conversion
+  target_link_libraries(test_message_conversions message_conversions)
   ament_add_gtest(test_swing_trajectory test/swing_leg_controller/TestSwingTrajectory.cpp)
   target_link_libraries(test_swing_trajectory swing_leg_controller_core)
   ament_add_gtest(test_leg_kinematics test/swing_leg_controller/TestLegKinematics.cpp)

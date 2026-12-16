@@ -104,7 +104,8 @@ namespace locomotion_reference
     }
 
 
-    TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer )
+    TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer,
+                                           const std::string & elevationLayer, const std::string & varianceLayer )
     {
 
 
@@ -114,7 +115,8 @@ namespace locomotion_reference
         // origin = map centre - length / 2 + resolution / 2            centre of the minimum x, minimum y cell
         // for each buffer index ( r, c ) with a position ( x, y ):
         //     ( i, j ) = round( ( ( x, y ) - origin ) / resolution )
-        //     copy the elevation, variance and traversability of ( r, c ) into ( i, j )
+        //     copy layer elevationLayer, varianceLayer and traversabilityLayer of ( r, c ) into elevation, variance and
+        //     traversability of ( i, j )
 
 
         const grid_map::Size  size       = gridMap.getSize();
@@ -124,7 +126,7 @@ namespace locomotion_reference
         const Eigen::Vector2d origin     = gridMap.getPosition() - 0.5 * gridMap.getLength().matrix() + 0.5 * resolution * Eigen::Vector2d::Ones();
 
         constexpr float nan               = std::numeric_limits<float>::quiet_NaN();
-        const bool      hasVariance       = gridMap.exists( "variance" );
+        const bool      hasVariance       = gridMap.exists( varianceLayer );
         const bool      hasTraversability = gridMap.exists( traversabilityLayer );
 
 
@@ -139,8 +141,8 @@ namespace locomotion_reference
             traversability.setConstant( rows, cols, nan );
         }
 
-        const grid_map::Matrix & elevationData      = gridMap.get( "elevation" );
-        const grid_map::Matrix * varianceData       = hasVariance ? &gridMap.get( "variance" ) : nullptr;
+        const grid_map::Matrix & elevationData      = gridMap.get( elevationLayer );
+        const grid_map::Matrix * varianceData       = hasVariance ? &gridMap.get( varianceLayer ) : nullptr;
         const grid_map::Matrix * traversabilityData = hasTraversability ? &gridMap.get( traversabilityLayer ) : nullptr;
 
 

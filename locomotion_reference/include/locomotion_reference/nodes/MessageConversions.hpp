@@ -69,11 +69,14 @@ namespace locomotion_reference
      * ( x_min, y_min ) the centre of the minimum corner cell. Missing variance / traversability layers stay empty (0 x 0),
      * which TerrainMap reads as "no layer".
      *
-     * @param gridMap              Grid map with an "elevation" layer and optional "variance" and score layers, odom frame.
+     * @param gridMap              Grid map with the height layer and optional variance and score layers, odom frame.
      * @param traversabilityLayer  Name of the layer copied as the traversability score (traversability_layer).
+     * @param elevationLayer       Name of the layer copied as the height, m (elevation_layer).
+     * @param varianceLayer        Name of the layer copied as the height variance, m^2 (variance_layer).
      * @return                     The same cells as a TerrainMap, odom frame.
      */
-    TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer = "traversability" );
+    TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer = "traversability",
+                                           const std::string & elevationLayer = "elevation", const std::string & varianceLayer = "variance" );
 
     /**
      * Convert the chosen footholds into the footholds message: a 4 x 3 table, row = leg (FL FR RL RR), column = x y z,
