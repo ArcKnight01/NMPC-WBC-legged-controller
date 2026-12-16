@@ -1,4 +1,5 @@
 # Log
+- Dec 16th, 2026 (43b1881): state_estimation external_odometry_rejection_anchor: keep leaves the odometry anchor unchanged on a rejected FAST-LIO sample (eq:se-odometry-increment-reference-keep, owner test C4); default reanchor unchanged.
 - Dec 16th, 2026 (0c09eef, c028391; traversability 66e3aa57, 88753aff; Diagrams 4355368): Checkpoint and opt-in candidate query counts, inference provenance, and sequential external-odometry increment-gate counts. Existing selection and fusion math retained. Focused ROS-free estimator pytest: 26 passed. Foothold gtest cases added and syntax-checked.
 - Dec 16th, 2026 (614a447; owner request "unconfirmed testing"): snapshot of the working tree: ISSUES.md additions from another session. Untested as a whole.
 - Dec 16th, 2026 (cee7dd5): `figure_format.create_figure` wraps a title longer than the figure width (one-panel figures cut it off at the right edge) and moves the subtitle down by the extra lines. Plotting only.
