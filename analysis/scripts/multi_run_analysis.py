@@ -58,6 +58,8 @@ def resample_path_by_arc_length( xy : np.ndarray, sample_count : int, arc_length
     """
 
 
+    # Reference: 07.07 eq:eval-arc-length-resample
+    # Companion: 07.07 eq:eval-arc-length-resample
     # pseudo-code:
     # s = cumulative sum of | p_k - p_(k-1) |, starting at 0;  u = linspace( 0, L, M );  q = interp( u, s, p ) per axis
 
@@ -86,6 +88,8 @@ def compute_mean_path( paths : list[ np.ndarray ], sample_count : int = 400 ) ->
     """
 
 
+    # Reference: 07.07 eq:eval-mean-path
+    # Companion: 07.07 eq:eval-mean-path
     # pseudo-code:
     # L = min over r of the arc length of path_r;  for each run r: q^r = resample_path_by_arc_length( path_r, M, L );  qbar = mean over r of q^r
 
@@ -114,6 +118,8 @@ def compute_cross_track_error( points : np.ndarray, polyline : np.ndarray ) -> n
     """
 
 
+    # Reference: 07.07 eq:eval-cross-track-error
+    # Companion: 07.07 eq:eval-cross-track-error
     # pseudo-code:
     # for each segment ( a, b ): lambda = clip( ( p - a ) . ( b - a ) / | b - a |^2, 0, 1 );  d_i = | p - ( a + lambda ( b - a ) ) |
     # d = min over segments of d_i
@@ -148,6 +154,8 @@ def compute_waypoint_advances( truth : pd.DataFrame, waypoints : np.ndarray, pas
     """
 
 
+    # Reference: 07.07 eq:eval-waypoint-advances
+    # Companion: 07.07 eq:eval-waypoint-advances
     # pseudo-code:
     # t_prev = -inf;  for each w_i: hits = t > t_prev with | p - w_i | < r;  if none: stop;  t_i = first hit;  t_prev = t_i
 
@@ -182,6 +190,8 @@ def compute_reference_heading( points : np.ndarray, polyline : np.ndarray ) -> n
     """
 
 
+    # Reference: 07.07 eq:eval-reference-heading
+    # Companion: 07.07 eq:eval-reference-heading
     # pseudo-code:
     # i*( p ) = argmin over segments of d_i( p ) (as compute_cross_track_error);  psi_ref = atan2( ab_y, ab_x ) of segment i*
 
@@ -209,6 +219,8 @@ def find_first_event( truth : pd.DataFrame, cross_track : np.ndarray, reference_
     """
 
 
+    # Reference: 07.07 eq:eval-first-event
+    # Companion: 07.07 eq:eval-first-event
     # pseudo-code:
     # for each test ( stumble, off route, turn-back ): t_k = first t where it holds;  event = the smallest t_k
 
@@ -267,6 +279,8 @@ def accumulate_on_grid( total : np.ndarray, count : np.ndarray, x : np.ndarray, 
     """
 
 
+    # Reference: 07.07 eq:eval-map-mean
+    # Companion: 07.07 eq:eval-map-mean
     # pseudo-code:
     # for each map cell c with finite v: g = ( floor( ( x_c - x_min ) / dc ), floor( ( y_c - y_min ) / dc ) );  S[ g ] += v;  N[ g ] += 1
 
