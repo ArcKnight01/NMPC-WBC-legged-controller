@@ -205,15 +205,17 @@ def create_figure( title : str, subtitle_lines : list[ str ], rows : int, column
                 current = f"{current}  ·  {item}" if current else item
         wrapped += textwrap.wrap( current, characters ) or [ "" ]
     subtitle_lines = wrapped
-    header = TITLE_HEIGHT + SUBTITLE_LINE * len( subtitle_lines ) + ( 0.45 if panel_titles else 0.2 ) + 0.2 * ( heading_lines - 1 )
+    title_lines = textwrap.wrap( title, int( ( width_estimate - 2.0 * SIDE_MARGIN ) * 72.0 / ( 20.0 * 0.6 ) ) ) or [ title ]   # a one-panel figure is too narrow for a long title
+    title_height = TITLE_HEIGHT + 0.36 * ( len( title_lines ) - 1 )
+    header = title_height + SUBTITLE_LINE * len( subtitle_lines ) + ( 0.45 if panel_titles else 0.2 ) + 0.2 * ( heading_lines - 1 )
     footer = LEGEND_LINE * legend_lines + 0.35 + CAPTION_LINE * ( caption_lines + 1 ) + 0.3
     width  = max( panel_size[ 0 ] * columns + SIDE_MARGIN * 2.0, 9.0 )
     height = panel_size[ 1 ] * rows + header + footer + 0.85
     figure = plt.figure( figsize = ( width, height ) )
     left   = SIDE_MARGIN / width
-    figure.text( left, 1.0 - 0.25 / height, title, fontsize = 20, fontweight = "bold", color = TITLE_COLOR, va = "top" )
+    figure.text( left, 1.0 - 0.25 / height, "\n".join( title_lines ), fontsize = 20, fontweight = "bold", color = TITLE_COLOR, va = "top" )
     for i, line in enumerate( subtitle_lines ):
-        figure.text( left, 1.0 - ( TITLE_HEIGHT + 0.12 + SUBTITLE_LINE * i ) / height, line, fontsize = 11.5 if i == 0 else 10.5,
+        figure.text( left, 1.0 - ( title_height + 0.12 + SUBTITLE_LINE * i ) / height, line, fontsize = 11.5 if i == 0 else 10.5,
                      fontweight = "bold" if i == 0 else "normal", color = SUBTITLE_COLOR, va = "top" )
     grid = figure.add_gridspec( rows, columns, left = left, right = 1.0 - SIDE_MARGIN / width * 0.6, top = 1.0 - header / height,
                                 bottom = ( footer + 0.85 ) / height, **gridspec )
