@@ -10,6 +10,8 @@ Repeated runs of one test, combined to average out run-to-run noise. Each --grou
     heading_events.png           reference, ground-truth and estimated heading, and ground-truth cross-track error with
                                  the waypoint advances, with time measured from each run's first event (stumble or
                                  turn-back), so the order of events can be read across runs
+    bspline_debug.png            with follower_reference bspline: every published B-spline reference, the estimate's
+                                 distance to the reference in force, and the command
     multi_run.csv                one row per run: goals or waypoints reached, first event time and kind, mean and
                                  maximum cross-track error, final yaw and position error
     python3 multi_run_analysis.py --group pitch1 <bag> <bag> <bag> --group pitch0 <bag> <bag> <bag>
@@ -25,10 +27,13 @@ import pathlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import rosbag2_py
+from rclpy.serialization import deserialize_message
+from rosidl_runtime_py.utilities import get_message
 from matplotlib.colors import LogNorm
 from goal_trajectory_analysis import get_run, plot_terrain
 from map_analysis import get_grid_map_cell_centres, get_grid_map_layer, get_ground_truth_heights, read_last_message
-from read_bags import ANALYSIS_ROOT
+from read_bags import ANALYSIS_ROOT, read_bag
 
 
 #: Odom-frame grid on which the final maps of a group are averaged: x and y bounds (m) and cell size (m).
@@ -410,6 +415,80 @@ def plot_heading_events( groups : list[ tuple[ str, list[ dict ] ] ], arguments 
     return figure, rows
 
 
+def read_all_paths( bag : pathlib.Path, topic : str ) -> list[ tuple[ float, np.ndarray ] ]:
+    """Every nav_msgs/Path message of a topic: ( receive time s, ( N, 2 ) x, y ); empty when the bag lacks the topic."""
+
+
+    reader = rosbag2_py.SequentialReader()
+    reader.open( rosbag2_py.StorageOptions( uri = str( bag ), storage_id = "" ), rosbag2_py.ConverterOptions( "", "" ) )
+    types = { t.name : t.type for t in reader.get_all_topics_and_types() }
+    if topic not in types:
+        return []
+    reader.set_filter( rosbag2_py.StorageFilter( topics = [ topic ] ) )
+    paths = []
+    while reader.has_next():
+        _, data, stamp = reader.read_next()
+        message = deserialize_message( data, get_message( types[ topic ] ) )
+        if message.poses:
+            paths.append( ( stamp * 1e-9, np.array( [ [ p.pose.position.x, p.pose.position.y ] for p in message.poses ] ) ) )
+    return paths
+
+
+def plot_bspline_debug( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict ) -> plt.Figure | None:
+    """
+    B-spline follower debugging, per group: every published reference (/waypoint_follower/reference) with the runs on top,
+    the estimate's distance to the reference in force at each time (eq:eval-cross-track-error against the latest
+    reference, which is what the follower tracks; the estimate, since the follower steers by it), and the command.
+    None when no run recorded the reference (follower_reference waypoint, or a bag from before 926dfe9).
+    """
+
+
+    references = { id( r ) : read_all_paths( bags[ id( r ) ], "/waypoint_follower/reference" ) for _, runs in groups for r in runs }
+    if not any( references.values() ):
+        return None
+    figure, axes = plt.subplots( 3, len( groups ), figsize = ( 8.0 * len( groups ), 13.0 ), squeeze = False,
+                                 gridspec_kw = { "height_ratios" : [ 2.2, 1, 1 ] } )
+    for column, ( label, runs ) in enumerate( groups ):
+        top, middle, bottom = axes[ 0 ][ column ], axes[ 1 ][ column ], axes[ 2 ][ column ]
+        plot_terrain( top, runs[ 0 ][ "description" ] )
+        for k, run in enumerate( runs ):
+            color, paths = f"C{k}", references[ id( run ) ]
+            for _, xy in paths[ :: max( 1, len( paths ) // 40 ) ]:
+                top.plot( xy[ :, 0 ], xy[ :, 1 ], "-", color = "grey", linewidth = 0.5, alpha = 0.4 )
+            top.plot( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], "-", color = color, linewidth = 1.5, label = f"run {k + 1} ground truth" )
+            top.plot( run[ "estimate" ][ "x" ], run[ "estimate" ][ "y" ], "--", color = color, linewidth = 1.0 )
+            if not paths:
+                continue
+            times = np.array( [ t for t, _ in paths ] )
+            estimate = run[ "estimate" ]
+            t0 = run[ "truth" ][ "t" ].iloc[ 0 ]
+            in_force = np.searchsorted( times, estimate[ "t" ].to_numpy(), side = "right" ) - 1
+            error = np.full( len( estimate ), np.nan )
+            for j in np.unique( in_force[ in_force >= 0 ] ):
+                rows = np.flatnonzero( in_force == j )
+                if len( paths[ j ][ 1 ] ) >= 2:
+                    error[ rows ] = compute_cross_track_error( estimate[ [ "x", "y" ] ].to_numpy()[ rows ], paths[ j ][ 1 ] )
+            middle.plot( estimate[ "t" ] - t0, error, "-", color = color, linewidth = 1.0, label = f"run {k + 1}" )
+            command = run.get( "command" )
+            if command is not None:
+                bottom.plot( command[ "t" ] - t0, command[ "vx" ], "-", color = color, linewidth = 1.0, label = f"run {k + 1} v_x" )
+                bottom.plot( command[ "t" ] - t0, command[ "vy" ], ":", color = color, linewidth = 1.0, label = f"run {k + 1} v_y" )
+                bottom.plot( command[ "t" ] - t0, command[ "wz" ], "--", color = color, linewidth = 0.8, label = f"run {k + 1} w_z" )
+        top.set_title( f"{label}: B-spline references (grey, every published one), ground truth (solid), estimate (dashed)", fontsize = 9 )
+        top.set_aspect( "equal" )
+        top.legend( loc = "best", fontsize = 7 )
+        middle.set_title( "estimate's distance to the reference in force (what the follower tracks)", fontsize = 9 )
+        middle.set_ylabel( "m" )
+        bottom.set_title( "command /cmd_vel: v_x, v_y (m/s), w_z (rad/s)", fontsize = 9 )
+        bottom.set_xlabel( "time from the run start (s)" )
+        for ax in ( middle, bottom ):
+            ax.grid( alpha = 0.3 )
+            ax.legend( loc = "best", fontsize = 6, ncol = 3 )
+    figure.suptitle( "B-spline follower debugging (ground truth for evaluation only)" )
+    figure.tight_layout()
+    return figure
+
+
 def main() -> None:
     """Combine the repeated runs of each --group and write the three figures and the per-run table."""
 
@@ -435,6 +514,7 @@ def main() -> None:
         runs = []
         for path in paths:
             run = get_run( path, label, arguments.tolerance, arguments.world )
+            run[ "command" ] = read_bag( path, topics = [ "/cmd_vel" ] ).get( "/cmd_vel" )
             bag = pathlib.Path( path ).expanduser()
             bags[ id( run ) ] = bag if bag.exists() else ANALYSIS_ROOT / "data" / path
             runs.append( run )
@@ -446,6 +526,9 @@ def main() -> None:
     plot_mean_maps( groups, bags, arguments.map_topic, arguments.costmap_topic ).savefig( output / "final_maps_mean.png", dpi = 120 )
     figure, rows = plot_heading_events( groups, arguments )
     figure.savefig( output / "heading_events.png", dpi = 150 )
+    bspline = plot_bspline_debug( groups, bags )
+    if bspline is not None:
+        bspline.savefig( output / "bspline_debug.png", dpi = 140 )
     table = pd.DataFrame( rows )
     table.to_csv( output / "multi_run.csv", index = False )
     print( table.to_string( index = False, float_format = lambda v : f"{v:.2f}" ) )
