@@ -234,3 +234,9 @@ Conventions shared by state estimation, the locomotion reference, the MPC and th
 
 - [traversability](https://gitlab.com/eece5554_rsn_project/traversability): Companion EECE5554 workspace with the elevation mapping, path planner and trajectory follower that feed this controller, and the Gazebo launches that run it.
 - [EECE555x Project Diagrams](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams): Source of the architecture diagrams in [`docs/diagrams/`](docs/diagrams/) and the equation references, with their generator.
+
+### Foothold and external odometry diagnostics
+
+The state estimator can append the cumulative sequential external-odometry increment-gate rejection count to `/state_estimation/innovation`. Set `publishers.innovation.include_odometry_rejection_count` to `true` to enable the sixth field. See the [topic contract](docs/notes/ros_topics.md).
+
+The foothold planner can publish per-tick height-query and fallback counts on `/foothold_planner/query_counts`. Set `publishers.query_counts.topic_name` to enable it and `inferred_layer` to the matching mapper mask when available.

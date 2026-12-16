@@ -105,7 +105,7 @@ namespace locomotion_reference
 
 
     TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer,
-                                           const std::string & elevationLayer, const std::string & varianceLayer )
+                                           const std::string & elevationLayer, const std::string & varianceLayer, const std::string & inferredLayer )
     {
 
 
@@ -116,7 +116,7 @@ namespace locomotion_reference
         // for each buffer index ( r, c ) with a position ( x, y ):
         //     ( i, j ) = round( ( ( x, y ) - origin ) / resolution )
         //     copy layer elevationLayer, varianceLayer and traversabilityLayer of ( r, c ) into elevation, variance and
-        //     traversability of ( i, j )
+        //     traversability of ( i, j ); copy the optional inference mask in the same cell order
 
 
         const grid_map::Size  size       = gridMap.getSize();
@@ -131,7 +131,7 @@ namespace locomotion_reference
 
 
         Eigen::MatrixXf elevation = Eigen::MatrixXf::Constant( rows, cols, nan );
-        Eigen::MatrixXf variance, traversability;
+        Eigen::MatrixXf variance, traversability, inferred;
         if ( hasVariance )
         {
             variance.setConstant( rows, cols, nan );
@@ -141,6 +141,13 @@ namespace locomotion_reference
             traversability.setConstant( rows, cols, nan );
         }
 
+        const bool hasInferenceMask = !inferredLayer.empty() && gridMap.exists( inferredLayer );
+        if ( hasInferenceMask )
+        {
+            inferred.setConstant( rows, cols, nan );
+        }
+
+        const grid_map::Matrix * inferredData       = hasInferenceMask ? &gridMap.get( inferredLayer ) : nullptr;
         const grid_map::Matrix & elevationData      = gridMap.get( elevationLayer );
         const grid_map::Matrix * varianceData       = hasVariance ? &gridMap.get( varianceLayer ) : nullptr;
         const grid_map::Matrix * traversabilityData = hasTraversability ? &gridMap.get( traversabilityLayer ) : nullptr;
@@ -172,11 +179,15 @@ namespace locomotion_reference
                 {
                     traversability( i, j ) = ( *traversabilityData )( r, c );
                 }
+                if ( inferredData != nullptr )
+                {
+                    inferred( i, j ) = ( *inferredData )( r, c );
+                }
             }
         }
 
 
-        return TerrainMap( origin, resolution, elevation, variance, traversability );
+        return TerrainMap( origin, resolution, elevation, variance, traversability, inferred );
     }
 
 

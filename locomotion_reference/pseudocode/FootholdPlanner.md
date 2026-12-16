@@ -382,7 +382,7 @@ void FootholdPlanner::planningTimerCallback()
     // v_cmd         = the commanded twist, or zero when older than cmd_vel_timeout
     // heading state = ( p, computeHeadingOrientation( q ), v_f )
     // nominal_i     = computeWorldPosition( p, q_psi, computeNominalFootholds( v_cmd, heading state, T_stance )_i ),  T_stance = computeStanceDurationFromSchedule( schedule )
-    // foothold_i    = solveFoothold( nominal_i.xy, terrain, previous_i, p_z - h )
+    // foothold_i    = solveFoothold( nominal_i.xy, terrain, previous_i, p_z - h, optional query counts )
     // previous_i    = none while leg i is in stance, else foothold_i.xy
     // publish the four footholds, then the foothold plan ( positions, normals, validity ) stamped now in the odometry frame
 
@@ -557,3 +557,7 @@ Arrival times use the node clock, so the ages follow sim time.
 ## Notes
 
 - Footholds are planned only from the latest inputs; nothing is predicted ahead of the stored odometry.
+
+### Query diagnostics
+
+With a query-count publisher configured, decode the optional inference mask on the same terrain snapshot as height and variance. Accumulate counts for one planning tick and publish them with the plan time and admitted terrain stamp, or stamp zero when the terrain header fails admission.

@@ -355,3 +355,31 @@ TEST( TerrainEstimate, VarianceAndScoreShareTheHeightSupport )
     // outside: nothing
     EXPECT_EQ( map.queryTerrainEstimate( Eigen::Vector2d( 10.0, 0.0 ) ).provenance, locomotion_reference::TerrainProvenance::none );
 }
+
+
+// Reference: alg:locomotion-query-terrain-estimate (08.02).
+TEST( TerrainMap, QueryReportsInferenceOnlyOnPositiveWeightSupport )
+{
+    const Eigen::MatrixXf elevation = Eigen::MatrixXf::Constant( 2, 2, 0.3f );
+    Eigen::MatrixXf inferred = Eigen::MatrixXf::Zero( 2, 2 );
+    inferred( 1, 1 ) = 1.0f;
+    const locomotion_reference::TerrainMap terrain( Eigen::Vector2d::Zero(), RESOLUTION, elevation, {}, {}, inferred );
+
+    const auto corner = terrain.queryTerrainEstimate( Eigen::Vector2d::Zero() );
+    ASSERT_TRUE( corner.hasInferredSupport.has_value() );
+    EXPECT_FALSE( *corner.hasInferredSupport );
+
+    const auto centre = terrain.queryTerrainEstimate( Eigen::Vector2d::Constant( RESOLUTION / 2.0 ) );
+    ASSERT_TRUE( centre.hasInferredSupport.has_value() );
+    EXPECT_TRUE( *centre.hasInferredSupport );
+    ASSERT_TRUE( centre.height.has_value() );
+    EXPECT_NEAR( *centre.height, 0.3, HEIGHT_TOLERANCE );
+
+    std::optional<bool> directSupport;
+    EXPECT_TRUE( terrain.getRawElevation( Eigen::Vector2d::Constant( RESOLUTION ), &directSupport ).has_value() );
+    ASSERT_TRUE( directSupport.has_value() );
+    EXPECT_TRUE( *directSupport );
+
+    const auto unknown = buildMap( elevation ).queryTerrainEstimate( Eigen::Vector2d::Zero() );
+    EXPECT_FALSE( unknown.hasInferredSupport.has_value() );
+}

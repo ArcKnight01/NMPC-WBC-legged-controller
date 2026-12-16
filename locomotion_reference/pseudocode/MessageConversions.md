@@ -187,7 +187,7 @@ $$
 
 ```cpp
 TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer,
-                                       const std::string & elevationLayer, const std::string & varianceLayer )
+                                       const std::string & elevationLayer, const std::string & varianceLayer, const std::string & inferredLayer )
 {
 
 
@@ -196,7 +196,7 @@ TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const 
     // for each buffer index ( r, c ) with a position ( x, y ):
     //     ( i, j ) = round( ( ( x, y ) - origin ) / resolution )
     //     copy layer elevationLayer, varianceLayer and traversabilityLayer of ( r, c ) into elevation, variance and
-    //     traversability of ( i, j )
+    //     traversability of ( i, j ); copy the optional inference mask in the same cell order
 
 
     const grid_map::Size  size       = gridMap.getSize();

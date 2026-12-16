@@ -34,7 +34,8 @@ namespace locomotion_reference
                             double                  resolution,
                             const Eigen::MatrixXf & elevation,
                             const Eigen::MatrixXf & variance,
-                            const Eigen::MatrixXf & traversability )
+                            const Eigen::MatrixXf & traversability,
+                            const Eigen::MatrixXf & inferred )
     {
 
 
@@ -47,6 +48,7 @@ namespace locomotion_reference
         this->elevation      = elevation;
         this->variance       = variance;
         this->traversability = traversability;
+        this->inferred       = inferred;
     }
 
 
@@ -175,6 +177,8 @@ namespace locomotion_reference
         //        (none: return an empty estimate)
         // z = sum_k w_k z_k;  P = computeSupportVariance( w, P_S );  tau = computeSupportTraversability( w, tau_S )
         // (a missing variance or traversability layer gives no P or tau)
+        // diagnostic provenance: any inferred cell with positive weight -> inferred;
+        // all positive-weight cells explicitly measured -> measured; otherwise unknown
 
 
         TerrainEstimate estimate;
@@ -258,7 +262,10 @@ namespace locomotion_reference
         const float        nan = std::numeric_limits<float>::quiet_NaN();
         const bool         hasVariance       = variance.rows() == elevation.rows() && variance.cols() == elevation.cols();
         const bool         hasTraversability = traversability.rows() == elevation.rows() && traversability.cols() == elevation.cols();
+        const bool         hasInferenceMask = inferred.rows() == elevation.rows() && inferred.cols() == elevation.cols();
         Eigen::VectorXd    heights( n ), variances( n ), traversabilities( n );
+        bool               hasInferredSupport = false;
+        bool               isSupportClassified = hasInferenceMask;
 
         for ( Eigen::Index k = 0; k < n; ++k )
         {
@@ -267,18 +274,27 @@ namespace locomotion_reference
             heights( k )          = elevation( i, j );
             variances( k )        = hasVariance       ? variance( i, j )       : nan;
             traversabilities( k ) = hasTraversability ? traversability( i, j ) : nan;
+            if ( hasInferenceMask && weights( k ) > 0.0 )
+            {
+                hasInferredSupport = hasInferredSupport || inferred( i, j ) == 1.0f;
+                isSupportClassified = isSupportClassified && ( inferred( i, j ) == 0.0f || inferred( i, j ) == 1.0f );
+            }
         }
 
         estimate.height         = weights.dot( heights );
         estimate.variance       = computeSupportVariance( weights, variances );
         estimate.traversability = computeSupportTraversability( weights, traversabilities );
+        if ( hasInferredSupport || isSupportClassified )
+        {
+            estimate.hasInferredSupport = hasInferredSupport;
+        }
 
 
         return estimate;
     }
 
 
-    std::optional<double> TerrainMap::getRawElevation( const Eigen::Vector2d & position ) const
+    std::optional<double> TerrainMap::getRawElevation( const Eigen::Vector2d & position, std::optional<bool> * hasInferredSupport ) const
     {
 
 
@@ -286,8 +302,13 @@ namespace locomotion_reference
         // pseudo-code:
         // ( i, j ) = round( ( position - origin ) / resolution ), clamped to the map
         // return elevation_ij if position is inside the map and elevation_ij is finite
+        // optionally report explicit measured/inferred provenance at the same cell
 
 
+        if ( hasInferredSupport )
+        {
+            hasInferredSupport->reset();
+        }
         if ( !isInside( position ) )
         {
             return std::nullopt;
@@ -297,6 +318,16 @@ namespace locomotion_reference
         const int    containingRow = std::clamp( static_cast<int>( std::lround( ( position.x() - origin.x() ) / resolution ) ), 0, getRows() - 1 );
         const int    containingCol = std::clamp( static_cast<int>( std::lround( ( position.y() - origin.y() ) / resolution ) ), 0, getColumns() - 1 );
         const double value         = elevation( containingRow, containingCol );
+
+        if ( hasInferredSupport && std::isfinite( value ) &&
+             inferred.rows() == elevation.rows() && inferred.cols() == elevation.cols() )
+        {
+            const float provenance = inferred( containingRow, containingCol );
+            if ( provenance == 0.0f || provenance == 1.0f )
+            {
+                *hasInferredSupport = provenance == 1.0f;
+            }
+        }
 
 
         return std::isfinite( value ) ? std::optional<double>( value ) : std::nullopt;

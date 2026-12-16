@@ -123,3 +123,25 @@ def test_covariance_intersection_gives_an_overconfident_filter_no_weight():
     fused      = update_state_with_odometry( state, np.array( [ 0.02, 0.0, 0.0 ] ), np.eye( 3 ), covariance, 22.46, IntersectionCriterion.DETERMINANT )
     sequential = update_state_with_odometry_sequential( state, np.array( [ 0.02, 0.0, 0.0 ] ), np.eye( 3 ), covariance )
     assert abs( fused.position[ 0 ] ) < 1e-6 and np.isclose( sequential.position[ 0 ], 0.02 / 26.0 )
+
+
+
+def test_rejected_yaw_jump_explains_the_anchor_policy_tradeoff():
+    """Characterize eq:se-odometry-increment-reference with a persistent source yaw jump."""
+    position = np.zeros( 3 )
+    rotation = np.eye( 3 )
+    jumped_rotation = rotation_z( 0.25 )
+    increment = compute_odometry_increment_residual( position, rotation, position, jumped_rotation,
+                                                     position, rotation, position, rotation )
+    assert not is_odometry_increment_consistent( increment, 0.05, 0.05 )
+
+    # Keeping the anchor but advancing the increment reference admits a constant jump on the next tick.
+    next_increment = compute_odometry_increment_residual( position, jumped_rotation, position, jumped_rotation,
+                                                          position, rotation, position, rotation )
+    assert is_odometry_increment_consistent( next_increment, 0.05, 0.05 )
+
+    # The current policy absorbs the jump into the anchor, leaving the absolute yaw residual zero.
+    anchor = compute_odometry_anchor_transform( position, rotation, np.eye( 4 ), position, jumped_rotation )
+    _, aligned_rotation = compute_odometry_pose_in_world( anchor, position, jumped_rotation )
+    assert np.allclose( anchor[ :3, :3 ], rotation_z( -0.25 ) )
+    assert np.allclose( aligned_rotation, rotation )

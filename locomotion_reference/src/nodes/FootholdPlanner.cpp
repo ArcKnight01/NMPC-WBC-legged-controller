@@ -206,6 +206,15 @@ namespace locomotion_reference
             throw std::invalid_argument( "elevation_layer and variance_layer must name two distinct layers" );
         }
 
+        descriptor.description = "Optional 0/1 measured/inferred mask for foothold query diagnostics.";
+        inferredLayer = declare_parameter( "inferred_layer", std::string(), descriptor );
+        descriptor.description = "Optional per-tick candidate query count topic. Empty disables publication.";
+        const std::string queryCountsTopic = declare_parameter( "publishers.query_counts.topic_name", std::string(), descriptor );
+        if ( !queryCountsTopic.empty() )
+        {
+            queryCountsPublisher = create_publisher<std_msgs::msg::Float64MultiArray>( queryCountsTopic, rclcpp::QoS( 1 ).reliable() );
+        }
+
         descriptor.description = "Grid map layer read as the traversability score.";
         traversabilityLayer = declare_parameter( "traversability_layer", std::string( "traversability" ), descriptor );
         if ( traversabilityLayer.empty() || traversabilityLayer == elevationLayer || traversabilityLayer == varianceLayer )
@@ -463,7 +472,12 @@ namespace locomotion_reference
         // only the layers the selector uses; fromMessage also undoes the message's circular buffer offset
         terrain = emptyTerrain;
         grid_map::GridMap gridMap;
-        if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, { elevationLayer, varianceLayer, traversabilityLayer }, false, false ) )
+        std::vector<std::string> layers = { elevationLayer, varianceLayer, traversabilityLayer };
+        if ( queryCountsPublisher && !inferredLayer.empty() )
+        {
+            layers.push_back( inferredLayer );
+        }
+        if ( !grid_map::GridMapRosConverter::fromMessage( *message, gridMap, layers, false, false ) )
         {
             RCLCPP_WARN_THROTTLE( get_logger(), *get_clock(), 5000, "Could not convert the terrain GridMap message" );
             return;
@@ -487,7 +501,7 @@ namespace locomotion_reference
         // as the odometry topic (ground truth vs the state estimator), or footholds land on the wrong part of the map.
         terrainHeader = message->header;
         terrainTime = message->header.stamp;
-        terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap, traversabilityLayer, elevationLayer, varianceLayer ) );
+        terrain = std::make_shared<const TerrainMap>( convertGridMapToTerrainMap( gridMap, traversabilityLayer, elevationLayer, varianceLayer, queryCountsPublisher ? inferredLayer : std::string() ) );
     }
 
 
@@ -584,6 +598,7 @@ namespace locomotion_reference
         // contacts at the current time (the same lookup as swing_leg_controller, so both agree on which legs swing)
         const uint8_t currentContacts = computeContactsAt( *latestGaitSchedule, now().seconds() );
         const double  fallbackHeight  = baseState.p.z() - nominalHeight;     // flat ground below the base when the map has no data
+        FootholdQueryCounts queryCounts;
 
         for ( int leg = 0; leg < NUM_LEGS; ++leg )
         {
@@ -599,7 +614,8 @@ namespace locomotion_reference
             }
 
             const Eigen::Vector3d nominal = computeWorldPosition( headingBaseState.p, headingBaseState.q, footholdsInHeading[ leg ] );
-            latestFootholds[ leg ]        = footholdSelector->solveFoothold( nominal.head<2>(), currentTerrain, previousSelections[ leg ], fallbackHeight );
+            latestFootholds[ leg ]        = footholdSelector->solveFoothold( nominal.head<2>(), currentTerrain, previousSelections[ leg ], fallbackHeight,
+                                                                          queryCountsPublisher ? &queryCounts : nullptr );
 
             if ( !isInStance )
             {
@@ -656,6 +672,17 @@ namespace locomotion_reference
                     break;
                 }
             }
+        }
+
+        if ( queryCountsPublisher )
+        {
+            std_msgs::msg::Float64MultiArray queryMessage;
+            queryMessage.data = { planTime, isTerrainFresh ? rclcpp::Time( plan.terrain_header.stamp ).seconds() : 0.0,
+                static_cast<double>( queryCounts.bilinear ), static_cast<double>( queryCounts.nearest ),
+                static_cast<double>( queryCounts.direct ), static_cast<double>( queryCounts.missing ),
+                static_cast<double>( queryCounts.fallback ), static_cast<double>( queryCounts.measured ),
+                static_cast<double>( queryCounts.inferred ), static_cast<double>( queryCounts.unknownSupport ) };
+            queryCountsPublisher->publish( queryMessage );
         }
 
         // publishers.foothold_plan.fps > 0: skip a message within 1 / fps s of the last published one ( a clock reset publishes at once )

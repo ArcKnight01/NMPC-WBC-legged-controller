@@ -90,6 +90,20 @@ namespace locomotion_reference
     };
 
 
+    /// Candidate-height lookups and fallback selections within one planning tick.
+    struct FootholdQueryCounts
+    {
+        unsigned int bilinear = 0;
+        unsigned int nearest = 0;
+        unsigned int direct = 0;
+        unsigned int missing = 0;
+        unsigned int fallback = 0;
+        unsigned int measured = 0;
+        unsigned int inferred = 0;
+        unsigned int unknownSupport = 0;
+    };
+
+
     /**
      * Implements the foothold search: moves a nominal (Raibert) foothold to the cheapest nearby cell of the terrain map
      * and sets its height and terrain normal.
@@ -130,13 +144,15 @@ namespace locomotion_reference
              * @param terrain            Height map, world frame.
              * @param previousSelection  Last tick's selection for this leg, world x, y, m, or std::nullopt at lift-off.
              * @param fallbackHeight     World z of the ground to use when the map cannot answer, m (the offset is added to it).
+             * @param queryCounts        Optional counters for candidate queries and fallback selections.
              * @return                   The chosen touchdown point (world x, y, z, m), the unit terrain normal there (world
              *                           frame), whether it came from the map, and its cost.
              */
             FootholdResult solveFoothold( const Eigen::Vector2d &                 nominal,
                                            const TerrainMap &                      terrain,
                                            const std::optional<Eigen::Vector2d> & previousSelection,
-                                           double                                  fallbackHeight ) const;
+                                           double                                  fallbackHeight,
+                                           FootholdQueryCounts *                   queryCounts = nullptr ) const;
 
         private:
 

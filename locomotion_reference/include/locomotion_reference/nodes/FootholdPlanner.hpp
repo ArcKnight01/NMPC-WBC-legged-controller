@@ -67,6 +67,7 @@ namespace locomotion_reference
             /// Name of the grid map layer read as the traversability score (traversability_layer).
             std::string traversabilityLayer;
             std::string elevationLayer;   // elevation_layer: the grid map layer read as the height, m
+            std::string inferredLayer;    // Optional inference mask for diagnostic queries.
             std::string varianceLayer;    // variance_layer: the grid map layer read as the height variance, m^2
 
             // parameters
@@ -184,6 +185,9 @@ namespace locomotion_reference
 
             /// Publisher of the footholds table (12 values, odom frame).
             rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr                             footholdsPublisher;
+
+            /// Optional publisher of per-planning-tick candidate query counts.
+            rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr queryCountsPublisher;
 
             /// Publisher of the foothold plan.
             rclcpp::Publisher<traversability_aware_legged_interfaces::msg::FootholdPlan>::SharedPtr    footholdPlanPublisher;

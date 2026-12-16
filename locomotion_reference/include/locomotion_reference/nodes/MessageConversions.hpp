@@ -73,10 +73,12 @@ namespace locomotion_reference
      * @param traversabilityLayer  Name of the layer copied as the traversability score (traversability_layer).
      * @param elevationLayer       Name of the layer copied as the height, m (elevation_layer).
      * @param varianceLayer        Name of the layer copied as the height variance, m^2 (variance_layer).
+     * @param inferredLayer        Optional name of the inference mask.
      * @return                     The same cells as a TerrainMap, odom frame.
      */
     TerrainMap convertGridMapToTerrainMap( const grid_map::GridMap & gridMap, const std::string & traversabilityLayer = "traversability",
-                                           const std::string & elevationLayer = "elevation", const std::string & varianceLayer = "variance" );
+                                           const std::string & elevationLayer = "elevation", const std::string & varianceLayer = "variance",
+                                           const std::string & inferredLayer = "" );
 
     /**
      * Convert the chosen footholds into the footholds message: a 4 x 3 table, row = leg (FL FR RL RR), column = x y z,

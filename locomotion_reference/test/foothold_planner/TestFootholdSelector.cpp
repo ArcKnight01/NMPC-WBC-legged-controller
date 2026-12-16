@@ -566,3 +566,28 @@ TEST( FootholdSelector, ProvisionalOnlyWhenTheChosenCellLacksData )
     EXPECT_FALSE( fallback.isFromMap );
     EXPECT_TRUE( fallback.isProvisional );
 }
+
+
+// Reference: alg:locomotion-solve-foothold (08.02).
+TEST( FootholdSelector, QueryCountsLeaveTheSelectedFootholdUnchanged )
+{
+    locomotion_reference::FootholdSelectorParameters parameters;
+    parameters.searchRadius = 0.0;
+    const locomotion_reference::FootholdSelector selector( parameters );
+    const Eigen::Vector2d nominal = Eigen::Vector2d::Constant( FOOTHOLD_RESOLUTION / 2.0 );
+    const Eigen::MatrixXf elevation = Eigen::MatrixXf::Constant( 2, 2, 0.3f );
+    const Eigen::MatrixXf inferred = Eigen::MatrixXf::Ones( 2, 2 );
+    const locomotion_reference::TerrainMap terrain( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, elevation, {}, {}, inferred );
+    locomotion_reference::FootholdQueryCounts queryCounts;
+
+    const auto selected = selector.solveFoothold( nominal, terrain, std::nullopt, 0.0, &queryCounts );
+    EXPECT_TRUE( selected.position.isApprox( selector.solveFoothold( nominal, terrain, std::nullopt, 0.0 ).position ) );
+    EXPECT_GT( queryCounts.bilinear, 0u );
+    EXPECT_EQ( queryCounts.bilinear, queryCounts.inferred );
+    EXPECT_EQ( queryCounts.fallback, 0u );
+
+    const auto fallback = selector.solveFoothold( nominal, locomotion_reference::TerrainMap(), std::nullopt, 0.1, &queryCounts );
+    EXPECT_FALSE( fallback.isFromMap );
+    EXPECT_GT( queryCounts.missing, 0u );
+    EXPECT_EQ( queryCounts.fallback, 1u );
+}

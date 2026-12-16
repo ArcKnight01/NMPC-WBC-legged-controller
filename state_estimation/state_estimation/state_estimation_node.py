@@ -294,6 +294,11 @@ class StateEstimationNode( Node ):
         self.__odometry_fps   = float( self.declare_parameter( "publishers.odometry.fps", 0.0,
                                                                ParameterDescriptor( description = "Most odometry messages per second, Hz; 0 publishes every correction." ) ).value )
 
+        #: Whether the innovation message appends the sequential external odometry rejection count.
+        self.__include_odometry_rejection_count = bool( self.declare_parameter(
+            "publishers.innovation.include_odometry_rejection_count", False,
+            ParameterDescriptor( description = "Append the cumulative sequential external odometry increment-gate rejection count." ) ).value )
+
         #: Most innovation messages per second; 0 publishes every correction, Hz.
         self.__innovation_fps = float( self.declare_parameter( "publishers.innovation.fps", 0.0,
                                                                ParameterDescriptor( description = "Most innovation messages per second, Hz; 0 publishes every correction." ) ).value )
@@ -579,6 +584,9 @@ class StateEstimationNode( Node ):
         #: (p_odo, R_odo, p_hat, R_hat) in the world frame at the previous odometry sample, after its fusion.
         self.__external_odometry_previous = None
 
+        #: Number of failed sequential external odometry increment checks in the current clock epoch.
+        self.__external_odometry_rejection_count = 0
+
 
         sensor_qos                       = QoSProfile( reliability = ReliabilityPolicy.BEST_EFFORT, history = HistoryPolicy.KEEP_LAST,
                                                        depth = max( 1, sensor_qos_depth ) )   # 1 kHz sensors; older samples are useless to the filter
@@ -815,6 +823,7 @@ class StateEstimationNode( Node ):
             self.__external_odometry_sample = None                     # the anchor and the gate reference belong to the old run
             self.__transform_world_odom = None
             self.__external_odometry_previous = None
+            self.__external_odometry_rejection_count = 0
             self.__joint_positions = None
             self.__joint_velocities = {}
             self.__joint_state_history.clear()
@@ -933,7 +942,10 @@ class StateEstimationNode( Node ):
         clock_time = self.get_clock().now().nanoseconds * 1e-9
         if not ( self.__innovation_fps > 0.0 and self.__last_innovation_message_time <= clock_time < self.__last_innovation_message_time + 1.0 / self.__innovation_fps ):
             self.__last_innovation_message_time = clock_time
-            self.__innovation_publisher.publish( Float64MultiArray( data = [ stamp, nis_kinematics, float( dof_kinematics ), nis_odometry, float( dof_odometry ) ] ) )
+            innovation_data = [ stamp, nis_kinematics, float( dof_kinematics ), nis_odometry, float( dof_odometry ) ]
+            if self.__include_odometry_rejection_count:
+                innovation_data.append( float( self.__external_odometry_rejection_count ) )
+            self.__innovation_publisher.publish( Float64MultiArray( data = innovation_data ) )
         self.publish_odometry( message, gyro )
 
 
@@ -964,7 +976,7 @@ class StateEstimationNode( Node ):
         # Reference: eq:se-odometry-covariance-layout, eq:se-odometry-covariance-scale, eq:se-odometry-delayed-residual,
         #            eq:se-odometry-selection, eq:se-odometry-selected-measurement, eq:se-odometry-post-update-pose,
         #            eq:se-odometry-increment-reference
-        # Companion: ../pseudocode/odometry_fusion.md (blocks 1, 2a, 2, 3a, 3b, 4, update: 12b delayed and selected sequential, or 12 covariance intersection)
+        # Companion: ../pseudocode/state_estimation_node.md#fuse-external-odometry-pseudocode
         # pseudo-code (sequential):
         # if no sample, or not is_odometry_fusion_due( t_o, t_last_fused, Delta t_fuse ): return
         # if t_o > t: keep the sample for a later tick ; if t - t_o > max_delay: drop it
@@ -978,6 +990,7 @@ class StateEstimationNode( Node ):
         #     x, eta, m = update_state_with_selected_odometry( x, r, R_odo, R_hat( t_o ), dof )
         #     reference = ( p_B, R_B, compute_post_update_pose( p_hat( t_o ), R_hat( t_o ), p^-, R^-, p^+, R^+ ) )
         # else:                                                          eq:se-odometry-increment-reference
+        #     increment the external odometry rejection count
         #     T_WO = compute_odometry_anchor_transform( p_hat( t_o ), R_hat( t_o ), T_body_B, p_odo, R_odo )
         #     reference = ( p_hat( t_o ), R_hat( t_o ), p_hat( t_o ), R_hat( t_o ) )
         nothing = ( float( "nan" ), 0 )
@@ -1037,6 +1050,9 @@ class StateEstimationNode( Node ):
         self.__last_odometry_fused_time = odom_time
         if not is_odometry_increment_consistent( increment_residual, self.__external_odometry_increment_position_max,
                                                  self.__external_odometry_increment_rotation_max ):
+
+            # Record the gate result before applying the existing anchor policy.
+            self.__external_odometry_rejection_count += 1
 
             # rejected: re-anchor at the filter pose at t_o, so a persistent jump is absorbed by T_WO instead of fused at the next sample
             self.__transform_world_odom       = compute_odometry_anchor_transform( estimate_position, estimate_rotation,

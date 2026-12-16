@@ -48,7 +48,8 @@ namespace locomotion_reference
     FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &                 nominal,
                                                      const TerrainMap &                      terrain,
                                                      const std::optional<Eigen::Vector2d> & previousSelection,
-                                                     double                                  fallbackHeight ) const
+                                                     double                                  fallbackHeight,
+                                                     FootholdQueryCounts *                   queryCounts ) const
     {
 
 
@@ -72,17 +73,57 @@ namespace locomotion_reference
 
 
         // One support for height, variance and score: the raw containing cell in strict mode, else queryTerrainEstimate.
-        const auto getCandidateEstimate = [ & ]( const Eigen::Vector2d & candidate )
+        const auto getCandidateEstimate = [ & ]( const Eigen::Vector2d & candidate, bool countQuery )
         {
-            if ( !parameters.requireTraversability )
-            {
-                return terrain.queryTerrainEstimate( candidate );
-            }
             TerrainEstimate estimate;
-            estimate.height         = terrain.getRawElevation( candidate );
-            estimate.variance       = terrain.getVariance( candidate );
-            estimate.traversability = terrain.getTraversability( candidate );
-            estimate.provenance     = estimate.height ? TerrainProvenance::nearest_cell : TerrainProvenance::none;
+            if ( parameters.requireTraversability )
+            {
+                estimate.height         = terrain.getRawElevation( candidate, queryCounts && countQuery ? &estimate.hasInferredSupport : nullptr );
+                estimate.variance       = terrain.getVariance( candidate );
+                estimate.traversability = terrain.getTraversability( candidate );
+                estimate.provenance     = estimate.height ? TerrainProvenance::nearest_cell : TerrainProvenance::none;
+            }
+            else
+            {
+                estimate = terrain.queryTerrainEstimate( candidate );
+            }
+
+            // Count the scoring query once, including a strict containing-cell query.
+            if ( queryCounts && countQuery )
+            {
+                if ( !estimate.height )
+                {
+                    ++queryCounts->missing;
+                }
+                else
+                {
+                    if ( parameters.requireTraversability )
+                    {
+                        ++queryCounts->direct;
+                    }
+                    else if ( estimate.provenance == TerrainProvenance::interpolated )
+                    {
+                        ++queryCounts->bilinear;
+                    }
+                    else
+                    {
+                        ++queryCounts->nearest;
+                    }
+
+                    if ( !estimate.hasInferredSupport.has_value() )
+                    {
+                        ++queryCounts->unknownSupport;
+                    }
+                    else if ( *estimate.hasInferredSupport )
+                    {
+                        ++queryCounts->inferred;
+                    }
+                    else
+                    {
+                        ++queryCounts->measured;
+                    }
+                }
+            }
             return estimate;
         };
 
@@ -93,7 +134,7 @@ namespace locomotion_reference
         // score one candidate; nothing when its elevation is unknown
         auto computeCandidateCost = [ & ]( const Eigen::Vector2d & candidate ) -> std::optional<double>
         {
-            const TerrainEstimate estimate = getCandidateEstimate( candidate );
+            const TerrainEstimate estimate = getCandidateEstimate( candidate, true );
 
             if ( !estimate.height )
             {
@@ -191,7 +232,7 @@ namespace locomotion_reference
 
         if ( hasBest )
         {
-            const TerrainEstimate bestEstimate = getCandidateEstimate( bestPosition );
+            const TerrainEstimate bestEstimate = getCandidateEstimate( bestPosition, false );
             const double          bestHeight   = *bestEstimate.height;
 
             result.position  = Eigen::Vector3d( bestPosition.x(), bestPosition.y(), bestHeight + parameters.footHeightOffset );
@@ -203,6 +244,10 @@ namespace locomotion_reference
         }
         else
         {
+            if ( queryCounts )
+            {
+                ++queryCounts->fallback;
+            }
             result.position  = Eigen::Vector3d( nominal.x(), nominal.y(), fallbackHeight + parameters.footHeightOffset );
             result.normal    = Eigen::Vector3d::UnitZ();
             result.isFromMap = false;

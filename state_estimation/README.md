@@ -41,7 +41,7 @@ Propagates the contact-aided EKF with every IMU sample, corrects it at stamp-bas
 **Publishers:**
 
 - `/state_estimation/odom` (`nav_msgs/msg/Odometry`): Base pose in `odom` and twist in `base` (or in the world frame with `twist_frame: world`); the topic is set by `output_topic` (`/odom` to feed the OCS2 controller).
-- `/state_estimation/innovation` (`std_msgs/msg/Float64MultiArray`): One `[t, NIS_kin, dof_kin, NIS_odo, dof_odo]` per correction tick: the normalized innovation squared of the kinematic update and of the external odometry update, with their dimensions (`nan`, `0` when that update did not run). A consistent filter gives NIS/dof near 1.
+- `/state_estimation/innovation` (`std_msgs/msg/Float64MultiArray`): One `[t, NIS_kin, dof_kin, NIS_odo, dof_odo]` per correction tick: the normalized innovation squared of the kinematic update and of the external odometry update, with their dimensions (`nan`, `0` when that update did not run). A consistent filter gives NIS/dof near 1. With `publishers.innovation.include_odometry_rejection_count:=true`, a sixth field reports cumulative sequential external-odometry increment-gate rejections since start or node-clock rewind.
 - `/state_estimation/measured_contact` (`traversability_aware_legged_interfaces/msg/MeasuredFootContact`): Per-foot measured contact and touchdown stamp, for the WBC; reliable, depth 10.
 
 **Subscribers:**

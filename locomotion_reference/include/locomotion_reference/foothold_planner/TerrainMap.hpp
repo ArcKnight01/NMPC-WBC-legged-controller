@@ -44,6 +44,9 @@ namespace locomotion_reference
 
         /// Which support the estimate came from.
         TerrainProvenance     provenance = TerrainProvenance::none;
+
+        /// True if any positive-weight cell was inferred, false for all measured, empty for unknown provenance.
+        std::optional<bool>    hasInferredSupport;
     };
 
 
@@ -117,12 +120,14 @@ namespace locomotion_reference
              * @param elevation       Terrain height per cell, m, world z. NaN where unknown.
              * @param variance        Height variance per cell, m^2. NaN where unknown. May be empty (0x0).
              * @param traversability  Traversability per cell in [0, 1], 1 = easy. NaN where unknown. May be empty (0x0).
+             * @param inferred        Optional 0/1 measured/inferred support mask.
              */
             TerrainMap( const Eigen::Vector2d & origin,
                         double                  resolution,
                         const Eigen::MatrixXf & elevation,
                         const Eigen::MatrixXf & variance,
-                        const Eigen::MatrixXf & traversability );
+                        const Eigen::MatrixXf & traversability,
+                        const Eigen::MatrixXf & inferred = Eigen::MatrixXf() );
 
 
             /**
@@ -171,7 +176,7 @@ namespace locomotion_reference
              * @param position  World x, y, m.
              * @return          Height, m, or std::nullopt when outside the map or the cell has no finite height.
              */
-            std::optional<double> getRawElevation( const Eigen::Vector2d & position ) const;
+            std::optional<double> getRawElevation( const Eigen::Vector2d & position, std::optional<bool> * hasInferredSupport = nullptr ) const;
 
 
             /**
@@ -272,5 +277,8 @@ namespace locomotion_reference
 
             /// Traversability per cell in [ 0, 1 ], 1 = easy; NaN where unknown; empty (0 x 0) when the layer is missing.
             Eigen::MatrixXf traversability;
+
+            /// Optional map provenance: 0 measured, 1 inferred, NaN unknown.
+            Eigen::MatrixXf inferred;
     };
 }

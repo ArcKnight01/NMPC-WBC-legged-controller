@@ -74,7 +74,7 @@ $$
 FootholdResult FootholdSelector::solveFoothold( const Eigen::Vector2d &                 nominal,
                                                  const TerrainMap &                      terrain,
                                                  const std::optional<Eigen::Vector2d> & previousSelection,
-                                                 double                                  fallbackHeight ) const
+                                                 double                                  fallbackHeight, FootholdQueryCounts * queryCounts ) const
 {
 
 
@@ -400,3 +400,7 @@ double selectSwingApexHeight( const TerrainMap &                     terrain,
 ## Notes
 
 - Candidate scoring is a local search on map cells, not the optimization of the cited work.
+
+### Query diagnostics
+
+Optional diagnostics count the height lookup used to score each candidate. They exclude the repeated winner lookup, normal and swing-apex samples. A missing query records a candidate without height. A fallback records a leg without a selected candidate. Strict containing-cell queries use the mask at that cell when available.

@@ -44,7 +44,7 @@ TerrainMap::TerrainMap( const Eigen::Vector2d & origin,
                         double                  resolution,
                         const Eigen::MatrixXf & elevation,
                         const Eigen::MatrixXf & variance,
-                        const Eigen::MatrixXf & traversability )
+                        const Eigen::MatrixXf & traversability, const Eigen::MatrixXf & inferred )
 {
 
 
@@ -634,6 +634,7 @@ else:  S = { nearest valid cell among the containing cell and its 8 neighbours }
        (none: return an empty estimate)
 z = sum_k w_k z_k;  P = computeSupportVariance( w, P_S );  tau = computeSupportTraversability( w, tau_S )
 (a missing variance or traversability layer gives no P or tau)
+diagnostic: any positive-weight inferred cell -> inferred; all measured -> measured; otherwise unknown
 ```
 
 The variance is the weighted mean, not the smaller $\sum w_k^2 P_k$: interpolation never makes a foothold look more certain than its cells. `getVariance` and `getTraversability` (containing cell) are kept for the strict foothold path.
@@ -657,4 +658,5 @@ Use the same containing-cell convention as `getTraversability`.
 if position is outside the map: return no height
 ( i, j ) = round( ( position - origin ) / resolution ), clamped to the map
 return elevation[ i, j ] if finite, otherwise return no height
+optionally report explicit measured or inferred provenance at ( i, j )
 ```

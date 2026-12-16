@@ -523,11 +523,35 @@ def imu_callback( self, message : Imu ) -> None:
             self.__state = update_state_with_imu_orientation( self.__state, rotation_measured, self.__orientation_source, self.__noise )
     self.__pose_history.append( ( stamp, self.__state.position, self.__state.rotation ) )
     nis_odometry, dof_odometry = self.fuse_external_odometry( stamp )
-    self.__innovation_publisher.publish( Float64MultiArray( data = [ stamp, nis_kinematics, float( dof_kinematics ), nis_odometry, float( dof_odometry ) ] ) )
+    # when the innovation publisher is due:
+    #     data = [ stamp, NIS_kin, dof_kin, NIS_odo, dof_odo ]
+    #     if include_odometry_rejection_count: append the cumulative count to data
+    #     publish data
+    # on a node-clock rewind reset the count along with the anchor
     self.publish_odometry( message, gyro )
 ```
 
 With $N_{\mathrm{dec}} > 1$ only every $N_{\mathrm{dec}}$-th sample is processed and $\Delta t_k$ spans the skipped ones; the attitude measurement $\mathbf R(\mathbf q_k)$ is passed only for `imu_tilt` or `imu_full`, and the steps themselves are in [ekf_core](ekf_core.md).
+
+### Count sequential external odometry rejections
+
+<a id="fuse-external-odometry-pseudocode"></a>
+
+[eq:se-odometry-increment-reference](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/03_odometry_fusion_and_output.md#eq:se-odometry-increment-reference) · [Live method](../state_estimation/state_estimation_node.py#L960)
+
+```python
+def fuse_external_odometry( self, stamp : float ) -> tuple[ float, int ]:
+
+    # pseudo-code:
+    # covariance intersection: apply its existing admission and update, with no sequential increment count
+    # sequential: align the sample and retrieve the estimate at the source stamp
+    # first usable sample: initialize the anchor and increment reference
+    # otherwise: transform the source pose and evaluate the increment gate
+    # consistent: apply the delayed residual update and save the post-update reference
+    # rejected: increment the count, re-anchor and reset the reference as in eq:se-odometry-increment-reference
+```
+
+The counter measures failed sequential increment-gate checks. Expired, future, rate-limited or unaligned samples and the initial anchor do not increment it. The covariance-intersection branch does not use this gate. The existing five innovation fields keep their order and default size.
 
 ## 5. Publish the estimate as odometry
 
