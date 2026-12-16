@@ -5,9 +5,10 @@ Repeated runs of one test, combined to average out run-to-run noise. Each --grou
 (e.g. three runs of the same settings). Per group, one plot per figure (groups side by side when 2 or 3 are compared):
     goal_trajectories_multi.png  every run's ground truth and estimate overlaid on the terrain, the mean ground-truth
                                  path, the goals, and the goals reached per run and on average
-    final_map_elevation.png, final_map_variance.png, final_map_footprint_cost.png (when a costmap was recorded)
-                                 the final elevation, its reported variance and the costmap's footprint cost (lethal cells
-                                 bright red), each averaged over the group's runs on one odom grid (cells need 2 valid runs)
+    final_map_elevation.png, final_map_variance.png, final_map_footprint_cost.png (when a costmap was recorded),
+    final_map_traversability.png (when the map has geometric_traversability or traversability)
+                                 the final elevation, its reported variance, the costmap's footprint cost (lethal cells
+                                 bright red) and the traversability (0 lethal to 1 free), each averaged over the group's runs on one odom grid (cells need 2 valid runs)
     elevation_error_signed.png, elevation_error_rms.png
                                  the mean signed and root-mean-square error of the final elevation against the exact ground
                                  truth height (cm)
@@ -269,7 +270,8 @@ def get_reference_path( run : dict ) -> np.ndarray | None:
 
 
 def get_final_layers( bag : pathlib.Path, map_topic : str, costmap_topic : str, run : dict ) -> dict:
-    """Final elevation, its error against the exact ground truth height, variance and footprint cost, with their cell centres."""
+    """Final elevation, its error against the exact ground truth height, variance, traversability ( geometric_traversability, else
+    traversability ) and footprint cost, with their cell centres."""
 
 
     layers = {}
@@ -285,6 +287,10 @@ def get_final_layers( bag : pathlib.Path, map_topic : str, costmap_topic : str, 
             layers[ "elevation error" ] = ( x, y, e - np.nanmedian( e ) if np.isfinite( e ).any() else e )
         if "variance" in elevation_map.layers:
             layers[ "variance" ] = ( x, y, np.where( np.isfinite( h ), get_grid_map_layer( elevation_map, "variance" ), np.nan ) )
+        for name in ( "geometric_traversability", "traversability" ):        # the first present; NaN is unknown
+            if name in elevation_map.layers:
+                layers[ "traversability" ] = ( x, y, get_grid_map_layer( elevation_map, name ) )
+                break
     costmap = read_last_message( bag, costmap_topic )
     if costmap is not None and "footprint_cost" in costmap.layers:
         x, y = get_grid_map_cell_centres( costmap )
@@ -377,7 +383,7 @@ def get_mean_layers( runs : list[ dict ], bags : dict, map_topic : str, costmap_
 
 
     shape = ( int( round( ( GRID_BOUNDS[ 1 ] - GRID_BOUNDS[ 0 ] ) / GRID_CELL ) ), int( round( ( GRID_BOUNDS[ 3 ] - GRID_BOUNDS[ 2 ] ) / GRID_CELL ) ) )
-    names = [ "elevation", "elevation error", "squared elevation error", "variance", "footprint cost", "lethal" ]
+    names = [ "elevation", "elevation error", "squared elevation error", "variance", "traversability", "footprint cost", "lethal" ]
     sums = { n : ( np.zeros( shape ), np.zeros( shape ) ) for n in names }
     for run in runs:
         layers = get_final_layers( bags[ id( run ) ], map_topic, costmap_topic, run )
@@ -457,7 +463,12 @@ def plot_mean_maps( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict, ma
                  [ "Variance is the mapper's mean reported variance (reset-range values of 100 m² and above excluded), not the spread across runs." ] ),
                ( "final_map_footprint_cost", "Final costmap: mean footprint cost", "footprint cost", costmap_topic,
                  { "cmap" : "Greys", "norm" : LogNorm( *limits[ "footprint cost" ] ) }, "Cost per metre (log scale)",
-                 [ "Footprint cost averages only finite nonlethal costs; a cell lethal in any run is bright red." ] ) ][ : 3 if has_cost else 2 ]
+                 [ "Footprint cost averages only finite nonlethal costs; a cell lethal in any run is bright red." ] ),
+               ( "final_map_traversability", "Final terrain map: mean traversability", "traversability", map_topic,
+                 { "cmap" : "RdYlGn", "vmin" : 0.0, "vmax" : 1.0 }, "Traversability (0 lethal to 1 free)",
+                 [ "The mapper's geometric_traversability layer (else traversability); unknown cells are blank." ] ) ]
+    has_traversability = any( sums[ label ][ "traversability" ][ 1 ].any() for label, _ in groups )
+    layers = [ l for l in layers if ( l[ 2 ] != "footprint cost" or has_cost ) and ( l[ 2 ] != "traversability" or has_traversability ) ]
     for key, title, name, topic, options, unit, layer_notes in layers:
         figure, axes = create_figure( title, subtitle, 1, len( groups ), heading_lines = heading_lines, panel_size = ( 6.0, 6.0 ),
                                       legend_lines = 1, caption_lines = 4 + len( groups ) // 2, wspace = 0.35 )
@@ -471,7 +482,7 @@ def plot_mean_maps( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict, ma
                 ax.plot( run[ "truth" ][ "x" ], run[ "truth" ][ "y" ], color = SIMULATOR_STYLE[ "color" ], linewidth = 0.8, alpha = 0.8 )
         handles = [ matplotlib.patches.Patch( color = LETHAL_COLOR, label = "Lethal in any run" ) ] * ( name == "footprint cost" ) + [ trajectory_handle, no_data_handle ]
         figures[ key ] = finish_figure( figure, handles, f"Final {name} from the last recorded message of each bag ({topic}), on one 5 cm odom-frame grid.",
-                                        [ runs_note + "." ] + layer_notes + [ shared_limits.strip() ]
+                                        [ runs_note + "." ] + layer_notes + ( [ shared_limits.strip() ] if name != "traversability" else [ "Fixed colour limits 0 to 1." ] )
                                         + ( [ f"No footprint costmap was recorded ({costmap_topic} absent: planner off)." ] if not has_cost and name == "elevation" else [] ) )
 
     summary, signed, rms = [], {}, {}
