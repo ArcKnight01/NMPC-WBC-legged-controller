@@ -328,6 +328,23 @@ namespace locomotion_reference
         selectorParameters.footHeightOffset = declare_parameter( "selector.foot_height_offset", DEFAULT_SELECTOR_FOOT_HEIGHT_OFFSET, descriptor );
         footHeightOffset = selectorParameters.footHeightOffset;     // also the delta of the swing apex check
 
+        descriptor.description = "g_P: exclude foothold candidates whose support variance is missing or above selector.maximum_variance (eq:locomotion-variance-admission); false keeps the existing selection.";
+        selectorParameters.enableVarianceBound = declare_parameter( "selector.enable_variance_bound", false, descriptor );
+        descriptor.description = "P_max, m^2: largest admissible support variance when selector.enable_variance_bound is true.";
+        selectorParameters.maximumVariance = declare_parameter( "selector.maximum_variance", 0.01, descriptor );
+        descriptor.description = "g_I: choose candidates with inferred support only when no measured or unknown-provenance candidate is admitted, cost J within each class (eq:locomotion-support-class); needs inferred_layer.";
+        selectorParameters.preferMeasuredSupport = declare_parameter( "selector.prefer_measured_support", false, descriptor );
+        descriptor.description = "Delta r, m: outer ring r_1 < |c - nominal| <= min( r_1 + Delta r, rho ) searched only when the search disc has no admissible candidate (eq:locomotion-outer-ring); 0 disables it.";
+        selectorParameters.outerRadiusExtension = declare_parameter( "selector.outer_radius_extension", 0.0, descriptor );
+        descriptor.description = "rho, m: largest horizontal distance a selection may move from the nominal foothold; caps the outer ring (0: no ring).";
+        selectorParameters.maximumReach = declare_parameter( "selector.maximum_reach", 0.0, descriptor );
+        if ( !( std::isfinite( selectorParameters.maximumVariance ) && selectorParameters.maximumVariance >= 0.0
+             && std::isfinite( selectorParameters.outerRadiusExtension ) && selectorParameters.outerRadiusExtension >= 0.0
+             && std::isfinite( selectorParameters.maximumReach ) && selectorParameters.maximumReach >= 0.0 ) )
+        {
+            throw std::invalid_argument( "selector.maximum_variance, selector.outer_radius_extension and selector.maximum_reach must be finite and nonnegative" );
+        }
+
         descriptor.description = "Swing apex h_min, m: the apex of a swing above the straight lift-off-to-touchdown line on flat ground (alg:locomotion-select-swing-apex-height).";
         swingApexMinimumHeight = declare_parameter( "swing_apex.minimum_height", DEFAULT_SWING_APEX_MINIMUM_HEIGHT, descriptor );
 

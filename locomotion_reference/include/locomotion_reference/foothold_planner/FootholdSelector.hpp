@@ -55,6 +55,21 @@ namespace locomotion_reference
 
         /// Added to the terrain height: the foot frame's height above the contact point, m (selector.foot_height_offset).
         double footHeightOffset      = 0.0;
+
+        /// g_P: exclude candidates whose support variance is missing or above maximumVariance (eq:locomotion-variance-admission).
+        bool   enableVarianceBound   = false;
+
+        /// P_max: largest admissible support variance when enableVarianceBound is set, m^2.
+        double maximumVariance       = 0.01;
+
+        /// g_I: rank candidates with inferred support after measured ones, cost J within each class (eq:locomotion-support-class).
+        bool   preferMeasuredSupport = false;
+
+        /// Delta r: outer ring width searched only when the disc has no admissible candidate, m; 0 disables it (eq:locomotion-outer-ring).
+        double outerRadiusExtension  = 0.0;
+
+        /// rho: largest horizontal distance a selection may move from the nominal foothold, caps the outer ring, m.
+        double maximumReach          = 0.0;
     };
 
 
@@ -159,6 +174,79 @@ namespace locomotion_reference
             /// Search radius, cost weights and foot height offset of the search.
             FootholdSelectorParameters parameters;
     };
+
+
+    /**
+     * Check the optional variance bound of one candidate.
+     *
+     * pseudo-code (eq:locomotion-variance-admission):
+     *     a_P = P finite and 0 <= P <= P_max   if g_P
+     *     a_P = true                           otherwise
+     *
+     * @param variance         P, the candidate's support variance, m^2; none when missing.
+     * @param isBoundEnabled   g_P.
+     * @param maximumVariance  P_max, m^2.
+     * @return                 a_P: whether the candidate stays admissible.
+     */
+    bool isWithinVarianceBound( const std::optional<double> & variance, bool isBoundEnabled, double maximumVariance );
+
+
+    /**
+     * Classify the support of one candidate for the measured-first preference.
+     *
+     * pseudo-code (eq:locomotion-support-class):
+     *     I = 1   if g_I and the support is known to contain an inferred cell
+     *     I = 0   otherwise (all measured, unknown provenance, or g_I false)
+     *
+     * @param hasInferredSupport  True: inferred support; false: all measured; none: unknown provenance.
+     * @param isPreferenceEnabled g_I.
+     * @return                    I, 0 or 1.
+     */
+    int computeSupportClass( const std::optional<bool> & hasInferredSupport, bool isPreferenceEnabled );
+
+
+    /**
+     * Compare a candidate with the best so far by support class, then cost.
+     *
+     * pseudo-code (eq:locomotion-preferred-candidate):
+     *     return I < I_best  or  ( I == I_best and J < J_best )
+     *
+     * @param supportClass      I of the candidate.
+     * @param cost              J of the candidate.
+     * @param bestSupportClass  I of the best so far.
+     * @param bestCost          J of the best so far.
+     * @return                  Whether the candidate replaces the best (ties keep the earlier).
+     */
+    bool isPreferredCandidate( int supportClass, double cost, int bestSupportClass, double bestCost );
+
+
+    /**
+     * Compute the outer radius of the candidate ring.
+     *
+     * pseudo-code (eq:locomotion-outer-ring):
+     *     r_2 = min( r_1 + Delta r, rho )
+     *
+     * @param searchRadius          r_1, m.
+     * @param outerRadiusExtension  Delta r, m.
+     * @param maximumReach          rho, m.
+     * @return                      r_2, m; r_2 <= r_1 means no ring.
+     */
+    double computeOuterSearchRadius( double searchRadius, double outerRadiusExtension, double maximumReach );
+
+
+    /**
+     * Check whether a candidate lies in the outer ring.
+     *
+     * pseudo-code (eq:locomotion-outer-ring):
+     *     return r_1 < |c - n| <= r_2
+     *
+     * @param candidate     c, world x, y, m.
+     * @param nominal       n, world x, y, m.
+     * @param innerRadius   r_1, m.
+     * @param outerRadius   r_2, m.
+     * @return              Whether c is in the ring.
+     */
+    bool isInOuterRing( const Eigen::Vector2d & candidate, const Eigen::Vector2d & nominal, double innerRadius, double outerRadius );
 
 
     /**

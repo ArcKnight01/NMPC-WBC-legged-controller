@@ -70,6 +70,12 @@ namespace locomotion_reference
         // normal = computeSurfaceNormal( best ), or +z when it is unknown or no candidate is known
         // isUnknown = no candidate has a known elevation z( p )                  (known but rejected by traversability is not unknown)
         // isProvisional = traversability( best ) or variance( best ) missing, or no candidate known (fallback)
+        //
+        // Reference: alg:locomotion-solve-foothold-confidence-ring (opt-in; defaults reproduce the lines above)
+        // admitted( p ) = existing admission and a_P( p )                      (eq:locomotion-variance-admission)
+        // I( p )        = computeSupportClass( provenance( p ), g_I )          (eq:locomotion-support-class)
+        // best          = first p with no earlier q before it by ( I, J )      (eq:locomotion-preferred-candidate)
+        // if best is none: repeat over ring cells r_1 < |c - nominal| <= r_2 (eq:locomotion-outer-ring), height at the cell's own x, y
 
 
         // One support for height, variance and score: the raw containing cell in strict mode, else queryTerrainEstimate.
@@ -78,7 +84,7 @@ namespace locomotion_reference
             TerrainEstimate estimate;
             if ( parameters.requireTraversability )
             {
-                estimate.height         = terrain.getRawElevation( candidate, queryCounts && countQuery ? &estimate.hasInferredSupport : nullptr );
+                estimate.height         = terrain.getRawElevation( candidate, ( queryCounts && countQuery ) || parameters.preferMeasuredSupport ? &estimate.hasInferredSupport : nullptr );
                 estimate.variance       = terrain.getVariance( candidate );
                 estimate.traversability = terrain.getTraversability( candidate );
                 estimate.provenance     = estimate.height ? TerrainProvenance::nearest_cell : TerrainProvenance::none;
@@ -131,8 +137,8 @@ namespace locomotion_reference
         bool hasKnownCandidate = false;
 
 
-        // score one candidate; nothing when its elevation is unknown
-        auto computeCandidateCost = [ & ]( const Eigen::Vector2d & candidate ) -> std::optional<double>
+        // score one candidate; nothing when its elevation is unknown or it is not admitted; also its support class I
+        auto computeCandidateCost = [ & ]( const Eigen::Vector2d & candidate, int & supportClass ) -> std::optional<double>
         {
             const TerrainEstimate estimate = getCandidateEstimate( candidate, true );
 
@@ -168,41 +174,61 @@ namespace locomotion_reference
 
             cost += parameters.varianceWeight * ( variance ? *variance : parameters.missingVariance );
 
+            if ( !isWithinVarianceBound( variance, parameters.enableVarianceBound, parameters.maximumVariance ) )
+            {
+                return std::nullopt;
+            }
+            supportClass = computeSupportClass( estimate.hasInferredSupport, parameters.preferMeasuredSupport );
+
             return cost;
         };
 
 
-        bool            hasBest      = false;
-        Eigen::Vector2d bestPosition = nominal;
-        double          bestCost     = 0.0;
+        bool            hasBest          = false;
+        Eigen::Vector2d bestPosition     = nominal;
+        double          bestCost         = 0.0;
+        int             bestSupportClass = 0;
+
+
+        // keep the candidate when it is admitted and comes before the best so far by ( I, J )
+        auto considerCandidate = [ & ]( const Eigen::Vector2d & candidate )
+        {
+            int                         supportClass  = 0;
+            const std::optional<double> candidateCost = computeCandidateCost( candidate, supportClass );
+
+            if ( candidateCost && ( !hasBest || isPreferredCandidate( supportClass, *candidateCost, bestSupportClass, bestCost ) ) )
+            {
+                hasBest          = true;
+                bestPosition     = candidate;
+                bestCost         = *candidateCost;
+                bestSupportClass = supportClass;
+            }
+        };
 
 
         // the nominal point itself
-        const std::optional<double> nominalCost = computeCandidateCost( nominal );
+        considerCandidate( nominal );
 
-        if ( nominalCost )
+
+        // every cell centre inside the search disc ( innerRadius < 0 ), or in the ring innerRadius < |c - nominal| <= outerRadius;
+        // index box clamped to the map before converting to int
+        auto searchCells = [ & ]( double innerRadius, double outerRadius )
         {
-            hasBest      = true;
-            bestPosition = nominal;
-            bestCost     = *nominalCost;
-        }
-
-
-        // every cell centre inside the search disc; index box clamped to the map before converting to int
-        if ( !terrain.isEmpty() )
-        {
+            if ( terrain.isEmpty() )
+            {
+                return;
+            }
             const int             rows          = terrain.getRows();
             const int             cols          = terrain.getColumns();
             const double          resolution    = terrain.getResolution();
             const Eigen::Vector2d origin        = terrain.getOrigin();
-            const double          radiusInCells = parameters.searchRadius / resolution;
+            const double          radiusInCells = outerRadius / resolution;
             const double          rowCoordinate = ( nominal.x() - origin.x() ) / resolution;
             const double          colCoordinate = ( nominal.y() - origin.y() ) / resolution;
             const int             rowMinimum    = static_cast<int>( std::clamp( std::ceil( rowCoordinate - radiusInCells - SEARCH_TOLERANCE ), 0.0, static_cast<double>( rows ) ) );
             const int             rowMaximum    = static_cast<int>( std::clamp( std::floor( rowCoordinate + radiusInCells + SEARCH_TOLERANCE ), -1.0, static_cast<double>( rows - 1 ) ) );
             const int             colMinimum    = static_cast<int>( std::clamp( std::ceil( colCoordinate - radiusInCells - SEARCH_TOLERANCE ), 0.0, static_cast<double>( cols ) ) );
             const int             colMaximum    = static_cast<int>( std::clamp( std::floor( colCoordinate + radiusInCells + SEARCH_TOLERANCE ), -1.0, static_cast<double>( cols - 1 ) ) );
-            const double          squaredRadius = ( parameters.searchRadius + SEARCH_TOLERANCE ) * ( parameters.searchRadius + SEARCH_TOLERANCE );
 
             for ( int i = rowMinimum; i <= rowMaximum; ++i )
             {
@@ -210,21 +236,25 @@ namespace locomotion_reference
                 {
                     const Eigen::Vector2d cellCentre = origin + resolution * Eigen::Vector2d( i, j );
 
-                    if ( ( cellCentre - nominal ).squaredNorm() > squaredRadius )
+                    if ( !isInOuterRing( cellCentre, nominal, innerRadius, outerRadius + SEARCH_TOLERANCE ) )
                     {
                         continue;
                     }
 
-                    const std::optional<double> cellCost = computeCandidateCost( cellCentre );
-
-                    if ( cellCost && ( !hasBest || *cellCost < bestCost ) )
-                    {
-                        hasBest      = true;
-                        bestPosition = cellCentre;
-                        bestCost     = *cellCost;
-                    }
+                    considerCandidate( cellCentre );
                 }
             }
+        };
+
+        searchCells( -1.0, parameters.searchRadius );
+
+
+        // outer ring, only when the disc has no admissible candidate; the disc already covered |c - nominal| <= r_1 + tolerance
+        const double outerSearchRadius = computeOuterSearchRadius( parameters.searchRadius, parameters.outerRadiusExtension, parameters.maximumReach );
+
+        if ( !hasBest && outerSearchRadius > parameters.searchRadius )
+        {
+            searchCells( parameters.searchRadius + SEARCH_TOLERANCE, outerSearchRadius );
         }
 
 
@@ -258,6 +288,84 @@ namespace locomotion_reference
 
 
         return result;
+    }
+
+
+    bool isWithinVarianceBound( const std::optional<double> & variance, bool isBoundEnabled, double maximumVariance )
+    {
+
+
+        // Reference: eq:locomotion-variance-admission
+        // Companion: ../../pseudocode/FootholdSelector.md#iswithinvariancebound-pseudocode
+        // pseudo-code:
+        // a_P = P finite and 0 <= P <= P_max   if g_P      (missing P is not finite: excluded)
+        // a_P = true                           otherwise
+
+
+        if ( !isBoundEnabled )
+        {
+            return true;
+        }
+        return variance && std::isfinite( *variance ) && *variance >= 0.0 && *variance <= maximumVariance;
+    }
+
+
+    int computeSupportClass( const std::optional<bool> & hasInferredSupport, bool isPreferenceEnabled )
+    {
+
+
+        // Reference: eq:locomotion-support-class
+        // Companion: ../../pseudocode/FootholdSelector.md#computesupportclass-pseudocode
+        // pseudo-code:
+        // I = 1   if g_I and the support is known to contain an inferred cell
+        // I = 0   otherwise (all measured, unknown provenance ranked with measured, or g_I false)
+
+
+        return isPreferenceEnabled && hasInferredSupport.value_or( false ) ? 1 : 0;
+    }
+
+
+    bool isPreferredCandidate( int supportClass, double cost, int bestSupportClass, double bestCost )
+    {
+
+
+        // Reference: eq:locomotion-preferred-candidate
+        // Companion: ../../pseudocode/FootholdSelector.md#ispreferredcandidate-pseudocode
+        // pseudo-code:
+        // return I < I_best  or  ( I == I_best and J < J_best )      (ties keep the earlier candidate)
+
+
+        return supportClass < bestSupportClass || ( supportClass == bestSupportClass && cost < bestCost );
+    }
+
+
+    double computeOuterSearchRadius( double searchRadius, double outerRadiusExtension, double maximumReach )
+    {
+
+
+        // Reference: eq:locomotion-outer-ring
+        // Companion: ../../pseudocode/FootholdSelector.md#computeoutersearchradius-pseudocode
+        // pseudo-code:
+        // r_2 = min( r_1 + Delta r, rho )
+
+
+        return std::min( searchRadius + outerRadiusExtension, maximumReach );
+    }
+
+
+    bool isInOuterRing( const Eigen::Vector2d & candidate, const Eigen::Vector2d & nominal, double innerRadius, double outerRadius )
+    {
+
+
+        // Reference: eq:locomotion-outer-ring
+        // Companion: ../../pseudocode/FootholdSelector.md#isinouterring-pseudocode
+        // pseudo-code:
+        // return r_1 < |c - n| <= r_2
+
+
+        const double distance = ( candidate - nominal ).norm();
+
+        return innerRadius < distance && distance <= outerRadius;
     }
 
 

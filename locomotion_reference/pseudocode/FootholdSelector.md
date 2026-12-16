@@ -390,6 +390,82 @@ double selectSwingApexHeight( const TerrainMap &                     terrain,
 }
 ```
 
+## 6. Confidence order and outer ring of the foothold search
+
+[alg:locomotion-solve-foothold-confidence-ring](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#alg:locomotion-solve-foothold-confidence-ring) · [`locomotion_reference::FootholdSelector::solveFoothold()`](../src/foothold_planner/FootholdSelector.cpp) · Exact · opt-in, defaults reproduce §2.
+
+```text
+admitted( p ) = existing admission of §2 and a_P( p )                         (§7)
+I( p )        = computeSupportClass( provenance( p ), g_I )                   (§8)
+best          = none
+for p in { nominal } then disc cells |c - nominal| <= r_1:                     (existing order)
+    if admitted( p ) and ( best is none or isPreferredCandidate( I( p ), J( p ), I( best ), J( best ) ) ):  best = p
+r_2 = computeOuterSearchRadius( r_1, Delta r, rho )                            (§10)
+if best is none and r_2 > r_1:
+    for p in cells with isInOuterRing( p, nominal, r_1, r_2 ): same update   (§11)
+result = best with z( best ) read at best.xy, or the existing fallback when best is none
+```
+
+With $g_P = g_I = 0$ every $a_P = 1$ and every $I = 0$, so $\prec$ reduces to the existing strict $J < J_{\mathrm{best}}$; with $\Delta r = 0$ or $\rho \le r_1$ no ring is searched. Ring queries are counted in the query diagnostics like disc queries.
+
+## 7. Variance bound
+
+<a id="iswithinvariancebound-pseudocode"></a>
+
+[eq:locomotion-variance-admission](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#eq:locomotion-variance-admission) · [`locomotion_reference::isWithinVarianceBound()`](../src/foothold_planner/FootholdSelector.cpp) · Exact.
+
+$$
+a_P = \begin{cases} [\,P \text{ finite} \wedge 0 \le P \le P_{\max}\,], & g_P \\ 1, & \text{otherwise} \end{cases}
+$$
+
+```text
+a_P = P finite and 0 <= P <= P_max   if g_P      (missing P is not finite: excluded)
+a_P = true                           otherwise
+```
+
+## 8. Support class
+
+<a id="computesupportclass-pseudocode"></a>
+
+[eq:locomotion-support-class](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#eq:locomotion-support-class) · [`locomotion_reference::computeSupportClass()`](../src/foothold_planner/FootholdSelector.cpp) · Exact.
+
+```text
+I = 1   if g_I and the support is known to contain an inferred cell
+I = 0   otherwise (all measured, unknown provenance ranked with measured, or g_I false)
+```
+
+## 9. Measured-first order
+
+<a id="ispreferredcandidate-pseudocode"></a>
+
+[eq:locomotion-preferred-candidate](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#eq:locomotion-preferred-candidate) · [`locomotion_reference::isPreferredCandidate()`](../src/foothold_planner/FootholdSelector.cpp) · Exact.
+
+```text
+return I < I_best  or  ( I == I_best and J < J_best )      (ties keep the earlier candidate)
+```
+
+## 10. Outer ring radius
+
+<a id="computeoutersearchradius-pseudocode"></a>
+
+[eq:locomotion-outer-ring](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#eq:locomotion-outer-ring) · [`locomotion_reference::computeOuterSearchRadius()`](../src/foothold_planner/FootholdSelector.cpp) · Exact.
+
+```text
+r_2 = min( r_1 + Delta r, rho )
+```
+
+## 11. Outer ring membership
+
+<a id="isinouterring-pseudocode"></a>
+
+[eq:locomotion-outer-ring](../../../EECE555x_Project_Diagrams/equations_reference/08_locomotion_reference/02_foothold_planner.md#eq:locomotion-outer-ring) · [`locomotion_reference::isInOuterRing()`](../src/foothold_planner/FootholdSelector.cpp) · Exact.
+
+```text
+return r_1 < |c - n| <= r_2
+```
+
+The disc search calls the same test with $r_1 < 0$, so the disc is $\|c - n\| \le r_1$ plus the existing $10^{-9}$ m tolerance; the ring's inner radius is that tolerant disc radius, so no cell is scored twice.
+
 ## Sources
 
 - F. Jenelten, T. Miki, A. E. Vijayan, M. Bjelonic, M. Hutter, "Perceptive Locomotion in Rough Terrain: Online Foothold Optimization," IEEE RA-L, 5(4), 2020. doi:10.1109/LRA.2020.3012462

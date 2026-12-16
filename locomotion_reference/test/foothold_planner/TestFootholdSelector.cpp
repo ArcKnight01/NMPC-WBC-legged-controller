@@ -591,3 +591,149 @@ TEST( FootholdSelector, QueryCountsLeaveTheSelectedFootholdUnchanged )
     EXPECT_GT( queryCounts.missing, 0u );
     EXPECT_EQ( queryCounts.fallback, 1u );
 }
+
+
+// eq:locomotion-variance-admission
+TEST( ConfidenceSelection, VarianceBoundAdmitsOnlyFiniteVarianceUpToTheMaximum )
+{
+    EXPECT_TRUE( locomotion_reference::isWithinVarianceBound( std::nullopt, false, 0.01 ) );
+    EXPECT_TRUE( locomotion_reference::isWithinVarianceBound( 1.0, false, 0.01 ) );
+    EXPECT_TRUE( locomotion_reference::isWithinVarianceBound( 0.01, true, 0.01 ) );
+    EXPECT_TRUE( locomotion_reference::isWithinVarianceBound( 0.0, true, 0.01 ) );
+    EXPECT_FALSE( locomotion_reference::isWithinVarianceBound( 0.011, true, 0.01 ) );
+    EXPECT_FALSE( locomotion_reference::isWithinVarianceBound( std::nullopt, true, 0.01 ) );
+    EXPECT_FALSE( locomotion_reference::isWithinVarianceBound( std::numeric_limits<double>::infinity(), true, 0.01 ) );
+    EXPECT_FALSE( locomotion_reference::isWithinVarianceBound( -0.001, true, 0.01 ) );
+}
+
+
+// eq:locomotion-support-class
+TEST( ConfidenceSelection, OnlyKnownInferredSupportIsRankedLast )
+{
+    EXPECT_EQ( locomotion_reference::computeSupportClass( true, true ), 1 );
+    EXPECT_EQ( locomotion_reference::computeSupportClass( false, true ), 0 );
+    EXPECT_EQ( locomotion_reference::computeSupportClass( std::nullopt, true ), 0 );
+    EXPECT_EQ( locomotion_reference::computeSupportClass( true, false ), 0 );
+}
+
+
+// eq:locomotion-preferred-candidate
+TEST( ConfidenceSelection, SupportClassComesBeforeCostAndTiesKeepTheEarlier )
+{
+    EXPECT_TRUE( locomotion_reference::isPreferredCandidate( 0, 5.0, 1, 1.0 ) );
+    EXPECT_FALSE( locomotion_reference::isPreferredCandidate( 1, 1.0, 0, 5.0 ) );
+    EXPECT_TRUE( locomotion_reference::isPreferredCandidate( 0, 1.0, 0, 2.0 ) );
+    EXPECT_FALSE( locomotion_reference::isPreferredCandidate( 0, 2.0, 0, 2.0 ) );
+}
+
+
+// eq:locomotion-outer-ring
+TEST( OuterRing, RadiusIsCappedByTheReachAndTheRingExcludesTheDisc )
+{
+    EXPECT_DOUBLE_EQ( locomotion_reference::computeOuterSearchRadius( 0.10, 0.10, 0.25 ), 0.20 );
+    EXPECT_DOUBLE_EQ( locomotion_reference::computeOuterSearchRadius( 0.10, 0.10, 0.15 ), 0.15 );
+    EXPECT_DOUBLE_EQ( locomotion_reference::computeOuterSearchRadius( 0.10, 0.0, 0.0 ), 0.0 );
+
+    // offsets and radii that are exact in binary, so the boundaries are tested without rounding
+    const Eigen::Vector2d nominal = Eigen::Vector2d::Zero();
+    EXPECT_FALSE( locomotion_reference::isInOuterRing( Eigen::Vector2d( 0.125, 0.0 ), nominal, 0.125, 0.25 ) );
+    EXPECT_TRUE( locomotion_reference::isInOuterRing( Eigen::Vector2d( 0.1875, 0.0 ), nominal, 0.125, 0.25 ) );
+    EXPECT_TRUE( locomotion_reference::isInOuterRing( Eigen::Vector2d( 0.0, 0.25 ), nominal, 0.125, 0.25 ) );
+    EXPECT_FALSE( locomotion_reference::isInOuterRing( Eigen::Vector2d( 0.0, 0.3125 ), nominal, 0.125, 0.25 ) );
+}
+
+
+// alg:locomotion-solve-foothold-confidence-ring: the variance bound moves the selection off cells above P_max
+TEST( ConfidenceSelection, VarianceBoundExcludesCellsAboveTheMaximum )
+{
+    const Eigen::MatrixXf elevation = Eigen::MatrixXf::Zero( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+    const Eigen::Vector2d nominal( 0.50, 0.70 );
+
+    // x <= 0.50 m: variance 0.002 m^2 (cost 0.2 < 0.25 of moving one cell), so the default stays at the nominal foothold
+    Eigen::MatrixXf variance = Eigen::MatrixXf::Zero( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+    variance.topRows( 11 ).setConstant( 0.002f );
+    const locomotion_reference::TerrainMap terrain( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, elevation, variance, Eigen::MatrixXf() );
+
+    locomotion_reference::FootholdSelectorParameters parameters;
+    const auto defaultResult = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, terrain, std::nullopt, -1.0 );
+    EXPECT_NEAR( defaultResult.position.x(), 0.50, POSITION_TOLERANCE );
+
+    parameters.enableVarianceBound = true;
+    parameters.maximumVariance     = 0.001;
+    const auto boundedResult = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, terrain, std::nullopt, -1.0 );
+    EXPECT_TRUE( boundedResult.isFromMap );
+    EXPECT_NEAR( boundedResult.position.x(), 0.55, POSITION_TOLERANCE );
+    EXPECT_NEAR( boundedResult.position.y(), 0.70, POSITION_TOLERANCE );
+
+    // no variance layer: every candidate is missing P, so the bound leaves only the fallback
+    const auto missingResult = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, buildFootholdMap( elevation ), std::nullopt, -1.0 );
+    EXPECT_FALSE( missingResult.isFromMap );
+    EXPECT_FALSE( missingResult.isUnknown );
+}
+
+
+// alg:locomotion-solve-foothold-confidence-ring: measured support first; unknown provenance ranked with measured
+TEST( ConfidenceSelection, MeasuredSupportIsPreferredOverCheaperInferredSupport )
+{
+    const Eigen::MatrixXf elevation = Eigen::MatrixXf::Zero( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+    const Eigen::Vector2d nominal( 0.50, 0.70 );
+    Eigen::MatrixXf       inferred = Eigen::MatrixXf::Zero( FOOTHOLD_SIZE, FOOTHOLD_SIZE );
+    inferred.topRows( 11 ).setConstant( 1.0f );
+    const locomotion_reference::TerrainMap maskedMap( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, elevation, {}, {}, inferred );
+
+    locomotion_reference::FootholdSelectorParameters parameters;
+    const auto defaultResult = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, maskedMap, std::nullopt, -1.0 );
+    EXPECT_NEAR( defaultResult.position.x(), 0.50, POSITION_TOLERANCE );
+
+    parameters.preferMeasuredSupport = true;
+    const locomotion_reference::FootholdSelector selector( parameters );
+    const auto preferredResult = selector.solveFoothold( nominal, maskedMap, std::nullopt, -1.0 );
+    EXPECT_TRUE( preferredResult.isFromMap );
+    EXPECT_GT( preferredResult.position.x(), 0.52 );
+
+    // no mask: provenance unknown, ranked with measured, so the selection is unchanged
+    const auto unmaskedResult = selector.solveFoothold( nominal, buildFootholdMap( elevation ), std::nullopt, -1.0 );
+    EXPECT_NEAR( unmaskedResult.position.x(), 0.50, POSITION_TOLERANCE );
+
+    // every candidate inferred: the inferred winner is still used
+    const locomotion_reference::TerrainMap allInferredMap( Eigen::Vector2d::Zero(), FOOTHOLD_RESOLUTION, elevation, {}, {},
+                                                           Eigen::MatrixXf::Ones( FOOTHOLD_SIZE, FOOTHOLD_SIZE ) );
+    const auto inferredResult = selector.solveFoothold( nominal, allInferredMap, std::nullopt, -1.0 );
+    EXPECT_TRUE( inferredResult.isFromMap );
+    EXPECT_NEAR( inferredResult.position.x(), 0.50, POSITION_TOLERANCE );
+}
+
+
+// alg:locomotion-solve-foothold-confidence-ring: the ring is searched only when the disc has no admissible candidate
+TEST( OuterRing, EmptyDiscUsesTheRingWithItsOwnHeightElseTheFallback )
+{
+    // known terrain 0.1 m high only for x >= 0.70 m; nominal at x = 0.50 m, disc r_1 = 0.10 m reaches no known height
+    Eigen::MatrixXf elevation = Eigen::MatrixXf::Constant( FOOTHOLD_SIZE, FOOTHOLD_SIZE, UNKNOWN );
+    elevation.bottomRows( FOOTHOLD_SIZE - 14 ).setConstant( 0.1f );
+    const locomotion_reference::TerrainMap terrain = buildFootholdMap( elevation );
+    const Eigen::Vector2d                  nominal( 0.50, 0.70 );
+
+    locomotion_reference::FootholdSelectorParameters parameters;
+    const auto defaultResult = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, terrain, std::nullopt, -1.0 );
+    EXPECT_FALSE( defaultResult.isFromMap );
+
+    parameters.outerRadiusExtension = 0.10;
+    parameters.maximumReach         = 0.25;
+    const auto ringResult = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, terrain, std::nullopt, -1.0 );
+    const double distance = ( ringResult.position.head<2>() - nominal ).norm();
+    EXPECT_TRUE( ringResult.isFromMap );
+    EXPECT_GT( distance, 0.10 );
+    EXPECT_LE( distance, 0.20 + POSITION_TOLERANCE );
+    EXPECT_NEAR( ringResult.position.z(), 0.1, HEIGHT_TOLERANCE );
+
+    // reach equal to the disc radius: no ring, existing fallback
+    parameters.maximumReach = 0.10;
+    const auto cappedResult = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, terrain, std::nullopt, -1.0 );
+    EXPECT_FALSE( cappedResult.isFromMap );
+
+    // a known disc keeps the original winner even with the ring enabled
+    parameters.maximumReach = 0.25;
+    const locomotion_reference::TerrainMap flatMap = buildFootholdMap( Eigen::MatrixXf::Zero( FOOTHOLD_SIZE, FOOTHOLD_SIZE ) );
+    const auto discResult = locomotion_reference::FootholdSelector( parameters ).solveFoothold( nominal, flatMap, std::nullopt, -1.0 );
+    EXPECT_TRUE( discResult.position.head<2>().isApprox( nominal ) );
+}
