@@ -1,0 +1,11 @@
+# Profile robust: foothold planner as on 2026-12-06 (714deba locomotion_reference/config/footholds.yaml): the raw map and
+# its 'traversability' layer. The selector weights, Raibert settings and foot height offset of that file equal the package
+# core/tuning values, so only the map topic and layer differ from the core. Default profile: elevation_map_terrain, geometric_traversability.
+foothold_planner:
+  ros__parameters:
+    subscribers:
+      terrain:
+        topic_name: elevation_mapping_node/elevation_map_raw   # as 2026-12-06; default: elevation_mapping_node/elevation_map_terrain
+    traversability_layer: traversability                      # as 2026-12-06 (the node's default); default: geometric_traversability
+    selector:
+      require_traversability: false                           # the node's default, as 2026-12-06
