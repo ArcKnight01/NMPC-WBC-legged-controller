@@ -44,7 +44,7 @@ from trajectory_analysis import get_estimate_topic
 TOPICS     = [ "/ground_truth/odom", "/goal_pose", "/path", "/odom", "/state_estimation/odom" ]
 
 #: Folder of the Gazebo worlds, whose meshes/<world>_heights.npz hold the exact ground truth height grids.
-WORLDS_DIR = ANALYSIS_ROOT.parents[ 2 ] / "worlds"       # traversability/worlds (this repository sits in traversability/src)
+WORLDS_DIR = ANALYSIS_ROOT.parents[ 1 ] / "traversability_gazebo" / "worlds"   # traversability/src/traversability_gazebo/worlds (worlds moved there from traversability/worlds)
 
 
 def get_run_description( bag : pathlib.Path ) -> dict:
