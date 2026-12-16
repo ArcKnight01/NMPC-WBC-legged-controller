@@ -182,7 +182,7 @@ neither weight was tested; the stair stall is LEG-LR-002 (traversability planned
 
 **Question or problem:** The paired effort command and an independently received velocity/effort relay are different contracts. Source links for the watchdog were corrected, but that does not identify the relay for every launch.
 
-**Evidence:** [Execution interface](execution_interface/src/execution_interface.cpp) and controller profile assembly.
+**Evidence:** [Execution interface](execution_interface/src/execution_interface.cpp) and controller profile assembly. At controller `59e0a16`, [controller_stack.launch.py](legged_controller_bringup/launch/controller_stack.launch.py#L171) selects the paired relay. [WbcNode.cpp](terrain_aware_legged_wbc/src/WbcNode.cpp#L947) publishes torque and joint-rate reference together; the relay applies damping to the same joint-rate reference and the default and robust YAML select ROS time. Diagrams §11.01 still describes a torque-only or split-arrival path. The paired stack finding does not settle every other launch.
 
 **Required outcome:** Map each launch profile to the actual relay, its inputs and clock. Correct source and companion references without changing command or watchdog policies.
 
@@ -2164,6 +2164,166 @@ in simulation.
 **Required outcome:** Record any discrepancy or confirm that the linked representations agree.
 
 **Close when:** Record the reviewed evidence and disposition in the issue.
+
+### [Open] CTL-BUG-LRG-0014 · Missing optional score layer invalidates valid foothold heights
+<a id="ctl-bug-lrg-0014"></a>
+
+- Type: BUG
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/src/nodes/FootholdPlanner.cpp`
+- Priority: P2
+
+**Question or problem:** Missing optional score layer invalidates valid foothold heights.
+
+**Evidence:** [FootholdPlanner.cpp:479–483](locomotion_reference/src/nodes/FootholdPlanner.cpp#L479) discards the map when a configured noncanonical score layer is missing. The [default preset](legged_controller_bringup/config/presets/default/footholds.yaml#L8), the selector, and equations §08.02 permit missing scores with a penalty when `require_traversability=false`. Robust uses the canonical name and bypasses that check.
+
+**Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
+
+**Close when:** Missing-score tests cover valid elevation with both canonical and configured layer names; soft and strict policies behave as documented.
+
+### [Open] CTL-VAL-LRG-0015 · Foothold-layer sweep also changes traversability input
+<a id="ctl-val-lrg-0015"></a>
+
+- Type: VAL
+- Package: `locomotion_reference` (with `elevation_mapping_custom`)
+- Path: `locomotion_reference/`
+- Priority: P2
+
+**Question or problem:** Foothold-layer sweep also changes traversability input.
+
+**Evidence:** Dec 16 `one_test.py` F0/F1 use `elevation_map_terrain`; F2/F3 use `elevation_map_filtered`, whose configured layers omit traversability. Candidate penalties or map admission may therefore change independently of height. Related: CTL-BUG-LRG-0014.
+
+**Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
+
+**Close when:** Keep score source, coverage and selected XY controlled, or label the comparison as bundled and log score availability, chosen XY and height actually consumed by MPC.
+
+### [Open] CTL-BUG-MPC-0102 · Project observation uses full centroidal momentum with a selectable reduced model
+<a id="ctl-bug-mpc-0102"></a>
+
+- Type: BUG
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/MpcNode.cpp`
+- Priority: P2
+
+**Question or problem:** Project observation uses full centroidal momentum with a selectable reduced model.
+
+**Evidence:** [MpcNode.cpp:996–1006](terrain_aware_legged_mpc/src/MpcNode.cpp#L996) and [CentroidalObservation.cpp:218–229](terrain_aware_legged_mpc/src/CentroidalObservation.cpp#L218) build the observation with the full Pinocchio centroidal map, independent of the selected task model. OCS2's SingleRigidBodyDynamics path omits the joint columns. The shipped Go2 task uses the full model, so this is not evidence of the present drift.
+
+**Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
+
+**Close when:** Both observation selectors honour the same model, or unsupported pairings are rejected; compare momentum with nonzero joint velocities for each model.
+
+### [Open] CTL-BUG-MPC-0103 · Clock rewind leaves touchdown and foothold-bias state behind
+<a id="ctl-bug-mpc-0103"></a>
+
+- Type: BUG
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/MpcNode.cpp`
+- Priority: P2
+
+**Question or problem:** Clock rewind leaves touchdown and foothold-bias state behind.
+
+**Evidence:** [MpcNode.cpp:901–923](terrain_aware_legged_mpc/src/MpcNode.cpp#L901) clears gait and policy state on a clock rewind but not pending touchdown heights, foothold bias or its timestamp. The producer-session branch at lines 776–785 resets these only when comparing against an existing gait record. This is a same-process reset risk, not a fresh-launch explanation.
+
+**Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
+
+**Close when:** A clock-rewind test with pending or learned foothold data yields the same first new-epoch reference as a fresh start.
+
+### [Open] CTL-DR-WBC-0003 · Specify the contact-normal source independently of foothold height
+<a id="ctl-dr-wbc-0003"></a>
+
+- Type: DR
+- Package: `terrain_aware_legged_wbc`
+- Path: `terrain_aware_legged_wbc/src/WbcNode.cpp`
+- Priority: P2
+
+**Question or problem:** Specify the contact-normal source independently of foothold height.
+
+**Evidence:** [WbcNode.cpp:627–631](terrain_aware_legged_wbc/src/WbcNode.cpp#L627) reads the elevation layer; [lines 696–717](terrain_aware_legged_wbc/src/WbcNode.cpp#L696) estimate a normal at touchdown, independently of the foothold planner's chosen height and variance layers. This affects `terrain` geometry, not robust's `world_up`.
+
+**Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
+
+**Close when:** Record the approved layer, confidence and fallback policy, and verify it on a synthetic sloped patch with an outlier or missing cell.
+
+### [Open] CTL-TRC-WBC-0004 · Align WBC equation-reference status with live terrain and frame drift
+<a id="ctl-trc-wbc-0004"></a>
+
+- Type: TRC
+- Package: `terrain_aware_legged_wbc`
+- Path: `legged_controller_bringup/config/presets/default/wbc.yaml`
+- Priority: P3
+
+**Question or problem:** Align WBC equation-reference status with live terrain and frame drift.
+
+**Evidence:** Diagrams §10.01 calls per-foot terrain unwired in one passage, but [default/wbc.yaml](legged_controller_bringup/config/presets/default/wbc.yaml#L4) enables it. The same reference lists Jacobian time variation where [WbcConstraints.cpp:95–115](terrain_aware_legged_wbc/src/WbcConstraints.cpp#L95) uses classical frame acceleration at zero generalised acceleration. Finite-difference regression is already in `TestWbcModel.cpp`.
+
+**Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
+
+**Close when:** Distinguish default terrain/inner and robust world-up/outer, and distinguish the mathematical drift term from the Pinocchio API used to compute it.
+
+### [Open] CTL-VAL-WBC-0005 · Verify applied effort after downstream velocity damping
+<a id="ctl-val-wbc-0005"></a>
+
+- Type: VAL
+- Package: `terrain_aware_legged_wbc` (with `execution_interface`)
+- Path: `terrain_aware_legged_wbc/src/WbcQpAssembly.cpp`
+- Priority: P2
+
+**Question or problem:** Verify applied effort after downstream velocity damping.
+
+**Evidence:** [WbcQpAssembly.cpp:35–41](terrain_aware_legged_wbc/src/WbcQpAssembly.cpp#L35) bounds feedforward effort. The relay sends a velocity target and nonzero damping; the Gazebo hardware plugin adds the damping torque before sending JointForceCmd. Simulator enforcement of any downstream limit was not established (Diagrams §§10.02, 11.01).
+
+**Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
+
+**Close when:** Compare feedforward, damping and actual effort with the joint limits during stance, swing and handoff; document the layer that applies any final limit. No gain or limit change is implied.
+
+### [Open] CTL-VAL-MPC-0104 · Cover ZYX pitch singularity at the rigid-body admission boundary
+<a id="ctl-val-mpc-0104"></a>
+
+- Type: VAL
+- Package: `terrain_aware_legged_mpc` and `terrain_aware_legged_wbc`
+- Path: `terrain_aware_legged_mpc/src/CentroidalObservation.cpp`
+- Priority: P3
+
+**Question or problem:** Cover ZYX pitch singularity at the rigid-body admission boundary.
+
+**Evidence:** [CentroidalObservation.cpp:52–63](terrain_aware_legged_mpc/src/CentroidalObservation.cpp#L52) divides by cos(pitch); MPC admits a finite rigid-body state before conversion but does not guard the chart on the project path. [WbcTick.cpp:179–186](terrain_aware_legged_wbc/src/WbcTick.cpp#L179) guards before Pinocchio but after computing the inverse. This is a near-vertical/fall-boundary check, not a slight-mound explanation.
+
+**Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
+
+**Close when:** Exact and near-singular attitudes are rejected or handled before inversion, and ordinary pitch retains the same first-principles result.
+
+### [Open] CTL-VAL-MPC-0105 · Validate effective MPC task-weight matrices
+<a id="ctl-val-mpc-0105"></a>
+
+- Type: VAL
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/`
+- Priority: P3
+
+**Question or problem:** The task loader accepts off-diagonal weights but validates only the diagonals.
+
+**Evidence:** [MpcNode.cpp:493–521](terrain_aware_legged_mpc/src/MpcNode.cpp#L493) preserves off-diagonal entries through diagonal overrides; [CostManager.cpp:46–56](terrain_aware_legged_mpc/src/CostManager.cpp#L46) implements a block-diagonal input transform as documented in §09.02, dropping force/foot-velocity coupling. The local Legubiao reference preserves that coupling in its matrix conversion. The shipped diagonal configuration does not exercise either discrepancy.
+
+**Required outcome:** Document and enforce the supported matrix structure.
+
+**Close when:** Cover asymmetric, indefinite and unsupported cross-block matrices and confirm the shipped diagonal task is unchanged.
+
+### [Open] CTL-DR-MPC-0106 · Decide which joint and self-collision constraints belong in the MPC
+<a id="ctl-dr-mpc-0106"></a>
+
+- Type: DR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/`
+- Priority: P2
+
+**Question or problem:** The first-party MPC does not carry the Legubiao self-collision task or explicit joint position/velocity limits.
+
+**Evidence:** [OptimalControlProblem.cpp](terrain_aware_legged_mpc/src/OptimalControlProblem.cpp#L969) adds optional terrain tasks; [package handoff D8](terrain_aware_legged_mpc/docs/terrain_aware_legged_mpc.handoff.md) already notes the missing joint and self-collision terms. This is distinct from CTL-FEAT-MPC-0003 and is not evidence of mound drift.
+
+**Required outcome:** Identify which layer owns each limit and whether the MPC should mirror the reference before hardware use.
+
+**Close when:** Record the design decision, safety assumptions and any separate implementation or validation work.
 
 ## Closed
 
