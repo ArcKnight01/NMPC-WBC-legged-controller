@@ -2,6 +2,29 @@
 
 ## Active
 
+### [Open] CTL-ISS-MPC-0101 · Build type Release compatibility of the MPC and WBC
+<a id="ctl-iss-mpc-0101"></a>
+
+- Type: ISSUE
+- Package: `terrain_aware_legged_mpc`, `terrain_aware_legged_wbc`
+- Path: `terrain_aware_legged_mpc/src/MpcNode.cpp` (wall timer, line 650; solve, line 1246)
+- Priority: P2
+- Related issues: [CTL-BUG-MPC-0099](#ctl-bug-mpc-0099)
+
+**Question or problem:** The controller was developed and tuned on the README build (no build type). Build type Release
+(`-O3 -DNDEBUG`) was first used by an agent session on 2026-12-05 without an owner request. On it, estimated-odometry
+runs fell in the settle (4 of 4, 2026-12-15) while ground-truth odometry walked 16/16 in 63-69 s.
+
+**Evidence:** Review of 2026-12-15: no `assert` or `NDEBUG` in our code, no uninitialized members found, no
+`-ffast-math` or `-march`. Build type Release cuts the solve from about 120 ms to about 14 ms, so the effective replan
+rate rises from about 8 Hz to about 70 Hz; the gains and weights were tuned at about 8 Hz. Hypothesis: the slow solve
+low-pass filters the EKF estimate, and the faster replanning passes estimator noise to the feet.
+
+**Required outcome:** After every non-Release test: (1) an AddressSanitizer run of the README build shows no memory
+error (Eigen and OCS2 bounds checks are off under `NDEBUG`); (2) build type Release runs with estimated odometry, and
+with `update_rate` capped near 8 Hz, separate timing from code; (3) a code review lists which parts are build type
+Release compatible.
+
 ### [Open] CTL-BUG-MPC-0099 · MPC solve never returns with ground-truth odometry and accepted foothold plans
 <a id="ctl-bug-mpc-0099"></a>
 
