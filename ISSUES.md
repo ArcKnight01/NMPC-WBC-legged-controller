@@ -2492,6 +2492,86 @@ in simulation.
 
 **Close when:** For one fixed odometry/schedule/plan fixture, show identical admitted touchdown coordinates, event IDs and swing endpoints across two body-plane choices, and show that the intended body height or attitude changes. Run the short-mound matrix only after the height-only and body-only premises can be distinguished.
 
+### [Open] CTL-VAL-MPC-0109 · Test the MPC design options the owner marked "test this" (tuning, 2026-12-17)
+<a id="ctl-val-mpc-0109"></a>
+
+- Type: VAL
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/config/design_config.yaml`
+- Priority: P1
+
+**Question or problem:** Options marked for testing: `core_param.yaml:62` horizon 1.0 s (tunable, most important), `core_param.yaml:63` time_step 0.015 s (possibly tunable); `design_config.yaml:10` observation_implementation (building_blocks | ocs2), `:15` mpc_clock (steady | ros), `:30` friction_cone (building_blocks | ocs2), `:41` terrain_source (foothold_plan | measured_stance_feet | flat_ground), `:47` swing_trajectory_source (ocs2 | locomotion_reference), `:52` foothold_height_source (map | stance_feet), `:56` foothold_height_bias_correction, `:61` contact_schedule_source (gait_scheduler | ocs2_gait_schedule), `:62` ocs2_gait (owner note: changed to a 0.6 s period by default; the comment still says 0.5 s), `:66` touchdown_xy_tracking (needs a weight), `:67` terrain_clearance, `:72` observation_matching (latest | stamp_matched), `:78` contact_schedule_source stance | gait_scheduler. Added by the owner after the baseline (commit after 98e222f): `terrain_aware_legged_mpc/config/tuning_config.yaml:23-24` terrain_attitude pitch/roll weights (test), `:8`, `:11` Q/R diagonals (tune; deferred by the owner 2026-12-17, current values work); `terrain_aware_legged_wbc/config/design_config.yaml:11` contact_switch_handling (owner: strict may break things), `:17` control_clock (test ros); `terrain_aware_legged_wbc/config/tuning_config.yaml` base_acceleration, swing and contact_force weights (tune; deferred with the MPC matrices). Finding 2026-12-17: the run's MPC horizon and time step come from go2_description `config/ocs2/task.info` (timeHorizon 1.0, sqp dt 0.015) through `task_file`; `core_param.yaml:62-63` belong to the mpc_reference node, which controller_stack.launch.py does not start, so editing them changes nothing. Profile files override several of these; check the robust chain before reading a result.
+
+**Evidence:** Owner TODO/MARK notes committed in d4c666e (tag `tuning-default-2026-12-17`), 2026-12-17.
+
+**Required outcome:** Each option tried on a tuning map with short runs (two runs for a switch, two to three values for a number), the trend recorded in traversability plan/TEST-RESULTS.md and the chosen value in the robust profile.
+
+**Close when:** Every listed option has a recorded result and a decision (kept, changed in robust, or deferred by the owner); the ocs2_gait comment matches gait.info.
+
+### [Open] CTL-CR-MPC-0110 · Review MPC behaviour questions the owner marked (2026-12-17)
+<a id="ctl-cr-mpc-0110"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/MpcNode.hpp`
+- Priority: P2
+
+**Question or problem:** `MessageConversions.hpp:116` selectJointStateAtOrBefore may drop newer joint states (test the effect on performance); `MessageConversions.hpp:146` convertRigidBodyStateMessageToRigidBodyState is not wired in (why?); `ConstraintsManager.hpp:70` getSurfaceNormal; `CostManager.hpp:169` time steps argument; `FootholdRegionConstraints.hpp:21`; `MotionReference.hpp:33` why knot times; `MpcNode.hpp:227` terrainPreviewTime; `MpcNode.hpp:334` latestPolicy empty by design?; `MpcNode.hpp:352` reset counter (new gait session or clock jump back) may cause problems; `MpcNode.hpp:361,364` solve timing in wall time: should it be simulated time?; `PredictionModel.hpp:23` FOOT_FRAME_NAMES hard-coded (URDF-dependent? enum?).
+
+**Evidence:** Owner TODO/MARK notes committed in d4c666e (tag `tuning-default-2026-12-17`), 2026-12-17.
+
+**Required outcome:** Each question answered from the code, with a fix proposed where the behaviour is wrong, and the answer recorded here.
+
+**Close when:** Every listed item has an answer or a linked follow-up issue.
+
+### [Open] CTL-CR-MPC-0111 · MPC code organisation moves the owner marked (2026-12-17)
+<a id="ctl-cr-mpc-0111"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/include/terrain_aware_legged_mpc/`
+- Priority: P3
+
+**Question or problem:** `CentroidalObservation.hpp:148` and `src/CentroidalObservation.cpp:157` computeUnwrappedAngle to a utilities file; `ConstraintsManager.hpp:27` friction cone functions to FrictionConeConstraints.{hpp,cpp}; `CostManager.hpp:21` swing-foot cost functions to their own files; `MessageConversions.hpp:43` to JointVectors.hpp; `:104` name should say it converts a ROS message; `MotionReference.hpp:17` whole file deprecated and unused, `:42`, `:51` Euler/quaternion conversions to FrameRotations.hpp; `MpcDesign.hpp:1,13` stub to implement (design options); `MpcNode.hpp:211` list the TerrainSource options in the comment, `:242`, `:245`, `:341` design flags to MpcDesign.hpp, `:327`, `:330` debug-only bias log members; `OptimalControlProblem.hpp:35` parameters struct to its own header, `:97` ProblemImplementation to MpcDesign.hpp; `ReferenceManager.hpp:109`, `:120` enums to MpcDesign.hpp, `:114` rename building_blocks implementation to Custom; `ReferenceTypes.hpp:8` split file, `:65` CommandedTwist spatial.
+
+**Evidence:** Owner TODO/MARK notes committed in d4c666e (tag `tuning-default-2026-12-17`), 2026-12-17.
+
+**Required outcome:** Owner-approved moves done without behaviour change (build plus existing unit tests pass), traceability comments and lookup TSVs kept in step.
+
+**Close when:** Each move is done or declined by the owner.
+
+### [Open] CTL-CR-MPC-0112 · Generated OCS2 CppAD model folder lives under $HOME
+<a id="ctl-cr-mpc-0112"></a>
+
+- Type: CR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/config/core/core_param.yaml`
+- Priority: P3
+
+**Question or problem:** `core_param.yaml:11` model_folder_cpp_ad is relative to $HOME; owner note: better in the repository root, gitignored.
+
+**Evidence:** Owner TODO/MARK notes committed in d4c666e (tag `tuning-default-2026-12-17`), 2026-12-17.
+
+**Required outcome:** Folder location decided by the owner; path resolved relative to the workspace and gitignored if moved.
+
+**Close when:** The node generates and loads the libraries from the agreed location on a clean start.
+
+### [Open] CTL-VAL-WBC-0007 · Test a less strict, simulation-oriented WBC (owner MARK notes, 2026-12-17)
+<a id="ctl-val-wbc-0007"></a>
+
+- Type: VAL
+- Package: `terrain_aware_legged_wbc`
+- Path: `terrain_aware_legged_wbc/src/WbcNode.cpp`
+- Priority: P1
+
+**Question or problem:** The owner marked the WBC's acceptance checks for loosening in simulation (hardware is out of scope): `config/core/core_param.yaml:25` terrain_timeout 2.0 s (test), `:29` clock_skew_tolerance 0.005 s (test less strict), `:39` max_working_set_recalculations 20 (qpOASES default?); `config/design_config.yaml:11` contact_switch_handling (owner: strict may break things), `:17` control_clock steady vs ros; `src/WbcNode.cpp:274` ages and timing and `:284` acceptance tolerances (loosen, several at once allowed), `:418-419` policy and torque QoS, `:495` policy rejection (unknown or retired writer, stale origin, out of order); `config/core/wbc_commissioning.yaml` and `config/tuning_config.yaml` task weights and gains (may need tuning; deferred with the MPC matrices). `src/WbcDefaultConstants.cpp` is an empty placeholder not in CMake (284e73d).
+
+**Evidence:** Owner MARK notes in 6766125 and 284e73d (tag `tuning-default-2026-12-17`). Related: the 0.004 s control_deadline stopped every tick in simulation (now 1.0 s in all simulation profiles).
+
+**Required outcome:** A loosened setting (one group at a time, or several together as the owner allows) compared with the current one on a short tuning run: rejected-policy and rejected-tick counts from `/wbc_node/status`, falls and progress; the better value set in the robust profile.
+
+**Close when:** Each marked group has a recorded result in traversability plan/TEST-RESULTS.md and a decision; the placeholder file is implemented or removed.
+
 ## Closed
 
 ### [Closed] CTL-DR-CB-0001 · Swing and contact settings in derived presets
