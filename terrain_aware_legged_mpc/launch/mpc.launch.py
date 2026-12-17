@@ -12,6 +12,8 @@ Arguments (parameter files load in this order; a later file overrides an earlier
 - tuning_file (default config/tuning_config.yaml): tuning values, after design_file.
 - preset (default empty): folder of config/presets/ (for example touchdown_xy) whose core_param.yaml,
   design_config.yaml and tuning_config.yaml, where present, load after tuning_file; an unknown preset is an error.
+- task_file (default empty: the files' value): OCS2 task file (a bringup profile's task.info), set after the preset and
+  before overlay_parameters_file, so a task_file in the profile's mpc.yaml still wins.
 - overlay_parameters_file (default empty: none): a bringup preset's mpc.yaml, after the preset.
 - extra_overlay_parameters_file (default empty: none): a run overlay, after overlay_parameters_file.
 - odom_frame (default empty: the files' value): odom_frame set after every file.
@@ -42,7 +44,7 @@ def build_mpc_container( context : LaunchContext ) -> list:
     Parameters
     ----------
     context : LaunchContext
-        Launch context, used to resolve preset, overlay_parameters_file, extra_overlay_parameters_file, odom_frame,
+        Launch context, used to resolve preset, task_file, overlay_parameters_file, extra_overlay_parameters_file, odom_frame,
         gait_file and stand_up.
 
     Returns
@@ -54,7 +56,7 @@ def build_mpc_container( context : LaunchContext ) -> list:
 
     # pseudo-code:
     # parameters = [ parameters_file, setup_file, design_file, tuning_file ] + ( presets/<preset>/ core_param.yaml, design_config.yaml, tuning_config.yaml if preset )
-    #              + ( [ overlay_parameters_file ] if it is not empty ) + ( [ extra_overlay_parameters_file ] if not empty )
+    #              + ( [ task_file ] if not empty ) + ( [ overlay_parameters_file ] if it is not empty ) + ( [ extra_overlay_parameters_file ] if not empty )
     #              + ( [ odom_frame ] if not empty ) + [ stand_up.enabled if stand_up ] + [ use_sim_time ]
     # container mpc_container ( rclcpp_components ) loading mpc_node with those parameters, odom remapped to odometry_topic
 
@@ -68,6 +70,9 @@ def build_mpc_container( context : LaunchContext ) -> list:
             raise RuntimeError( f"Unknown mpc preset '{preset}': no {preset_directory}" )
         parameters += [ os.path.join( preset_directory, name ) for name in ( "core_param.yaml", "design_config.yaml", "tuning_config.yaml" )
                         if os.path.isfile( os.path.join( preset_directory, name ) ) ]
+    task_file = LaunchConfiguration( "task_file" ).perform( context )
+    if task_file:                       # a bringup profile's task.info (MPC horizon, solver settings)
+        parameters.append( { "task_file" : task_file } )
     if overlay_parameters_file:
         parameters.append( overlay_parameters_file )
     extra_overlay_parameters_file = LaunchConfiguration( "extra_overlay_parameters_file" ).perform( context )
@@ -135,6 +140,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument( "tuning_file",     default_value = os.path.join( config_directory, "tuning_config.yaml" ), description = "Tuning values of mpc_node (Q, R diagonals, barrier weights), loaded after design_file; read at startup." ),
         DeclareLaunchArgument( "preset",          default_value = "",                                           description = "Package preset, a folder of config/presets (touchdown_xy); empty: none." ),
         DeclareLaunchArgument( "gait_file",       default_value = "",                                           description = "OCS2 gait templates for option C; empty: the parameter files / the node default (go2_description gait.info)." ),
+        DeclareLaunchArgument( "task_file",       default_value = "",                                           description = "OCS2 task file set before overlay_parameters_file (a bringup profile's task.info); empty: the parameter files'." ),
         DeclareLaunchArgument( "overlay_parameters_file", default_value = "",                                   description = "Optional parameter file loaded last (a bringup preset's mpc.yaml)." ),
         DeclareLaunchArgument( "extra_overlay_parameters_file", default_value = "", description = "Optional run overlay loaded after overlay_parameters_file (bringup config/run_overlays/flat_ground_*.yaml); empty: none." ),
         DeclareLaunchArgument( "odom_frame", default_value = "", description = "odom_frame set last (odom: our estimator, world: ground truth); empty: the parameter files'." ),

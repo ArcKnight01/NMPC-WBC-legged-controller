@@ -9,7 +9,7 @@ Usage: ros2 launch legged_controller_bringup controller_stack.launch.py [profile
 A profile is a preset folder config/presets/<profile>/ holding any of mpc.yaml (overlay on terrain_aware_legged_mpc
 config/core/core_param.yaml and design_config.yaml), wbc.yaml (overlay on terrain_aware_legged_wbc's core and design
 files), wbc_commissioning.yaml (replaces config/core/wbc_commissioning.yaml), wbc_tuning.yaml (replaces config/tuning_config.yaml), footholds.yaml (starts foothold_planner
-with this overlay), execution_interface.yaml (overlay on execution_interface's core, design and tuning files) and
+with this overlay), task.info (the OCS2 task file of mpc_node: horizon, solver settings; replaces go2_description's), execution_interface.yaml (overlay on execution_interface's core, design and tuning files) and
 state_estimation.yaml (overlay on state_estimation's core and design files, below the estimator's launch arguments), plus
 profile.yaml naming an optional base profile. A file the profile lacks comes from its base profile, then from the
 package's own config. An empty profile uses the package configs only, so wbc_node refuses to start on the .nan
@@ -205,6 +205,7 @@ def build_controller_stack( context : LaunchContext ) -> list:
     mpc        = IncludeLaunchDescription( launch_file( "terrain_aware_legged_mpc", "mpc.launch.py" ),
                                            launch_arguments = { "use_sim_time"            : use_sim_time,
                                                                 "odometry_topic"          : odometry_topic,
+                                                                "task_file"               : get_profile_file( chain, "task.info", "" ),
                                                                 "overlay_parameters_file" : get_profile_file( chain, "mpc.yaml", "" ),
                                                                 "extra_overlay_parameters_file" : run_overlay( "mpc" ),
                                                                 "odom_frame"              : odom_frame,
