@@ -184,8 +184,8 @@ namespace terrain_aware_legged_wbc{
         const std::string descriptionShare = ament_index_cpp::get_package_share_directory( robotPackage );
         std::string       taskFile         = declare_parameter( "task_file", std::string(), describeParameter( "OCS2 task file; empty: go2_description config/ocs2/task.info." ) );
         std::string       urdfFile         = declare_parameter( "urdf_file", std::string(), describeParameter( "Robot URDF; empty: go2_description urdf/robot.urdf." ) );
-        taskFile = taskFile.empty() ? descriptionShare + "/config/ocs2/task.info" : taskFile;
-        urdfFile = urdfFile.empty() ? descriptionShare + "/urdf/robot.urdf" : urdfFile;
+        taskFile = taskFile.empty() ? descriptionShare + "/config/ocs2/task.info"   : taskFile;
+        urdfFile = urdfFile.empty() ? descriptionShare + "/urdf/robot.urdf"         : urdfFile;
 
 
         jointNames = declare_parameter( "joints", DEFAULT_JOINT_NAMES, describeParameter( "Controller joint order FL, FR, RL, RR (hip, thigh, calf); must equal the effort controller's." ) );
@@ -271,7 +271,7 @@ namespace terrain_aware_legged_wbc{
         tickParameters.taskSettings.forceWeight = declareNonnegative( "contact_force_weight", MISSING_COMMISSIONING_VALUE, "Contact-force task weight; tuning value (tuning_config.yaml).", true );
 
 
-        // ages and timing
+        // ages and timing // MARK: Test this!! make it less strict, you may possibly test multiple at once, loosening it.
         stateMaxAge     = declarePositive( "state_max_age", MISSING_COMMISSIONING_VALUE, "Oldest admissible odometry and joint-state stamp, and the largest derivative interval, s." );
         stateMaxSkew    = declarePositive( "state_max_skew", MISSING_COMMISSIONING_VALUE, "Largest odometry to joint-state stamp difference, and the widest interpolation bracket, s." );
         policyMaxAge    = declarePositive( "policy_max_age", MISSING_COMMISSIONING_VALUE, "Oldest admissible policy init_observation.time, s." );
@@ -281,7 +281,7 @@ namespace terrain_aware_legged_wbc{
         clockSkewTolerance = declareNonnegative( "clock_skew_tolerance", DEFAULT_CLOCK_SKEW_TOLERANCE, "How far a source stamp may lie after the node clock (sim /clock behind the sensor stamps), s." );
 
 
-        // acceptance tolerances
+        // acceptance tolerances // MARK: Test this!! make it less strict, you may possibly test multiple at once, loosening it.
         WbcAcceptanceTolerances & tolerances = tickParameters.tolerances;
         tolerances.minimumReciprocalCondition = declarePositive( "minimum_reciprocal_condition", MISSING_COMMISSIONING_VALUE, "rcond floor of A_b and |cos pitch| floor, in (0, 1]." );
         tolerances.linearMomentum             = declarePositive( "linear_momentum_tolerance", MISSING_COMMISSIONING_VALUE, "Velocity reconstruction residual, linear rows, kg m/s." );
@@ -415,8 +415,8 @@ namespace terrain_aware_legged_wbc{
         // --- ROS interfaces. Sensor streams are best effort; the policy is reliable and transient local, depth 1
         // (matching the MPC publisher); the torque output is best effort, depth 1 (matching execution_interface).
         const rclcpp::QoS stateQos  = rclcpp::SensorDataQoS();
-        const rclcpp::QoS policyQos = rclcpp::QoS( rclcpp::KeepLast( 1 ) ).reliable().transient_local();
-        const rclcpp::QoS torqueQos = rclcpp::QoS( rclcpp::KeepLast( 1 ) ).best_effort();
+        const rclcpp::QoS policyQos = rclcpp::QoS( rclcpp::KeepLast( 1 ) ).reliable().transient_local(); // MARK: Test this!! make it less strict, you may possibly test multiple at once, loosening it.
+        const rclcpp::QoS torqueQos = rclcpp::QoS( rclcpp::KeepLast( 1 ) ).best_effort(); // MARK: Test this!! make it less strict, you may possibly test multiple at once, loosening it.
 
 
         // topic names ( subscribers.<name>.topic_name, publishers.<name>.topic_name; defaults: the names used before ) and
@@ -492,7 +492,7 @@ namespace terrain_aware_legged_wbc{
         if ( writer.empty() || retiredPolicyWriters.count( writer ) > 0 || !isSourceStampFresh( origin, now().seconds(), policyMaxAge, clockSkewTolerance ) || !isNewer ||
              ( writer != policyWriter && policy.has_value() && origin < policyOrigin ) )
         {
-            publishStatus( "Rejected policy: unknown or retired writer, stale origin, or out of order" );
+            publishStatus( "Rejected policy: unknown or retired writer, stale origin, or out of order" ); // MARK: Test this!! make it less strict, you may possibly test multiple at once, loosening it.
             return;
         }
 

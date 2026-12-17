@@ -19,3 +19,5 @@ wbc_node:
     # swing_kp: 350.0                      # unit: s^-2; Swing-foot position gain.
     # swing_kd: 37.0                       # unit: s^-1; Swing-foot velocity gain.
     # friction_coefficient: 0.3            # unit: 1; Friction coefficient mu of the pyramid that friction_pyramid selects.
+
+#MARK: may need to tune these.

@@ -34,3 +34,4 @@ wbc_node:
     friction_force_residual: .nan          # unit: N; Residual of the friction-pyramid rows (upper side); .nan: required.
 
     # the task weights are in config/tuning_config.yaml (live-tunable)
+    #MARK: may need to test/tune these.
