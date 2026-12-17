@@ -2596,6 +2596,18 @@ in simulation.
 
 **Next action:** find which robust setting blocks the stand-up with the pair (one robust difference at a time on the flat lane).
 
+### [Open] CTL-VAL-SE-0012 · Odometry diverges by metres at forward speed 0.65 m/s
+<a id="ctl-val-se-0012"></a>
+
+- Type: VAL
+- Package: `state_estimation`
+- Path: `legged_controller_bringup/config/presets/robust/state_estimation.yaml`
+- Priority: P1
+
+**Evidence (2026-12-17 tuning run SPD_065, robust with imu_tilt, FAST-LIO external odometry, no GT input; traversability `analysis/data/tmp/dec17tuning/SPD_065/`):** the odometry position error against the simulator stayed at 0.02-0.11 m for 29 s, then grew to 0.26 m (33 s), 1.03 m (41 s), 1.5 m (46-58 s), 2.5 m (66 s) and 4.4 m (74 s). The route counter advanced on the estimate (4/5 waypoints), while the robot walked off the route onto the 0.6 m mound at (0, 3) and fell (roll 63 deg). At 0.5 m/s (every other run tonight) the error stayed within about 0.3-0.6 m. Related: traversability LEG-SE-008 (yaw error builds through accepted fusion).
+
+**Next action:** check in the SPD_065 bag whether the divergence starts in yaw (LEG-SE-008) or in FAST-LIO position (innovations and rejections on /state_estimation/innovation around 29-41 s); keep 0.5 m/s for the report runs meanwhile.
+
 ## Closed
 
 ### [Closed] CTL-DR-CB-0001 · Swing and contact settings in derived presets
