@@ -2616,6 +2616,8 @@ in simulation.
 
 **Position std 2.0 m results:** SE_pstd2_report odometry within 0.30 m, goal 1 at 0.11 m; SE_pstd2_five (rough course) within 0.06 m, 5/5 32.2 s. Repeat SE_pstd2_report2 failed to hold: FAST-LIO diverged 46 m in position and 87 deg in yaw, and the filter, which trusts FAST-LIO's yaw (rotation std 0.01 rad), followed to 76 deg (1.1 m by 94 s). Not applied. SE_nolio_report (external odometry none) held within 0.10 m. FAST-LIO's yaw drift (about 0.2 deg per sample) is also below the 0.15 rad rotation gate.
 
+**Degeneracy confirmed (pillar world, unchanged robust FAST-LIO):** FEAT_lio_report COMPLETED 2/2 goals in 73.7 s (0.17 and 0.18 m from the true goals), odometry error at most 0.05 m; FEAT_lio_report2 odometry at most 0.14 m, goal 1 at 0.27 m, walk limit on the way to goal 2. Without the pillars the same terrain drifted 1.1-7.2 m in every run. Cause: FAST-LIO scan matching is degenerate on open flat ground with one low ridge.
+
 **Owner decision needed:** for the report runs on study_weight_choices: (a) external_odometry none there, (b) add LiDAR features to the world (diagnostic copy go2_study_weight_choices_features, runs FEAT_lio_report queued), or (c) a code change: a windowed divergence gate between FAST-LIO and the leg odometry increments (five-pass work).
 
 **Next action (queued 2026-12-17 07:00):** `external_odometry_position_std` 2.0 m (FAST-LIO yaw kept, position nearly ignored) on the report choice course and the rough course, twice each, against `external_odometry:=none` on the report course. Keep 0.5 m/s meanwhile.
