@@ -1,4 +1,5 @@
 # Log
+- Dec 17th, 2026 (529cd4b9): [ISSUES](../../ISSUES.md) CTL-VAL-LRG-0017 adds the middle-route fall (RT_middleb): foothold plan -19 and +19 cm against a mapped -1 cm, with odometry error 0.05 m, so drift is ruled out.
 - Dec 17th, 2026 (8fecd71): Added comment-only references for state estimation, foothold selection, MPC and whole-body control settings; no change to presets or executable logic.
 - Dec 17th, 2026 (6b2a41dc): [ISSUES](../../ISSUES.md) adds CTL-VAL-LRG-0017: in the choice-world survey falls, planned touchdown heights were 9 to 13 cm above, then 50 cm below, the mapped height on level ground just before the stumble. Notes that CTL-BUG-LR-0015 uses an unregistered package code.
 - 2f1db01 (2026-12-17) Robust profile: touchdown_xy_tracking true, touchdown_xy_weight 30.0 in presets/robust/mpc.yaml. Touchdown XY weight sweep on the rough course, five waypoints, no ground truth input: weight 3 gave touchdown error p95 5.1 cm, 10 gave 3.9 cm (mean of two), 30 gave 3.0 and 3.9 cm (TDXY_30 5/5 in 32.0 s, TDXY_30b 5/5 in 39.4 s, no fall), 100 gave 4.7 cm; off gave 4.2 cm (C6). Tuning runs from here start from robust with it on, and the L finals use it.
