@@ -1,4 +1,5 @@
 # Log
+- Dec 16th, 2026 (b88c5f6; owner request): WBC `control_deadline` 1.0 s in every simulation profile: `default`, `sim_blind` and `diag_board_strict_ours` 0.004 → 1.0 s, as `robust` (comment updated). The deadline is a wall-clock budget from tick start to dispatch (`WbcNode.cpp:952`); at 0.004 s every tick fails the dispatch gate in sim and the robot never stands. Core `wbc_commissioning.yaml` stays `.nan` (required). Not yet run in sim.
 - Dec 16th, 2026 (f45720a; traversability c9d09a7d): robust `footholds.yaml` comment points to traversability `plan/PLAN.md` (the report plans were combined).
 - Dec 16th, 2026 (1157ea2; UNCONFIRMED, owner request "commit everything"): robust profile matches the tuned values: footholds on `elevation_map_terrain` with `filled_elevation` / `filled_variance` and `geometric_traversability`, outer-ring search (0.10 m extension, 0.20 m reach); new `robust/wbc_commissioning.yaml` with `control_deadline` 1.0 s (every tuning run used it; at 0.004 s the robot never stood). Tuning in progress.
 - Dec 16th, 2026 (a0eca6f; traversability 9f8e576e; UNCONFIRMED): all pending work across sessions (owner request).
