@@ -2602,13 +2602,15 @@ in simulation.
 - Type: VAL
 - Package: `state_estimation`
 - Path: `legged_controller_bringup/config/presets/robust/state_estimation.yaml`
-- Priority: P1
+- Priority: P0
 
 **Evidence (2026-12-17 tuning run SPD_065, robust with imu_tilt, FAST-LIO external odometry, no GT input; traversability `analysis/data/tmp/dec17tuning/SPD_065/`):** the odometry position error against the simulator stayed at 0.02-0.11 m for 29 s, then grew to 0.26 m (33 s), 1.03 m (41 s), 1.5 m (46-58 s), 2.5 m (66 s) and 4.4 m (74 s). The route counter advanced on the estimate (4/5 waypoints), while the robot walked off the route onto the 0.6 m mound at (0, 3) and fell (roll 63 deg). At 0.5 m/s (every other run tonight) the error stayed within about 0.3-0.6 m. Related: traversability LEG-SE-008 (yaw error builds through accepted fusion).
 
 **Second case (G_choice_w01, 0.5 m/s, choices course, goal pose):** the error was 0.3 m from the start, rose from 24 s (0.43 m) to 1.8 m at 73 s; the estimate wandered left and back while the robot walked right onto the ridge and fell (87.8 s). So the divergence is not only a speed effect.
 
 **Third case (G_choice_w20, choices course):** scored COMPLETED on the estimate, but the robot ended 3.9 m from the goal; the simulator path is rotated about 40 deg from the estimate (heading error), error 0.3 m until 42 s, then 0.9 m (50 s), 2.4 m (70 s), 3.9 m (86 s). Both choices-course runs diverged; the choices world is open, flat ground around a low ridge, which may give FAST-LIO few geometric features (degenerate scan matching) - to check.
+
+**Corrected numbers and fourth case (scoring script now subtracts the spawn offset; the earlier choices numbers included the constant 0.3 m spawn offset):** G_choice_w01 0.0 m until 20 s, 0.4 m (28 s), 0.9 m (45 s), 1.6 m (77 s); G_choice_w20 0.0 m until 30 s, 1.1 m (50 s), 2.6 m (70 s), 4.0 m (86 s); G_report_c10 (go2_study_weight_choices, the report choice course, goal poses) 0.0 m until 18 s, 1.0 m (30 s), 4.1 m (42 s), 7.2 m (63 s), fell. Rough course C4 in the same hour: at most 0.17 m. The divergence is specific to the two weight-choices worlds (both open flat ground with one low ridge) and starts as soon as the robot walks; it affects the report runs on study_weight_choices.
 
 **Next action:** check in the SPD_065 bag whether the divergence starts in yaw (LEG-SE-008) or in FAST-LIO position (innovations and rejections on /state_estimation/innovation around 29-41 s); keep 0.5 m/s for the report runs meanwhile.
 
