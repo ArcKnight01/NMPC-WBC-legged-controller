@@ -3,6 +3,8 @@
 # state_estimation's core, design and tuning files; see profile.yaml.
 state_estimation:
   ros__parameters:
-    orientation_source: filter          # as Dec 6; default: imu_tilt (since 241c086, 2026-12-09)
+    orientation_source: imu_tilt        # tuned 2026-12-17 (ORI_imu 5/5 33.2 s, ORI_imu2 5/5 39.1 s; roll within 0.1 deg of the simulator,
+                                        # touchdown |err| p95 3.1-5.5 cm); was filter (as Dec 6), whose roll stayed near 0 while the true roll
+                                        # reached -1 to -1.8 deg, with 4 falls or walk limits in a row (S2, C0, C0_robust, H075). Package default.
     imu_decimation_mode: count          # as Dec 6; default: stamp (since 0edeeb4, 2026-12-09)
     imu_propagation: at_tick            # as Dec 6 (one propagation per correction tick); default: every_sample (0edeeb4)
