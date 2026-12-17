@@ -1,4 +1,5 @@
 # Log
+- Dec 17th, 2026 (7816d82): ISSUES.md CTL-VAL-SE-0012 raised to P0: with the spawn offset removed from the scoring, odometry on both weight-choices worlds diverges as soon as the robot walks (1.6 m, 4.0 m, 7.2 m in G_choice_w01, G_choice_w20, G_report_c10; the last is the report choice course), while the rough course stays within 0.17 m.
 - Dec 17th, 2026 (d4b2b6d): ISSUES.md CTL-VAL-SE-0012 third case: G_choice_w20 scored complete on the estimate while the robot ended 3.9 m from the goal (path rotated about 40 deg); both choices-course runs diverged (possible FAST-LIO degeneracy on open flat ground).
 - Dec 17th, 2026 (7e41959): ISSUES.md CTL-VAL-SE-0012 gains a second case: G_choice_w01 at 0.5 m/s diverged to 1.8 m and fell, so the odometry divergence is not only a speed effect.
 - Dec 17th, 2026 (d7f4410): ISSUES.md new CTL-VAL-SE-0012: in tuning run SPD_065 (forward speed 0.65 m/s) the odometry error grew from 0.1 m to 4.4 m between 29 and 74 s; the robot left the route on the estimate and fell on the mound. Report runs stay at 0.5 m/s.
