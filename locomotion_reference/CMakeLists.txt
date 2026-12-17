@@ -54,6 +54,7 @@ target_link_libraries(gait_scheduler_core PUBLIC locomotion_reference_core)
 # the foothold planner core: plain C++ (Eigen), no ROS; headers in include/locomotion_reference/foothold_planner/
 add_library(foothold_planner_core STATIC
   src/foothold_planner/FootholdSelector.cpp
+  src/foothold_planner/GroundPrior.cpp
   src/foothold_planner/RaibertHeuristics.cpp
   src/foothold_planner/TerrainMap.cpp)
 target_link_libraries(foothold_planner_core PUBLIC locomotion_reference_core)
@@ -138,6 +139,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_raibert_heuristics foothold_planner_core)
   ament_add_gtest(test_foothold_selector test/foothold_planner/TestFootholdSelector.cpp)
   target_link_libraries(test_foothold_selector foothold_planner_core swing_leg_controller_core)
+  ament_add_gtest(test_ground_prior test/foothold_planner/TestGroundPrior.cpp)   # alg:lr-foot-ground-prior
+  target_link_libraries(test_ground_prior foothold_planner_core)
   ament_add_gtest(test_message_conversions test/nodes/TestMessageConversions.cpp)   # layer choice of the grid map conversion
   target_link_libraries(test_message_conversions message_conversions)
   ament_add_gtest(test_swing_trajectory test/swing_leg_controller/TestSwingTrajectory.cpp)

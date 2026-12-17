@@ -10,6 +10,7 @@
 #include <geometry_msgs/msg/twist.hpp>
 #include <grid_map_msgs/msg/grid_map.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
 #include <traversability_aware_legged_interfaces/msg/foothold_plan.hpp>
 #include <traversability_aware_legged_interfaces/msg/gait_schedule.hpp>
@@ -17,8 +18,10 @@
 #include "locomotion_reference/Constants.hpp"
 #include "locomotion_reference/Types.hpp"
 #include "locomotion_reference/foothold_planner/FootholdSelector.hpp"
+#include "locomotion_reference/foothold_planner/GroundPrior.hpp"
 #include "locomotion_reference/foothold_planner/RaibertHeuristics.hpp"
 #include "locomotion_reference/foothold_planner/TerrainMap.hpp"
+#include "locomotion_reference/swing_leg_controller/RobotKinematics.hpp"
 
 
 namespace locomotion_reference
@@ -159,6 +162,28 @@ namespace locomotion_reference
             /// Stance of each leg at the previous planning tick.
             std::array<bool, NUM_LEGS>                         wasInStance = { true, true, true, true };
 
+            // stance-foot ground prior (ground_prior.*, alg:lr-foot-ground-prior); only used when groundPriorParameters.enabled
+            /// The ground prior tuning.
+            GroundPriorParameters                                groundPriorParameters;
+
+            /// Foot forward kinematics from the URDF; built only when the prior is enabled.
+            std::unique_ptr<RobotKinematics>                     robotKinematics;
+
+            /// The 12 joint names (joints), FL FR RL RR, hip thigh calf; the order of measuredJointPositions.
+            std::array<std::string, NUM_JOINTS>                  jointNames;
+
+            /// Latest complete measured joint angles, rad, joints order; none before the first.
+            std::optional<JointVector>                           measuredJointPositions;
+
+            /// p_k^contact: foot frame position of each leg at its latest stance tick, m, odom frame (forward kinematics + odometry).
+            std::array<std::optional<Eigen::Vector3d>, NUM_LEGS> touchdownFootPositions;
+
+            /// t_k^td: the latest planning time each leg was in stance, s.
+            std::array<std::optional<double>, NUM_LEGS>          touchdownTimes;
+
+            /// Subscription to the measured joint states (ground prior only).
+            rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr jointStatesSubscription;
+
             /// Swing apex h_min (swing_apex.minimum_height), m.
             double swingApexMinimumHeight = 0.0;
 
@@ -252,5 +277,13 @@ namespace locomotion_reference
              * @return         Age, s; negative for a stamp after the node clock; infinite when it never arrived.
              */
             double computeAge( const rclcpp::Time & arrival ) const;
+
+
+            /**
+             * Store the measured joint angles (ground prior only).
+             *
+             * @param message  Joint states, any order; matched by name.
+             */
+            void jointStatesCallback( const sensor_msgs::msg::JointState::SharedPtr message );
     };
 }

@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <grid_map_ros/grid_map_ros.hpp>
 #include <rcl_interfaces/msg/parameter_descriptor.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
@@ -345,6 +346,69 @@ namespace locomotion_reference
             throw std::invalid_argument( "selector.maximum_variance, selector.outer_radius_extension and selector.maximum_reach must be finite and nonnegative" );
         }
 
+
+        // Stance-foot ground prior (alg:lr-foot-ground-prior), off by default: off, the map is used as received and no
+        // robot model or joint states are needed
+        descriptor.description = "g_G: fuse a plane through the feet in contact into the planner's copy of the map near the base (alg:lr-foot-ground-prior).";
+        groundPriorParameters.enabled = declare_parameter( "ground_prior.enabled", false, descriptor );
+        descriptor.description = "Feet giving contact points: latest_touchdown (each foot's latest stance position, at most contact_timeout old) or stance_only (feet in stance now; needs 3).";
+        const std::string contactSource = declare_parameter( "ground_prior.contact_source", std::string( "latest_touchdown" ), descriptor );
+        descriptor.description = "R, m: cells within this horizontal distance of the base receive the prior.";
+        groundPriorParameters.radius = declare_parameter( "ground_prior.radius", 0.5, descriptor );
+        descriptor.description = "r_f, m: foot sphere radius, from the foot frame down to the contact point.";
+        groundPriorParameters.footRadius = declare_parameter( "ground_prior.foot_radius", 0.022, descriptor );
+        descriptor.description = "T_c, s: a foot's latest stance position counts this long (latest_touchdown).";
+        groundPriorParameters.contactTimeout = declare_parameter( "ground_prior.contact_timeout", 2.0, descriptor );
+        descriptor.description = "sigma_0, m: prior standard deviation at a contact point.";
+        groundPriorParameters.priorStd = declare_parameter( "ground_prior.prior_std", 0.01, descriptor );
+        descriptor.description = "sigma_g^2, dimensionless: prior variance growth per m^2 of distance from the nearest contact point.";
+        groundPriorParameters.gradientVariance = declare_parameter( "ground_prior.gradient_variance", 0.01, descriptor );
+        descriptor.description = "rho_max, m: largest RMS plane-fit residual for which the feet count as coplanar.";
+        groundPriorParameters.maximumResidual = declare_parameter( "ground_prior.maximum_residual", 0.01, descriptor );
+        if ( contactSource != "latest_touchdown" && contactSource != "stance_only" )
+        {
+            throw std::invalid_argument( "ground_prior.contact_source must be latest_touchdown or stance_only" );
+        }
+        groundPriorParameters.contactSource = contactSource == "stance_only" ? GroundPriorContactSource::stance_only : GroundPriorContactSource::latest_touchdown;
+        if ( !( groundPriorParameters.radius >= 0.0 && groundPriorParameters.footRadius >= 0.0 && groundPriorParameters.contactTimeout >= 0.0
+             && groundPriorParameters.priorStd > 0.0 && groundPriorParameters.gradientVariance >= 0.0 && groundPriorParameters.maximumResidual >= 0.0
+             && std::isfinite( groundPriorParameters.radius ) && std::isfinite( groundPriorParameters.contactTimeout )
+             && std::isfinite( groundPriorParameters.gradientVariance ) && std::isfinite( groundPriorParameters.maximumResidual ) ) )
+        {
+            throw std::invalid_argument( "ground_prior.* must be finite and nonnegative, prior_std positive" );
+        }
+
+        std::string jointStatesTopic;
+        if ( groundPriorParameters.enabled )
+        {
+            // the robot model, read as in swing_leg_controller (same parameter names): foot positions from the measured
+            // joint angles, on-robot data only
+            descriptor.description = "Ground prior: path of the robot's URDF; empty for robot_pkg's urdf/robot.urdf.";
+            std::string urdfPath = declare_parameter( "urdf_path", std::string(), descriptor );
+            if ( urdfPath.empty() )
+            {
+                urdfPath = ament_index_cpp::get_package_share_directory( declare_parameter( "robot_pkg", std::string( "go2_description" ) ) ) + "/urdf/robot.urdf";
+            }
+            descriptor.description = "Ground prior: the 12 joint names, FL FR RL RR, each hip thigh calf.";
+            const std::vector<std::string> jointNameList = declare_parameter<std::vector<std::string>>( "joints", std::vector<std::string>(), descriptor );
+            if ( jointNameList.size() != NUM_JOINTS )
+            {
+                throw std::invalid_argument( "ground_prior.enabled needs joints: the 12 joint names" );
+            }
+            std::copy( jointNameList.begin(), jointNameList.end(), jointNames.begin() );
+            descriptor.description = "Ground prior: the 4 foot frame names in the URDF, FL FR RL RR.";
+            const std::vector<std::string> footFrameList = declare_parameter<std::vector<std::string>>( "feet", { "FL_foot", "FR_foot", "RL_foot", "RR_foot" }, descriptor );
+            if ( footFrameList.size() != NUM_LEGS )
+            {
+                throw std::invalid_argument( "feet must list the 4 feet, FL FR RL RR" );
+            }
+            std::array<std::string, NUM_LEGS> footFrames;
+            std::copy( footFrameList.begin(), footFrameList.end(), footFrames.begin() );
+            robotKinematics = std::make_unique<RobotKinematics>( urdfPath, jointNames, footFrames, InverseKinematicsSettings() );
+            descriptor.description = "Ground prior: measured joint states topic.";
+            jointStatesTopic = declare_parameter( "subscribers.joint_states.topic_name", std::string( "joint_states" ), descriptor );
+        }
+
         descriptor.description = "Swing apex h_min, m: the apex of a swing above the straight lift-off-to-touchdown line on flat ground (alg:locomotion-select-swing-apex-height).";
         swingApexMinimumHeight = declare_parameter( "swing_apex.minimum_height", DEFAULT_SWING_APEX_MINIMUM_HEIGHT, descriptor );
 
@@ -405,6 +469,11 @@ namespace locomotion_reference
             std::bind( &FootholdPlanner::cmdVelCallback, this, std::placeholders::_1 ) );
         terrainSubscription = create_subscription<grid_map_msgs::msg::GridMap>( terrainTopic, rclcpp::QoS( 1 ).reliable(),
             std::bind( &FootholdPlanner::terrainCallback, this, std::placeholders::_1 ) );
+        if ( groundPriorParameters.enabled )
+        {
+            jointStatesSubscription = create_subscription<sensor_msgs::msg::JointState>( jointStatesTopic, rclcpp::QoS( 10 ).reliable(),
+                std::bind( &FootholdPlanner::jointStatesCallback, this, std::placeholders::_1 ) );
+        }
 
 
         // Publisher of the footholds: reliable with depth 1, since only the latest plan matters
@@ -522,6 +591,22 @@ namespace locomotion_reference
     }
 
 
+    void FootholdPlanner::jointStatesCallback( const sensor_msgs::msg::JointState::SharedPtr message )
+    {
+
+
+        // pseudo-code:
+        // when all 12 joints were found by name: measured q = q
+
+
+        const std::optional<JointVector> positions = convertJointStateMessageToJointVector( *message, jointNames );
+        if ( positions )
+        {
+            measuredJointPositions = *positions;
+        }
+    }
+
+
     double FootholdPlanner::computeAge( const rclcpp::Time & arrival ) const
     {
 
@@ -579,7 +664,7 @@ namespace locomotion_reference
         // A stale, future-stamped or other-frame map is treated as no map (flat ground at the fallback height)
         const double       terrainAge     = computeAge( terrainTime );
         const bool         isTerrainFresh = terrainHeader.frame_id == odometryFrameId && terrainAge >= 0 && terrainAge <= terrainTimeout;
-        const TerrainMap & currentTerrain = isTerrainFresh ? *terrain : *emptyTerrain;
+        const TerrainMap & receivedTerrain = isTerrainFresh ? *terrain : *emptyTerrain;
 
 
         // Base state, odom frame (the odometry callback already rotated the twist into the odom frame)
@@ -614,6 +699,29 @@ namespace locomotion_reference
         //    lift-off does not jump around while the foot is in the air.
         // contacts at the current time (the same lookup as swing_leg_controller, so both agree on which legs swing)
         const uint8_t currentContacts = computeContactsAt( *latestGaitSchedule, now().seconds() );
+
+
+        // Stance-foot ground prior (alg:lr-foot-ground-prior): t_k^td and p_k^contact = p + R( q ) FK_k( q_joints ) of
+        // each leg in stance now; fuse the plane through the selected contact points into a planner-local copy of the
+        // map. Off (the default), the received map is used as is.
+        std::optional<TerrainMap> priorTerrain;
+        if ( groundPriorParameters.enabled && measuredJointPositions )
+        {
+            const double             planningTime = now().seconds();
+            std::array<bool, NUM_LEGS> isLegInStanceNow;
+            for ( int leg = 0; leg < NUM_LEGS; ++leg )
+            {
+                isLegInStanceNow[ leg ] = isLegInStance( currentContacts, leg );
+                if ( isLegInStanceNow[ leg ] )
+                {
+                    touchdownTimes[ leg ]         = planningTime;
+                    touchdownFootPositions[ leg ] = computeWorldPosition( baseState.p, baseState.q, robotKinematics->computeFootPosition( leg, *measuredJointPositions ) );
+                }
+            }
+            const std::vector<Eigen::Vector3d> contactPoints = selectContactPoints( touchdownFootPositions, touchdownTimes, isLegInStanceNow, planningTime, groundPriorParameters );
+            priorTerrain = applyGroundPrior( receivedTerrain, contactPoints, baseState.p.head<2>(), groundPriorParameters );
+        }
+        const TerrainMap & currentTerrain = priorTerrain ? *priorTerrain : receivedTerrain;
         const double  fallbackHeight  = baseState.p.z() - nominalHeight;     // flat ground below the base when the map has no data
         FootholdQueryCounts queryCounts;
 

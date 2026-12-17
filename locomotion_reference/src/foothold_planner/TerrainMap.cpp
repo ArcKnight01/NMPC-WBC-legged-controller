@@ -604,4 +604,52 @@ namespace locomotion_reference
         return static_cast<int>( elevation.cols() );
     }
 
+
+    const Eigen::MatrixXf & TerrainMap::getElevationLayer() const
+    {
+
+
+        // pseudo-code:
+        // the elevation layer, as stored
+
+
+        return elevation;
+    }
+
+
+    const Eigen::MatrixXf & TerrainMap::getVarianceLayer() const
+    {
+
+
+        // pseudo-code:
+        // the variance layer, as stored
+
+
+        return variance;
+    }
+
+
+    const Eigen::MatrixXf & TerrainMap::getTraversabilityLayer() const
+    {
+
+
+        // pseudo-code:
+        // the traversability layer, as stored
+
+
+        return traversability;
+    }
+
+
+    const Eigen::MatrixXf & TerrainMap::getInferredLayer() const
+    {
+
+
+        // pseudo-code:
+        // the inferred layer, as stored
+
+
+        return inferred;
+    }
+
 }

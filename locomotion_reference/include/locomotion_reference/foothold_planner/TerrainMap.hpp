@@ -261,6 +261,17 @@ namespace locomotion_reference
              */
             int getColumns() const;
 
+
+            /**
+             * Get the layers, so a planner-local copy of the map can be rebuilt with changed cells (alg:lr-foot-ground-prior).
+             *
+             * @return The elevation (m), variance (m^2), traversability and inference mask layers, as stored (a missing layer is 0 x 0).
+             */
+            const Eigen::MatrixXf & getElevationLayer() const;
+            const Eigen::MatrixXf & getVarianceLayer() const;
+            const Eigen::MatrixXf & getTraversabilityLayer() const;
+            const Eigen::MatrixXf & getInferredLayer() const;
+
         private:
 
             /// World position of the centre of cell ( 0, 0 ), m.
