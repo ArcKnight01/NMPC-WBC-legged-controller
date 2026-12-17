@@ -1,6 +1,6 @@
 # WBC control-tick design
 
-Phase 1 design at controller `82f3d92` and diagram source `9a72510`. The [engineering review (its open items are in the package handoff)](../docs/terrain_aware_legged_wbc.handoff.md) records the audit and approval gates. The custom WBC has numerical helpers and ROS scaffolding. `WbcNode`'s policy, odometry, joint-state and timer callbacks are empty. MPC publishes `mpc_policy` with the existing flattened-controller converter. The execution relay checks torque array length and finiteness, then sends effort. Its one-shot zero-on-silence watchdog is an existing relay behavior. The supervisor response to a failed control tick remains open.
+Phase 1 design at controller `c441947` and diagram source `f0329a9`. The [engineering review (its open items are in the package handoff)](../docs/terrain_aware_legged_wbc.handoff.md) records the audit and approval gates. The custom WBC has numerical helpers and ROS scaffolding. `WbcNode`'s policy, odometry, joint-state and timer callbacks are empty. MPC publishes `mpc_policy` with the existing flattened-controller converter. The execution relay checks torque array length and finiteness, then sends effort. Its one-shot zero-on-silence watchdog is an existing relay behavior. The supervisor response to a failed control tick remains open.
 
 ## WBC-I1 Acquire one coherent tick snapshot
 
@@ -219,7 +219,7 @@ $$
 
 The strict dispatch gate counted events strictly before a time (`lower_bound`); it now uses `upper_bound`, as F3.1 does. The two differ only when the sample or the dispatch time falls exactly on an event, so the check is unchanged everywhere else. Under `continuous` the term is skipped.
 
-## Implementation status (2026-12-06, controller devel `ba027bf` + uncommitted completion)
+## Implementation status (2026-12-06, controller devel `14fbb23` + uncommitted completion)
 
 The tick is now wired in source and builds; it has not been run, replayed or tested. Each proposed operation above has a definition and a caller, under the names below. Where the implemented signature differs from the proposed contract, the proposed name was kept and the difference is recorded here instead of renaming either side.
 

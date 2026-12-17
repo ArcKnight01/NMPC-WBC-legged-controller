@@ -1,5 +1,5 @@
 # Go2 MPC pseudocode (proposed).
-# OCS2 calls are C++ examples from the local f4e7056 checkout.
+# OCS2 calls are C++ examples from the local 0768005 checkout.
 # https://github.com/leggedrobotics/ocs2/tree/ros2/ocs2_msgs/msg 
 # SETUP ONCE
 

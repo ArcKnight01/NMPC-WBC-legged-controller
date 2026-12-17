@@ -701,7 +701,7 @@ def plot_bspline_debug( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict
     (/waypoint_follower/reference) with the runs on top, the estimate's distance to the reference in force at each time
     (eq:eval-cross-track-error against the latest reference, which is what the follower tracks; the estimate, since the
     follower steers by it), and the command. Empty when no run recorded the reference (follower_reference waypoint, or a
-    bag from before 926dfe9).
+    bag from before 0750165).
     """
 
 

@@ -11,8 +11,8 @@ This document holds what the diagrams deliberately leave out:
 The data objects, symbols and statuses are in `components/DATA_DICTIONARY.md`. The diagram index and the old-to-new mapping are in `components/README.md`.
 
 **Evidence base:**
-- `traversability` devel 98ff9e9 (vendored ocs2, quadruped_ros2_control and elevation_mapping_cupy)
-- `NMPC-WBC-legged-controller` main e726ea9
+- `traversability` devel 632a53d (vendored ocs2, quadruped_ros2_control and elevation_mapping_cupy)
+- `NMPC-WBC-legged-controller` main f735982
 - the runtime record `traversability/docs/diagrams/rosgraph/rosgraph.svg`. It was captured in the default world during the planner test; Baylands uses the same launch graph.
 
 ## Equation and function citations

@@ -131,7 +131,7 @@ Headings marked "pass 2" come from the second, symbol-by-symbol pass. Unmarked h
 - MpcReferenceNode.hpp:177 terrainReference never written. style
 - Unverified: ReferenceManager.hpp:111 derivative-method claims; :148 OCS2 apex formula; robotMass 15.098 kg URDF sum.
 
-### state_estimation (3363899, 9e53b8d)
+### state_estimation (95e59a9, ffafe00)
 - state_estimation.launch.py:126-141 launch-arg dict last in `parameters` overrides design/overlay for imu_decimation, orientation_source, twist_frame... risk
 - state_estimation_node.py:959-974 covariance_intersection branch ignores covariance layout/scale/dof/min_interval/max_delay; uses current state not pose at t_o. risk
 - odometry_fusion.py:39,:86 "PROPOSED not wired" but used (node:445,960). doc

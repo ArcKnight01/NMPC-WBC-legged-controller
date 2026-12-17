@@ -210,5 +210,5 @@ Because $\dot{\mathbf q}$ holds Euler-angle rates, $\mathbf b$ is the bias force
 
 ## Notes
 
-- The "Who calls what" list of 02.03 describes the Legubiao quadruped_ros2_control baseline (`WbcBase.cpp`) and an earlier estimator line range; the project callers above are those of our MPC-WBC controller implementation at NMPC commit 34dc8fe.
+- The "Who calls what" list of 02.03 describes the Legubiao quadruped_ros2_control baseline (`WbcBase.cpp`) and an earlier estimator line range; the project callers above are those of our MPC-WBC controller implementation at NMPC commit ba0e3bc.
 - No equation-reference anchors were added; the Frame Jacobian section of 02.03 is linked by file because its heading contains inline mathematics and has no explicit anchor.

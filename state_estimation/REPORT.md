@@ -1255,7 +1255,7 @@ result; **untested** means written but not exercised. No command needed sudo.
 | `ssh -T git@github.com` | authenticated as `andrewschwebel` |
 | git user.name / user.email | set (Andrew Schwebel) |
 | traversability workspace | on `devel`, clean, `src/` populated (10 entries) |
-| `src/NMPC-WBC-legged-controller` | on `main` = `origin/main` = 9e781ef; origin `git@github.com:ArcKnight01/NMPC-WBC-legged-controller.git` |
+| `src/NMPC-WBC-legged-controller` | on `main` = `origin/main` = 0839ce9; origin `git@github.com:ArcKnight01/NMPC-WBC-legged-controller.git` |
 | `docs/coding-standards/*` | read before the restyle; the rules applied are from this copy |
 
 Environment rule: `~/.bashrc` sources `~/ros2_ws`, so every command runs
@@ -1416,7 +1416,7 @@ gives up and the controller is never activated. My headless launch passes
 
 **Setup (verified).**
 - `src/NMPC-WBC-legged-controller`: fetched, `feat/state-estimation`
-  created off `origin/main` e726ea9 (main had moved 7 commits since Phase 0).
+  created off `origin/main` f735982 (main had moved 7 commits since Phase 0).
   The branch had been created tracking `origin/main`, which would make a bare
   `git push` target main, so I removed that upstream.
 - The package is copied into `state_estimation/` with rsync, without
@@ -1573,7 +1573,7 @@ filter (default config, rolling on) over exactly the motion the built-in saw:
 ## Phase 5: the package in the team repository (done; branch pushed)
 
 **Where.** `src/NMPC-WBC-legged-controller` on `feat/state-estimation`,
-branched from `origin/main` at e726ea9. `state_estimation/` is a copy of this
+branched from `origin/main` at f735982. `state_estimation/` is a copy of this
 package's tracked files (no `.git`, no rosbags; `results/bags/` stays
 outside every repository). Outside `state_estimation/` only the top-level
 `README.md` (the lines `readme-format.md` asks for: Nodes, Build, Usage,
@@ -1615,9 +1615,9 @@ state_estimation` in traversability and in a separate empty workspace;
 load. The OCS2 runs of Phase 4 used this copy as it was before the
 standards pass; the filter's output is unchanged by the pass (replay check).
 
-**Commits and push.** 66ac30e (package, README, changelog entry) and
-9be7d3a (`Changelog: record 66ac30e`), no AI credits. `git fetch`: main still
-at e726ea9, so no merge was needed. Pushed with
+**Commits and push.** 44a5a1c (package, README, changelog entry) and
+0d048d2 (`Changelog: record 44a5a1c`), no AI credits. `git fetch`: main still
+at f735982, so no merge was needed. Pushed with
 `git push -u origin feat/state-estimation` only (new branch; nothing pushed
 to main, no PR opened). The pull request text is in `~/PR_DESCRIPTION.md`.
 
@@ -1641,7 +1641,7 @@ tidied in 957b7ca): analytic IK for one leg and for all four,
   legs across the joint ranges (angles back to 1e-7 rad) and a foot grid
   around the standing pose for every leg (1e-9 m); unreachable targets are
   flagged; hip positions match the URDF.
-- In the team repository it is part of the first branch commit (66ac30e), so
+- In the team repository it is part of the first branch commit (44a5a1c), so
   it went out with the Phase 5 push; this report's Phase 5 and 6 sections
   followed in a second commit, pushed the same way.
 
@@ -1942,13 +1942,13 @@ after it (`sensor_qos_depth`, the closed-loop results, this section).
 
 - The package was copied into `src/NMPC-WBC-legged-controller/state_estimation` on `feat/state-estimation` with the
   sync script (rsync of master, then `colcon build`). The top-level README line for the package now mentions shadow
-  mode, and there is a changelog entry. Commits: 32b7e97, then 31bcc59 ("Changelog: record 32b7e97").
-- `git fetch origin`: `main` had moved to 1556ae6 (bibliography sync, `RohitThesis.pdf` renamed to
-  `rajput2023m4.pdf`). It was merged into the branch without a rebase as 3887b12. The only conflict was
+  mode, and there is a changelog entry. Commits: 23a6bd2, then d052a14 ("Changelog: record 23a6bd2").
+- `git fetch origin`: `main` had moved to f3cf44a (bibliography sync, `RohitThesis.pdf` renamed to
+  `rajput2023m4.pdf`). It was merged into the branch without a rebase as f814ccb. The only conflict was
   `docs/changelog/changelog.md` (both sides add entries at the top). I resolved it by keeping every entry, newest first.
 - After the merge, in the traversability workspace: `colcon build --packages-select state_estimation` succeeded,
   `pytest` gave 39 passed, and `ros2 launch state_estimation state_estimation.launch.py --show-args` loads.
-- Pushed with `git push origin feat/state-estimation` (7d4548e..3887b12). No other branch was pushed, nothing was
+- Pushed with `git push origin feat/state-estimation` (b79740c..f814ccb). No other branch was pushed, nothing was
   force-pushed, and no pull request was opened.
 - `~/PR_DESCRIPTION.md` was updated with:
   - the new commits;

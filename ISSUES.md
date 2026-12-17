@@ -8,7 +8,7 @@
 - Path: `locomotion_reference/src/foothold_planner/GroundPrior.cpp`
 - Priority: P2
 
-**Evidence:** Since `2df4a84`, `applyGroundPrior()` accepts any finite map variance for a finite height. Its fusion divides by the sum of map and prior variance. Negative values can generate negative fused variance and the exact negative of the prior variance yields a zero denominator. The mapper variant rejects negative variance.
+**Evidence:** Since `a72b9d9`, `applyGroundPrior()` accepts any finite map variance for a finite height. Its fusion divides by the sum of map and prior variance. Negative values can generate negative fused variance and the exact negative of the prior variance yields a zero denominator. The mapper variant rejects negative variance.
 
 **Close when:** Decide and document invalid-variance admission, then cover negative, non-finite, zero and valid variance with focused tests. Runtime behavior was not changed in the Console/traceability pass.
 
@@ -24,7 +24,7 @@
 
 **Question or problem:** Planner ground prior refreshes cached joint observations without a freshness check.
 
-**Evidence:** At `648a197`, `jointStatesCallback()` (594–606) saves only angles, with no stamp. The timer checks schedule and odometry freshness (650–660), but when the optional ground prior is enabled it combines any cached joint vector with the latest base pose and assigns the result the current planning time (708–722). When the joint stream freezes, old kinematics can be fused as fresh support on every scheduled stance tick. The parameter defaults off; this is not evidence of the cause of a historical fall. This differs from invalid map variance in [CTL-BUG-LR-0015](#ctl-bug-lr-0015).
+**Evidence:** At `382d25c`, `jointStatesCallback()` (594–606) saves only angles, with no stamp. The timer checks schedule and odometry freshness (650–660), but when the optional ground prior is enabled it combines any cached joint vector with the latest base pose and assigns the result the current planning time (708–722). When the joint stream freezes, old kinematics can be fused as fresh support on every scheduled stance tick. The parameter defaults off; this is not evidence of the cause of a historical fall. This differs from invalid map variance in [CTL-BUG-LR-0015](#ctl-bug-lr-0015).
 
 **Required outcome:** Apply the appropriate freshness and alignment checks before fusing support.
 
@@ -32,9 +32,9 @@
 
 ### Static review checkout (2026-12-16)
 
-Nested controller `devel` at `93026d437cd899e52c71ea076f714c2a4453308b`, traversability `devel` at `c3fc3fcf461fa85eca5ae57322fe9b8ee0cec4b2`. Traversability advanced concurrently to `a948c3ba` in the issue register, test notes and changelog. Both registers had uncommitted entries. Controller working edits affected `default/wbc_commissioning.yaml` and `robust/{footholds,mpc}.yaml`. The robust foothold overlay moved from terrain/filled through filtered/despiked to filtered/plane while the review was in progress. The initial WBC commissioning budget was 1.0 s in the working tree and 0.004 s at HEAD. Traversability also had working edits to mapper and fixed-route settings plus generated run outputs. These observations do not identify settings loaded by a historical binary.
+Nested controller `devel` at `0727b7a73ef9affbdfb87ec715d8cce99285d318`, traversability `devel` at `a81126b28e469ed33fe5aa502b58d27865d8b384`. Traversability advanced concurrently to `5dd8c023` in the issue register, test notes and changelog. Both registers had uncommitted entries. Controller working edits affected `default/wbc_commissioning.yaml` and `robust/{footholds,mpc}.yaml`. The robust foothold overlay moved from terrain/filled through filtered/despiked to filtered/plane while the review was in progress. The initial WBC commissioning budget was 1.0 s in the working tree and 0.004 s at HEAD. Traversability also had working edits to mapper and fixed-route settings plus generated run outputs. These observations do not identify settings loaded by a historical binary.
 
-The Go2 launcher passes selected odometry, frames, profile and run overrides. `controller_stack.launch.py:185–238` selects the first file in the profile chain and passes it after package config. The extra foothold overlay comes later. WBC commissioning replaces the package file and is applied last among YAML files. Default and robust both take the paired execution relay, but select different friction/contact geometry, swing implementations and estimator propagation. Compared against Diagrams `d45b95d`, package pseudocode and applicable local OCS2/Legubiao code. No runtime verification was performed in this review.
+The Go2 launcher passes selected odometry, frames, profile and run overrides. `controller_stack.launch.py:185–238` selects the first file in the profile chain and passes it after package config. The extra foothold overlay comes later. WBC commissioning replaces the package file and is applied last among YAML files. Default and robust both take the paired execution relay, but select different friction/contact geometry, swing implementations and estimator propagation. Compared against Diagrams `5ba1e23`, package pseudocode and applicable local OCS2/Legubiao code. No runtime verification was performed in this review.
 
 ### [Open] CTL-BUG-MPC-0107 · Timestamp-matched MPC checks the age of a joint sample it may not use
 <a id="ctl-bug-mpc-0107"></a>
@@ -44,7 +44,7 @@ The Go2 launcher passes selected odometry, frames, profile and run overrides. `c
 - Path: `terrain_aware_legged_mpc/src/MpcNode.cpp`
 - Priority: P1
 
-**Evidence:** At controller `93026d4`, the freshness check uses `latestJointStates` (947–951), then `observation_matching: stamp_matched` can select an older joint sample and build the observed state without checking that sample (974–987). This defeats the actual-input freshness contract in Diagrams §09.04 (`contract:mpc-source-stamp-freshness`). It does not apply to the default `latest` branch. Do not confuse this with the estimator's independent cached-joint-stamp defect.
+**Evidence:** At controller `0727b7a`, the freshness check uses `latestJointStates` (947–951), then `observation_matching: stamp_matched` can select an older joint sample and build the observed state without checking that sample (974–987). This defeats the actual-input freshness contract in Diagrams §09.04 (`contract:mpc-source-stamp-freshness`). It does not apply to the default `latest` branch. Do not confuse this with the estimator's independent cached-joint-stamp defect.
 
 **Static follow-up (2026-12-16):** Confirmed by static review. In the custom stack the Go2 profile proceeds through `controller_stack.launch.py:208–213`; `design_config.yaml:67` defaults to `latest`. The opt-in cache keeps one boundary sample (`MpcNode.cpp:671–682`). The latest-stamp check then precedes the at-or-before selection without an age recheck (941–951,974–987). The observation may mix fresh odometry and expired joints before issuing a policy. Compare the actual selected sample against §09.04.
 
@@ -58,7 +58,7 @@ The Go2 launcher passes selected odometry, frames, profile and run overrides. `c
 - Path: `terrain_aware_legged_wbc/src/WbcNode.cpp`
 - Priority: P2
 
-**Evidence:** At `93026d4`, opt-in `sample_time: current_tick` chooses the node clock at callback entry (865–885), then tries to interpolate measured base and joint state at that time (906–907). `WbcSampling.hpp:173–177` rejects a time after the newest measurement. An otherwise fresh pair ending before the tick cannot bracket it, even if both satisfy the age and skew thresholds. The default `aligned_state` chooses a common measurement time instead. No assertion this occurred in the reported runs.
+**Evidence:** At `0727b7a`, opt-in `sample_time: current_tick` chooses the node clock at callback entry (865–885), then tries to interpolate measured base and joint state at that time (906–907). `WbcSampling.hpp:173–177` rejects a time after the newest measurement. An otherwise fresh pair ending before the tick cannot bracket it, even if both satisfy the age and skew thresholds. The default `aligned_state` chooses a common measurement time instead. No assertion this occurred in the reported runs.
 
 **Static follow-up (2026-12-16):** Confirmed by static review, limited to `current_tick`. Go2 default and robust use ROS control timers but retain `aligned_state` (`WbcNode.cpp:469–470,865–907`; design config line 58). Usable measurements ending before the tick fail to bracket it. Compare status and whether a fresh command is dispatched across staggered measurement arrivals.
 
@@ -72,9 +72,9 @@ The Go2 launcher passes selected odometry, frames, profile and run overrides. `c
 - Path: `state_estimation/state_estimation/state_estimation_node.py`
 - Priority: P1
 
-**Evidence:** At controller `93026d4`, the default latest-joint mode builds `(stamp, cached_positions, cached_velocities)` from the current IMU stamp (854–859). The joint-age check therefore reads zero even if the actual joint publisher froze. Timestamp-matched mode instead carries the joint sample stamp. In every-sample mode, IMU-only propagation already occurs before the joint check (841–849); that is separate from using stale kinematics in correction. This is not the joint-history memory issue and has not been tied to the drift runs.
+**Evidence:** At controller `0727b7a`, the default latest-joint mode builds `(stamp, cached_positions, cached_velocities)` from the current IMU stamp (854–859). The joint-age check therefore reads zero even if the actual joint publisher froze. Timestamp-matched mode instead carries the joint sample stamp. In every-sample mode, IMU-only propagation already occurs before the joint check (841–849); that is separate from using stale kinematics in correction. This is not the joint-history memory issue and has not been tied to the drift runs.
 
-**Static follow-up (2026-12-16):** Confirmed by static review. `0805671` added every-sample propagation and retained the cached-latest correction path. `state_estimation_node.py:841–859` synthesizes the joint stamp from IMU time before FK. The default estimator selects `latest` and `every_sample`; robust changes propagation to `at_tick` and still inherits `latest` (estimator design lines 20,33; robust overlay line 8). Both can admit frozen joints for correction, while direct MPC/WBC joint inputs have their own age gates.
+**Static follow-up (2026-12-16):** Confirmed by static review. `0edeeb4` added every-sample propagation and retained the cached-latest correction path. `state_estimation_node.py:841–859` synthesizes the joint stamp from IMU time before FK. The default estimator selects `latest` and `every_sample`; robust changes propagation to `at_tick` and still inherits `latest` (estimator design lines 20,33; robust overlay line 8). Both can admit frozen joints for correction, while direct MPC/WBC joint inputs have their own age gates.
 
 **Close when:** Freeze joint messages while IMU and contacts continue. Assert that expired joint samples do not enter kinematic corrections in either mode and document the intended prediction/output behaviour during and after the gap.
 
@@ -86,7 +86,7 @@ The Go2 launcher passes selected odometry, frames, profile and run overrides. `c
 - Path: `state_estimation/launch/state_estimation.launch.py`
 - Priority: P2
 
-**Evidence:** At `93026d4`, lines 92–94 resolve the bringup share directory while constructing the launch description, before an explicit `setup_file` override can be used. The standalone estimator manifest does not depend on bringup, and adding that dependency would run opposite to the existing bringup-to-estimator dependency.
+**Evidence:** At `0727b7a`, lines 92–94 resolve the bringup share directory while constructing the launch description, before an explicit `setup_file` override can be used. The standalone estimator manifest does not depend on bringup, and adding that dependency would run opposite to the existing bringup-to-estimator dependency.
 
 **Static follow-up (2026-12-16):** Confirmed by static review for the standalone launch description (`state_estimation.launch.py:92–94`). The custom Go2 stack already depends on controller bringup, so this boundary cannot explain drift in that launch.
 
@@ -100,7 +100,7 @@ The Go2 launcher passes selected odometry, frames, profile and run overrides. `c
 - Path: `execution_interface/src/execution_interface.cpp`; `interfaces/traversability_aware_legged_interfaces/msg/JointEffortCommand.msg`
 - Priority: P1
 
-**Evidence:** At `93026d4`, `onWBCCommand()` (257–271) accepts finite commands and refreshes the watchdog on callback arrival. The paired message carries no source time, producer session or sequence, so the watchdog detects silence but cannot identify an old command delivered recently. This is an interface limitation, not evidence that stale efforts were sent in a particular run.
+**Evidence:** At `0727b7a`, `onWBCCommand()` (257–271) accepts finite commands and refreshes the watchdog on callback arrival. The paired message carries no source time, producer session or sequence, so the watchdog detects silence but cannot identify an old command delivered recently. This is an interface limitation, not evidence that stale efforts were sent in a particular run.
 
 **Static follow-up (2026-12-16):** Confirmed by static review. Custom Go2 selects the paired relay (`controller_stack.launch.py:223–226`); the message carries torque and joint-rate reference without source identity/time. `execution_interface.cpp:257–271,283–326` measures callback silence and zeroes once on timeout or rewind, then accepts later valid delivery. The ROS-time profile watchdog can also stop ageing during a sim pause. Compare delay, pause and rewind as separate fixtures against §11.01.
 
@@ -300,7 +300,7 @@ neither weight was tested; the stair stall is LEG-LR-002 (traversability planned
 
 **Question or problem:** The paired effort command and an independently received velocity/effort relay are different contracts. Source links for the watchdog were corrected, but that does not identify the relay for every launch.
 
-**Evidence:** [Execution interface](execution_interface/src/execution_interface.cpp) and controller profile assembly. At controller `59e0a16`, [controller_stack.launch.py](legged_controller_bringup/launch/controller_stack.launch.py#L171) selects the paired relay. [WbcNode.cpp](terrain_aware_legged_wbc/src/WbcNode.cpp#L947) publishes torque and joint-rate reference together; the relay applies damping to the same joint-rate reference and the default and robust YAML select ROS time. Diagrams §11.01 still describes a torque-only or split-arrival path. The paired stack finding does not settle every other launch.
+**Evidence:** [Execution interface](execution_interface/src/execution_interface.cpp) and controller profile assembly. At controller `977b4e2`, [controller_stack.launch.py](legged_controller_bringup/launch/controller_stack.launch.py#L171) selects the paired relay. [WbcNode.cpp](terrain_aware_legged_wbc/src/WbcNode.cpp#L947) publishes torque and joint-rate reference together; the relay applies damping to the same joint-rate reference and the default and robust YAML select ROS time. Diagrams §11.01 still describes a torque-only or split-arrival path. The paired stack finding does not settle every other launch.
 
 **Static follow-up (2026-12-16):** Confirmed by static review for Go2. The custom stack instantiates the paired effort relay (`controller_stack.launch.py:223–226`), activated at the driver's effort-group hand-off. Legubiao and hybrid keep `ocs2_quadruped_controller` as effort owner (`traversability/src/go2_bringup/launch/lib/fixed_route_test.py:441–453`; route driver lines 394–401). Standalone and hardware relay variants remain unverified.
 
@@ -2486,7 +2486,7 @@ in simulation.
 
 **Question or problem:** The planned body-reference comparison needs a stance-foot body plane while retaining the same accepted touchdowns and swing constraints.
 
-**Evidence:** Confirmed by static review at `93026d4`. [MpcNode.cpp:636–639](terrain_aware_legged_mpc/src/MpcNode.cpp#L636) creates the plan subscription only for `terrain_source: foothold_plan`. [Lines 1058–1117](terrain_aware_legged_mpc/src/MpcNode.cpp#L1058) require the plan, terrain provenance and gait event to pass admission under the same selector. [Lines 1151–1176,1193–1210](terrain_aware_legged_mpc/src/MpcNode.cpp#L1151) pass the accepted footholds and plane together to the reference path. Selecting `measured_stance_feet` removes plan-fed touchdowns. Keeping `foothold_plan` and selecting the MPC's `foothold_height_source: stance_feet` keeps eligible event/XY data and projects touchdown heights onto the plane. This MPC parameter is independent of the identically named traversability launch argument that chooses the planner's grid. Explicit touchdown tracking and region modes also require the plan selector at startup (lines 293–341). Neither existing switch establishes the body-only arm required by §8.2 P-B of the traversability test plan. Compare the separate base and swing reference contracts in Diagrams §09.01. The committed history includes the terrain-preview/reference work at `73def02` and the later acceptance revisions. Actual touchdown use in historical M1–M4 runs remains unverified.
+**Evidence:** Confirmed by static review at `0727b7a`. [MpcNode.cpp:636–639](terrain_aware_legged_mpc/src/MpcNode.cpp#L636) creates the plan subscription only for `terrain_source: foothold_plan`. [Lines 1058–1117](terrain_aware_legged_mpc/src/MpcNode.cpp#L1058) require the plan, terrain provenance and gait event to pass admission under the same selector. [Lines 1151–1176,1193–1210](terrain_aware_legged_mpc/src/MpcNode.cpp#L1151) pass the accepted footholds and plane together to the reference path. Selecting `measured_stance_feet` removes plan-fed touchdowns. Keeping `foothold_plan` and selecting the MPC's `foothold_height_source: stance_feet` keeps eligible event/XY data and projects touchdown heights onto the plane. This MPC parameter is independent of the identically named traversability launch argument that chooses the planner's grid. Explicit touchdown tracking and region modes also require the plan selector at startup (lines 293–341). Neither existing switch establishes the body-only arm required by §8.2 P-B of the traversability test plan. Compare the separate base and swing reference contracts in Diagrams §09.01. The committed history includes the terrain-preview/reference work at `65567de` and the later acceptance revisions. Actual touchdown use in historical M1–M4 runs remains unverified.
 
 **Required outcome:** Treat comparisons using these selectors as bundled unless accepted touchdown positions, normals, timing and swing references are held constant at the consumer.
 

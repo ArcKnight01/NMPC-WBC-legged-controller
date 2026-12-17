@@ -62,7 +62,7 @@ There are two profiles (simulation trial values; never on hardware): [`default`]
 - our swing curve with the foothold plan's terrain-aware apex, which won the 2026-12-10 course-tour A/B on our estimator against OCS2's swing spline (2/27 waypoints, stuck);
 - the fall-audit fixes of `sim_blind_robust` (continuous contact switches, ROS control clock, execution-interface timing) and the `sim_blind` WBC commissioning and tuning values.
 
-[`robust`](config/presets/robust/) (2026-12-15, `base: default`) restores `sim_terrain_robust` (NMPC 195668d, 2026-12-06): the robust WBC of `sim_blind_robust` with the MPC reading the foothold plan, the profile of the circle-around-the-mound waypoint runs with exact ground truth height and our state estimator's odometry. Everything else, including `footholds.yaml`, is inherited from `default`:
+[`robust`](config/presets/robust/) (2026-12-15, `base: default`) restores `sim_terrain_robust` (NMPC 54c6d58, 2026-12-06): the robust WBC of `sim_blind_robust` with the MPC reading the foothold plan, the profile of the circle-around-the-mound waypoint runs with exact ground truth height and our state estimator's odometry. Everything else, including `footholds.yaml`, is inherited from `default`:
 
 | Setting | `default` | `robust` |
 |---|---|---|

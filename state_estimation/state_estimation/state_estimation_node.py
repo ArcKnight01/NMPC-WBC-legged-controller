@@ -1094,7 +1094,7 @@ class StateEstimationNode( Node ):
             Stamp of the external odometry sample that set the anchor, s.
         """
 
-        # REVIEW(2026-12-15): anchor TF broadcast after each T_WO assignment (NMPC 653a840)
+        # REVIEW(2026-12-15): anchor TF broadcast after each T_WO assignment (NMPC cf31f5a)
 
 
         # Reference: contract:se-odometry-anchor-transform-message

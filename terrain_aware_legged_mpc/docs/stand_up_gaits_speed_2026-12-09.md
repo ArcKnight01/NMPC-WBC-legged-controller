@@ -16,12 +16,12 @@ flowchart LR
 
 | Item | Commits | Evidence |
 |---|---|---|
-| **MPC stand-up from lying** (09.01, `eq:mpc-stand-up-*`): $u=\mathrm{clamp}((t-t_a)/T_{up},0,1)$, $\sigma=3u^2-2u^3$; the clearance and joint references blend from the anchor to nominal; mode 15 is held until $t_a+T_{up}$. Option `stand_up_source:=mpc`. | NMPC `66bf4ac`; traversability `11c97f9`; Diagrams `27b30ae` | GT z 0.167 to 0.44 m in about 2 s; roll and pitch under 1 deg. Bug fixed before commit: a gait-revision change re-armed the stand-up (run 225634 FELL); now only a clock reset re-arms it (run 230125 COMPLETED). |
-| **General gait schedule** (08.01): $c_i=\mathbb 1[\operatorname{frac}(t/T-\delta_i)<\beta]$; event phases from the offsets; presets stand, walk, trot, and now pace and bound; run-time switch `ros2 param set /gait_scheduler gait.preset <name>`. | NMPC `66bf4ac`, pace and bound `030646a`; traversability `17f3472` | `test_gait_schedule` 13/13, including `PaceAndBoundAlternateTheirPairs` (pace modes 10/5, bound 12/3). |
-| **Stance duration from the schedule** (`eq:locomotion-stance-duration-from-schedule`, $T_{st}=\beta T$), used by the foothold planner | NMPC `66bf4ac` | unit test |
-| **Speed tests:** `go2_speed_test.launch.py` (18 m flat) and `go2_rough_speed_test.launch.py` (11.5 m across west_rough and rolling ground, exact ground truth height, ground-truth odometry) | traversability `17f3472` | §2 |
-| **`bag_dir`**: empty keeps NMPC `analysis/data` for runs kept for comparison; `tmp` writes to `~/bags/tmp` for runs analysed once | traversability `948a9d7` | |
-| Custom mapper `normal_radius` 0.20 m; mapper A/B; goal reaching on odometry only (owner decision) | traversability `cd33ddc`, `994cf7c` | earlier Dec 9 handoff §2c–§2d |
+| **MPC stand-up from lying** (09.01, `eq:mpc-stand-up-*`): $u=\mathrm{clamp}((t-t_a)/T_{up},0,1)$, $\sigma=3u^2-2u^3$; the clearance and joint references blend from the anchor to nominal; mode 15 is held until $t_a+T_{up}$. Option `stand_up_source:=mpc`. | NMPC `d4644e0`; traversability `1b6f951`; Diagrams `8021162` | GT z 0.167 to 0.44 m in about 2 s; roll and pitch under 1 deg. Bug fixed before commit: a gait-revision change re-armed the stand-up (run 225634 FELL); now only a clock reset re-arms it (run 230125 COMPLETED). |
+| **General gait schedule** (08.01): $c_i=\mathbb 1[\operatorname{frac}(t/T-\delta_i)<\beta]$; event phases from the offsets; presets stand, walk, trot, and now pace and bound; run-time switch `ros2 param set /gait_scheduler gait.preset <name>`. | NMPC `d4644e0`, pace and bound `8c0bb24`; traversability `7231e03` | `test_gait_schedule` 13/13, including `PaceAndBoundAlternateTheirPairs` (pace modes 10/5, bound 12/3). |
+| **Stance duration from the schedule** (`eq:locomotion-stance-duration-from-schedule`, $T_{st}=\beta T$), used by the foothold planner | NMPC `d4644e0` | unit test |
+| **Speed tests:** `go2_speed_test.launch.py` (18 m flat) and `go2_rough_speed_test.launch.py` (11.5 m across west_rough and rolling ground, exact ground truth height, ground-truth odometry) | traversability `7231e03` | §2 |
+| **`bag_dir`**: empty keeps NMPC `analysis/data` for runs kept for comparison; `tmp` writes to `~/bags/tmp` for runs analysed once | traversability `0f83144` | |
+| Custom mapper `normal_radius` 0.20 m; mapper A/B; goal reaching on odometry only (owner decision) | traversability `8afe97d`, `2d6911e` | earlier Dec 9 handoff §2c–§2d |
 
 ## 2. Forward speed limit (flat ground, ground-truth odometry, trot)
 
@@ -67,7 +67,7 @@ Follower acceleration and braking were 0.5 m/s². In every fall, the estimate ma
    - WBC swing tracking.
 3. **Walk run 230409:** the sim clock froze about 4 s after the switch to walk, then Gazebo aborted in `gz_quadruped_hardware`. Not reproduced (the walk runs are queued).
 4. **Swing height is fixed at 0.08 m in our stack** (§5).
-5. **Goal in unknown space** (§6): the `unknown_goal_radius` substitute keeps measuring goal tolerance to the original goal, so the robot can stop at the substitute without "goal reached". `frontier_subgoal` was switched off in `1934f92` with no reason recorded.
+5. **Goal in unknown space** (§6): the `unknown_goal_radius` substitute keeps measuring goal tolerance to the original goal, so the robot can stop at the substitute without "goal reached". `frontier_subgoal` was switched off in `a885eef` with no reason recorded.
 6. **Leftover Gazebo after a launch exits** (`gz sim` survives; seen in the sweeps). The scripts reap it now; the launch should end it.
 7. Still open from the earlier Dec 9 handoff §3:
    - N1, the start-up tilt;
@@ -102,7 +102,7 @@ Follower acceleration and braking were 0.5 m/s². In every fall, the estimate ma
 ## 6. For review, later (owner's list)
 
 1. **Goal in unknown space goes to the nearest traversable, collision-free cell.** Do it on its own branch, after a commit. Options: the nearest cell along the start-to-goal line, or the true nearest.
-   - Existing work: `frontier_subgoal` (`b66ef27`) and the `unknown_goal_radius` substitute (`1934f92`, never run in sim, the tolerance flaw in §4).
+   - Existing work: `frontier_subgoal` (`3d7b104`) and the `unknown_goal_radius` substitute (`a885eef`, never run in sim, the tolerance flaw in §4).
    - Neither checks collision beyond the cell's own traversability.
 2. **Test `traversability_costmap` and list its issues,** now that the estimator memory growth is fixed.
    - Not wired by default (`use_costmap` false).
@@ -115,8 +115,8 @@ Follower acceleration and braking were 0.5 m/s². In every fall, the estimate ma
 
 1. Commit and push:
    - pace and bound in NMPC, with the Diagrams 08.01 table rows;
-   - Diagrams `bb7cce8` and `27b30ae`, not pushed;
-   - NMPC `66bf4ac` / `753773b` and traversability `11c97f9` onward, not pushed.
+   - Diagrams `15583dd` and `8021162`, not pushed;
+   - NMPC `d4644e0` / `38354c7` and traversability `1b6f951` onward, not pushed.
 2. An estimator height and velocity fix at speed (five passes; on-robot data only).
 3. A safe stand when there is no path (#4); the stand gait now exists.
 4. Swing height and apex wiring (§5), after review.

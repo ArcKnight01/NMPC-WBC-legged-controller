@@ -2,7 +2,7 @@
 
 Sources:
 - 15 headless waypoint-square runs from `traversability/log/terrain_waypoints/` (bags, logs, driver CSVs; local, not in git);
-- the code at NMPC `1fbd175`;
+- the code at NMPC `2296af9`;
 - legubiao's `ocs2_quadruped_controller` at the committed QRC HEAD;
 - `go2_description` `task.info` and `reference.info`.
 

@@ -956,8 +956,8 @@ Each item: options, trade-offs, and what the sources currently say.
 
 ### Repositories and branches
 
-- `NMPC-WBC-legged-controller`, branch `devel`, GitHub `ArcKnight01` (`git@github.com:ArcKnight01/NMPC-WBC-legged-controller.git`); only checkout: `/home/arcknight01/Repos/ROS2/EECE555x_Projects/traversability/src/NMPC-WBC-legged-controller` (HEAD at writing: `41ad5cb`).
-- `EECE555x_Project_Diagrams`, branch `main`, GitLab `eece5554_rsn_project` (`git@gitlab.com:eece5554_rsn_project/EECE555x_Project_Diagrams.git`); `/home/arcknight01/Repos/ROS2/EECE555x_Projects/EECE555x_Project_Diagrams` (HEAD `c89d95e`).
+- `NMPC-WBC-legged-controller`, branch `devel`, GitHub `ArcKnight01` (`git@github.com:ArcKnight01/NMPC-WBC-legged-controller.git`); only checkout: `/home/arcknight01/Repos/ROS2/EECE555x_Projects/traversability/src/NMPC-WBC-legged-controller` (HEAD at writing: `4609875`).
+- `EECE555x_Project_Diagrams`, branch `main`, GitLab `eece5554_rsn_project` (`git@gitlab.com:eece5554_rsn_project/EECE555x_Project_Diagrams.git`); `/home/arcknight01/Repos/ROS2/EECE555x_Projects/EECE555x_Project_Diagrams` (HEAD `8f5b908`).
 - `traversability`, branch `devel`, GitLab `eece5554_rsn_project` (`git@gitlab.com:eece5554_rsn_project/traversability.git`); `/home/arcknight01/Repos/ROS2/EECE555x_Projects/traversability`.
 
 ### WBC package (stubs)

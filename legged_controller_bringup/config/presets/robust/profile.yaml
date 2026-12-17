@@ -1,5 +1,5 @@
 # Profile robust (2026-12-15, owner request): the alternative to default. It restores sim_terrain_robust (geisel-m,
-# NMPC 195668d, 2026-12-06; as run at caf67cc on 2026-12-10..13): sim_blind_robust's robust WBC with the MPC reading the
+# NMPC 54c6d58, 2026-12-06; as run at 75d861e on 2026-12-10..13): sim_blind_robust's robust WBC with the MPC reading the
 # foothold plan, the profile of the circle-around-the-mound waypoint runs with exact ground truth height and our state
 # estimator's odometry. SIM TRIAL values, never on hardware.
 # Differences from default (wbc_tuning.yaml, wbc_commissioning.yaml, execution_interface.yaml and footholds.yaml are
@@ -7,9 +7,9 @@
 #   wbc.yaml  contact_geometry world_up (R_WC = I, no terrain normals) and friction_pyramid outer (mu per face, Legubiao
 #             quadruped_ros2_control baseline's pyramid, which admits the MPC's cone); default: terrain and inner
 #   mpc.yaml  contact_constraints ocs2 and swing_trajectory_source ocs2 (OCS2's swing spline); default: building_blocks and
-#             locomotion_reference (our swing curve, since 80f3c3a, 2026-12-10)
+#             locomotion_reference (our swing curve, since d3e00ca, 2026-12-10)
 #             terrain_attitude.roll_weight 0 (owner request 2026-12-15): reference roll held level, to isolate the
 #             roll alignment; pitch stays terrain-aligned (weight 1)
 #             terrain_preview.enabled false: base height and tilt reference from the foothold plan only, as before
-#             73def02 (2026-12-13), which added the elevation-map preview on by default
+#             65567de (2026-12-13), which added the elevation-map preview on by default
 base: default

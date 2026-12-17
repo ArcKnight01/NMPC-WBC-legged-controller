@@ -17,8 +17,8 @@ The only difference between the arms is the MPC profile.
 
 | Arm | NMPC code | Profile | MPC settings that differ |
 |---|---|---|---|
-| A, **devel** | devel 580796e (install built from 11b4ae0, same code) | `sim_cupy_rough` (before this change) | `contact_constraints: ocs2`, `swing_trajectory_source: ocs2`: OCS2's swing spline, apex $\min(z_{lo}, z_{td}) + h_{swing}$ |
-| B, **ours** | `feat/terrain-swing-apex` 1221ffa | `sim_cupy_rough_swing_ours` (renamed in 80f3c3a; its settings are now `sim_cupy_rough`) | `contact_constraints: building_blocks`, `swing_trajectory_source: locomotion_reference`: our swing curve, with the apex from the foothold plan (`Foothold.swing_apex_height`, 08.03 `alg:locomotion-select-swing-apex-height`, `eq:mpc-swing-height-reference-ours`) |
+| A, **devel** | devel caf5e0f (install built from 08c565e, same code) | `sim_cupy_rough` (before this change) | `contact_constraints: ocs2`, `swing_trajectory_source: ocs2`: OCS2's swing spline, apex $\min(z_{lo}, z_{td}) + h_{swing}$ |
+| B, **ours** | `feat/terrain-swing-apex` ac4bbba | `sim_cupy_rough_swing_ours` (renamed in d3e00ca; its settings are now `sim_cupy_rough`) | `contact_constraints: building_blocks`, `swing_trajectory_source: locomotion_reference`: our swing curve, with the apex from the foothold plan (`Foothold.swing_apex_height`, 08.03 `alg:locomotion-select-swing-apex-height`, `eq:mpc-swing-height-reference-ours`) |
 
 Arm B changes **two** settings at once, because our swing curve requires our contact constraints. A third arm with only `contact_constraints: building_blocks` would separate the two effects; see §6.
 
@@ -83,9 +83,9 @@ Ground truth is used for evaluation only.
 
 | Commit | Change |
 |---|---|
-| d34ac15 | New profile `sim_cupy_rough_swing_ours` (arm B) |
-| 1221ffa | **Build fix on the branch.** `find_package(locomotion_reference)` brings in grid_map_core's `EIGEN_FUNCTORS_PLUGIN` define for every target in `terrain_aware_legged_mpc`, but those targets lacked grid_map_core's headers. The fix adds the headers to every target in the package (CMake) and declares `grid_map_core` in `package.xml`. The branch had never been built before. Tests: `terrain_aware_legged_mpc` 96/96 pass; `locomotion_reference` gtests pass, and its only 8 failures are flake8 and pep257 style checks. |
-| 80f3c3a | **Defaults.** `sim_cupy_rough` (used by the course tour, goal navigation, the rough trot and the cupy stairs configs, and `go2_custom_perceptive_controller.launch.py`) now uses `contact_constraints: building_blocks` and `swing_trajectory_source: locomotion_reference`. `sim_cupy_rough_swing_ours` is renamed `sim_cupy_rough_ocs2_swing` and holds the previous settings. |
+| aacd508 | New profile `sim_cupy_rough_swing_ours` (arm B) |
+| ac4bbba | **Build fix on the branch.** `find_package(locomotion_reference)` brings in grid_map_core's `EIGEN_FUNCTORS_PLUGIN` define for every target in `terrain_aware_legged_mpc`, but those targets lacked grid_map_core's headers. The fix adds the headers to every target in the package (CMake) and declares `grid_map_core` in `package.xml`. The branch had never been built before. Tests: `terrain_aware_legged_mpc` 96/96 pass; `locomotion_reference` gtests pass, and its only 8 failures are flake8 and pep257 style checks. |
+| d3e00ca | **Defaults.** `sim_cupy_rough` (used by the course tour, goal navigation, the rough trot and the cupy stairs configs, and `go2_custom_perceptive_controller.launch.py`) now uses `contact_constraints: building_blocks` and `swing_trajectory_source: locomotion_reference`. `sim_cupy_rough_swing_ours` is renamed `sim_cupy_rough_ocs2_swing` and holds the previous settings. |
 | merge | `feat/terrain-swing-apex` merged into NMPC devel. The only conflict was in the changelog. |
 
 **How to switch for comparison:**
@@ -116,9 +116,9 @@ The stairs A/B profiles `diag_board_strict_bb` and `diag_board_strict_swing_ours
 3. **Separate the two settings**: add an arm with `contact_constraints: building_blocks` and `swing_trajectory_source: ocs2`.
 4. **Foot slip**: measure stance-foot speed from ground truth in both bags, to test the localisation explanation in §3.
 5. **Stairs**: run `diag_board_strict_bb` vs `diag_board_strict_swing_ours` (ground-truth odometry) and the custom-mapper stairs with both `sim_cupy_rough` arms. Until then, the stairs profiles keep OCS2's swing spline. The latest result on devel: custom mapper FELL after riser 3/8 (6 cm).
-6. **Diagrams**: merged into main as 179ac37 on 2026-12-10, and the branch is deleted (the NMPC branch is deleted too). No diagram box was added or changed:
+6. **Diagrams**: merged into main as e31b710 on 2026-12-10, and the branch is deleted (the NMPC branch is deleted too). No diagram box was added or changed:
    - the generator (`tools/diagram_gen`) has not changed since Dec 7;
-   - 2d9e05c only regenerated the combined diagram, the data dictionary and the figures from main's sources of Dec 6;
+   - 4bb47bb only regenerated the combined diagram, the data dictionary and the figures from main's sources of Dec 6;
    - the Dec 9–10 work exists only as equation-reference text.
 
    The diagrams are therefore still pure proposed design. **Owner's decision:** a separate "recent implementation work" diagram is a follow-up task. It needs a new generated view with boxes for the swing apex, our swing curve, the MPC stand-up, the gait presets, the odometry gate, the per-foot contact normal and the WBC contact-frame fallback, plus the BOXES/VIEWS lookup rows.

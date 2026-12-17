@@ -2,8 +2,8 @@ launch: go2_rough_trot
 params_file: /tmp/claude-1000/-home-mgeisel-traversability-src-NMPC-WBC-legged-controller-locomotion-reference/e0617f0f-cbc1-4ca4-8b4a-faa612117e58/scratchpad/loop_legubiao.yaml
 started: '2026-12-06 19:03:23'
 git:
-  traversability: '2459949'
-  NMPC-WBC-legged-controller: f7fb6ca
+  traversability: 'b88cae6'
+  NMPC-WBC-legged-controller: 868a734
 stack: legubiao
 height_source: none
 odometry_source: legubiao

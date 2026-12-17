@@ -4,15 +4,15 @@ Purpose: check the `state_estimation` Python EKF against the State Estimation di
 
 ## Versions compared
 
-- **Code:** repository `NMPC-WBC-legged-controller` (checkout at `traversability/src/NMPC-WBC-legged-controller`), branch `devel`, HEAD `f408045` (2026-12-04 21:12). The working tree has uncommitted changes in 42 files under `state_estimation/` (2814 insertions, 556 deletions): mostly docstrings and `# pseudo-code:` comments, plus a refactor that moved the odometry message construction from `state_estimation_node.py` into `ros_conversions.convert_state_to_odometry_message` and `odometry_output.compute_pose_covariance` / `compute_twist_covariance` (no behaviour change intended). **All line numbers below refer to the working tree**, not to HEAD. The `pseudocode/` folder was ignored.
-- **Diagrams and equation reference:** repository `EECE555x_Project_Diagrams`, HEAD `16afc5a` (2026-12-05 02:53), clean working tree.
-- **Superproject:** `traversability` HEAD `8707aac` (for context only).
+- **Code:** repository `NMPC-WBC-legged-controller` (checkout at `traversability/src/NMPC-WBC-legged-controller`), branch `devel`, HEAD `adeec5f` (2026-12-04 21:12). The working tree has uncommitted changes in 42 files under `state_estimation/` (2814 insertions, 556 deletions): mostly docstrings and `# pseudo-code:` comments, plus a refactor that moved the odometry message construction from `state_estimation_node.py` into `ros_conversions.convert_state_to_odometry_message` and `odometry_output.compute_pose_covariance` / `compute_twist_covariance` (no behaviour change intended). **All line numbers below refer to the working tree**, not to HEAD. The `pseudocode/` folder was ignored.
+- **Diagrams and equation reference:** repository `EECE555x_Project_Diagrams`, HEAD `dd8ffdf` (2026-12-05 02:53), clean working tree.
+- **Superproject:** `traversability` HEAD `12c8d42` (for context only).
 - **Tests:** `python3 -m pytest -q test` in the package: 40 passed (9.3 s), on the working tree.
 
 ### Which diagram copy is newer
 
-- `EECE555x_Project_Diagrams/high level/components/State_Estimation/` was last changed in `16afc5a` (2026-12-05, "Rebuild all diagrams ... with the new generator") and `a06a685` (2026-12-04).
-- `NMPC-WBC-legged-controller/docs/diagrams/components/State_Estimation/` was last changed in `eef3954` (2026-12-03), a sync of Diagrams commit `9c4ee51`. Both later Diagrams commits touch this folder, so the NMPC copy is two commits behind.
+- `EECE555x_Project_Diagrams/high level/components/State_Estimation/` was last changed in `dd8ffdf` (2026-12-05, "Rebuild all diagrams ... with the new generator") and `3a2cd71` (2026-12-04).
+- `NMPC-WBC-legged-controller/docs/diagrams/components/State_Estimation/` was last changed in `fcdacf4` (2026-12-03), a sync of Diagrams commit `e063888`. Both later Diagrams commits touch this folder, so the NMPC copy is two commits behind.
 - All eight files (four `.drawio`, four `.svg`) differ between the copies. This review compares against the **Diagrams repository copy**.
 - Content drift, NMPC copy → Diagrams copy: type subtitles changed from generic (`Composite state + Matrix (27, 27)`, `Matrix (3, 4)`, `Vector (12,) ×2`) to concrete (`state_estimation.ekf_core.EkfState`, `numpy.ndarray`, `ocs2::vector_t ×2`); foot positions changed from $3\times4$ to $4\times3$; block "Contact Detection | force magnitude threshold, stale-sensor check" became "Detect Contacts" (the staleness check is no longer mentioned); block "Foot Kinematics | forward kinematics, rolling contact" became "Compute Foot Kinematics" (the rolling-contact term is no longer mentioned); a "proposed / not yet implemented" legend colour was added.
 - `high level/components/DATA_DICTIONARY.md` still lists the old subtitles (`Composite state + Matrix (27, 27)`, `Matrix (3, 4)`) under "Type subtitle (as displayed)", so it lags the drawio files it claims to describe.
@@ -366,7 +366,7 @@ These modules produce the numbers in REPORT.md and I1 "Results"; they are not in
 - Notation: $\mathrm{Exp}(\boldsymbol\omega_B\Delta t)$ instead of $\mathrm{Exp}([\boldsymbol\omega_B\Delta t]_\times)$.
 
 **B4. Resynchronize the copies and the data dictionary (medium).**
-- Issue: the NMPC `docs/diagrams/.../State_Estimation` copy is two commits behind (synced from `9c4ee51`); DATA_DICTIONARY shows superseded subtitles.
+- Issue: the NMPC `docs/diagrams/.../State_Estimation` copy is two commits behind (synced from `e063888`); DATA_DICTIONARY shows superseded subtitles.
 - Change: re-run the sync and `tools/diagram_gen/datadict.py` after B1–B3.
 - Verify: `cmp` of all eight files; subtitles in DATA_DICTIONARY equal the drawio labels.
 
@@ -391,7 +391,7 @@ These modules produce the numbers in REPORT.md and I1 "Results"; they are not in
 - `03_odometry_fusion_and_output.md` has no covariance equations. Add: the fixed-axis orientation block $\hat{\mathbf R}\mathbf P_{\theta\theta}\hat{\mathbf R}^\top$, the twist blocks per frame, the density-to-variance conversion $\sigma_g^2/\Delta t$, and the $b_g$ term. Note that the implemented output is `nav_msgs/Odometry` consumed by `FromOdomTopic`, not $\mathbf x_{\mathrm{rbd}}$.
 
 **C5. Refresh I1 after the working tree is committed (medium, low effort).**
-- I1's `ekf_core.py` and `state_estimation_node.py` line numbers match HEAD `f408045` (e.g. initialization `:409-411`, gain `:858`, rolling call `:306-310`) but are 5–13 lines off in the working tree (now `:420-422`, `:869`, `:311-315`). The process-noise remark "no $\mathbf G$" should add that for isotropic noise this loses only discretization cross terms (section 2.3). The Task C numbers in "Results" (−6.1/−8.4/−10.2 %) were taken with the rolling term off; label them so.
+- I1's `ekf_core.py` and `state_estimation_node.py` line numbers match HEAD `adeec5f` (e.g. initialization `:409-411`, gain `:858`, rolling call `:306-310`) but are 5–13 lines off in the working tree (now `:420-422`, `:869`, `:311-315`). The process-noise remark "no $\mathbf G$" should add that for isotropic noise this loses only discretization cross terms (section 2.3). The Task C numbers in "Results" (−6.1/−8.4/−10.2 %) were taken with the rolling term off; label them so.
 - `02_robot_model/02_leg_kinematics_and_inverse_kinematics.md` cites `inverse_kinematics.py:94-117`; now `:99-121`.
 
 **C6. Simulation constants and noise (low).**

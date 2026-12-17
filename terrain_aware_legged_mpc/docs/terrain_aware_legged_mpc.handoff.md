@@ -21,7 +21,7 @@ and checked against the code then. The session handoffs it replaces were deleted
 | Lookup TSVs lack the terrain-preview functions | Open |  | `TerrainPreview` in `include/.../ReferenceManager.h:247`; 0 hits in `GO2_TRACEABILITY_FUNCTIONS.tsv` |
 | Name the Eigen `.x()/.y()/.z()` correction vector | Decision |  |  |
 | Speed above 1.5 m/s (leg reach, solve time) | Sim | [CTRL-03](../../../../ISSUES.md#ctrl-03) | `stand_up_gaits_speed_2026-12-09.md` §2 |
-| Joint-PD stand-up option (low priority; the MPC stand-up exists, 66bf4ac) | Open |  |  |
+| Joint-PD stand-up option (low priority; the MPC stand-up exists, d4644e0) | Open |  |  |
 | Joint position and velocity limits and self-collision in the MPC (D8) | Open |  | no joint-limit, `SoftBox` or self-collision term in `src/OptimalControlProblem.cpp` or the config |
 | Terminal cost or constraint; recursive feasibility (D9) | Decision |  | `src/CostManager.cpp:165` "(no terminal cost)" |
 | HPIPM/SQP failure: catch, reset, cold start, safe stance (D10) | Open |  | `src/MpcNode.cpp:1154-1178`: an unsolved tick only skips publishing; no try/catch around `updateMpc` |

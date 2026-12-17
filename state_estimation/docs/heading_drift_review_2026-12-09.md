@@ -108,18 +108,18 @@ Median gyro half-jump over 1 ms steps (rad/s):
 | `go2_rough_trot_gt_height_estimated_odom_custom_20261208_135507` | after merge (EventsExecutor) | 0.00 | 0.00 | 0.88 |
 | `go2_sim_test_custom_planner_20261209_154937` | after merge (bounded executor) | 0.00 | 0.00 | 1.3–2.0 |
 
-The sim merge is traversability `48df81c` (2026-12-07 16:00). The surrounding commits are:
+The sim merge is traversability `60667d6` (2026-12-07 16:00). The surrounding commits are:
 
-- `2756fef`: VN-100 noise;
-- `4eb12aa`, `a1c31d3`: Go2 OCS2 speed, 0.5 s trot cycle;
-- `3582722` "broken";
-- `d8d6255` "partial-fix";
-- `4c48266`: `IMU_NOISE` argument, default `legacy`.
+- `ceccd15`: VN-100 noise;
+- `67567dc`, `90b3714`: Go2 OCS2 speed, 0.5 s trot cycle;
+- `e447267` "broken";
+- `b87b57f` "partial-fix";
+- `3a7ef56`: `IMU_NOISE` argument, default `legacy`.
 
 What has and has not changed in the IMU path:
 
 - **Noise settings.** The Go2 xacro now has a legacy gyro noise of $2\times10^{-4}$ rad/s and a VN-100 noise of $3.3\times10^{-3}$ rad/s. Both are three orders of magnitude below the chatter, so the noise settings are not the source.
-- **Hardware plugin.** `gz_quadruped_hardware` has no source change between `48df81c^1` and `HEAD`.
+- **Hardware plugin.** `gz_quadruped_hardware` has no source change between `60667d6^1` and `HEAD`.
 - **The rest of the merge.** The merge brought world, launch, navigation and controller changes, and one of them excites the oscillation. The specific change is not yet isolated (§6.1).
 
 This is also the first concrete link between the sim merge and the "shaking" issue listed in the roadmap.
@@ -192,11 +192,11 @@ $$
 \mathbf P^{+} \leftarrow \mathbf G\,\mathbf P^{+}\mathbf G^\top, \qquad \mathbf G = \operatorname{blkdiag}\!\big(\mathbf I - \tfrac12[\delta\boldsymbol\theta]_\times,\ \mathbf I,\dots\big).
 $$
 
-The reset is applied only in the covariance-intersection branch. Without it, the attitude block is expressed about the pre-correction attitude, a small, systematic inconsistency that adds up over thousands of updates. The proposed stubs from NMPC `0553df4` (`apply_error_reset` and the reset Jacobian) were written and never wired. They were not reverted by the sim merge. NMPC `40baad9` "broken" only touched the gait commands.
+The reset is applied only in the covariance-intersection branch. Without it, the attitude block is expressed about the pre-correction attitude, a small, systematic inconsistency that adds up over thousands of updates. The proposed stubs from NMPC `894d145` (`apply_error_reset` and the reset Jacobian) were written and never wired. They were not reverted by the sim merge. NMPC `5bca774` "broken" only touched the gait commands.
 
 ### 4.4 Decimation by discard and variable step (L3, L8)
 
-`imu_decimation: 2` counts received messages, so the kept parity depends on the drops. Discarding samples is harmless for a white-noise gyro and harmful for one with Nyquist content (§2). Since `91778f6` the bounded executor drops samples under overload instead of queuing them. $\mathbf F(\Delta t)$ and $\mathbf Q(\Delta t)$ use the true step, so the covariance is consistent with the hold, but the hold itself is the aliasing mechanism. Every foot-force message is duplicated, so the four feet arrive at 2 kHz each, and this costs executor time.
+`imu_decimation: 2` counts received messages, so the kept parity depends on the drops. Discarding samples is harmless for a white-noise gyro and harmful for one with Nyquist content (§2). Since `5146103` the bounded executor drops samples under overload instead of queuing them. $\mathbf F(\Delta t)$ and $\mathbf Q(\Delta t)$ use the true step, so the covariance is consistent with the hold, but the hold itself is the aliasing mechanism. Every foot-force message is duplicated, so the four feet arrive at 2 kHz each, and this costs executor time.
 
 ### 4.5 No-contact rebuild (M6)
 
@@ -209,12 +209,12 @@ No estimator fix was reverted. The commit history shows:
 | When | Where | What | Effect on yaw |
 |---|---|---|---|
 | ≤ 2026-12-06 | traversability archive handoff A2/A3, §5 | yaw drift on a clean gyro; `sensor_qos_depth: 10` experiment | experiment only, "Do not promote" |
-| ≤ 2026-12-06 | NMPC `0553df4` | proposed `apply_error_reset`, reset Jacobian, covariance (M3) | stubs, never wired |
-| 2026-12-07 | traversability `2756fef`, `48df81c`, `3582722`, `d8d6255`, `4c48266` | VN-100 IMU noise, sim merge, gait and speed changes | **the 500 Hz gyro z chatter appears from here** |
-| 2026-12-07 | NMPC `40baad9` "broken" | gait commands only | none |
+| ≤ 2026-12-06 | NMPC `894d145` | proposed `apply_error_reset`, reset Jacobian, covariance (M3) | stubs, never wired |
+| 2026-12-07 | traversability `ceccd15`, `60667d6`, `e447267`, `b87b57f`, `3a7ef56` | VN-100 IMU noise, sim merge, gait and speed changes | **the 500 Hz gyro z chatter appears from here** |
+| 2026-12-07 | NMPC `5bca774` "broken" | gait commands only | none |
 | 2026-12-09 | NMPC handoff `go2_estimation_and_integration_call_handoff_2026-12-09.md` | flags the missing covariance reset and the absence of an absolute heading source | analysis only |
 | 2026-12-09 | NMPC handoff `state_estimation_filter_restoration_2026-12-09.md` | asks to identify the known-good filter revision and restore a verified regression | not started; this review shows the regression is in the simulated input, not the filter code |
-| 2026-12-09 | NMPC `91778f6` | bounded executor (memory fix) | does not cause the drift (it is in the 2026-12-08 EventsExecutor bag); changes which samples are kept (L8) |
+| 2026-12-09 | NMPC `5146103` | bounded executor (memory fix) | does not cause the drift (it is in the 2026-12-08 EventsExecutor bag); changes which samples are kept (L8) |
 
 Other references:
 
@@ -230,7 +230,7 @@ Other references:
 ### 6.1 Remove the chatter at its source (simulator; no filter change)
 
 1. **Stationary test.** Spawn the Go2 on the flat world with the controllers inactive, then active in stand. Record the raw Gazebo topic `imu` (`gz topic -e -t imu`) and `/imu_sensor_broadcaster/imu`. This separates the physics from the ros2_control broadcaster.
-2. **Bisect on the stationary test.** Build `premerge-bd487b0` (the worktree already exists) and rerun the same test. Then apply the merge's changes in groups: world and physics settings (`max_step_size`, solver, contact parameters, friction $\mu$ and torsional friction), robot description and inertias, gains and the gait change.
+2. **Bisect on the stationary test.** Build `premerge-87086e5` (the worktree already exists) and rerun the same test. Then apply the merge's changes in groups: world and physics settings (`max_step_size`, solver, contact parameters, friction $\mu$ and torsional friction), robot description and inertias, gains and the gait change.
 3. **Fix the cause.** A period-2 oscillation at the physics step is the signature of an explicit integration instability. Its usual causes are a stiff contact or joint gain against a small link inertia, or a light `imu_link` attached with a fixed joint that is not lumped. The remedy depends on the cause.
 4. **Add a regression check.** Add a test, or an analysis script, that fails when the median 1 ms half-jump of any gyro channel exceeds, for example, 0.05 rad/s while the robot stands. Run it on every sim bag.
 
@@ -283,9 +283,9 @@ The scripts live in the session scratchpad and are not part of the package. They
 
 **Why §3.2 was wrong.** Its table used the median 1 ms half-jump, which misses the 250 Hz held-pair pattern. The corrected check, [`analysis/scripts/check_gyro_chatter.py`](../../analysis/scripts/check_gyro_chatter.py) (rms of the gyro minus its ±5 ms local mean, per 5 s standing window, threshold 0.05 rad/s), fails the 2026-12-06 Legubiao bag (1.19 rad/s) as well as every later bag. Runs at the same commit can be clean or chattering, which also argues against a code change.
 
-**Decision (owner, 2026-12-09): keep the simulation as is.** Legubiao's description is used unmodified. A lumping patch (traversability `6fbb4e2`) was tested and reverted (`6551229`); a launch-time override was offered and declined. The real Go2's IMU filters its output internally (its anti-alias filter acts before sampling), so the chatter is a property of this simulation only.
+**Decision (owner, 2026-12-09): keep the simulation as is.** Legubiao's description is used unmodified. A lumping patch (traversability `ae63f23`) was tested and reverted (`758f148`); a launch-time override was offered and declined. The real Go2's IMU filters its output internally (its anti-alias filter acts before sampling), so the chatter is a property of this simulation only.
 
-**Estimator changes made (NMPC `0805671`).**
+**Estimator changes made (NMPC `0edeeb4`).**
 
 | Change | Equation | Default |
 |---|---|---|
