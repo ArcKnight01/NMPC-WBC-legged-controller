@@ -1,0 +1,19 @@
+# Profile robust: sim_terrain_robust's MPC (foothold plan terrain, OCS2 swing spline and contact constraints), with the
+# elevation-map base preview of 65567de turned off. See profile.yaml.
+mpc_node:
+  ros__parameters:
+    mpc_clock: ros                                    # solve on simulated time, as the WBC control_clock ros (owner 2026-12-16); default: steady
+    contact_schedule_source: gait_scheduler
+    terrain_source: foothold_plan                     # terrain plane and swing heights from the foothold planner's footholds
+    terrain_swing_heights: true
+    stale_cmd_vel_response: zero_command
+    sqp_threads: 4
+    contact_constraints: ocs2                         # as sim_terrain_robust; default: building_blocks
+    friction_cone: ocs2                               # as sim_terrain_robust (the package default until 85ce742, 2026-12-09); default: building_blocks
+    swing_trajectory_source: ocs2                     # OCS2's swing spline, as sim_terrain_robust; default: locomotion_reference
+    terrain_preview:
+      enabled: false                                  # reference from the foothold plan only, as sim_terrain_robust; default: true
+    terrain_attitude:
+      pitch_weight: 1.0                               # alpha_theta: reference pitch follows the foothold terrain plane, as before 65567de
+      roll_weight: 0.0                                # alpha_phi: reference roll held level (owner request 2026-12-15: isolate the roll
+                                                      # alignment added for the stairs); default: 1.0
