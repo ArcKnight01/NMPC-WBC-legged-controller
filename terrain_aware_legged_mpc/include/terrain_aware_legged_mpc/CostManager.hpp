@@ -18,7 +18,7 @@
 
 
 namespace terrain_aware_legged_mpc{
-
+    //TODO: Move swing foot cost related functions to their own Cpp/Hpp file(s)
 
     /**
      * Holds the two parameters of one relaxed log-barrier penalty (ocs2::RelaxedBarrierPenalty and
@@ -28,7 +28,7 @@ namespace terrain_aware_legged_mpc{
     struct PenaltyParameters{
 
         /// Relaxed-barrier weight w, in cost per unit of -ln( h ) (friction cone: frictionConeSoftConstraint.mu of task.info, 0.1 for the Go2).
-        double barrierWeight;
+        double barrierWeight; 
 
         /// Relaxed-barrier threshold delta below which the log is replaced by a quadratic, in the unit of h (friction cone: frictionConeSoftConstraint.delta of task.info).
         double barrierRelaxation;
@@ -165,8 +165,8 @@ namespace terrain_aware_legged_mpc{
      * @return            J, the cost of the horizon.
      */
     [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it. See CODE_REVIEW.md" )]]
-    double computeHorizonCost( const std::vector<double> & stageCosts,
-                               const std::vector<double> & timeSteps );
+    double computeHorizonCost( const std::vector<double> & stageCosts, 
+                               const std::vector<double> & timeSteps ); //TODO: Review this
 
 
 }  // namespace terrain_aware_legged_mpc

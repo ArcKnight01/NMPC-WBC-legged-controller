@@ -922,6 +922,7 @@ Follow the case structure of the AStarTileMap repository (`core/`):
 **Documentation**
 
 - Document each function with a Doxygen block (`/** ... */`) directly above the signature, with no empty line between the block and the signature: a concise summary, then `@param` for every parameter and `@return`, stating shape, physical units, and conventions. This takes the place of the Python docstring.
+- Include an `@throws` if it throws an error, with a description of what it throws and why.
 - The block belongs on the declaration in the header, because that is where hover documentation is read from. The definition in the source file omits it.
 
 **Body layout**
@@ -946,9 +947,9 @@ The declaration, in `Transforms.hpp`:
 /**
  * Compute the body-frame error transform.
  *
- * @param T_sb  Current end-effector pose, shape (4, 4).
- * @param T_sd  Desired end-effector pose, shape (4, 4).
- * @return      Body-frame error transform, shape (4, 4).
+ * @param T_sb  Eigen::Matrix4d : Current end-effector pose, shape (4, 4).
+ * @param T_sd  Eigen::Matrix4d : Desired end-effector pose, shape (4, 4).
+ * @return      Eigen::Matrix4d : Body-frame error transform, shape (4, 4).
  */
 Eigen::Matrix4d computeBodyErrorTransform( const Eigen::Matrix4d & T_sb,
                                            const Eigen::Matrix4d & T_sd );

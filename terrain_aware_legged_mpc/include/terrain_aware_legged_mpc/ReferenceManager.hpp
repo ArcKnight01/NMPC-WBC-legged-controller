@@ -106,18 +106,18 @@ namespace terrain_aware_legged_mpc{
      * spell out the intermediate steps of the equation reference and the diagrams. Both compute the same quantity; each
      * pair is listed in ../../docs/ocs2_equivalence_audit.md and selected by a ROS parameter declared in MpcNode's constructor.
      */
-    enum class Implementation{
+    enum class Implementation{ // TODO: Move to MpcDesign.hpp
 
         /// OCS2's function or class (CppAD derivatives where it has them).
         Ocs2,
 
-        /// This package's building blocks (finite-difference derivatives inside the solver).
+        /// This package's building blocks (finite-difference derivatives inside the solver). // TODO: Rename to Custom
         Project
     };
 
 
     /** Where the terrain plane under the robot comes from (REVIEW: which source to keep is open; both are kept). */
-    enum class TerrainSource{
+    enum class TerrainSource{ // //TODO: Move to MpcDesign.hpp
 
         /// Plane ( 0, 0, 0 ): the flat-ground baseline.
         FlatGround,

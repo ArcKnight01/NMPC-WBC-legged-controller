@@ -24,6 +24,7 @@
 
 namespace terrain_aware_legged_mpc{
 
+    // TODO: Possibly move friction cone constraint functions to their own file FrictionConeConstraints.cpp/hpp, for organization purposes
 
     /** Fixed parameters of the contact constraints. */
     struct ConstraintParameters{
@@ -66,7 +67,7 @@ namespace terrain_aware_legged_mpc{
      * @return          Unit surface normal n_i, W.
      */
     [[deprecated( "Not wired in (code audit 2026-12-14): no caller; read foothold.normal. See CODE_REVIEW.md" )]]
-    Eigen::Vector3d getSurfaceNormal( const Foothold & foothold );
+    Eigen::Vector3d getSurfaceNormal( const Foothold & foothold ); // MARK: Review this.
 
     /**
      * Get the friction coefficient used by the friction cone.

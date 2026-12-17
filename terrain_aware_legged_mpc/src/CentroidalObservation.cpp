@@ -154,7 +154,7 @@ namespace terrain_aware_legged_mpc
     }
 
 
-    double computeUnwrappedAngle( double angle, double referenceAngle )
+    double computeUnwrappedAngle( double angle, double referenceAngle ) //MARK: move this to a utilities file, as this is a generic math util
     {
 
 

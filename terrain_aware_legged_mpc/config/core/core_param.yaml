@@ -4,17 +4,17 @@
 # mean the go2_description defaults.
 mpc_node:
   ros__parameters:
-    task_file: ""                      # empty: <go2_description>/config/ocs2/task.info
-    sqp_threads: 0                     # Number of SQP worker threads; 0 keeps task.info sqp.nThreads (3).
-    reference_file: ""                 # empty: <go2_description>/config/ocs2/reference.info
-    urdf_file: ""                      # empty: <go2_description>/urdf/robot.urdf
-    model_folder_cpp_ad: "ocs2_cpp_ad/terrain_aware_legged_mpc"   # relative to $HOME; the first start generates the libraries (minutes)
+    task_file:           ""                                       # empty: <go2_description>/config/ocs2/task.info
+    sqp_threads: 0                                                # Number of SQP worker threads; 0 keeps task.info sqp.nThreads (3).
+    reference_file:      ""                                       # empty: <go2_description>/config/ocs2/reference.info
+    urdf_file:           ""                                       # empty: <go2_description>/urdf/robot.urdf
+    model_folder_cpp_ad: "ocs2_cpp_ad/terrain_aware_legged_mpc"   # relative to $HOME; the first start generates the libraries (minutes) MARK: Would possibly be better to not have this relative to $HOME, but rather in repo root, gitignored.
     friction_cone_regularization: 25.0  # unit: N^2; Smoothing term epsilon^2 of the smoothed friction cone (OCS2's default).
-    foot_radius: 0.02  # unit: m; Go2 foot sphere radius: foot-frame heights minus this are terrain heights.
+    foot_radius:                  0.02  # unit: m; Go2 foot sphere radius: foot-frame heights minus this are terrain heights.
 
     # foothold height bias correction (design_config.yaml foothold_height_bias_correction)
     foothold_height_bias_time_constant: 0.5  # unit: s; Time constant of the first-order low-pass of the foothold height bias.
-    foothold_height_bias_limit: 0.15  # unit: m; Largest absolute foothold height bias.
+    foothold_height_bias_limit:         0.15  # unit: m; Largest absolute foothold height bias.
 
     # swing-foot terrain clearance (design_config.yaml terrain_clearance): barrier values in config/tuning_config.yaml
 
@@ -59,8 +59,8 @@ mpc_reference:
     command_timeout: 0.2               # unit: s; A cmd_vel older than this is replaced by a zero command.
 
     # Note: OCS2 mpc.timeHorizon and sqp.dt.
-    horizon: 1.0                       # unit: s; Length of the reference (the MPC horizon).
-    time_step: 0.015                   # unit: s; Largest spacing between reference knots (the MPC time step).
+    horizon: 1.0                       # unit: s; Length of the reference (the MPC horizon). # MARK: this is tuneable
+    time_step: 0.015                   # unit: s; Largest spacing between reference knots (the MPC time step). # MARK: this is (possibly) tuneable
 
     # Note: nominal_base_height is OCS2 comHeight; posture_convergence_time 0 jumps at once, as OCS2's TargetManager does.
     nominal_base_height: 0.35          # unit: m; Base height above the support surface.
@@ -76,7 +76,7 @@ mpc_reference:
 
     # Gait for "gait_scheduler", as swing_leg_controller/config/gait.yaml
     gait:
-      period: 1.2                      # unit: s; Gait period.
+      period: 1.2                      # unit: s; Gait period. Does this break with gait.info?
       duty_factor: 0.75                # unit: 1; Fraction of the period each foot is in stance.
       rear_left: 0.0                   # unit: 1; Phase offset of the rear-left leg, fraction of the period.
       front_left: 0.25                 # unit: 1; Phase offset of the front-left leg, fraction of the period.

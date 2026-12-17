@@ -20,7 +20,7 @@ namespace terrain_aware_legged_mpc{
 
 
     /** Foot frame names of the Go2 model, in the order FL, FR, RL, RR (the centre of each 0.02 m foot sphere). */
-    constexpr std::array<const char *, 4> FOOT_FRAME_NAMES = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" };
+    constexpr std::array<const char *, 4> FOOT_FRAME_NAMES = { "FL_foot", "FR_foot", "RL_foot", "RR_foot" }; // TODO: These are hardcoded, check if it matters if they are hardcoded (does anything break? is it URDF dependent? -- should we change this to enums?)
 
 
     // 1. Model quantities at a candidate state

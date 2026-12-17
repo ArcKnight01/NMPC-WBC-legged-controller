@@ -145,7 +145,7 @@ namespace terrain_aware_legged_mpc{
      * @return                rad, alpha + 2*pi*n for the integer n that puts it in ( alpha_ref - pi, alpha_ref + pi ].
      */
     [[deprecated( "Not wired in (code audit 2026-12-14): only unit tests call it; live code calls computeUnwrappedYaw. See CODE_REVIEW.md" )]]
-    double computeUnwrappedAngle( double angle, double referenceAngle );
+    double computeUnwrappedAngle( double angle, double referenceAngle ); //MARK: move to a utilities file
 
     /**
      * Get the estimated centroidal state as one stacked vector.

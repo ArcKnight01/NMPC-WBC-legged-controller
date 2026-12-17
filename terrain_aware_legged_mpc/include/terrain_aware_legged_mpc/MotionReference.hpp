@@ -14,7 +14,7 @@
 
 #include "terrain_aware_legged_mpc/ReferenceTypes.hpp"
 
-
+//MARK: This entire file contains only deprecated unused functions. Need to reorganize the contents of these, such as moving rotations/conversions to their own file.
 namespace terrain_aware_legged_mpc
 {
 
@@ -30,7 +30,7 @@ namespace terrain_aware_legged_mpc
     [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
     std::vector<double> computeKnotTimes( double startTime,
                                           double horizon,
-                                          double timeStep );
+                                          double timeStep ); // MARK: Why knot times? 
 
     /**
      * Compute the ZYX Euler angles of an orientation quaternion.
@@ -39,7 +39,7 @@ namespace terrain_aware_legged_mpc
      * @return             (yaw, pitch, roll), rad; yaw and roll in (-pi, pi], pitch in [-pi/2, pi/2].
      */
     [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
-    Eigen::Vector3d computeEulerZyxFromQuaternion( const Eigen::Quaterniond & orientation );
+    Eigen::Vector3d computeEulerZyxFromQuaternion( const Eigen::Quaterniond & orientation ); //MARK : Move to FrameRotations.hpp
 
     /**
      * Compute the orientation quaternion of ZYX Euler angles.
@@ -48,7 +48,7 @@ namespace terrain_aware_legged_mpc
      * @return          Orientation, body to world, unit quaternion: R = R_z( yaw ) R_y( pitch ) R_x( roll ).
      */
     [[deprecated( "Not wired in (code audit 2026-12-14): the MotionReference path is used only by MpcReferenceNode, which is never built, and by unit tests; the live path is ReferenceManager. See CODE_REVIEW.md" )]]
-    Eigen::Quaterniond computeQuaternionFromEulerZyx( const Eigen::Vector3d & eulerZyx );
+    Eigen::Quaterniond computeQuaternionFromEulerZyx( const Eigen::Vector3d & eulerZyx ); //MARK : Move to FrameRotations.hpp
 
     /**
      * Compute the yaw angle closest to the previous yaw, so that the yaw stays continuous across +-pi.

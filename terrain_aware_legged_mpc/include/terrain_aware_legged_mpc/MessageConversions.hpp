@@ -40,7 +40,7 @@
 
 namespace terrain_aware_legged_mpc{
 
-
+    // TODO: Move to JointVectors.hpp 
     /** Joint positions and velocities in the model's joint order. */
     struct JointVectors{
 
@@ -101,7 +101,7 @@ namespace terrain_aware_legged_mpc{
      * @throws std::runtime_error  if a model joint is missing or repeated, or its position or velocity is missing.
      */
     JointVectors convertJointStateMessageToJointVectors( const sensor_msgs::msg::JointState & message,
-                                                         const std::vector<std::string> &     jointNames );
+                                                         const std::vector<std::string> &     jointNames ); //TODO : Specify its a ROS msg (convertJointStateROSMessageToJointVectors(...) )
 
     /**
      * Select the newest buffered joint state at or before a time (the odometry stamp).
@@ -113,7 +113,7 @@ namespace terrain_aware_legged_mpc{
      * @param time     s, the odometry stamp.
      * @return         Index of the selected joint state, or none if every buffered joint state is newer.
      */
-    std::optional<std::size_t> selectJointStateAtOrBefore( const std::deque<sensor_msgs::msg::JointState::ConstSharedPtr> & history, double time );
+    std::optional<std::size_t> selectJointStateAtOrBefore( const std::deque<sensor_msgs::msg::JointState::ConstSharedPtr> & history, double time ); //MARK: Review this, may cause issues due to filtering out newer joint states, need to test whether this affects performance.
 
     /**
      * Build the rigid-body state from the odometry and joint state messages.
@@ -143,7 +143,7 @@ namespace terrain_aware_legged_mpc{
      * @return         The rigid-body state.
      */
     [[deprecated( "Not wired in (code audit 2026-12-14): nothing publishes or subscribes to RigidBodyState; the node builds the state from odometry and joint states. See CODE_REVIEW.md" )]]
-    RigidBodyState convertRigidBodyStateMessageToRigidBodyState( const traversability_aware_legged_interfaces::msg::RigidBodyState & message );
+    RigidBodyState convertRigidBodyStateMessageToRigidBodyState( const traversability_aware_legged_interfaces::msg::RigidBodyState & message ); ///MARK: Why isn't this wired in?
 
 
     // 3. Command and locomotion reference inputs

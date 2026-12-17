@@ -26,7 +26,7 @@ namespace terrain_aware_legged_mpc{
      * @param orientation  Unit quaternion ( w, x, y, z ), base in W.
      * @return             rad, theta_b = ( yaw, pitch, roll ).
      */
-    Eigen::Vector3d convertQuaternionToZyxEulerAngles( const Eigen::Quaterniond & orientation );
+    Eigen::Vector3d convertQuaternionToZyxEulerAngles( const Eigen::Quaterniond & orientation ); 
 
     /**
      * Convert ZYX Euler angles to a unit quaternion (the inverse of convertQuaternionToZyxEulerAngles).

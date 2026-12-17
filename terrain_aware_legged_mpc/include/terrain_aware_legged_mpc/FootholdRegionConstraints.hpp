@@ -18,7 +18,7 @@
 
 
 namespace terrain_aware_legged_mpc{
-
+    // TODO: Review this.
 
     // 1. Convex foothold regions (foothold_mode convex_region, Grandia et al. Sec. IV-C)
 
@@ -71,7 +71,7 @@ namespace terrain_aware_legged_mpc{
      */
     std::optional<FootholdRegion> buildFootholdRegion( const std::vector<Eigen::Vector3d> & polygonVertices,
                                                        const Eigen::Vector3d &              origin,
-                                                       const Eigen::Vector3d &              normal );
+                                                       const Eigen::Vector3d &              normal ); 
 
     /**
      * Compute the foot-placement constraint values of one foot in its region (feasible when every entry >= 0).

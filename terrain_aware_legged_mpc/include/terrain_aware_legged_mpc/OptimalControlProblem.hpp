@@ -32,7 +32,7 @@ namespace terrain_aware_legged_mpc{
 
 
     /** Fixed parameters of the optimal control problem. */
-    struct OptimalControlProblemParameters{
+    struct OptimalControlProblemParameters{ // TODO: Move to its own .hpp file
 
         /// State weight Q, shape (24, 24).
         Eigen::MatrixXd      stateWeight;
@@ -94,7 +94,7 @@ namespace terrain_aware_legged_mpc{
 
 
     /** Which implementation each term of the problem uses (REVIEW: chosen in MpcNode's constructor; OCS2 by default). */
-    struct ProblemImplementation{
+    struct ProblemImplementation{ // TODO: Move to MpcDesign.hpp
 
         /// Prediction model: LeggedRobotDynamicsAD or CentroidalDynamics.
         Implementation predictionModel    = Implementation::Ocs2;

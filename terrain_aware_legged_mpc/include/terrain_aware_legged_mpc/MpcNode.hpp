@@ -166,7 +166,7 @@ namespace terrain_aware_legged_mpc{
             /// Most mpc_policy messages per second (publishers.mpc_policy.fps), Hz; 0 publishes every solve.
             double mpcPolicyFps = 0.0;
 
-            /// Node-clock time of the last published mpc_policy message, s.
+            /// Node-clock time of the last published mpc_policy message, seconds.
             double lastMpcPolicyMessageTime = -std::numeric_limits<double>::infinity();
 
             /// Timer that runs mpcUpdate at update_rate, on the steady clock or the node clock (mpc_clock).
@@ -208,7 +208,7 @@ namespace terrain_aware_legged_mpc{
             Implementation     observationImplementation;
 
             /// Source of the terrain plane under the robot.
-            TerrainSource      terrainSource;
+            TerrainSource      terrainSource; // TODO: Make the comment contain the different options.
 
             // latest inputs, stored by the callbacks
             /// Newest odometry message; empty until one arrives.
@@ -224,7 +224,7 @@ namespace terrain_aware_legged_mpc{
             std::optional<locomotion_reference::TerrainMap>          latestTerrainPreview;
 
             /// Source stamp of the terrain preview, s.
-            double                                                   terrainPreviewTime = 0.0;
+            double                                                   terrainPreviewTime = 0.0; //MARK: Need to review this.
 
             /// Half extent in x and y of the nominal footprint, the largest |x| and |y| of the standing feet, m.
             Eigen::Vector2d                                          terrainPreviewHalfExtent = Eigen::Vector2d::Zero();
@@ -239,10 +239,10 @@ namespace terrain_aware_legged_mpc{
             std::shared_ptr<ocs2::legged_robot::GaitSchedule>        gaitSchedule;
 
             /// The contact schedule is OCS2's gait schedule (contact_schedule_source ocs2_gait_schedule, option C).
-            bool                                                     isOcs2GaitScheduleUsed = false;
+            bool                                                     isOcs2GaitScheduleUsed = false; //TODO: move to MpcDesign.hpp
 
             /// The option C template has been inserted at the first accepted tick.
-            bool                                                     isOcs2GaitInserted     = false;
+            bool                                                     isOcs2GaitInserted     = false; //MARK: Possibly move to MpcDesign.hpp, but need to review this, otherwise move to its own file
 
             /// Newest stamped foothold plan, checked at the tick.
             traversability_aware_legged_interfaces::msg::FootholdPlan::ConstSharedPtr footholdRecord;
@@ -324,20 +324,21 @@ namespace terrain_aware_legged_mpc{
             std::optional<double>                          footholdBiasTime;
 
             /// Foothold height bias at the last INFO log line, m.
-            double                                         loggedFootholdBias  = 0.0;
+            double                                         loggedFootholdBias  = 0.0; //MARK: For debugging purposes only, may want to reorganize this somewhere else
 
             /// Node-clock time of the last INFO log line of the bias, s.
-            double                                         footholdBiasLogTime = 0.0;
+            double                                         footholdBiasLogTime = 0.0; //MARK: For debugging purposes only, may want to reorganize this somewhere else
+
 
             /// Newest solved policy; empty after a reset.
-            std::optional<MpcPolicy> latestPolicy;
+            std::optional<MpcPolicy> latestPolicy; //MARK: Do we actually want it empty?
 
             /// The solver has been initialized since the last reset.
             bool                     isMpcInitialized = false;
 
             // MPC stand-up (09.01 "MPC stand-up")
             /// Hold the pose, then ramp to standing on the trigger (stand_up.enabled).
-            bool             isStandUpEnabled   = false;
+            bool             isStandUpEnabled   = false; // TODO: Move to MpcDesign.hpp
 
             /// A stand_up message arrived.
             bool             isStandUpTriggered = false;
@@ -348,8 +349,8 @@ namespace terrain_aware_legged_mpc{
             /// Stand-up reference: activation time t_a, duration T_up, anchor clearance z_a above the support and anchor joint angles q_a.
             StandUpReference standUp{ 0.0, 1.0, 0.0, Eigen::Matrix<double, 12, 1>::Zero() };
 
-            /// Reset counter published with each policy; incremented on a new gait session or a clock jump back.
-            std::uint64_t            resetEpoch       = 1;
+            /// Reset counter published with each policy; incremented on a new gait session or a clock jump back. // MARK: Need to test/review if these resets cause issues
+            std::uint64_t            resetEpoch       = 1; 
 
             /// Number of policies solved in the current reset epoch.
             std::uint64_t            policySequence   = 0;
@@ -357,10 +358,10 @@ namespace terrain_aware_legged_mpc{
             /// Solves since the last timing report.
             int                      solveCount       = 0;
 
-            /// Wall time of updateMpc summed since the last timing report, s.
+            /// Wall time of updateMpc summed since the last timing report, s. // MARK: Should we use SIM time?
             double                   solveDurationSum = 0.0;
 
-            /// Longest wall time of updateMpc since the last timing report, s.
+            /// Longest wall time of updateMpc since the last timing report, s. // MARK: Should we use SIM time?
             double                   solveDurationMax = 0.0;
     };
 

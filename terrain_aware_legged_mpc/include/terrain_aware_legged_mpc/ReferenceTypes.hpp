@@ -5,7 +5,7 @@
 
 #include <Eigen/Dense>
 
-
+// MARK: Maybe split this into multiple files?
 namespace terrain_aware_legged_mpc
 {
 
@@ -62,7 +62,7 @@ namespace terrain_aware_legged_mpc
     /**
      * Commanded planar body velocity (the Desired Twist).
      */
-    struct CommandedTwist
+    struct CommandedTwist //TODO: Update this to have spatial 
     {
 
         /// Planar velocity (v_x, v_y) in the heading frame (base frame rotated by yaw only), m/s.
