@@ -466,6 +466,8 @@ namespace terrain_aware_legged_mpc{
         modelSettings.contactNames3DoF = footNames;
         modelSettings.modelFolderCppAd = modelFolderCppAd;
 
+        // Reference: eq:mpc-horizon-end, eq:mpc-reference-interval-count
+        // Companion: terrain_aware_legged_mpc/pseudocode/MpcSolver.md#2-build-the-sqp-mpc
         const ocs2::mpc::Settings mpcSettings = ocs2::mpc::loadSettings( taskPath, "mpc", false );
         ocs2::sqp::Settings sqpSettings       = ocs2::sqp::loadSettings( taskPath, "sqp", false );
         if ( sqpThreads > 0 )
@@ -658,6 +660,7 @@ namespace terrain_aware_legged_mpc{
 
         // mpc_clock: steady solves on wall time; ros solves on the node clock, which follows /clock in simulation (as the WBC's control_clock)
         const std::chrono::duration<double> mpcPeriod( 1.0 / mpcRate );
+        // Reference: contract:mpc-timer-clock
         mpcTimer = ( mpcClock == "ros" ) ? rclcpp::create_timer( this, get_clock(), rclcpp::Duration( mpcPeriod ), std::bind( &MpcNode::mpcUpdate, this ) )
                                          : create_wall_timer( mpcPeriod, std::bind( &MpcNode::mpcUpdate, this ) );
 
@@ -865,6 +868,8 @@ namespace terrain_aware_legged_mpc{
         //             = convertRigidBodyStateToCentroidalState( s ), yaw = computeUnwrappedYaw( yaw, previous )   (OCS2)
         // observation = buildOcs2SystemObservation( t, x_est, measured contacts, last input )
         //
+        // Reference: contract:mpc-contact-schedule-source
+        // Companion: terrain_aware_legged_mpc/pseudocode/ReferenceManager.md#3-build-the-planned-mode-schedule
         // keep the line of the contact schedule option chosen in the constructor:
         // modeSchedule = buildOcs2ModeSchedule( extendPlannedContactSchedule( plannedContactSchedule, t + 2 T ) )  (option A)
         // modeSchedule = buildModeScheduleFromOcs2GaitTemplate( modeSequenceTemplate, t, t + horizon )               (option B)
@@ -983,6 +988,8 @@ namespace terrain_aware_legged_mpc{
         }
 
 
+        // Reference: contract:mpc-observation-matching
+        // Companion: terrain_aware_legged_mpc/pseudocode/mpc_pseudo.md#build-the-observation-what-is-happening-now
         // observation_matching: the newest joint state, or the one at or before the odometry stamp
         sensor_msgs::msg::JointState::ConstSharedPtr jointStates = latestJointStates;
         if ( isObservationStampMatched )
@@ -1005,6 +1012,7 @@ namespace terrain_aware_legged_mpc{
         }
 
 
+        // Reference: contract:mpc-observation-implementation
         // Observation: two interchangeable implementations (observationImplementation)
         Eigen::VectorXd estimatedState;
         if ( observationImplementation == Implementation::Project )
@@ -1135,6 +1143,8 @@ namespace terrain_aware_legged_mpc{
             }
         }
 
+        // Reference: contract:mpc-foothold-height-bias-admission
+        // Companion: terrain_aware_legged_mpc/pseudocode/ReferenceManager.md#4g-correct-the-foothold-heights-for-the-estimator-map-height-bias-t2
         // Foothold height bias (T2). The estimator has no absolute height and drifts against the map; mixing its stance
         // heights with map footholds would flip the plane and swing heights every step. b is the low-passed mean of
         // ( p_sup,i,z - planned map height ) over the legs standing on a planned touchdown, added to a copy of the valid
@@ -1169,6 +1179,8 @@ namespace terrain_aware_legged_mpc{
             }
         }
 
+        // Reference: contract:mpc-terrain-source
+        // Companion: terrain_aware_legged_mpc/pseudocode/ReferenceManager.md#4b-build-the-terrain-support-points-terrain-sources-t1-and-t2
         const bool   isStanceFeetPlane = terrainSource == TerrainSource::MeasuredStanceFeet ||
                                          ( terrainSource == TerrainSource::FootholdPlan && ( !isFootholdPlanAccepted || isFootholdHeightFromStanceFeet ) );
         TerrainPlane terrainPlane      = { 0.0, 0.0, 0.0 };                                                                                         // FlatGround

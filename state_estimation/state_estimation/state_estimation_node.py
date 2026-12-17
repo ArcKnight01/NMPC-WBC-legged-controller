@@ -844,6 +844,7 @@ class StateEstimationNode( Node ):
         if not self.__has_received_joint_states() or contact is None:
             return
 
+        # Reference: contract:se-imu-propagation-selection; eq:se-imu-decimation-selection
         # every_sample: each received sample propagates the state (eq:se-per-sample-step); the correction runs only at a tick,
         # imu_decimation IMU periods after the last tick in sensor time ( stamp ) or every Nth message ( count ) (eq:se-correction-tick)
         stamp             = convert_stamp_to_seconds( message )
@@ -1258,7 +1259,7 @@ def is_imu_sample_due( stamp : float, last_stamp : float, decimation : int, imu_
     """
 
 
-    # Reference: missing in the index (contract; terrain waypoint handoff A3)
+    # Reference: eq:se-correction-tick; eq:se-imu-decimation-selection
     # Companion: state_estimation/pseudocode/state_estimation_node.md#is-imu-sample-due-pseudocode
     # pseudo-code:
     # return stamp - last_stamp >= ( decimation - 0.5 ) * imu_period

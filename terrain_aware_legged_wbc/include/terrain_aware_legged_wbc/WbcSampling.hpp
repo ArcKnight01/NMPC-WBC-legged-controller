@@ -113,7 +113,7 @@ namespace terrain_aware_legged_wbc{
     {
 
 
-        // Reference: missing in the index (record-buffer contract)
+        // Reference: contract:wbc-joint-state-duplicate-stamps
         // Companion: terrain_aware_legged_wbc/pseudocode/wbc_pseudo.md#r3-accept-a-repeated-joint-state-stamp-as-a-replacement
         // pseudo-code:
         //     equal stamp and replace: overwrite the newest record

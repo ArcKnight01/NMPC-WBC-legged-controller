@@ -558,6 +558,7 @@ namespace locomotion_reference
         // only the layers the selector uses; fromMessage also undoes the message's circular buffer offset
         terrain = emptyTerrain;
         grid_map::GridMap gridMap;
+        // Reference: contract:locomotion-foothold-grid-layers
         std::vector<std::string> layers = { elevationLayer, varianceLayer, traversabilityLayer };
         if ( queryCountsPublisher && !inferredLayer.empty() )
         {

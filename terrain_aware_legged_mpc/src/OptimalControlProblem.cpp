@@ -95,6 +95,8 @@ namespace terrain_aware_legged_mpc
 
 
                 // pseudo-code:
+                // Reference: eq:mpc-touchdown-xy-cost
+                // Companion: terrain_aware_legged_mpc/pseudocode/OptimalControlProblem.md#7a-add-the-xy-touchdown-cost-optional-r17
                 // target = references.getTouchdownTarget( leg, t )        (none: zero cost)
                 // phi    = 0.5 w | p_xy( x ) - target |^2                (foot centre, odom, m)
 
@@ -125,6 +127,8 @@ namespace terrain_aware_legged_mpc
 
 
                 // pseudo-code:
+                // Reference: eq:mpc-touchdown-xy-cost
+                // Companion: terrain_aware_legged_mpc/pseudocode/OptimalControlProblem.md#7a-add-the-xy-touchdown-cost-optional-r17
                 // e = p_xy( x ) - target
                 // phi = 0.5 w e^T e,  dphi/dx = w J_xy^T e,  d2phi/dx2 = w J_xy^T J_xy        (Gauss-Newton)
 
@@ -277,6 +281,7 @@ namespace terrain_aware_legged_mpc
 
 
                 // pseudo-code:
+                // Reference: eq:mpc-terrain-clearance-residual, contract:mpc-swing-clearance
                 // p = FK_i( x )                                         (foot centre, W)
                 // h = computeSwingClearanceValue( p, computeTerrainHeightAtPosition( plane, p_xy ), d )        (feasible when h >= 0)
 

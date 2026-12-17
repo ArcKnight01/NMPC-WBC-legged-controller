@@ -425,6 +425,8 @@ namespace terrain_aware_legged_mpc
 
 
         // pseudo-code:
+        // Reference: eq:mpc-foothold-height-bias-filter, eq:mpc-foothold-height-bias-clamp
+        // Companion: terrain_aware_legged_mpc/pseudocode/ReferenceManager.md#4g-correct-the-foothold-heights-for-the-estimator-map-height-bias-t2
         // no residual or dt <= 0:   b' = b
         // otherwise:                b' = b + ( 1 - exp( -dt / tau ) ) * ( r - b )
         // b' = clamp( b', -b_max, b_max )

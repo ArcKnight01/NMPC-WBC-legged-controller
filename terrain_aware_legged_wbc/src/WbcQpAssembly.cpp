@@ -249,6 +249,8 @@ namespace terrain_aware_legged_wbc{
         qpOASES::QProblem qp( 42, static_cast<qpOASES::int_t>( rows ) );
         qpOASES::Options  options;
         options.setToMPC();
+        // Reference: contract:wbc-qp-regularisation
+        // Companion: terrain_aware_legged_wbc/pseudocode/wbc_pseudo.md#r2-regularise-the-qpoases-problem
         options.enableRegularisation = isRegularised ? qpOASES::BT_TRUE : qpOASES::BT_FALSE;    // qp_regularisation
         options.enableEqualities     = qpOASES::BT_TRUE;
         options.printLevel           = qpOASES::PL_NONE;

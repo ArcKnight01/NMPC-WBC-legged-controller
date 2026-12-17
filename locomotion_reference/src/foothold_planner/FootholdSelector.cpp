@@ -78,6 +78,8 @@ namespace locomotion_reference
         // if best is none: repeat over ring cells r_1 < |c - nominal| <= r_2 (eq:locomotion-outer-ring), height at the cell's own x, y
 
 
+        // Reference: eq:locomotion-traversability-admission
+        // Companion: ../../pseudocode/FootholdSelector.md
         // One support for height, variance and score: the raw containing cell in strict mode, else queryTerrainEstimate.
         const auto getCandidateEstimate = [ & ]( const Eigen::Vector2d & candidate, bool countQuery )
         {

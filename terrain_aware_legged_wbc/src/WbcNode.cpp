@@ -466,6 +466,7 @@ namespace terrain_aware_legged_wbc{
 
         // control_clock: steady ticks on wall time; ros ticks on the node clock, which follows /clock in simulation
         const std::chrono::duration<double> controlPeriod( 1.0 / controlRate );
+        // Reference: contract:wbc-control-clock
         controlTimer = isNodeClockTimer ? rclcpp::create_timer( this, get_clock(), rclcpp::Duration( controlPeriod ), std::bind( &WbcNode::controlTimerCallback, this ) )
                                         : create_wall_timer( controlPeriod, std::bind( &WbcNode::controlTimerCallback, this ) );
     }
@@ -801,7 +802,7 @@ namespace terrain_aware_legged_wbc{
     {
 
 
-        // Reference: missing in the index (contract; audit R26)
+        // Reference: contract:wbc-rejected-tick-response
         // Companion: ../pseudocode/wbc_pseudo.md#r1-respond-to-a-rejected-tick
         // pseudo-code:
         // if dispatchControlTick(): return
@@ -833,7 +834,7 @@ namespace terrain_aware_legged_wbc{
     {
 
 
-        // Reference: missing in the index (contract; audit R26)
+        // Reference: contract:wbc-rejected-tick-response
         // Companion: ../pseudocode/wbc_pseudo.md#r1-respond-to-a-rejected-tick
         // pseudo-code:
         // return hasLastTorque and now - lastTime <= maximumAge
@@ -944,6 +945,8 @@ namespace terrain_aware_legged_wbc{
             }
 
 
+            // Reference: eq:wbc-dispatch-deadline, contract:wbc-contact-switch-handling
+            // Companion: terrain_aware_legged_wbc/pseudocode/wbc_pseudo.md#f33-admit-an-accepted-solution-for-dispatch
             // dispatch gate: the solution must still be valid when it is sent
             const double dispatchTime = now().seconds();
             const std::vector<double> & events = policy->modeSchedule_.eventTimes;
