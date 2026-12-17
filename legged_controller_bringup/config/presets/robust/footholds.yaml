@@ -1,11 +1,19 @@
-# Profile robust: foothold planner as on 2026-12-06 (714deba locomotion_reference/config/footholds.yaml): the raw map and
-# its 'traversability' layer. The selector weights, Raibert settings and foot height offset of that file equal the package
-# core/tuning values, so only the map topic and layer differ from the core. Default profile: elevation_map_terrain, geometric_traversability.
+# Profile robust: foothold planner on the custom mapper's filtered terrain stream (owner 2026-12-16: "fix the robust foothold
+# profile to use the filtered map"; report-results-plan.md tuning priority 1). Until 2026-12-16 this profile read
+# elevation_map_raw with its 'traversability' layer (as 2026-12-06, 714deba). Topic, traversability layer and selector now
+# equal the default profile; only the height and variance layers differ: filled_elevation / filled_variance are the custom
+# mapper's despiked, hole-filled heights (config/core/plugin_config.yaml). Raw-terrain control: elevation / variance.
 foothold_planner:
   ros__parameters:
     subscribers:
       terrain:
-        topic_name: elevation_mapping_node/elevation_map_raw   # as 2026-12-06; default: elevation_mapping_node/elevation_map_terrain
-    traversability_layer: traversability                      # as 2026-12-06 (the node's default); default: geometric_traversability
+        topic_name: elevation_mapping_node/elevation_map_terrain   # was elevation_mapping_node/elevation_map_raw
+    elevation_layer: filled_elevation                 # unit: m; was elevation (raw map)
+    variance_layer: filled_variance                   # unit: m^2; was variance (raw map)
+    traversability_layer: geometric_traversability    # was traversability (raw map)
     selector:
-      require_traversability: false                           # the node's default, as 2026-12-06
+      require_traversability: false                   # the node's default, as 2026-12-06
+      # C2 outer ring (owner 2026-12-16: robust matches the tuned values; "best so far" MW1/MW1r/MW1w, K2a 5/5; fallback
+      # 0.2 % of leg plans vs 15 % without): search a ring 0.10 m beyond the 0.10 m disc, at most 0.20 m from the nominal foothold
+      outer_radius_extension: 0.10                    # unit: m; node default 0 (no ring)
+      maximum_reach: 0.20                             # unit: m
