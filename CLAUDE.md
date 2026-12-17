@@ -1,4 +1,7 @@
+@AGENTS.md
+
 # Instructions
+**commit all files before and after making any code changes**
 
 ## Reference folders (read before starting)
 - `docs/coding-standards/` first, the most important: `engineering-workflow.md`, `code_format.md`, `companion-doc-format.md`, `readme-format.md`. Follow them for every change.
@@ -21,6 +24,8 @@ Read `code_format.md` §7 ("Rules for AI agents") and `engineering-workflow.md` 
   - Keep both directions working when anything is added, renamed or moved.
 - Keep my variable names exactly as written. Use the naming prefixes for new names only. Don't add helper functions unless asked. Don't reference `code_format.md` inside the code.
 - Explain things from first principles, in a professional, academic tone.
+- a console is in place in `EECE555x_Project_Diagrams/console/` please update it when changes are made so traceability is preserved
+- when discovering ISSUES, flag it for review by adding an issue in the ISSUES.md issue tracker, a helper script (`EECE555x_Project_Diagrams/console/issue_tracker.py`, used by the console's Flag for review form) allows you to add to that without editing it directly.
 
 ## Writing code
 - Write the code without stopping between passes, but always in five passes (engineering-workflow.md §8):
@@ -37,15 +42,11 @@ Read `code_format.md` §7 ("Rules for AI agents") and `engineering-workflow.md` 
 
 ## Commits
 - Every commit gets an entry in `docs/changelog/changelog.md` with its hash (in both repos).
-- Commit messages end with: Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-- Don't commit other sessions' files unless I say so.
 - GitHub over SSH.
 
 ## Builds and simulation
 - Build in a memory-capped scope: `systemd-run --user --scope -p MemoryMax=5G colcon build ... --parallel-workers 2`.
-- One sim at a time. Check that none of mine is running before starting one. Let the CPU cool between runs.
-- Run sims with the Gazebo window, not headless.
-- No analysis while a sim runs.
+- One sim at a time. Check that none of mine is running before starting one.
 
 ## Launch files and README
 - Launch scripts are for me: one command starts everything, and the calling terminal is the keyboard.
@@ -55,4 +56,18 @@ Read `code_format.md` §7 ("Rules for AI agents") and `engineering-workflow.md` 
   - "Legubiao quadruped_ros2_control with our swing leg controller"
   - "controller options"
   - "exact ground truth height", "odometry position"
-  - Never "stock", "custom stack" or "boardF1".
+  - Never "stock", "custom stack".
+
+## Issue register
+
+- Update the repository-root ISSUES.md when a handoff, audit, or implementation
+  pass discovers, changes, or resolves an issue in this repository.
+- Keep a stable issue ID. Use headings in the form “### [Open] ID · Title”,
+  with Open, Decision, Blocked, or Resolved as the status. Record the evidence,
+  next action or owner choice, and verification needed for closure. Link the
+  relevant handoff or source. Check the current revision before carrying a
+  finding forward.
+
+Use `KaTeX` when writing equations. Use `mermaid` when writing simple diagrams in chat, with L to R flow and right angle elbow connectors.
+
+Please ask in a dialog with what you plan on adding or changing when you'd like to modify this or AGENTS.md
