@@ -2,6 +2,82 @@
 
 ## Active
 
+### Static review checkout (2026-12-16)
+
+Nested controller `devel` at `93026d437cd899e52c71ea076f714c2a4453308b`, traversability `devel` at `c3fc3fcf461fa85eca5ae57322fe9b8ee0cec4b2`. Traversability advanced concurrently to `a948c3ba` in the issue register, test notes and changelog. Both registers had uncommitted entries. Controller working edits affected `default/wbc_commissioning.yaml` and `robust/{footholds,mpc}.yaml`. The robust foothold overlay moved from terrain/filled through filtered/despiked to filtered/plane while the review was in progress. The initial WBC commissioning budget was 1.0 s in the working tree and 0.004 s at HEAD. Traversability also had working edits to mapper and fixed-route settings plus generated run outputs. These observations do not identify settings loaded by a historical binary.
+
+The Go2 launcher passes selected odometry, frames, profile and run overrides. `controller_stack.launch.py:185–238` selects the first file in the profile chain and passes it after package config. The extra foothold overlay comes later. WBC commissioning replaces the package file and is applied last among YAML files. Default and robust both take the paired execution relay, but select different friction/contact geometry, swing implementations and estimator propagation. Compared against Diagrams `d45b95d`, package pseudocode and applicable local OCS2/Legubiao code. No runtime verification was performed in this review.
+
+### [Open] CTL-BUG-MPC-0107 · Timestamp-matched MPC checks the age of a joint sample it may not use
+<a id="ctl-bug-mpc-0107"></a>
+
+- Type: BUG
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/MpcNode.cpp`
+- Priority: P1
+
+**Evidence:** At controller `93026d4`, the freshness check uses `latestJointStates` (947–951), then `observation_matching: stamp_matched` can select an older joint sample and build the observed state without checking that sample (974–987). This defeats the actual-input freshness contract in Diagrams §09.04 (`contract:mpc-source-stamp-freshness`). It does not apply to the default `latest` branch. Do not confuse this with the estimator's independent cached-joint-stamp defect.
+
+**Static follow-up (2026-12-16):** Confirmed by static review. In the custom stack the Go2 profile proceeds through `controller_stack.launch.py:208–213`; `design_config.yaml:67` defaults to `latest`. The opt-in cache keeps one boundary sample (`MpcNode.cpp:671–682`). The latest-stamp check then precedes the at-or-before selection without an age recheck (941–951,974–987). The observation may mix fresh odometry and expired joints before issuing a policy. Compare the actual selected sample against §09.04.
+
+**Close when:** With a fresh odometry sample and a fresh joint sample newer than it, leave only an expired joint sample at or before the odometry stamp. Assert the observation is rejected; separately assert that an in-age matched sample is accepted.
+
+### [Open] CTL-BUG-WBC-0006 · WBC current-tick sampling requires newer measurements than it usually has
+<a id="ctl-bug-wbc-0006"></a>
+
+- Type: BUG
+- Package: `terrain_aware_legged_wbc`
+- Path: `terrain_aware_legged_wbc/src/WbcNode.cpp`
+- Priority: P2
+
+**Evidence:** At `93026d4`, opt-in `sample_time: current_tick` chooses the node clock at callback entry (865–885), then tries to interpolate measured base and joint state at that time (906–907). `WbcSampling.hpp:173–177` rejects a time after the newest measurement. An otherwise fresh pair ending before the tick cannot bracket it, even if both satisfy the age and skew thresholds. The default `aligned_state` chooses a common measurement time instead. No assertion this occurred in the reported runs.
+
+**Static follow-up (2026-12-16):** Confirmed by static review, limited to `current_tick`. Go2 default and robust use ROS control timers but retain `aligned_state` (`WbcNode.cpp:469–470,865–907`; design config line 58). Usable measurements ending before the tick fail to bracket it. Compare status and whether a fresh command is dispatched across staggered measurement arrivals.
+
+**Close when:** Exercise both modes using two fresh streams with slightly staggered timestamps, both lagging the tick. Specify the intended causal contract for `current_tick`, and verify it without silently introducing state extrapolation.
+
+### [Open] CTL-BUG-SE-0009 · The default estimator re-stamps cached joint states with IMU time
+<a id="ctl-bug-se-0009"></a>
+
+- Type: BUG
+- Package: `state_estimation`
+- Path: `state_estimation/state_estimation/state_estimation_node.py`
+- Priority: P1
+
+**Evidence:** At controller `93026d4`, the default latest-joint mode builds `(stamp, cached_positions, cached_velocities)` from the current IMU stamp (854–859). The joint-age check therefore reads zero even if the actual joint publisher froze. Timestamp-matched mode instead carries the joint sample stamp. In every-sample mode, IMU-only propagation already occurs before the joint check (841–849); that is separate from using stale kinematics in correction. This is not the joint-history memory issue and has not been tied to the drift runs.
+
+**Static follow-up (2026-12-16):** Confirmed by static review. `0805671` added every-sample propagation and retained the cached-latest correction path. `state_estimation_node.py:841–859` synthesizes the joint stamp from IMU time before FK. The default estimator selects `latest` and `every_sample`; robust changes propagation to `at_tick` and still inherits `latest` (estimator design lines 20,33; robust overlay line 8). Both can admit frozen joints for correction, while direct MPC/WBC joint inputs have their own age gates.
+
+**Close when:** Freeze joint messages while IMU and contacts continue. Assert that expired joint samples do not enter kinematic corrections in either mode and document the intended prediction/output behaviour during and after the gap.
+
+### [Open] CTL-BUG-SE-0010 · Standalone estimator launch requires bringup even with an explicit setup file
+<a id="ctl-bug-se-0010"></a>
+
+- Type: BUG
+- Package: `state_estimation`, `legged_controller_bringup`
+- Path: `state_estimation/launch/state_estimation.launch.py`
+- Priority: P2
+
+**Evidence:** At `93026d4`, lines 92–94 resolve the bringup share directory while constructing the launch description, before an explicit `setup_file` override can be used. The standalone estimator manifest does not depend on bringup, and adding that dependency would run opposite to the existing bringup-to-estimator dependency.
+
+**Static follow-up (2026-12-16):** Confirmed by static review for the standalone launch description (`state_estimation.launch.py:92–94`). The custom Go2 stack already depends on controller bringup, so this boundary cannot explain drift in that launch.
+
+**Close when:** An estimator-only install can inspect and evaluate launch with an explicit setup file, and the existing full Go2 launch still resolves the same default.
+
+### [Review] CTL-DR-EX-0001 · The effort relay cannot tell command age from recent delivery
+<a id="ctl-dr-ex-0001"></a>
+
+- Type: DR
+- Package: `execution_interface`, `traversability_aware_legged_interfaces`
+- Path: `execution_interface/src/execution_interface.cpp`; `interfaces/traversability_aware_legged_interfaces/msg/JointEffortCommand.msg`
+- Priority: P1
+
+**Evidence:** At `93026d4`, `onWBCCommand()` (257–271) accepts finite commands and refreshes the watchdog on callback arrival. The paired message carries no source time, producer session or sequence, so the watchdog detects silence but cannot identify an old command delivered recently. This is an interface limitation, not evidence that stale efforts were sent in a particular run.
+
+**Static follow-up (2026-12-16):** Confirmed by static review. Custom Go2 selects the paired relay (`controller_stack.launch.py:223–226`); the message carries torque and joint-rate reference without source identity/time. `execution_interface.cpp:257–271,283–326` measures callback silence and zeroes once on timeout or rewind, then accepts later valid delivery. The ROS-time profile watchdog can also stop ageing during a sim pause. Compare delay, pause and rewind as separate fixtures against §11.01.
+
+**Close when:** Decide where to enforce source freshness and how to handle restart or clock reset. Test delayed command delivery across watchdog expiry and confirm obsolete commands cannot re-enable effort under the chosen contract.
+
 ### [Open] CTL-ISS-MPC-0101 · Build type Release compatibility of the MPC and WBC
 <a id="ctl-iss-mpc-0101"></a>
 
@@ -19,6 +95,8 @@ runs fell in the settle (4 of 4, 2026-12-15) while ground-truth odometry walked 
 `-ffast-math` or `-march`. Build type Release cuts the solve from about 120 ms to about 14 ms, so the effective replan
 rate rises from about 8 Hz to about 70 Hz; the gains and weights were tuned at about 8 Hz. Hypothesis: the slow solve
 low-pass filters the EKF estimate, and the faster replanning passes estimator noise to the feet.
+
+**Static follow-up (2026-12-16):** Unverified. The source tree cannot identify the flags of the installed MPC, WBC, vendored OCS2 or generated derivative libraries used in the cited run. Match build IDs and compile flags before comparing solve latency, command admission, or movement under the Release and README build variants.
 
 **Required outcome:** After every non-Release test: (1) an AddressSanitizer run of the README build shows no memory
 error (Eigen and OCS2 bounds checks are off under `NDEBUG`); (2) build type Release runs with estimated odometry, and
@@ -49,6 +127,8 @@ time grid; the OCS2 libraries have no local symbols, so the grid size was not re
 (S1f, S1g, the ground-truth loop), and the logged mode schedule was normal (3-4 events in the horizon, smallest gap
 1 ms). The installed library before the rebuild dated from 16:14. Not yet explained.
 
+**Static follow-up (2026-12-16):** Unverified as a current hang. `MpcNode.cpp:1058–1117,1213–1248` shows admission changes the terrain references reaching the common solver, while timing is emitted after a return. The two historical conditions (GT pose and admitted plan) must be reproduced independently and verified from inputs. The current traversability GT-height overlay can itself change whether a plan is usable (traversability LEG-LR-005). Capture one observation, schedule and accepted plan plus phase entry/exit and process build identity.
+
 **Required outcome:** Find the input or build state that makes the QP setup run without end, or show that the 16:14
 build was at fault.
 
@@ -72,6 +152,8 @@ s) reject some samples as future-stamped when they run on ground-truth odometry.
 **Evidence:** Stamp minus bag receive time: median -0.004 s, bursts up to +0.288 s (bag
 `go2_terrain_course_custom_20261215_173940`) and +0.466 s (`..._172132`); our estimator's `/state_estimation/odom`
 never leads by more than 0.002 s. The foothold planner logged "odometry -0.024 s old" (S1b log).
+
+**Static follow-up (2026-12-16):** Narrower than reported. `ground_truth_node.py:113,217–239` uses the Gazebo pose source time, while `MpcNode.cpp:941–951` checks freshness against the node clock. A bag receipt-time difference alone cannot establish the node-clock offset or ordering under increased RTF. Compare Gazebo header, latest received `/clock`, callback ROS time and steady arrival at the consumer. GT scoring-only odometry is outside this admission path.
 
 **Required outcome:** Ground-truth odometry stamped consistently with the ROS clock, or consumers that tolerate the
 lead, decided by the owner (ground truth is for evaluation and reference runs).
@@ -103,6 +185,8 @@ foothold height, profile `robust`, Legubiao stand-up, 0.6 s gait), one change be
 
 Logs `~/sim_logs/loop_gtodom_robust_20261215_175412.log` and `loop_gtodom_robust_pitch0_*.log`. On the stairs,
 neither weight was tested; the stair stall is LEG-LR-002 (traversability planned improvements).
+
+**Static follow-up (2026-12-16):** Unverified as a speed effect. The working robust profile selects pitch 1, roll 0, preview disabled; `ReferenceManager.cpp:613–625,926` multiplies terrain attitude components and does not directly halve command velocity. Check effective pitch at the first rough patch with identical accepted heights, preview, odometry and gait before comparing traversal speed.
 
 **Required outcome:** Owner decision on `pitch_weight` for `robust` (and `default`), keeping the option configurable.
 
@@ -136,6 +220,8 @@ neither weight was tested; the stair stall is LEG-LR-002 (traversability planned
 
 **Evidence:** [WBC node](terrain_aware_legged_wbc/src/WbcNode.cpp). Related documentation work: [CTL-TRC-WBC-0001](#ctl-trc-wbc-0001).
 
+**Static follow-up (2026-12-16):** Confirmed by static review. `WbcNode.cpp:823–826` compares lower-bound indices on retry; dispatch at 951 uses upper-bound indices. The vendored OCS2 `ModeSchedule.cpp:50–52` delegates to `Lookup.h:89–91` (lower bound), assigning equality to the earlier interval. Dispatch and retry can disagree exactly at an event; retry effect requires the resend policy and a retained dispatch. Test on adjacent representable times and equality with fresh policy and states.
+
 **Required outcome:** Select the exact OCS2 event convention for sampling, dispatch and retry; keep suppression, resend and watchdog responsibilities distinct.
 
 **Close when:** Record the owner decision and verify before/equal/after event under both relevant selectors, including absent bracketing measurements; record a separate implementation issue if needed.
@@ -151,6 +237,8 @@ neither weight was tested; the stair stall is LEG-LR-002 (traversability planned
 **Question or problem:** A recent terrain header and a scheduled touchdown do not by themselves prove that a map supplied the chosen foothold or contact normal.
 
 **Evidence:** Locomotion reference planner and published foothold metadata.
+
+**Static follow-up (2026-12-16):** Confirmed by static review. `FootholdPlanner.cpp:463–490,549–551,630–642` retains the grid header separately from selected terrain and publishes touchdown scheduling; `MpcNode.cpp:1065–1117` validates both headers and gait identifiers, then handles each leg independently. Unknown may be filled from stance feet even after header admission. Log per-leg provenance at the MPC consumer, including bias correction and invalid-leg swing fallback.
 
 **Required outcome:** Decide how to mark actual terrain contribution and fallbacks, and keep the proposed body-at-touchdown prediction separate from the current measured-state path.
 
@@ -168,6 +256,8 @@ neither weight was tested; the stair stall is LEG-LR-002 (traversability planned
 
 **Evidence:** [Estimator implementation](state_estimation/). Related: [CTL-CR-ROOT-0005](#ctl-cr-root-0005), the documentation audit.
 
+**Static follow-up (2026-12-16):** Narrower than reported. The active correction path calls `apply_error_reset` after injection (`ekf_core.py:1309–1330,1400–1434`). Default sequential odometry computes a residual from historical pose then updates current state (`state_estimation_node.py:1006–1048`), distinct from replaying intervening IMU/contacts. Static review confirms this boundary. Numerical equivalence, conditioning and drift sensitivity remain unverified; test one delayed correction against nominal replay.
+
 **Required outcome:** Check the active nominal-state and error-state paths against the approved equations. Inspect one reset per injection, joint timing, stance selection and bias/drift cases; separate structural refactoring from filter changes.
 
 **Close when:** Document results for both normal and deliberately delayed/drifting inputs, with innovations, covariance and timestamps. Keep unresolved design choices explicit.
@@ -183,6 +273,8 @@ neither weight was tested; the stair stall is LEG-LR-002 (traversability planned
 **Question or problem:** The paired effort command and an independently received velocity/effort relay are different contracts. Source links for the watchdog were corrected, but that does not identify the relay for every launch.
 
 **Evidence:** [Execution interface](execution_interface/src/execution_interface.cpp) and controller profile assembly. At controller `59e0a16`, [controller_stack.launch.py](legged_controller_bringup/launch/controller_stack.launch.py#L171) selects the paired relay. [WbcNode.cpp](terrain_aware_legged_wbc/src/WbcNode.cpp#L947) publishes torque and joint-rate reference together; the relay applies damping to the same joint-rate reference and the default and robust YAML select ROS time. Diagrams §11.01 still describes a torque-only or split-arrival path. The paired stack finding does not settle every other launch.
+
+**Static follow-up (2026-12-16):** Confirmed by static review for Go2. The custom stack instantiates the paired effort relay (`controller_stack.launch.py:223–226`), activated at the driver's effort-group hand-off. Legubiao and hybrid keep `ocs2_quadruped_controller` as effort owner (`traversability/src/go2_bringup/launch/lib/fixed_route_test.py:441–453`; route driver lines 394–401). Standalone and hardware relay variants remain unverified.
 
 **Required outcome:** Map each launch profile to the actual relay, its inputs and clock. Correct source and companion references without changing command or watchdog policies.
 
@@ -211,6 +303,8 @@ directions of the trace.
 
 <!-- go2-decision: wbc-control-timer-companion -->
 
+**Static follow-up (2026-12-16):** Confirmed by static review as a contract gap. `WbcNode.cpp:865–907,947–966` separates chosen sample time, dispatch-time age and event checks and a steady-clock budget. The launch places commissioning last (`wbc.launch.py:56–73`). The reviewed working `control_deadline` is 1.0 s versus 0.004 s at HEAD, inherited by `robust` from `default`. Compare the setting against the bag's actual parameters, then log separate rejection reasons. A permissive budget leaves source-age and contact-phase gates active.
+
 **Required outcome:** Verify that the timer callback and companion point to the same approved contract in both directions.
 
 **Close when:** Verify that the timer callback and companion point to the same approved contract in both directions.
@@ -237,6 +331,8 @@ Confirm which behavior the Design view should specify.
 
 <!-- go2-decision: diagram-labels-vs-code -->
 
+**Static follow-up (2026-12-16):** Confirmed by static review as a configuration-dependent contract. Default takes building-block friction and the robust overlay selects OCS2 friction (`robust/mpc.yaml:8–9`). Diagrams §09.02 documents per-foot contact frames for the project cone. Verify derivatives on a tilted normal, before/at/after a touchdown and near zero tangential force under each available cone selector.
+
 **Required outcome:** Record the selected design and rationale.
 
 **Close when:** Record the selected derivative and normal convention and align the diagram and links.
@@ -260,6 +356,8 @@ signed-distance-field input for the optional path. Close when the upstream data
 is wired and a scoped activation check passes.
 
 [MPC node](terrain_aware_legged_mpc/src/MpcNode.cpp)
+
+**Static follow-up (2026-12-16):** Confirmed by static review for opt-in collision checking. `MpcNode.cpp:348–349` and `ReferenceManager.cpp:1818–1840` expose storage with no runtime producer in the node. Grandia §IV-D uses a populated SDF for swing clearance. Grid height and swing apex are distinct paths. Exercise missing, stale, wrong-frame and valid synthetic SDFs before interpreting an enabled-flag sweep.
 
 **Required outcome:** Wire the stamped signed-distance field and verify that the optional collision path activates.
 
@@ -288,6 +386,8 @@ with frame and trajectory tests, then compare estimated and commanded attitude
 in simulation.
 
 [Reference manager](terrain_aware_legged_mpc/pseudocode/ReferenceManager.md#buildmpcreferences-pseudocode)
+
+**Static follow-up (2026-12-16):** Confirmed by static review as an open design boundary. `ReferenceManager.cpp:796–807,1340–1349` projects a spatial command to body XY and yaw rate before the Go2 reference builder, which rotates planar velocity by heading (726–742). §09.01 covers the active planar projection. Full spatial integration remains a design choice. Compare on a sloped body pose with nonzero vertical/roll/pitch commands.
 
 **Required outcome:** Record the selected design and rationale.
 
@@ -336,6 +436,8 @@ in simulation.
 **Question or problem:** The alternative subscription and schedule construction are disabled in source comments.
 
 **Evidence:** [MPC node implementation](terrain_aware_legged_mpc/src/MpcNode.cpp) and [controller review](CODE_REVIEW.md).
+
+**Static follow-up (2026-12-16):** Confirmed by static review as an opt-in and constrained path. Both inspected profiles select `gait_scheduler`, while `MpcNode.cpp:268–280` admits `ocs2_gait_schedule` only outside the foothold-plan terrain mode because its event IDs do not match that producer. Test each allowed schedule/terrain pair and compare event equality against §08.01 and vendored OCS2.
 
 **Required outcome:** Record the intended dispatch contract and decide whether to retain the alternative as a supported option.
 
@@ -2177,6 +2279,8 @@ in simulation.
 
 **Evidence:** [FootholdPlanner.cpp:479–483](locomotion_reference/src/nodes/FootholdPlanner.cpp#L479) discards the map when a configured noncanonical score layer is missing. The [default preset](legged_controller_bringup/config/presets/default/footholds.yaml#L8), the selector, and equations §08.02 permit missing scores with a penalty when `require_traversability=false`. Robust uses the canonical name and bypasses that check.
 
+**Static follow-up (2026-12-16):** Confirmed by static review. Default requests `geometric_traversability`, and `FootholdPlanner.cpp:463–483` clears terrain before rejecting a missing configured noncanonical layer, regardless of selector strictness. Robust's `traversability` skips this check. This is distinct from a missing required elevation layer (TRV-BUG-GB-0011). Test four combinations of canonical/alternate name and soft/strict policy on the same finite height grid.
+
 **Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
 
 **Close when:** Missing-score tests cover valid elevation with both canonical and configured layer names; soft and strict policies behave as documented.
@@ -2192,6 +2296,8 @@ in simulation.
 **Question or problem:** Foothold-layer sweep also changes traversability input.
 
 **Evidence:** Dec 16 `one_test.py` F0/F1 use `elevation_map_terrain`; F2/F3 use `elevation_map_filtered`, whose configured layers omit traversability. Candidate penalties or map admission may therefore change independently of height. Related: CTL-BUG-LRG-0014.
+
+**Static follow-up (2026-12-16):** Confirmed by static review as a topic-and-layer confound, with actual score differences unverified. The inspected default custom GPU terrain and filtered lists differ (`traversability/src/elevation_mapping_custom/config/presets/default_gpu_configuration/go2_default_gpu_configuration.yaml:16–22`), but neither lists the canonical `traversability` requested by robust. Both can therefore incur the same missing-score penalty in this configuration. The working profile changed from terrain/filled through filtered/despiked to filtered/plane during review. Record received layer names, same-cell coverage and candidate scores per run before attributing a difference to the selected heights.
 
 **Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
 
@@ -2209,6 +2315,8 @@ in simulation.
 
 **Evidence:** [MpcNode.cpp:996–1006](terrain_aware_legged_mpc/src/MpcNode.cpp#L996) and [CentroidalObservation.cpp:218–229](terrain_aware_legged_mpc/src/CentroidalObservation.cpp#L218) build the observation with the full Pinocchio centroidal map, independent of the selected task model. OCS2's SingleRigidBodyDynamics path omits the joint columns. The shipped Go2 task uses the full model, so this is not evidence of the present drift.
 
+**Static follow-up (2026-12-16):** Confirmed by static review for the project observation paired with the reduced task model. Project full-map momentum (`CentroidalObservation.cpp:218–229`) includes actuated velocity contributions; vendored OCS2 `ModelHelperFunctions.cpp:61–74` populates only the base columns in the reduced branch. Compare normalized momentum at nonzero joint rates under both selectors before enabling this pairing on Go2.
+
 **Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
 
 **Close when:** Both observation selectors honour the same model, or unsupported pairings are rejected; compare momentum with nonzero joint velocities for each model.
@@ -2224,6 +2332,8 @@ in simulation.
 **Question or problem:** Clock rewind leaves touchdown and foothold-bias state behind.
 
 **Evidence:** [MpcNode.cpp:901–923](terrain_aware_legged_mpc/src/MpcNode.cpp#L901) clears gait and policy state on a clock rewind but not pending touchdown heights, foothold bias or its timestamp. The producer-session branch at lines 776–785 resets these only when comparing against an existing gait record. This is a same-process reset risk, not a fresh-launch explanation.
+
+**Static follow-up (2026-12-16):** Confirmed by static review. `MpcNode.cpp:901–923` resets policy/schedule but omits the bias and pending touchdown state; the reset at 776–785 is conditional on a prior gait record. Consequence is specific to a live rewind with retained map-mode bias state. Test rewind during an armed touchdown with bias enabled and compare to a fresh epoch at the same input.
 
 **Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
 
@@ -2241,6 +2351,8 @@ in simulation.
 
 **Evidence:** [WbcNode.cpp:627–631](terrain_aware_legged_wbc/src/WbcNode.cpp#L627) reads the elevation layer; [lines 696–717](terrain_aware_legged_wbc/src/WbcNode.cpp#L696) estimate a normal at touchdown, independently of the foothold planner's chosen height and variance layers. This affects `terrain` geometry, not robust's `world_up`.
 
+**Static follow-up (2026-12-16):** Confirmed by static review. Default terrain/inner WBC estimates normals from its own raw `elevation` at a time-indexed touchdown and has a configurable fallback (`WbcNode.cpp:622–631,696–738`); robust world-up/outer bypasses this. Changing only the planner's height selector cannot change WBC's layer. Compare the estimated normal and friction basis at the same point using a sloped grid with an isolated spike.
+
 **Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
 
 **Close when:** Record the approved layer, confidence and fallback policy, and verify it on a synthetic sloped patch with an outlier or missing cell.
@@ -2256,6 +2368,8 @@ in simulation.
 **Question or problem:** Align WBC equation-reference status with live terrain and frame drift.
 
 **Evidence:** Diagrams §10.01 calls per-foot terrain unwired in one passage, but [default/wbc.yaml](legged_controller_bringup/config/presets/default/wbc.yaml#L4) enables it. The same reference lists Jacobian time variation where [WbcConstraints.cpp:95–115](terrain_aware_legged_wbc/src/WbcConstraints.cpp#L95) uses classical frame acceleration at zero generalised acceleration. Finite-difference regression is already in `TestWbcModel.cpp`.
+
+**Static follow-up (2026-12-16):** Confirmed by static review. `WbcConstraints.cpp:95–115` implements the drift term via classical acceleration at zero generalized acceleration, and `WbcNode.cpp:696–717` gives the current default a per-contact terrain path. §10.01 needs both cases and the configured world-up fallback documented.
 
 **Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
 
@@ -2273,6 +2387,8 @@ in simulation.
 
 **Evidence:** [WbcQpAssembly.cpp:35–41](terrain_aware_legged_wbc/src/WbcQpAssembly.cpp#L35) bounds feedforward effort. The relay sends a velocity target and nonzero damping; the Gazebo hardware plugin adds the damping torque before sending JointForceCmd. Simulator enforcement of any downstream limit was not established (Diagrams §§10.02, 11.01).
 
+**Static follow-up (2026-12-16):** Confirmed for the checked Gazebo command path, with applied effort still unverified. Vendored `gz_quadruped_hardware/src/gz_system.cpp:733–745` forms JointForceCmd from the incoming effort, position and velocity terms; the paired relay publishes zero stiffness and nonzero damping (`execution_interface.cpp:225–243`). Feedforward feasibility alone cannot certify the sum. Measure all three terms with the velocity error sign reversed near a torque bound.
+
 **Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
 
 **Close when:** Compare feedforward, damping and actual effort with the joint limits during stance, swing and handoff; document the layer that applies any final limit. No gain or limit change is implied.
@@ -2288,6 +2404,8 @@ in simulation.
 **Question or problem:** Cover ZYX pitch singularity at the rigid-body admission boundary.
 
 **Evidence:** [CentroidalObservation.cpp:52–63](terrain_aware_legged_mpc/src/CentroidalObservation.cpp#L52) divides by cos(pitch); MPC admits a finite rigid-body state before conversion but does not guard the chart on the project path. [WbcTick.cpp:179–186](terrain_aware_legged_wbc/src/WbcTick.cpp#L179) guards before Pinocchio but after computing the inverse. This is a near-vertical/fall-boundary check, not a slight-mound explanation.
+
+**Static follow-up (2026-12-16):** Confirmed by static review on the project observation chart. `CentroidalObservation.cpp:52–63` can amplify finite angular velocity near singular pitch. The WBC's post-computation check (`WbcTick.cpp:179–186`) does not prevent the MPC conversion. Verify just below, at and above the chart boundary and an ordinary slope control.
 
 **Required outcome:** Address the discrepancy without changing unrelated runtime defaults.
 
@@ -2305,6 +2423,8 @@ in simulation.
 
 **Evidence:** [MpcNode.cpp:493–521](terrain_aware_legged_mpc/src/MpcNode.cpp#L493) preserves off-diagonal entries through diagonal overrides; [CostManager.cpp:46–56](terrain_aware_legged_mpc/src/CostManager.cpp#L46) implements a block-diagonal input transform as documented in §09.02, dropping force/foot-velocity coupling. The local Legubiao reference preserves that coupling in its matrix conversion. The shipped diagonal configuration does not exercise either discrepancy.
 
+**Static follow-up (2026-12-16):** Narrower than reported. The effective configured diagonal task does not exercise discarded couplings. A task-file override can introduce cross-block or non-positive structure, while the project's conversion follows the §09.02 block form (`MpcNode.cpp:493–521`, `CostManager.cpp:46–56`). Test validation and transformed cost separately against the local Legubiao matrix conversion.
+
 **Required outcome:** Document and enforce the supported matrix structure.
 
 **Close when:** Cover asymmetric, indefinite and unsupported cross-block matrices and confirm the shipped diagonal task is unchanged.
@@ -2321,9 +2441,28 @@ in simulation.
 
 **Evidence:** [OptimalControlProblem.cpp](terrain_aware_legged_mpc/src/OptimalControlProblem.cpp#L969) adds optional terrain tasks; [package handoff D8](terrain_aware_legged_mpc/docs/terrain_aware_legged_mpc.handoff.md) already notes the missing joint and self-collision terms. This is distinct from CTL-FEAT-MPC-0003 and is not evidence of mound drift.
 
+**Static follow-up (2026-12-16):** Confirmed by static review as a design omission. The custom problem's assembly around `OptimalControlProblem.cpp:969` registers terrain costs, with no equivalent of the vendored Legubiao self-collision task in that path. WBC feedforward torque bounds (`WbcQpAssembly.cpp:35–41`) cover a different quantity. The limit ownership decision remains open.
+
 **Required outcome:** Identify which layer owns each limit and whether the MPC should mirror the reference before hardware use.
 
 **Close when:** Record the design decision, safety assumptions and any separate implementation or validation work.
+
+### [Open] CTL-DR-MPC-0108 · Switching terrain source changes both the body plane and touchdown inputs
+<a id="ctl-dr-mpc-0108"></a>
+
+- Type: DR
+- Package: `terrain_aware_legged_mpc`
+- Path: `terrain_aware_legged_mpc/src/MpcNode.cpp`
+- Priority: P1
+- Related issues: [terrain pitch comparison](#ctl-dr-mpc-0100), [foothold provenance](#ctl-dr-lrg-0013)
+
+**Question or problem:** The planned body-reference comparison needs a stance-foot body plane while retaining the same accepted touchdowns and swing constraints.
+
+**Evidence:** Confirmed by static review at `93026d4`. [MpcNode.cpp:636–639](terrain_aware_legged_mpc/src/MpcNode.cpp#L636) creates the plan subscription only for `terrain_source: foothold_plan`. [Lines 1058–1117](terrain_aware_legged_mpc/src/MpcNode.cpp#L1058) require the plan, terrain provenance and gait event to pass admission under the same selector. [Lines 1151–1176,1193–1210](terrain_aware_legged_mpc/src/MpcNode.cpp#L1151) pass the accepted footholds and plane together to the reference path. Selecting `measured_stance_feet` removes plan-fed touchdowns. Keeping `foothold_plan` and selecting the MPC's `foothold_height_source: stance_feet` keeps eligible event/XY data and projects touchdown heights onto the plane. This MPC parameter is independent of the identically named traversability launch argument that chooses the planner's grid. Explicit touchdown tracking and region modes also require the plan selector at startup (lines 293–341). Neither existing switch establishes the body-only arm required by §8.2 P-B of the traversability test plan. Compare the separate base and swing reference contracts in Diagrams §09.01. The committed history includes the terrain-preview/reference work at `73def02` and the later acceptance revisions. Actual touchdown use in historical M1–M4 runs remains unverified.
+
+**Required outcome:** Treat comparisons using these selectors as bundled unless accepted touchdown positions, normals, timing and swing references are held constant at the consumer.
+
+**Close when:** For one fixed odometry/schedule/plan fixture, show identical admitted touchdown coordinates, event IDs and swing endpoints across two body-plane choices, and show that the intended body height or attitude changes. Run the short-mound matrix only after the height-only and body-only premises can be distinguished.
 
 ## Closed
 
