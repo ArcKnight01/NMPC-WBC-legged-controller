@@ -12,6 +12,7 @@
 #             roll alignment; pitch stays terrain-aligned (weight 1)
 #             terrain_preview.enabled false: base height and tilt reference from the foothold plan only, as before
 #             65567de (2026-12-13), which added the elevation-map preview on by default
+#   mpc.yaml  terrain_attitude.pitch_weight 0.5 since 2026-12-17 tuning (was 1.0)
 #   mpc.yaml  friction_cone building_blocks since 2026-12-17 tuning (as default; was ocs2 as sim_terrain_robust)
 #   task.info (2026-12-17, tuning): go2_description's OCS2 task file with mpc.timeHorizon 0.75 s (default: 1.0 s);
 #             two 5/5 terrain-course runs with imu_tilt, 1.5 s fell twice (traversability TEST-RESULTS section 19)
