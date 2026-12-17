@@ -582,3 +582,7 @@ Newest first. One entry per commit on `main`; "no commit" marks work outside the
 
 - Nov 10th, 2026 (commits: 9dfc359, 411b1e4, 0219a6a, Aidan Carrier):
     - Initial commit: `README.md`, `LICENSE` (MIT), `.gitignore`; project description and contributors.
+
+## 2026-12-16 · Robust-testing traceability follow-up (local)
+
+Reviewed confidence-aware foothold selection, outer search and the keep-anchor rejection policy. Repaired estimator E301 and added its keep-anchor equation citation. No control behavior changed.

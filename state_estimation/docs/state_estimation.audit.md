@@ -18,3 +18,8 @@ Paths are relative to the package unless they name another; NMPC is `src/NMPC-WB
 | HR 7 | Open | `foot_force_release_threshold` still -1 | `state_estimation_node.py:232` |
 | CX-wbc F6 | Open | `ExternalShutdownException` not caught | `state_estimation/.../ground_truth_node.py:224` |
 | DT §3.1, §3.2 | Open | Estimator heading drift and uncommanded yaw slips | [EST-03](../../../../ISSUES.md#est-03) |
+
+## 2026-12-16 · External odometry rejection anchor
+
+- **Passes 3 and 5:** 03.03 `eq:se-odometry-increment-reference-keep` agrees with the companion and code: a rejected measurement increments the count and, in `keep` mode, advances the gate reference without updating the filter or anchor. The node defaults to `reanchor`. `fuse_external_odometry()` is orchestration, not a pure mathematical block.
+- **Open (CTL-VAL-SE-0010):** no direct test of the node's keep-mode transition found under package `test/`. A persistent offset can survive the increment-only check and be admitted on the next consistent sample; that consequence is documented and is not a new algorithm defect. A synthetic state-transition test should distinguish keep/reanchor and cover the next sample.

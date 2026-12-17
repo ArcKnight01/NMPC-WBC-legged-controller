@@ -979,7 +979,7 @@ class StateEstimationNode( Node ):
 
         # Reference: eq:se-odometry-covariance-layout, eq:se-odometry-covariance-scale, eq:se-odometry-delayed-residual,
         #            eq:se-odometry-selection, eq:se-odometry-selected-measurement, eq:se-odometry-post-update-pose,
-        #            eq:se-odometry-increment-reference
+        #            eq:se-odometry-increment-reference, eq:se-odometry-increment-reference-keep
         # Companion: ../pseudocode/state_estimation_node.md#fuse-external-odometry-pseudocode
         # pseudo-code (sequential):
         # if no sample, or not is_odometry_fusion_due( t_o, t_last_fused, Delta t_fuse ): return
@@ -1081,7 +1081,6 @@ class StateEstimationNode( Node ):
         return nis, dof
 
 
-    # REVIEW(2026-12-15): anchor TF broadcast after each T_WO assignment (NMPC 653a840)
     def publish_anchor_transform( self, odom_time : float ) -> None:
         """
         Broadcast the external odometry anchor T_WO as odom_frame -> the odometry's frame on /tf_static.
@@ -1094,6 +1093,8 @@ class StateEstimationNode( Node ):
         odom_time : float
             Stamp of the external odometry sample that set the anchor, s.
         """
+
+        # REVIEW(2026-12-15): anchor TF broadcast after each T_WO assignment (NMPC 653a840)
 
 
         # Reference: contract:se-odometry-anchor-transform-message

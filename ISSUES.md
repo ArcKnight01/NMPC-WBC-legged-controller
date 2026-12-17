@@ -1,5 +1,17 @@
 # NMPC-WBC controller issues
 
+### [Open] CTL-BUG-LR-0015 · Planner ground prior admits negative terrain variance
+<a id="ctl-bug-lr-0015"></a>
+
+- Type: BUG
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/src/foothold_planner/GroundPrior.cpp`
+- Priority: P2
+
+**Evidence:** Since `2df4a84`, `applyGroundPrior()` accepts any finite map variance for a finite height. Its fusion divides by the sum of map and prior variance. Negative values can generate negative fused variance and the exact negative of the prior variance yields a zero denominator. The mapper variant rejects negative variance.
+
+**Close when:** Decide and document invalid-variance admission, then cover negative, non-finite, zero and valid variance with focused tests. Runtime behavior was not changed in the Console/traceability pass.
+
 ## Active
 
 ### Static review checkout (2026-12-16)
@@ -2496,3 +2508,9 @@ the values.
 **Resolution (2026-12-14):** The two named profiles were retired with the other derived profiles. The controller continues with the default profile.
 
 **Verification:** [Default profile](legged_controller_bringup/config/presets/default/profile.yaml).
+
+### [Open] CTL-VAL-SE-0010 · Exercise the keep-anchor rejection transition
+
+**Evidence (2026-12-16):** `fuse_external_odometry()` advances the gate reference but leaves the anchor untouched on a rejected sample when `keep` is selected. No dedicated node-transition test found.
+
+**Close when:** A deterministic test demonstrates both rejection policies and the next-sample behavior after a persistent jump.
