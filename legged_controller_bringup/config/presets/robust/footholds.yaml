@@ -1,5 +1,5 @@
 # Profile robust: foothold planner on the custom mapper's filtered terrain stream (owner 2026-12-16: "fix the robust foothold
-# profile to use the filtered map"; report-results-plan.md tuning priority 1). Until 2026-12-16 this profile read
+# profile to use the filtered map"; traversability plan/PLAN.md tuning priority 1). Until 2026-12-16 this profile read
 # elevation_map_raw with its 'traversability' layer (as 2026-12-06, 714deba). Topic, traversability layer and selector now
 # equal the default profile; only the height and variance layers differ: filled_elevation / filled_variance are the custom
 # mapper's despiked, hole-filled heights (config/core/plugin_config.yaml). Raw-terrain control: elevation / variance.
