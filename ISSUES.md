@@ -2584,6 +2584,18 @@ in simulation.
 
 **Resolution (2026-12-17, owner rule: clear winners go into robust):** robust sets `orientation_source: imu_tilt` (b1c82c1). Follow-up: why the filter path holds roll near zero (gain, bias state, or the decimated update) is not diagnosed; reopen if the filter is needed again.
 
+### [Open] CTL-VAL-MPC-0113 · Robust profile does not stand with our swing curve and building-block contact constraints
+<a id="ctl-val-mpc-0113"></a>
+
+- Type: VAL
+- Package: `terrain_aware_legged_mpc`
+- Path: `legged_controller_bringup/config/presets/robust/mpc.yaml`
+- Priority: P3
+
+**Evidence (2026-12-17 tuning, traversability `analysis/data/tmp/dec17tuning/`):** SW_locoref (robust with `swing_trajectory_source: locomotion_reference` only) did not start: the MPC constructor refuses it without `contact_constraints: building_blocks`. SW_locoref2 (both set) started (MPC stand-up from 0.068 m to 0.350 m logged) but the base stayed at 0.17 m for 60 s (monitor NO_STAND); the log shows 45 "Rejected MPC state, command or schedule time/frame" warnings against 5 in the robust control C2. The default profile uses the same pair and stands, so the failure comes from combining it with the rest of robust (friction_cone ocs2, WBC world_up contact geometry and outer pyramid, terrain_preview off).
+
+**Next action:** find which robust setting blocks the stand-up with the pair (one robust difference at a time on the flat lane).
+
 ## Closed
 
 ### [Closed] CTL-DR-CB-0001 · Swing and contact settings in derived presets
