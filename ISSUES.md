@@ -2608,6 +2608,8 @@ in simulation.
 
 **Second case (G_choice_w01, 0.5 m/s, choices course, goal pose):** the error was 0.3 m from the start, rose from 24 s (0.43 m) to 1.8 m at 73 s; the estimate wandered left and back while the robot walked right onto the ridge and fell (87.8 s). So the divergence is not only a speed effect.
 
+**Third case (G_choice_w20, choices course):** scored COMPLETED on the estimate, but the robot ended 3.9 m from the goal; the simulator path is rotated about 40 deg from the estimate (heading error), error 0.3 m until 42 s, then 0.9 m (50 s), 2.4 m (70 s), 3.9 m (86 s). Both choices-course runs diverged; the choices world is open, flat ground around a low ridge, which may give FAST-LIO few geometric features (degenerate scan matching) - to check.
+
 **Next action:** check in the SPD_065 bag whether the divergence starts in yaw (LEG-SE-008) or in FAST-LIO position (innovations and rejections on /state_estimation/innovation around 29-41 s); keep 0.5 m/s for the report runs meanwhile.
 
 ## Closed
