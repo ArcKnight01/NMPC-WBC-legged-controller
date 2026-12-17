@@ -2614,6 +2614,10 @@ in simulation.
 
 **Cause (G_report_c10 bag, each stream relative to its first sample against /ground_truth/odom):** FAST-LIO's `/Odometry` position runs away while its yaw holds: position error 0.76 m at 20 s (robot moved 0.02 m), 2.8 m (25 s), 5.8 m (30 s), 11.5 m (40-55 s), yaw error within 5 deg until 60 s. The EKF follows partly (yaw error 4-11 deg, position 6.4 m at 60 s). FAST-LIO publishes about 8 Hz, so the runaway is about 2 cm per sample, below `external_odometry_increment_position_max` 0.10 m, and `external_odometry_position_std` 0.2 m still pulls the filter. Likely scan-matching degeneracy on open flat ground (translation unconstrained).
 
+**Position std 2.0 m results:** SE_pstd2_report odometry within 0.30 m, goal 1 at 0.11 m; SE_pstd2_five (rough course) within 0.06 m, 5/5 32.2 s. Repeat SE_pstd2_report2 failed to hold: FAST-LIO diverged 46 m in position and 87 deg in yaw, and the filter, which trusts FAST-LIO's yaw (rotation std 0.01 rad), followed to 76 deg (1.1 m by 94 s). Not applied. SE_nolio_report (external odometry none) held within 0.10 m. FAST-LIO's yaw drift (about 0.2 deg per sample) is also below the 0.15 rad rotation gate.
+
+**Owner decision needed:** for the report runs on study_weight_choices: (a) external_odometry none there, (b) add LiDAR features to the world (diagnostic copy go2_study_weight_choices_features, runs FEAT_lio_report queued), or (c) a code change: a windowed divergence gate between FAST-LIO and the leg odometry increments (five-pass work).
+
 **Next action (queued 2026-12-17 07:00):** `external_odometry_position_std` 2.0 m (FAST-LIO yaw kept, position nearly ignored) on the report choice course and the rough course, twice each, against `external_odometry:=none` on the report course. Keep 0.5 m/s meanwhile.
 
 ## Closed
