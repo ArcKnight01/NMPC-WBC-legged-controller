@@ -2343,6 +2343,8 @@ in simulation.
 
 **Evidence (2026-12-17):** On `go2_study_weight_choices_contrast` (robust profile, custom elevation mapping, foothold heights from the elevation map, no ground truth input), two rounded map-survey loops fell on level ground just past the ripple band, entering the north-east corner (tuning runs CHC_survey5 at 102.3 s and CHC_survey6 at 82.7 s, traversability `plan/TEST-RESULTS.md` section 21). In CHC_survey6 the planned touchdown height was 9 to 13 cm above the mapped height at 80.0 to 80.3 s (legs 1 and 0), then 50 cm below it at 82.4 s, while the map and the terrain both read about -5 cm. The yaw estimate matched the simulator until the stumble, and odometry drift grew only after the fall. Over the whole run, plan minus map had a median of 2 cm and a |p95| of 4.8 cm, and 160 of 494 touchdowns used a map older than 0.5 s. PRB_kp025 shows a similar +11 cm plan at 59.2 s. The figures come from each run's `touchdown.txt`.
 
+**Further evidence (2026-12-17, RT_middleb):** the middle predicted route on the same world, as fixed waypoints, fell after 5/18 waypoints; at 37.2 s legs 1 and 2 planned -19.4 and +18.6 cm against a mapped -1 cm, with odometry error 0.05 m. The first pass of the same route (RT_middle) completed. Odometry drift is ruled out as the cause in this fall.
+
 **Required outcome:** Find where the planned touchdown height comes from when it departs from the map at the foot (search window, edge or stale-map fallback, or base-height reference), and bound it.
 
 **Close when:** The survey loop and the three predicted-route waypoint runs (`study_weight_choices_route_direct`, `_middle`, `_south`) finish without a fall, and no touchdown on level ground plans more than 5 cm from the mapped height.
