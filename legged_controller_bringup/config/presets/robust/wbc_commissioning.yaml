@@ -12,7 +12,7 @@ wbc_node:
     state_max_age: 0.15
     state_max_skew: 0.1
     policy_max_age: 0.25
-    control_deadline: 1.0   # unit: s; robust only (default profile 0.004); SIM TRIAL, never on hardware
+    control_deadline: 1.0   # unit: s; as the default profile (owner 2026-12-16)
 
     # conditioning
     minimum_reciprocal_condition: 1.0e-3
