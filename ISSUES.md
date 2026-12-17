@@ -2331,6 +2331,24 @@ in simulation.
 
 **Close when:** Keep score source, coverage and selected XY controlled, or label the comparison as bundled and log score availability, chosen XY and height actually consumed by MPC.
 
+### [Open] CTL-VAL-LRG-0017 · Planned foothold height leaves the mapped height just before falls on level ground
+<a id="ctl-val-lrg-0017"></a>
+
+- Type: VAL
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/src/nodes/FootholdPlanner.cpp`
+- Priority: P1
+
+**Question or problem:** Planned touchdown heights depart from the mapped height at the foot on level ground, just before a stumble.
+
+**Evidence (2026-12-17):** On `go2_study_weight_choices_contrast` (robust profile, custom elevation mapping, foothold heights from the elevation map, no ground truth input), two rounded map-survey loops fell on level ground just past the ripple band, entering the north-east corner (tuning runs CHC_survey5 at 102.3 s and CHC_survey6 at 82.7 s, traversability `plan/TEST-RESULTS.md` section 21). In CHC_survey6 the planned touchdown height was 9 to 13 cm above the mapped height at 80.0 to 80.3 s (legs 1 and 0), then 50 cm below it at 82.4 s, while the map and the terrain both read about -5 cm. The yaw estimate matched the simulator until the stumble, and odometry drift grew only after the fall. Over the whole run, plan minus map had a median of 2 cm and a |p95| of 4.8 cm, and 160 of 494 touchdowns used a map older than 0.5 s. PRB_kp025 shows a similar +11 cm plan at 59.2 s. The figures come from each run's `touchdown.txt`.
+
+**Required outcome:** Find where the planned touchdown height comes from when it departs from the map at the foot (search window, edge or stale-map fallback, or base-height reference), and bound it.
+
+**Close when:** The survey loop and the three predicted-route waypoint runs (`study_weight_choices_route_direct`, `_middle`, `_south`) finish without a fall, and no touchdown on level ground plans more than 5 cm from the mapped height.
+
+**Register note:** `CTL-BUG-LR-0015` uses the unregistered package code `LR`, so the console's issue tracker refuses to read this register; rename it to the next `LRG` index in a separate pass.
+
 ### [Open] CTL-BUG-MPC-0102 · Project observation uses full centroidal momentum with a selectable reduced model
 <a id="ctl-bug-mpc-0102"></a>
 
