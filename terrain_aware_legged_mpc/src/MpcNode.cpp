@@ -51,6 +51,9 @@ namespace
     /// Default MPC solve rate (update_rate), Hz; about 100 Hz, slower than the 200 Hz controller.
     constexpr double DEFAULT_MPC_RATE                     = 100.0;
 
+    /// Default mpc_clock: steady | ros; steady keeps the earlier wall timer.
+    constexpr char   DEFAULT_MPC_CLOCK[]                  = "steady";
+
     /// Default friction cone regularization epsilon^2, N^2; OCS2's default, keeps the cone differentiable at zero force.
     constexpr double DEFAULT_FRICTION_CONE_REGULARIZATION = 25.0;
 
@@ -187,6 +190,12 @@ namespace terrain_aware_legged_mpc{
         {
             RCLCPP_WARN( get_logger(), "mpc_rate is deprecated; use update_rate" );
             mpcRate = deprecatedMpcRate;
+        }
+        const std::string mpcClock      = declare_parameter( "mpc_clock", std::string( DEFAULT_MPC_CLOCK ),
+                                                             describeParameter( "steady (wall timer) or ros (node clock: simulated time with use_sim_time)." ) );
+        if ( mpcClock != "steady" && mpcClock != "ros" )
+        {
+            throw std::invalid_argument( "mpc_clock must be steady or ros" );
         }
         footRadius                      = declare_parameter<double>( "foot_radius", DEFAULT_FOOT_RADIUS, describeParameter( "Foot sphere radius, m: foot-frame heights minus this are terrain heights." ) );
 
@@ -647,7 +656,10 @@ namespace terrain_aware_legged_mpc{
 
         policyPublisher = create_publisher<ocs2_msgs::msg::MpcFlattenedController>( mpcPolicyTopicName, policyQos );
 
-        mpcTimer = create_wall_timer( std::chrono::duration<double>( 1.0 / mpcRate ), std::bind( &MpcNode::mpcUpdate, this ) );
+        // mpc_clock: steady solves on wall time; ros solves on the node clock, which follows /clock in simulation (as the WBC's control_clock)
+        const std::chrono::duration<double> mpcPeriod( 1.0 / mpcRate );
+        mpcTimer = ( mpcClock == "ros" ) ? rclcpp::create_timer( this, get_clock(), rclcpp::Duration( mpcPeriod ), std::bind( &MpcNode::mpcUpdate, this ) )
+                                         : create_wall_timer( mpcPeriod, std::bind( &MpcNode::mpcUpdate, this ) );
 
         RCLCPP_INFO( get_logger(), "MPC ready: horizon %.2f s, %d reference samples, %.0f Hz", timeHorizon, referenceParameters.numberOfSteps + 1, mpcRate );
     }

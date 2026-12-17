@@ -1,6 +1,7 @@
 # Profile default: copied unchanged from sim_cupy_rough/mpc.yaml (the file sim_cupy_rough's chain resolved on 2026-12-14). Every file is here; nothing is inherited.
 mpc_node:
   ros__parameters:
+    mpc_clock: ros                                    # solve on simulated time, as the WBC control_clock ros (owner 2026-12-16); default: steady
     contact_schedule_source: gait_scheduler
     terrain_source: foothold_plan
     terrain_swing_heights: true

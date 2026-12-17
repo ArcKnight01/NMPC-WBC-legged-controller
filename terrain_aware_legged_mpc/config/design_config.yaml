@@ -9,6 +9,11 @@ mpc_node:
     # - ocs2: OCS2 baseline: OCS2's convertRigidBodyStateToCentroidalState.
     observation_implementation: building_blocks   # building_blocks | ocs2
 
+    # Selects the clock that drives the MPC solve timer (as terrain_aware_legged_wbc control_clock).
+    # - steady: wall timer, update_rate solves per real second.
+    # - ros: node clock, update_rate solves per simulated second with use_sim_time.
+    mpc_clock: steady                              # steady | ros
+
     # Selects the centroidal dynamics the solver predicts with.
     # - ocs2: OCS2 baseline: OCS2's LeggedRobotDynamicsAD (CppAD derivatives).
     # - building_blocks: Project implementation: CentroidalDynamics (finite-difference derivatives, slower inside the solver).

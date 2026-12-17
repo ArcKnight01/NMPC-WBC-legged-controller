@@ -44,9 +44,11 @@
 
 <a id="mpcupdate-pseudocode"></a>
 
-[contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick) · [`mpc_terr` / `sel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpcupdate) · [`terrain_aware_legged_mpc::MpcNode::mpcUpdate()`](../src/MpcNode.cpp#L638) · Exact · live solver caller.
+[contract:mpc-node-tick](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/04_mpc_mrt_execution.md#contract:mpc-node-tick) · [`mpc_terr` / `sel`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-mpcupdate) · [`terrain_aware_legged_mpc::MpcNode::mpcUpdate()`](../src/MpcNode.cpp#L853) · Exact · live solver caller.
 
 Check the current input snapshot and assemble the estimated observation and selected references. Submit the observation and reference data to the solver. Publish an optimized policy only when the solve produces a new policy.
+
+A timer calls `mpcUpdate` every $1/f_{\text{MPC}}$ (`update_rate`). Selection `mpc_clock: steady | ros` (default `steady`, the earlier wall timer) sets the clock of that period, as the WBC's `control_clock`. With `ros` and `use_sim_time` the period is in simulated seconds, so the number of solve opportunities per simulated second, $f_{\text{MPC}}$, no longer depends on the real-time factor $\text{RTF}=\Delta t_{\text{sim}}/\Delta t_{\text{wall}}$. With `steady` it is $f_{\text{MPC}}/\text{RTF}$. A solve slower than the period runs back to back in both cases, and the timer only bounds the rate from above.
 
 Receive all six `cmd_vel` components and check finiteness of the three used by the planar reference. The stale-command zero policy clears both three-vectors. Pass the full command to `buildMpcReferences`, where the current trajectory projects it (`eq:mpc-twist-planar-projection`).
 

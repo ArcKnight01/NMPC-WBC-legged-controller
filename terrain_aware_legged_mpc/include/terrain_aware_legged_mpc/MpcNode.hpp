@@ -169,7 +169,7 @@ namespace terrain_aware_legged_mpc{
             /// Node-clock time of the last published mpc_policy message, s.
             double lastMpcPolicyMessageTime = -std::numeric_limits<double>::infinity();
 
-            /// Wall timer that runs mpcUpdate at update_rate.
+            /// Timer that runs mpcUpdate at update_rate, on the steady clock or the node clock (mpc_clock).
             rclcpp::TimerBase::SharedPtr mpcTimer;
 
             // robot model and solver, built once in the constructor
