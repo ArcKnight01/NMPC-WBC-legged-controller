@@ -14,6 +14,22 @@
 
 ## Active
 
+### [Open] CTL-BUG-LRG-0016 · Planner ground prior refreshes cached joint observations without a freshness check
+<a id="ctl-bug-lrg-0016"></a>
+
+- Type: BUG
+- Package: `locomotion_reference`
+- Path: `locomotion_reference/src/nodes/FootholdPlanner.cpp`
+- Priority: P2
+
+**Question or problem:** Planner ground prior refreshes cached joint observations without a freshness check.
+
+**Evidence:** At `648a197`, `jointStatesCallback()` (594–606) saves only angles, with no stamp. The timer checks schedule and odometry freshness (650–660), but when the optional ground prior is enabled it combines any cached joint vector with the latest base pose and assigns the result the current planning time (708–722). When the joint stream freezes, old kinematics can be fused as fresh support on every scheduled stance tick. The parameter defaults off; this is not evidence of the cause of a historical fall. This differs from invalid map variance in [CTL-BUG-LR-0015](#ctl-bug-lr-0015).
+
+**Required outcome:** Apply the appropriate freshness and alignment checks before fusing support.
+
+**Close when:** Freeze the joint stream with fresh odometry and gait; establish a documented freshness and skew limit for the samples used in forward kinematics, and confirm a stale sample does not refresh support or inject a local prior. Verify nominal stamped observations retain the prior.
+
 ### Static review checkout (2026-12-16)
 
 Nested controller `devel` at `93026d437cd899e52c71ea076f714c2a4453308b`, traversability `devel` at `c3fc3fcf461fa85eca5ae57322fe9b8ee0cec4b2`. Traversability advanced concurrently to `a948c3ba` in the issue register, test notes and changelog. Both registers had uncommitted entries. Controller working edits affected `default/wbc_commissioning.yaml` and `robust/{footholds,mpc}.yaml`. The robust foothold overlay moved from terrain/filled through filtered/despiked to filtered/plane while the review was in progress. The initial WBC commissioning budget was 1.0 s in the working tree and 0.004 s at HEAD. Traversability also had working edits to mapper and fixed-route settings plus generated run outputs. These observations do not identify settings loaded by a historical binary.
