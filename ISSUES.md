@@ -2572,6 +2572,18 @@ in simulation.
 
 **Close when:** Each marked group has a recorded result in traversability plan/TEST-RESULTS.md and a decision; the placeholder file is implemented or removed.
 
+### [Resolved] CTL-VAL-SE-0011 · Robust profile's orientation filter underestimated roll by 1-1.5 deg on the rough course
+<a id="ctl-val-se-0011"></a>
+
+- Type: VAL
+- Package: `state_estimation`
+- Path: `legged_controller_bringup/config/presets/robust/state_estimation.yaml`
+- Priority: P1
+
+**Evidence (2026-12-17 tuning queue, five-waypoint rough course, no GT input; GT for scoring only):** with `orientation_source: filter` (robust, as Dec 6) the estimated roll stayed near 0 deg while the simulator roll reached -1.0 to -1.8 deg after the mound (lr_tilt.py, 10 s windows: S2, H075; the visual runs V1/V2 showed the same 1.5 deg offset and the owner saw the robot tilt left or right after the mound). Planned touchdowns drifted below the terrain (|err| p95 7.3-9.6 cm). Robust completed the route in 3 of 8 runs tonight, the last four failing (S2 and H075 walk limit, C0 and C0_robust fell). With `orientation_source: imu_tilt` (the package default since 2026-12-09): ORI_imu 5/5 in 33.2 s and ORI_imu2 5/5 in 39.1 s, roll within 0.1 deg of the simulator, touchdown |err| p95 5.5 and 3.1 cm.
+
+**Resolution (2026-12-17, owner rule: clear winners go into robust):** robust sets `orientation_source: imu_tilt` (b1c82c1). Follow-up: why the filter path holds roll near zero (gain, bias state, or the decimated update) is not diagnosed; reopen if the filter is needed again.
+
 ## Closed
 
 ### [Closed] CTL-DR-CB-0001 · Swing and contact settings in derived presets
