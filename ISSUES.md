@@ -2612,7 +2612,9 @@ in simulation.
 
 **Corrected numbers and fourth case (scoring script now subtracts the spawn offset; the earlier choices numbers included the constant 0.3 m spawn offset):** G_choice_w01 0.0 m until 20 s, 0.4 m (28 s), 0.9 m (45 s), 1.6 m (77 s); G_choice_w20 0.0 m until 30 s, 1.1 m (50 s), 2.6 m (70 s), 4.0 m (86 s); G_report_c10 (go2_study_weight_choices, the report choice course, goal poses) 0.0 m until 18 s, 1.0 m (30 s), 4.1 m (42 s), 7.2 m (63 s), fell. Rough course C4 in the same hour: at most 0.17 m. The divergence is specific to the two weight-choices worlds (both open flat ground with one low ridge) and starts as soon as the robot walks; it affects the report runs on study_weight_choices.
 
-**Next action:** check in the SPD_065 bag whether the divergence starts in yaw (LEG-SE-008) or in FAST-LIO position (innovations and rejections on /state_estimation/innovation around 29-41 s); keep 0.5 m/s for the report runs meanwhile.
+**Cause (G_report_c10 bag, each stream relative to its first sample against /ground_truth/odom):** FAST-LIO's `/Odometry` position runs away while its yaw holds: position error 0.76 m at 20 s (robot moved 0.02 m), 2.8 m (25 s), 5.8 m (30 s), 11.5 m (40-55 s), yaw error within 5 deg until 60 s. The EKF follows partly (yaw error 4-11 deg, position 6.4 m at 60 s). FAST-LIO publishes about 8 Hz, so the runaway is about 2 cm per sample, below `external_odometry_increment_position_max` 0.10 m, and `external_odometry_position_std` 0.2 m still pulls the filter. Likely scan-matching degeneracy on open flat ground (translation unconstrained).
+
+**Next action (queued 2026-12-17 07:00):** `external_odometry_position_std` 2.0 m (FAST-LIO yaw kept, position nearly ignored) on the report choice course and the rough course, twice each, against `external_odometry:=none` on the report course. Keep 0.5 m/s meanwhile.
 
 ## Closed
 
