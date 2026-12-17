@@ -1,4 +1,5 @@
 # Log
+- Dec 17th, 2026 (227736d): ISSUES.md CTL-VAL-SE-0012 cause: in the G_report_c10 bag FAST-LIO's position runs away (11.5 m in 40 s) while its yaw holds; the runaway is about 2 cm per sample at 8 Hz, below the 0.10 m increment gate, and the 0.2 m position std lets it pull the EKF. Tests queued: position std 2.0 m, and no external odometry.
 - Dec 17th, 2026 (7816d82): ISSUES.md CTL-VAL-SE-0012 raised to P0: with the spawn offset removed from the scoring, odometry on both weight-choices worlds diverges as soon as the robot walks (1.6 m, 4.0 m, 7.2 m in G_choice_w01, G_choice_w20, G_report_c10; the last is the report choice course), while the rough course stays within 0.17 m.
 - Dec 17th, 2026 (d4b2b6d): ISSUES.md CTL-VAL-SE-0012 third case: G_choice_w20 scored complete on the estimate while the robot ended 3.9 m from the goal (path rotated about 40 deg); both choices-course runs diverged (possible FAST-LIO degeneracy on open flat ground).
 - Dec 17th, 2026 (7e41959): ISSUES.md CTL-VAL-SE-0012 gains a second case: G_choice_w01 at 0.5 m/s diverged to 1.8 m and fell, so the odometry divergence is not only a speed effect.
