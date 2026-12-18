@@ -269,6 +269,46 @@ def get_reference_path( run : dict ) -> np.ndarray | None:
     return None if goals is None else np.vstack( ( [ 0.0, 0.0 ], goals[ [ "x", "y" ] ].to_numpy() ) )
 
 
+#: Further final-map layers read when present (owner 2026-12-18): the hole-filled elevation and variance the footholds read,
+#: the terrain features behind traversability, the foot-contact ground prior and the inferred-cell mask.
+EXTRA_MAP_LAYERS     = [ "filled_elevation", "filled_variance", "slope", "step", "roughness", "prior_elevation", "inferred" ]
+
+#: Further costmap layers read when present (planner runs): the thresholded, inflated planning traversability and the follower's free corridor.
+EXTRA_COSTMAP_LAYERS = [ "planning_traversability", "corridor_free" ]
+
+
+#: Extra layers in the per-run analysis (owner 2026-12-18); slope, step, roughness, prior elevation and the planning layers
+#: appear only in the report figures (final_report_plots.py).
+PER_RUN_EXTRA_LAYERS = [ "filled_elevation", "filled_variance", "inferred" ]
+
+
+def get_extra_layer_styles( finite ) -> list[ tuple ]:
+    """( layer, heading, imshow options, colour bar label, note ) for the extra layers; finite( name ) gives a layer's finite values."""
+
+
+    def span( name ):
+        v = finite( name )
+        return ( { "vmin" : np.percentile( v, 1 ), "vmax" : np.percentile( v, 99 ) } if v.size else { "vmin" : 0.0, "vmax" : 1.0 } )
+    def log_span( name ):
+        v = finite( name ); v = v[ v > 0 ]
+        return { "norm" : LogNorm( max( np.percentile( v, 1 ), 1e-6 ), max( np.percentile( v, 99 ), 1e-5 ) ) if v.size else LogNorm( 1e-6, 1e-3 ) }
+    return [ ( "filled_elevation", "hole-filled elevation", { "cmap" : "terrain", **span( "filled elevation" ) }, "Elevation (m)",
+               "The elevation with holes filled: the layer the foothold heights read." ),
+             ( "filled_variance", "hole-filled elevation variance", { "cmap" : "viridis", **log_span( "filled variance" ) }, "Variance (m², log scale)",
+               "Variance of the filled elevation (reset-range values of 100 m² and above excluded)." ),
+             ( "slope", "slope", { "cmap" : "magma", **span( "slope" ) }, "Slope (rad)", "Local surface slope, one input to traversability." ),
+             ( "step", "step height", { "cmap" : "magma", **span( "step" ) }, "Step (m)", "Local step height, one input to traversability." ),
+             ( "roughness", "roughness", { "cmap" : "magma", **span( "roughness" ) }, "Roughness (m)", "Local roughness, one input to traversability." ),
+             ( "prior_elevation", "foot-contact ground prior", { "cmap" : "terrain", **span( "prior elevation" ) }, "Elevation (m)",
+               "Ground heights from the feet in contact, used as a prior where the sensors see nothing." ),
+             ( "inferred", "inferred cells", { "cmap" : "Blues", "vmin" : 0.0, "vmax" : 1.0 }, "Fraction of runs inferred",
+               "1 where the cell was filled by inference rather than measured." ),
+             ( "planning_traversability", "planning traversability", { "cmap" : "RdYlGn", "vmin" : 0.0, "vmax" : 1.0 }, "Traversability (0 lethal to 1 free)",
+               "Cell traversability thresholded and disk-inflated for the planner." ),
+             ( "corridor_free", "free corridor", { "cmap" : "RdYlGn", "vmin" : 0.0, "vmax" : 1.0 }, "Free fraction (1 free)",
+               "The follower's corridor: free cells after eroding by the robot envelope." ) ]
+
+
 def get_final_layers( bag : pathlib.Path, map_topic : str, costmap_topic : str, run : dict ) -> dict:
     """Final elevation, its error against the exact ground truth height, variance, traversability ( geometric_traversability, else
     traversability ) and footprint cost, with their cell centres."""
@@ -291,10 +331,18 @@ def get_final_layers( bag : pathlib.Path, map_topic : str, costmap_topic : str, 
             if name in elevation_map.layers:
                 layers[ "traversability" ] = ( x, y, get_grid_map_layer( elevation_map, name ) )
                 break
+        for name in EXTRA_MAP_LAYERS:                                     # owner 2026-12-18: the other mapper layers too
+            if name in elevation_map.layers:
+                layers[ name.replace( "_", " " ) ] = ( x, y, get_grid_map_layer( elevation_map, name ) )
     costmap = read_last_message( bag, costmap_topic )
     if costmap is not None and "footprint_cost" in costmap.layers:
         x, y = get_grid_map_cell_centres( costmap )
         layers[ "footprint cost" ] = ( x, y, get_grid_map_layer( costmap, "footprint_cost" ) )
+    if costmap is not None:
+        x, y = get_grid_map_cell_centres( costmap )
+        for name in EXTRA_COSTMAP_LAYERS:
+            if name in costmap.layers:
+                layers[ name.replace( "_", " " ) ] = ( x, y, get_grid_map_layer( costmap, name ) )
     return layers
 
 
@@ -384,12 +432,13 @@ def get_mean_layers( runs : list[ dict ], bags : dict, map_topic : str, costmap_
 
 
     shape = ( int( round( ( GRID_BOUNDS[ 1 ] - GRID_BOUNDS[ 0 ] ) / GRID_CELL ) ), int( round( ( GRID_BOUNDS[ 3 ] - GRID_BOUNDS[ 2 ] ) / GRID_CELL ) ) )
-    names = [ "elevation", "elevation error", "squared elevation error", "variance", "traversability", "footprint cost", "lethal" ]
+    names = [ "elevation", "elevation error", "squared elevation error", "variance", "traversability", "footprint cost", "lethal" ] + \
+            [ n.replace( "_", " " ) for n in EXTRA_MAP_LAYERS + EXTRA_COSTMAP_LAYERS ]
     sums = { n : ( np.zeros( shape ), np.zeros( shape ) ) for n in names }
     for run in runs:
         layers = get_final_layers( bags[ id( run ) ], map_topic, costmap_topic, run )
         for name, ( x, y, layer ) in layers.items():
-            if name == "variance":
+            if name in ( "variance", "filled variance" ):
                 layer = np.where( layer < 100.0, layer, np.nan )          # the mapper's reset-range variance is excluded
             if name == "footprint cost":
                 accumulate_on_grid( *sums[ "lethal" ], x, y, np.where( np.isnan( layer ), np.nan, np.isinf( layer ).astype( float ) ) )
@@ -468,8 +517,11 @@ def plot_mean_maps( groups : list[ tuple[ str, list[ dict ] ] ], bags : dict, ma
                ( "final_map_traversability", "Final terrain map: mean traversability", "traversability", map_topic,
                  { "cmap" : "RdYlGn", "vmin" : 0.0, "vmax" : 1.0 }, "Traversability (0 lethal to 1 free)",
                  [ "The mapper's geometric_traversability layer (else traversability); unknown cells are blank." ] ) ]
-    has_traversability = any( sums[ label ][ "traversability" ][ 1 ].any() for label, _ in groups )
-    layers = [ l for l in layers if ( l[ 2 ] != "footprint cost" or has_cost ) and ( l[ 2 ] != "traversability" or has_traversability ) ]
+    layers += [ ( f"final_map_{key}", f"Final {'costmap' if key in EXTRA_COSTMAP_LAYERS else 'terrain map'}: mean {heading}", key.replace( "_", " " ),
+                  costmap_topic if key in EXTRA_COSTMAP_LAYERS else map_topic, options, unit, [ note ] )
+                for key, heading, options, unit, note in get_extra_layer_styles( finite ) if key in PER_RUN_EXTRA_LAYERS ]
+    present = lambda name : any( sums[ label ][ name ][ 1 ].any() for label, _ in groups )
+    layers = [ l for l in layers if present( l[ 2 ] ) ]
     for key, title, name, topic, options, unit, layer_notes in layers:
         figure, axes = create_figure( title, subtitle, 1, len( groups ), heading_lines = heading_lines, panel_size = ( 6.0, 6.0 ),
                                       legend_lines = 1, caption_lines = 4 + len( groups ) // 2, wspace = 0.35 )
