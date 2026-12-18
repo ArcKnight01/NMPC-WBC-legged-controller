@@ -1,5 +1,7 @@
 # Log
 
+- Dec 18th, 2026 (400e102): CLAUDE.md: push after every commit, change and changelog commits pushed separately (owner).
+
 - Dec 18th, 2026 (3b4739c): multi_run_analysis.py gets --task waypoints|goals; goal-pose runs are titled "Following the goal-pose route" instead of the waypoint route (owner).
 
 - Dec 18th, 2026 (3e04da6): owner dialog: the default profile's foothold planner reads filled_elevation / filled_variance (was prior_elevation / prior_variance); on the walkable-stairs waypoint loop with the PD follower, filled heights completed 4 of 8 loops, prior heights 0 of 4 (traversability plan/FINAL-TEST-RESULT.md section 3.1). Launch dumps: only the two layer names change, in the 45 cases on the default profile.
