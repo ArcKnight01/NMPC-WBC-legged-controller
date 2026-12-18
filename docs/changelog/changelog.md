@@ -1,5 +1,7 @@
 # Log
 
+- Dec 18th, 2026 (17a6f76): multi_run_analysis reads the extra map layers (filled elevation and variance, slope, step, roughness, prior elevation, inferred; planning traversability and free corridor from the costmap); per-run figures add filled elevation, filled variance and inferred (owner).
+
 - Dec 18th, 2026 (1d287a6): figure_format.finish_figure draws no rule or caption when caption_lines is 0 (owner: no caption metadata on final report figures).
 
 - Dec 18th, 2026 (400e102): CLAUDE.md: push after every commit, change and changelog commits pushed separately (owner).
