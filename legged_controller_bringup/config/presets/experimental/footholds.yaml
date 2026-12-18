@@ -8,8 +8,9 @@ foothold_planner:
     subscribers:
       terrain:
         topic_name: elevation_mapping_node/elevation_map_terrain   # was elevation_mapping_node/elevation_map_raw
-    elevation_layer: prior_elevation                 # unit: m; was filled_elevation (2026-12-17 tuning), elevation (raw map) before
-    variance_layer: prior_variance                   # unit: m^2; was filled_variance (2026-12-17 tuning), variance (raw map) before
+    elevation_layer: filled_elevation                # unit: m; trial 2026-12-17 night (default: prior_elevation): on the walkable-stairs loop
+                                                     # (FX4) prior_elevation stood 4-10 cm above filled_elevation where the plan rose 10-22 cm above the terrain before the fall
+    variance_layer: filled_variance                  # unit: m^2; trial with elevation_layer (default: prior_variance)
     traversability_layer: geometric_traversability    # was traversability (raw map)
     selector:
       require_traversability: false                   # the node's default, as 2026-12-06
