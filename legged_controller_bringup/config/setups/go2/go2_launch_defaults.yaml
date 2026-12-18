@@ -6,3 +6,6 @@ gait: trot                                   # stand | walk | trot | pace | boun
 stand_up_source: mpc                         # mpc (our MPC and WBC stand the robot up) | legubiao (Legubiao's joint-PD stand)
 foothold_height_source: elevation_mapping    # elevation_mapping (the mapper's terrain) | gt (exact ground truth height for
                                              # the foothold planner only)
+gait_period: 0.6                             # unit: s; trot cycle T of our MPC-WBC controller implementation (0.1 to 2.0;
+                                             # 2026-12-17 tuning: 0.6 robust, 0.5 slower); stack legubiao and hybrid take ''
+                                             # (the gait files' 0.5) from compatibility.yaml fallbacks unless gait_period:= is given
