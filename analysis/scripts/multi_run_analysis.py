@@ -326,7 +326,7 @@ def get_group_heading( label : str, runs : list[ dict ] ) -> str:
     return f"{label.replace( '_', ' ' )}  ({len( runs )} run{'s' if len( runs ) > 1 else ''})"
 
 
-def plot_trajectory_groups( groups : list[ tuple[ str, list[ dict ] ] ] ) -> plt.Figure:
+def plot_trajectory_groups( groups : list[ tuple[ str, list[ dict ] ] ], task : str = "waypoints" ) -> plt.Figure:
     """One panel per group: terrain, the commanded route, each run's estimate and simulator trajectory, their mean and the start."""
 
 
@@ -334,7 +334,8 @@ def plot_trajectory_groups( groups : list[ tuple[ str, list[ dict ] ] ] ) -> plt
     subtitle, details = get_group_subtitles( groups )
     heading_lines = 1 + max( d.count( "\n" ) + 1 if d else 0 for d in details.values() )
     multi = any( len( runs ) > 1 for _, runs in groups )
-    figure, axes = create_figure( "Following the waypoint route" if len( groups ) == 1 else "Waypoint route following, compared",
+    route_name = "waypoint route" if task == "waypoints" else "goal-pose route"
+    figure, axes = create_figure( f"Following the {route_name}" if len( groups ) == 1 else f"{route_name.capitalize()} following, compared",
                                   subtitle, 1, len( groups ), heading_lines = heading_lines, panel_size = ( 6.5, 6.5 ),
                                   legend_lines = 2, caption_lines = 2 + len( groups ), wspace = 0.25 )
     handles, bounds = {}, []
@@ -779,6 +780,7 @@ def main() -> None:
     parser.add_argument( "--cross-track-limit", type = float, default = 0.5, help = "m: cross-track error above this is off route" )
     parser.add_argument( "--turn-back-limit", type = float, default = 2.0, help = "rad: heading error to the route above this is a turn-back" )
     parser.add_argument( "--world", default = "go2_terrain_course" )
+    parser.add_argument( "--task", choices = ( "waypoints", "goals" ), default = "waypoints", help = "route kind, for the trajectory heading" )
     parser.add_argument( "--output-dir", type = pathlib.Path, default = None )
     parser.add_argument( "--show", action = "store_true" )
     arguments = parser.parse_args()
@@ -804,7 +806,7 @@ def main() -> None:
         if not arguments.show:
             plt.close( figure )
 
-    save( "goal_trajectories_multi", plot_trajectory_groups( groups ), 150 )
+    save( "goal_trajectories_multi", plot_trajectory_groups( groups, arguments.task ), 150 )
     for stem, figure in plot_mean_maps( groups, bags, arguments.map_topic, arguments.costmap_topic ).items():
         save( stem, figure, 130 )
     figures, rows = plot_heading_events( groups, arguments )
