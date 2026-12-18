@@ -8,8 +8,10 @@ foothold_planner:
     subscribers:
       terrain:
         topic_name: elevation_mapping_node/elevation_map_terrain   # was elevation_mapping_node/elevation_map_raw
-    elevation_layer: prior_elevation                 # unit: m; was filled_elevation (2026-12-17 tuning), elevation (raw map) before
-    variance_layer: prior_variance                   # unit: m^2; was filled_variance (2026-12-17 tuning), variance (raw map) before
+    # owner 2026-12-18 (dialog): filled heights into default. Waypoint loop with the PD follower: filled 4 of 8 loops,
+    # prior 0 of 4 (traversability plan/FINAL-TEST-RESULT.md section 3.1). Whole-run accuracy: prior 0.7-0.8 cm median, filled 1.5-3.7 cm.
+    elevation_layer: filled_elevation                # unit: m; was prior_elevation (2026-12-17 night), filled_elevation (2026-12-17 tuning), elevation (raw map) before
+    variance_layer: filled_variance                  # unit: m^2; was prior_variance (2026-12-17 night), filled_variance before, variance (raw map) before that
     traversability_layer: geometric_traversability    # was traversability (raw map)
     selector:
       require_traversability: false                   # the node's default, as 2026-12-06
