@@ -46,6 +46,8 @@ Started by `ros2 launch state_estimation state_estimation.launch.py`.
 | `/path` | `nav_msgs/Path` | `path_planner` | waypoint follower | The path retains horizontal turns, terrain changes above the vertical pruning tolerance, and boundaries of unknown elevation. Waypoint z is the containing cell's finite ground elevation in the map frame when available, with a zero fallback. The follower uses planar tracking. Empty on arrival or planning failure, including stale map data or failed transforms. The Go2 source-age ceiling is 2 s. An empty path requests zero follower velocity through existing limits. |
 | `/recovery_path` | `nav_msgs/Path` | `path_planner` (`navigation_policy: staged`) | waypoint follower | A stage C recovery path to the nearest assessed configuration, not to the goal. The follower caps the speed at `recovery_max_speed` and, with `reference: bspline`, uses `corridor_free_recovery` with the stop fallback. A path on `/path` ends recovery. Volatile. |
 
+With `allow_unknown_start`, the Go2 costmap planner can route `/path` through unobserved cells in the fixed spawn disc or within `unknown_robot_radius` (1.0 m) of the current robot position. When the robot is at most `unknown_goal_distance` (1.5 m) from the goal, the planner also admits unobserved cells within `unknown_goal_zone_radius` (0.5 m) of the goal. In that range, `frontier_subgoal` plans directly to an unobserved in-map goal. Known lethal cells remain blocked. All three new parameters default to 0.0 m (off) outside the Go2 terrain overlay.
+
 ## Locomotion reference and execution
 
 | Topic | Type | Publisher | Readers | Notes |
