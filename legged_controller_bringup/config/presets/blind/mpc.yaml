@@ -5,6 +5,7 @@
 mpc_node:
   ros__parameters:
     touchdown_xy_tracking: false                      # needs the foothold plan; default: true (weight 30)
+    touchdown_xy_weight: 30.0                         # unit: 1/m^2; as default (not read while tracking is off)
     mpc_clock: ros                                    # as default
     contact_schedule_source: gait_scheduler           # as default
     terrain_source: flat_ground                       # terrain plane z = 0, level; default: foothold_plan
