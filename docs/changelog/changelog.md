@@ -1,4 +1,5 @@
 # Log
+- Dec 18th, 2026 (b145e08): Document how the Go2 costmap planner uses the current robot and goal zones for /path.
 - Dec 18th, 2026 (c4dd95c): goal_trajectory_analysis reads an optional truth_origin from <bag>.run.yaml for the simulator path origin, used for recovered bags whose first samples were lost; every other run still uses its first sample.
 
 - Dec 18th, 2026 (17a6f76): multi_run_analysis reads the extra map layers (filled elevation and variance, slope, step, roughness, prior elevation, inferred; planning traversability and free corridor from the costmap); per-run figures add filled elevation, filled variance and inferred (owner).
