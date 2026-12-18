@@ -122,8 +122,9 @@ def get_run( bag : str, label : str, tolerance : float, world : str = "" ) -> di
         print( f"{data.uri.name}: no /goal_pose messages (recorded before 2026-12-07, or no goal sent)" )
 
     truth = truth.copy()
-    truth[ "x" ] -= truth[ "x" ].iloc[ 0 ]                     # ground truth into the odom frame (spawned facing +x)
-    truth[ "y" ] -= truth[ "y" ].iloc[ 0 ]
+    origin = description.get( "truth_origin", [ truth[ "x" ].iloc[ 0 ], truth[ "y" ].iloc[ 0 ] ] )   # a recovered bag that lost its start names the spawn
+    truth[ "x" ] -= origin[ 0 ]                                # ground truth into the odom frame (spawned facing +x)
+    truth[ "y" ] -= origin[ 1 ]
     run = { "label" : label, "bag" : data.uri.name, "estimate_topic" : estimate_topic, "truth" : truth, "estimate" : estimate,
             "goals" : goals, "planned" : data.paths.get( "/path" ), "description" : description }
     if goals is not None:
