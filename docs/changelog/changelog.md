@@ -1,4 +1,5 @@
 # Log
+- Dec 17th, 2026 (266c58e9): pre-testing: [go2_launch_defaults.yaml](../../legged_controller_bringup/config/setups/go2/go2_launch_defaults.yaml) adds `gait_period: 0.6` (2026-12-17 tuning; our MPC-WBC controller implementation; traversability compatibility.yaml leaves stack legubiao and hybrid on the gait files' 0.5 s).
 - Dec 17th, 2026 (529cd4b9): [ISSUES](../../ISSUES.md) CTL-VAL-LRG-0017 adds the middle-route fall (RT_middleb): foothold plan -19 and +19 cm against a mapped -1 cm, with odometry error 0.05 m, so drift is ruled out.
 - Dec 17th, 2026 (8fecd71): Added comment-only references for state estimation, foothold selection, MPC and whole-body control settings; no change to presets or executable logic.
 - Dec 17th, 2026 (6b2a41dc): [ISSUES](../../ISSUES.md) adds CTL-VAL-LRG-0017: in the choice-world survey falls, planned touchdown heights were 9 to 13 cm above, then 50 cm below, the mapped height on level ground just before the stumble. Notes that CTL-BUG-LR-0015 uses an unregistered package code.
