@@ -11,8 +11,8 @@ mpc_node:
     tracking_cost: ocs2
     observation_implementation: ocs2                  # OCS2's conversion; default: building_blocks
     observation_matching: stamp_matched               # default: latest
-    mpc_clock: steady                                 # Legubiao's MPC thread on the wall clock; default: ros
-    sqp_threads: 3                                    # task.info sqp.nThreads; default: 4
+    mpc_clock: ros                                    # not Legubiao (its MPC thread runs on the wall clock): simulated time, as F1 (RC3 fell at the hand-off with steady)
+    sqp_threads: 4                                    # not Legubiao (task.info sqp.nThreads 3): as F1 and default, the 1.0 s horizon solves in time
     touchdown_xy_tracking: false                      # none in Legubiao
     terrain_clearance: false
     terrain_preview:

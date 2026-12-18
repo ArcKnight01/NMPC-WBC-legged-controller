@@ -4,10 +4,10 @@
 # no profile. Settings table, with the Legubiao source of every value: traversability
 # docs/PROFILE_SETTINGS/BASELINE_LEGUBIAO_SETTING.md. SIM TRIAL values.
 # Already Legubiao's in our controller (no file needed): go2_description's task.info (horizon 1.0 s, dt 0.015 s, one SQP
-# iteration, 3 threads, swing apex 0.08 m, mu 0.3), the MPC Q/R diagonals, the WBC task set and weights (wbc_tuning.yaml:
+# iteration, swing apex 0.08 m, mu 0.3), the MPC Q/R diagonals, the WBC task set and weights (wbc_tuning.yaml:
 # Legubiao's multipliers squared), swing PD 350/37, torque limits, kd 5.5, 100 Hz MPC, 200 Hz WBC.
 # Set here to Legubiao's: OCS2 swing spline, contact constraints, friction cone, prediction model, tracking cost and
-# observation builder; stamp-matched observations; MPC on the wall clock; base roll and pitch reference level (0 / 0);
+# observation builder; stamp-matched observations; base roll and pitch reference level (0 / 0);
 # no touchdown tracking, terrain preview or foothold planner; 0.2 s command timeout; world-up contacts, outer pyramid.
 # Run settings (go2_bringup compatibility.yaml fallbacks profile): Legubiao's stand-up, 0.5 s trot, no FAST-LIO.
 # Not Legubiao's, needed to stay up (each with its record):
@@ -15,6 +15,9 @@
 #             base height and swing are relative to the estimated stance feet, so the estimator's height drift cancels and
 #             rough terrain does not ground the base (2/2 flat, 2/2 rough tiles; flat_ground drifted +14.5 cm and sank,
 #             smokeA2; NMPC docs/notes/custom_stack_fall_audit_2026-12-06.md). Stands only with Legubiao's stand-up.
+#   mpc.yaml  mpc_clock ros and sqp_threads 4 (Legubiao: its MPC thread on the wall clock, task.info nThreads 3): as F1
+#             and default; with steady and 3 threads the 1.0 s horizon fell 3.5 s after the hand-off (rename check RC3,
+#             2026-12-17), with ros and 4 it completed the five-waypoint terrain course 5/5 in 35.8 s (RC7)
 #   mpc.yaml  contact_schedule_source gait_scheduler (Legubiao: its OCS2 gait schedule, never run on this terrain source);
 #             the same 0.5 s diagonal trot timing
 #   wbc.yaml  qp_regularisation none (Legubiao's qpOASES setToMPC regularises; WBC_qpreg fell 4/5), contact_switch_handling

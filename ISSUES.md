@@ -2656,6 +2656,8 @@ in simulation.
 
 **Owner decision needed:** for the report runs on study_weight_choices: (a) external_odometry none there, (b) add LiDAR features to the world (diagnostic copy go2_study_weight_choices_features, runs FEAT_lio_report queued), or (c) a code change: a windowed divergence gate between FAST-LIO and the leg odometry increments (five-pass work).
 
+**go2_flat, the plain launch's world (2026-12-17 rename checks, headless, square_2m, no GT input):** blind with FAST-LIO (RC2) scored 4/4 on the estimate while the simulator path ended 15-20 m away; default with FAST-LIO and the custom mapper (RC6) fell at 3/4, its estimate wandering 0.5-1 m from the simulator path; blind without FAST-LIO (RC5) fell 3.9 s into the route, because flat_ground's absolute height needs FAST-LIO's height. The terrain course held in the same session (RC1 default 5/5, RC7 baseline_legubiao 5/5). So `ros2 launch go2_bringup go2.launch.py` (default on go2_flat) inherits this issue. Option (b) for go2_flat means LiDAR features (pillars off the routes) in a go2_flat world of our own; the world is now the empty playground default.sdf.
+
 **Next action (queued 2026-12-17 07:00):** `external_odometry_position_std` 2.0 m (FAST-LIO yaw kept, position nearly ignored) on the report choice course and the rough course, twice each, against `external_odometry:=none` on the report course. Keep 0.5 m/s meanwhile.
 
 ## Closed
