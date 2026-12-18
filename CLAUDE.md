@@ -43,6 +43,7 @@ Read `code_format.md` §7 ("Rules for AI agents") and `engineering-workflow.md` 
 ## Commits
 - Every commit gets an entry in `docs/changelog/changelog.md` with its hash (in both repos).
 - GitHub over SSH.
+- Push after every commit, each commit on its own (the change and its changelog commit are pushed separately, never batched); push to feat/robust-testing and devel.
 
 ## Builds and simulation
 - Build in a memory-capped scope: `systemd-run --user --scope -p MemoryMax=5G colcon build ... --parallel-workers 2`.
