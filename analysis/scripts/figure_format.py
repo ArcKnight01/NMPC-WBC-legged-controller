@@ -220,7 +220,7 @@ def create_figure( title : str, subtitle_lines : list[ str ], rows : int, column
     grid = figure.add_gridspec( rows, columns, left = left, right = 1.0 - SIDE_MARGIN / width * 0.6, top = 1.0 - header / height,
                                 bottom = ( footer + 0.85 ) / height, **gridspec )
     axes = np.array( [ [ figure.add_subplot( grid[ r, c ] ) for c in range( columns ) ] for r in range( rows ) ] )
-    figure._format = { "height" : height, "width" : width, "footer" : footer, "legend_lines" : legend_lines, "left" : left }
+    figure._format = { "height" : height, "width" : width, "footer" : footer, "legend_lines" : legend_lines, "left" : left, "caption_lines" : caption_lines }
     return figure, axes
 
 
@@ -246,6 +246,8 @@ def finish_figure( figure : plt.Figure, handles : list, result : str, notes : li
         columns = int( np.ceil( len( handles ) / layout[ "legend_lines" ] ) )
         figure.legend( handles = handles, loc = "upper center", bbox_to_anchor = ( 0.5, ( layout[ "footer" ] + 0.05 ) / height ),
                        ncol = columns, frameon = False, fontsize = 11 )
+    if layout[ "caption_lines" ] == 0:                    # no caption block (final report figures, owner 2026-12-18)
+        return figure
     figure.add_artist( plt.Line2D( [ left, 1.0 - left ], [ ( caption_top + 0.15 ) / height ] * 2, color = "#d0d5db", linewidth = 1.0,
                                    transform = figure.transFigure ) )
     characters = int( ( width * ( 1.0 - 2.0 * left ) ) * 72.0 / ( 10.5 * 0.56 ) )
