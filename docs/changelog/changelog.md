@@ -1,5 +1,7 @@
 # Log
 
+- Dec 18th, 2026 (3b4739c): multi_run_analysis.py gets --task waypoints|goals; goal-pose runs are titled "Following the goal-pose route" instead of the waypoint route (owner).
+
 - Dec 18th, 2026 (3e04da6): owner dialog: the default profile's foothold planner reads filled_elevation / filled_variance (was prior_elevation / prior_variance); on the walkable-stairs waypoint loop with the PD follower, filled heights completed 4 of 8 loops, prior heights 0 of 4 (traversability plan/FINAL-TEST-RESULT.md section 3.1). Launch dumps: only the two layer names change, in the 45 cases on the default profile.
 - Dec 17th, 2026 (8c3e1a2): experimental profile trial: foothold heights from filled_elevation / filled_variance (default: prior_elevation). Run T-MOB-CUST-ROUGH-EMC-WAYPOINT-7-foothold_layer_filled fell 7/16, no better; prior_elevation is the more accurate layer (traversability TEST-RESULTS 24.1).
 - Dec 17th, 2026 (ac92d83): experimental/mpc.yaml comments only: touchdown_xy_tracking and touchdown_xy_weight 30 carry the 2026-12-17 weight sweep evidence (3/10/30/100, touchdown p95; TDXY_30 runs). No value changed.
