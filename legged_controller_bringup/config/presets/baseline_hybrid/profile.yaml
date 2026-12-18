@@ -1,0 +1,13 @@
+# Profile baseline_hybrid (2026-12-17, owner: "hybrid would use our swing leg"): baseline_legubiao plus our swing leg
+# controller, inside our MPC-WBC controller implementation (stack custom). The Legubiao controller with our swing leg
+# controller is stack:=hybrid, which takes no profile. Settings table: traversability
+# docs/PROFILE_SETTINGS/BASELINE_HYBRID_SETTING.md. SIM TRIAL values.
+# Differences from baseline_legubiao (mpc.yaml, footholds.yaml):
+#   terrain_source foothold_plan: the terrain plane and the swing apex heights come from our foothold planner on the map
+#             (footholds.yaml, default's tuned file: prior_elevation / prior_variance, outer ring 0.10 m, reach 0.20 m)
+#   touchdown_xy_tracking true, weight 30: the MPC tracks the planned touchdown points (default's tuned value)
+#   swing_trajectory_source stays ocs2 (OCS2's spline with the plan's heights): our swing curve (locomotion_reference)
+#             never stood (CTL-VAL-MPC-0113)
+# The foothold planner starts with a mapper (mapping_source cupy or custom). Run settings as baseline_legubiao
+# (compatibility.yaml fallbacks profile). Every other file comes from baseline_legubiao.
+base: baseline_legubiao

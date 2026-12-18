@@ -1,6 +1,6 @@
-# Profile robust: moved here unchanged from the old profile default on 2026-12-17 (robust inherited it;
-# the old default is archived in docs/archive/legacy_default/).
-# Note: profile default, copied unchanged from sim_blind_robust/execution_interface.yaml (the file sim_cupy_rough's
+# Profile default (named robust until 2026-12-17): moved here unchanged from the old default profile (now legacy_default) on 2026-12-17;
+# legacy_default is archived in docs/archive/legacy_default/, which no launch file reads.
+# Note: profile legacy_default, copied unchanged from sim_blind_robust/execution_interface.yaml (the file sim_cupy_rough's
 # chain resolved on 2026-12-14). Every file is here; nothing is inherited.
 # Note: profile sim_blind_robust, sim trial value (Gazebo, 2026-12-06).
 # Overlay on execution_interface's config/core/core_param.yaml, design_config.yaml and tuning_config.yaml.

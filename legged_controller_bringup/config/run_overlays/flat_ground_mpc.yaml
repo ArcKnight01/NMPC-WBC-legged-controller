@@ -8,3 +8,4 @@ mpc_node:
     terrain_swing_heights: false
     swing_trajectory_source: ocs2
     contact_constraints: ocs2
+    touchdown_xy_tracking: false   # 2026-12-17: XY touchdown tracking requires terrain_source foothold_plan (MpcNode.cpp), so a profile with it on (default) would not start on flat ground

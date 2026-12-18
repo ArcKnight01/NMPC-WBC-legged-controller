@@ -1,8 +1,8 @@
 # Archived: legacy_default, the controller profile `default` before 2026-12-17
 
 > **Status (2026-12-17):** archive. No launch file reads this folder (it is under `docs/`, which the package does not
-> install). Owner 2026-12-17: robust is the default option; the profile name `default` now loads robust
-> (`config/presets/default/profile.yaml`, `base: robust`).
+> install). Owner 2026-12-17: "robust IS the new default": the profile named robust until then is now `default`
+> (`config/presets/default/`), and this, the earlier default, is `legacy_default`.
 
 These are the files of `config/presets/default/` as they were before that change.
 
@@ -15,6 +15,7 @@ Where they came from (NMPC git history):
 - 2026-12-15, 3adc272: `robust` added as the alternative, with `base: default` (it inherited
   `execution_interface.yaml` and `wbc_tuning.yaml` from here).
 - 2026-12-17: robust became the default. The two inherited files moved unchanged into `config/presets/robust/`;
-  this folder keeps the rest of the old default.
+  this folder keeps the rest of the old default. Later that day `config/presets/robust/` was renamed
+  `config/presets/default/` and the name robust retired.
 
-The settings table of this profile is archived as `traversability/plan/archive/LEGACY_DEFAULT_SETTING.md`.
+The settings table of this profile is archived as `traversability/docs/PROFILE_SETTINGS/archive/LEGACY_DEFAULT_SETTING.md`.

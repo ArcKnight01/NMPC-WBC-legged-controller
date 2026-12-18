@@ -1,0 +1,24 @@
+# Profile baseline_legubiao: mpc_node overlay. Legubiao's value unless marked "not Legubiao". See profile.yaml.
+mpc_node:
+  ros__parameters:
+    terrain_source: measured_stance_feet              # not Legubiao (F1, needed on rough terrain); Legubiao: flat ground z = 0, absolute 0.35 m
+    terrain_swing_heights: true                       # swing heights from the stance-feet plane (follows terrain_source)
+    contact_schedule_source: gait_scheduler           # not Legubiao (its OCS2 gait schedule never ran here); 0.5 s trot as Legubiao's gait.info
+    swing_trajectory_source: ocs2                     # OCS2's swing spline
+    contact_constraints: ocs2
+    friction_cone: ocs2                               # default: building_blocks
+    prediction_model: ocs2
+    tracking_cost: ocs2
+    observation_implementation: ocs2                  # OCS2's conversion; default: building_blocks
+    observation_matching: stamp_matched               # default: latest
+    mpc_clock: steady                                 # Legubiao's MPC thread on the wall clock; default: ros
+    sqp_threads: 3                                    # task.info sqp.nThreads; default: 4
+    touchdown_xy_tracking: false                      # none in Legubiao
+    terrain_clearance: false
+    terrain_preview:
+      enabled: false                                  # none in Legubiao
+    terrain_attitude:
+      pitch_weight: 0.0                               # base pitch reference level, as Legubiao; default: 0.5
+      roll_weight: 0.0                                # base roll reference level
+    cmd_vel_timeout: 0.2                              # unit: s; Legubiao's command timeout; default: 0.5
+    stale_cmd_vel_response: zero_command

@@ -1,4 +1,4 @@
-; Profile robust (2026-12-17): go2_description's task.info with mpc.timeHorizon 0.75 s (was 1.0 s).
+; Profile default (named robust until 2026-12-17), 2026-12-17: go2_description's task.info with mpc.timeHorizon 0.75 s (was 1.0 s).
 ; Evidence: two runs on the five-waypoint terrain course with imu_tilt, both 5/5 with no fall (54.1 s, 65.5 s);
 ; 1.5 s fell twice. MPC solve time about 80 ms at 0.75 s vs about 105 ms at 1.0 s. TEST-RESULTS section 19.
 centroidalModelType             0      // 0: FullCentroidalDynamics, 1: Single Rigid Body Dynamics

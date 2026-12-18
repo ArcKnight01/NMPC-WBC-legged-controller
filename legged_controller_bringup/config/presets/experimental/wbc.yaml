@@ -1,4 +1,4 @@
-# Profile robust: sim_blind_robust's WBC, which sim_terrain_robust inherited (fall-audit fixes F3, F4, F6). See profile.yaml.
+# Profile experimental (a copy of default's file; default was named robust until 2026-12-17): sim_blind_robust's WBC, which sim_terrain_robust inherited (fall-audit fixes F3, F4, F6). See profile.yaml.
 wbc_node:
   ros__parameters:
     contact_max_age: 0.15                # s; as default

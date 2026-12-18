@@ -290,6 +290,22 @@ neither weight was tested; the stair stall is LEG-LR-002 (traversability planned
 
 **Close when:** Document results for both normal and deliberately delayed/drifting inputs, with innovations, covariance and timestamps. Keep unresolved design choices explicit.
 
+### [Open] CTL-BUG-CB-0001 · Flat-ground run overlay left touchdown tracking on, so default would not start without a map
+<a id="ctl-bug-cb-0001"></a>
+
+- Type: BUG
+- Package: `legged_controller_bringup`
+- Path: `legged_controller_bringup/config/run_overlays/flat_ground_mpc.yaml`
+- Priority: P1
+
+**Question or problem:** Profile default turns on `touchdown_xy_tracking` (weight 30, 2026-12-17 tuning). With no height map (`mapping_source:=none`, controller_stack `terrain:=flat_ground`) the run overlay sets `terrain_source: flat_ground` but kept tracking on, and `MpcNode.cpp` throws "touchdown_xy_tracking requires terrain_source foothold_plan and a positive finite touchdown_xy_weight".
+
+**Evidence:** [MpcNode.cpp](terrain_aware_legged_mpc/src/MpcNode.cpp#L305); [flat_ground_mpc.yaml](legged_controller_bringup/config/run_overlays/flat_ground_mpc.yaml). Found while writing profile blind (2026-12-17). Fixed the same day: the overlay sets `touchdown_xy_tracking: false`, and profile blind sets it off.
+
+**Required outcome:** Our MPC-WBC controller starts and walks with profile default and mapping_source none, and with profile blind.
+
+**Close when:** A headless go2_flat run with mapping_source none and one with profile blind stand up and walk, with no mpc_node parameter error.
+
 ### [Open] CTL-TRC-CB-0002 · Reconcile which execution relay owns each launch profile
 <a id="ctl-trc-cb-0002"></a>
 

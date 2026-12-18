@@ -1,0 +1,8 @@
+# Profile baseline_legubiao: state_estimation overlay. Not Legubiao's estimator (a linear KF on the full IMU quaternion,
+# stance feet at z = 0); our EKF with the tested settings of default. The Legubiao-like choice, orientation_source imu_full
+# with foot_height_measurement true (F2), has never run. See profile.yaml.
+state_estimation:
+  ros__parameters:
+    orientation_source: imu_tilt        # as default (filter fell 4 times in a row; imu_full never run)
+    imu_decimation_mode: count          # as default
+    imu_propagation: at_tick            # as default

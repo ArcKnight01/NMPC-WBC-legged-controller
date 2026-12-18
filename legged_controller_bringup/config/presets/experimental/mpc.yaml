@@ -1,4 +1,4 @@
-# Profile robust: sim_terrain_robust's MPC (foothold plan terrain, OCS2 swing spline and contact constraints), with the
+# Profile experimental (a copy of default's file; default was named robust until 2026-12-17): sim_terrain_robust's MPC (foothold plan terrain, OCS2 swing spline and contact constraints), with the
 # elevation-map base preview of 65567de turned off. See profile.yaml.
 mpc_node:
   ros__parameters:

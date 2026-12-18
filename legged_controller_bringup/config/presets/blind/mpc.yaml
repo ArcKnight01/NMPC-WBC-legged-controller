@@ -1,0 +1,21 @@
+# Profile blind: default's mpc.yaml with the flat-ground height reference (a profile file replaces default's whole, so
+# every key of default's file is repeated here). Differences from default: terrain_source flat_ground (default:
+# foothold_plan), terrain_swing_heights false (default: true), touchdown_xy_tracking false (default: true, weight 30; it
+# requires terrain_source foothold_plan, terrain_aware_legged_mpc src/MpcNode.cpp). See profile.yaml.
+mpc_node:
+  ros__parameters:
+    touchdown_xy_tracking: false                      # needs the foothold plan; default: true (weight 30)
+    mpc_clock: ros                                    # as default
+    contact_schedule_source: gait_scheduler           # as default
+    terrain_source: flat_ground                       # terrain plane z = 0, level; default: foothold_plan
+    terrain_swing_heights: false                      # swing apex above z = 0; default: true (from the plan)
+    stale_cmd_vel_response: zero_command              # as default
+    sqp_threads: 4                                    # as default
+    contact_constraints: ocs2                         # as default
+    friction_cone: building_blocks                    # as default
+    swing_trajectory_source: ocs2                     # as default
+    terrain_preview:
+      enabled: false                                  # as default
+    terrain_attitude:
+      pitch_weight: 0.5                               # as default (no effect on a level plane)
+      roll_weight: 0.0                                # as default

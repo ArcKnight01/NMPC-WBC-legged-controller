@@ -1,0 +1,4 @@
+# Profile baseline_legubiao: execution_interface overlay (default_kd stays the package's 5.5, Legubiao's).
+execution_interface:
+  ros__parameters:
+    watchdog_clock: ros                # not Legubiao (no watchdog): F5, measure WBC silence in simulated time

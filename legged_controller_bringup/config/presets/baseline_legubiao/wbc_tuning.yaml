@@ -1,0 +1,13 @@
+# Profile baseline_legubiao: copied unchanged from default/wbc_tuning.yaml on 2026-12-17 (a profile's wbc_tuning.yaml replaces the
+# package file whole, whose values are .nan). Its header follows.
+# Profile default (named robust until 2026-12-17): moved here unchanged from the old default profile (now legacy_default) on 2026-12-17;
+# legacy_default is archived in docs/archive/legacy_default/, which no launch file reads.
+# Profile legacy_default: copied unchanged from sim_blind/wbc_tuning.yaml (the file sim_cupy_rough's chain resolved on 2026-12-14). Every file is here; nothing is inherited.
+# Tuning values of wbc_node for this preset; replaces terrain_aware_legged_wbc config/tuning_config.yaml.
+wbc_node:
+  ros__parameters:
+    # task weights: labelled comparison values, legubiao's task.info row multipliers (swingLeg 100, baseAccel 1,
+    # contactForce 0.05) squared, as computeWeightedTask applies sqrt( w ). Not approved weights (R19).
+    base_acceleration_weight: 1.0
+    swing_weight: 10000.0
+    contact_force_weight: 0.0025

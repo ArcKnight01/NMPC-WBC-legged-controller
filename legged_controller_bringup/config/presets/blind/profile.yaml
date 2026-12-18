@@ -1,0 +1,10 @@
+# Profile blind (2026-12-17, owner: "a new 'blind' profile that will be derived from default ... but for FLAT only (so
+# similar to the old sim_blind_robust)"): default without the map. The MPC assumes flat ground at z = 0 (terrain_source
+# flat_ground, as sim_blind; sim_blind_robust's measured_stance_feet never stood with the MPC stand-up, traversability
+# plan/TEST-RESULTS.md MPC_terr_stance), with no plan swing heights and no touchdown tracking (which needs the foothold plan).
+# Every other file comes from default: WBC (world_up, outer pyramid, ros clock), WBC tuning and commissioning, execution
+# interface, state estimator (imu_tilt), task.info (0.75 s horizon). default's footholds.yaml is inherited too, so
+# controller_stack.launch.py foothold_planner:=auto starts the foothold planner; the MPC does not read it (pass
+# foothold_planner:=false to skip it; go2.launch.py starts it only with a mapper). For flat worlds only.
+# The whole table: traversability docs/PROFILE_SETTINGS/BLIND_SETTING.md.
+base: default

@@ -1,0 +1,25 @@
+# Profile baseline_legubiao (2026-12-17, owner: "mimic the as-is legubiao settings for our mpc wbc, only using minimally
+# what is needed to run it on rough terrain without failing"). Our MPC-WBC controller implementation (stack custom) with
+# the Legubiao quadruped_ros2_control baseline's settings; the Legubiao controller itself is stack:=legubiao, which takes
+# no profile. Settings table, with the Legubiao source of every value: traversability
+# docs/PROFILE_SETTINGS/BASELINE_LEGUBIAO_SETTING.md. SIM TRIAL values.
+# Already Legubiao's in our controller (no file needed): go2_description's task.info (horizon 1.0 s, dt 0.015 s, one SQP
+# iteration, 3 threads, swing apex 0.08 m, mu 0.3), the MPC Q/R diagonals, the WBC task set and weights (wbc_tuning.yaml:
+# Legubiao's multipliers squared), swing PD 350/37, torque limits, kd 5.5, 100 Hz MPC, 200 Hz WBC.
+# Set here to Legubiao's: OCS2 swing spline, contact constraints, friction cone, prediction model, tracking cost and
+# observation builder; stamp-matched observations; MPC on the wall clock; base roll and pitch reference level (0 / 0);
+# no touchdown tracking, terrain preview or foothold planner; 0.2 s command timeout; world-up contacts, outer pyramid.
+# Run settings (go2_bringup compatibility.yaml fallbacks profile): Legubiao's stand-up, 0.5 s trot, no FAST-LIO.
+# Not Legubiao's, needed to stay up (each with its record):
+#   mpc.yaml  terrain_source measured_stance_feet (fall audit F1; Legubiao: absolute 0.35 m on flat ground, z = 0): the
+#             base height and swing are relative to the estimated stance feet, so the estimator's height drift cancels and
+#             rough terrain does not ground the base (2/2 flat, 2/2 rough tiles; flat_ground drifted +14.5 cm and sank,
+#             smokeA2; NMPC docs/notes/custom_stack_fall_audit_2026-12-06.md). Stands only with Legubiao's stand-up.
+#   mpc.yaml  contact_schedule_source gait_scheduler (Legubiao: its OCS2 gait schedule, never run on this terrain source);
+#             the same 0.5 s diagonal trot timing
+#   wbc.yaml  qp_regularisation none (Legubiao's qpOASES setToMPC regularises; WBC_qpreg fell 4/5), contact_switch_handling
+#             continuous (F3), control_clock ros (F4); wbc_commissioning.yaml control_deadline 1.0 s (0.004 s never stood)
+#   execution_interface.yaml watchdog_clock ros (F5; Legubiao has no watchdog)
+#   state_estimation.yaml our EKF with imu_tilt (tuned; Legubiao: a linear KF on the full IMU quaternion with stance feet
+#             at z = 0, the closest being imu_full with foot_height_measurement, never run)
+base: ""   # stands alone: default's footholds.yaml would start the foothold planner, and task.info would shorten the horizon

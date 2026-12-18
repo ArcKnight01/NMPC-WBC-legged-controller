@@ -1,4 +1,18 @@
-# Profile default: robust (owner 2026-12-17: "please update default to use the values of robust now"; "robust is
-# now the default option"). No files of its own: every file comes from config/presets/robust/. The earlier default
-# (sim_cupy_rough chain) is archived in docs/archive/legacy_default/, which no launch file reads.
-base: robust
+# Profile default: the tuned settings (owner 2026-12-17: "robust IS the new default"; the profile was named robust until
+# 2026-12-17, when the name robust was retired). It restores sim_terrain_robust (geisel-m, NMPC 54c6d58, 2026-12-06; as run
+# at 75d861e on 2026-12-10..13): sim_blind_robust's WBC with the MPC reading the foothold plan, plus the 2026-12-17 tuning.
+# SIM TRIAL values. The whole table, with the evidence for each value: traversability docs/PROFILE_SETTINGS/DEFAULT_SETTING.md.
+# The earlier default (the sim_cupy_rough chain) is legacy_default, archived in docs/archive/legacy_default/ with the
+# other retired profiles; no launch file reads docs/archive/.
+# Differences from legacy_default:
+#   wbc.yaml  contact_geometry world_up (R_WC = I, no terrain normals) and friction_pyramid outer (mu per face, Legubiao
+#             quadruped_ros2_control baseline's pyramid, which admits the MPC's cone); legacy_default: terrain and inner
+#   mpc.yaml  contact_constraints ocs2 and swing_trajectory_source ocs2 (OCS2's swing spline); legacy_default: building_blocks
+#             and locomotion_reference (our swing curve, since d3e00ca, 2026-12-10)
+#             terrain_attitude pitch_weight 0.5 and roll_weight 0 (legacy_default: 1 and 1); terrain_preview off
+#             (legacy_default: on); touchdown_xy_tracking on, weight 30 (legacy_default: off); friction_cone building_blocks
+#   task.info mpc.timeHorizon 0.75 s (legacy_default: go2_description's 1.0 s)
+#   state_estimation.yaml  imu_tilt, imu_propagation at_tick, imu_decimation_mode count (legacy_default: package defaults)
+#   footholds.yaml  prior_elevation / prior_variance on the terrain stream, outer ring 0.10 m, reach 0.20 m
+# Every file the profile loads is here; nothing is inherited.
+base: ""

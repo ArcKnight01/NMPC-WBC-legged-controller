@@ -16,8 +16,9 @@ package's own config. An empty profile uses the package configs only, so wbc_nod
 commissioning values until a filled file is given.
 
 Arguments (each is described in full by its DeclareLaunchArgument below):
-- profile (default default, which loads robust since 2026-12-17 (sim_terrain_robust of 2026-12-06 plus the 2026-12-17 tuning), see
-  config/presets/robust/profile.yaml; the old default is archived in docs/archive/legacy_default/; the earlier profiles were deleted on 2026-12-14).
+- profile (default default: the tuned settings, sim_terrain_robust of 2026-12-06 plus the 2026-12-17 tuning, named robust until
+  2026-12-17; see config/presets/default/profile.yaml). The other profiles are experimental, blind, baseline_legubiao and
+  baseline_hybrid; retired ones, legacy_default among them, are archived in docs/archive/, which no launch file reads.
 - Run settings that used to be separate profiles: odom_frame (default empty: the profile's; odom for our estimator,
   world for ground-truth odometry; set on mpc_node and wbc_node), foothold_planner (default auto: start it when the
   profile has footholds.yaml; false: never, for runs that start their own or have no map; true: required) and terrain
@@ -186,7 +187,7 @@ def build_controller_stack( context : LaunchContext ) -> list:
     relay_overlay = get_profile_file( chain, "execution_interface.yaml", "" )
     estimation_overlay = get_profile_file( chain, "state_estimation.yaml", os.path.join( share( "state_estimation" ), "config", "design_config.yaml" ) )
     # REVIEW(2026-12-15): state_estimation.launch.py sets these from launch arguments after the overlay file, so a
-    # profile value never applied (robust's orientation_source filter ran as imu_tilt); pass the profile's value
+    # profile value never applied (default's (then robust's) orientation_source filter ran as imu_tilt); pass the profile's value
     estimation_settings = ( ( yaml.safe_load( open( estimation_overlay ) ) or {} ).get( "state_estimation", {} ).get( "ros__parameters", {} ) )
     estimation_arguments = { key : str( estimation_settings[ key ] ) for key in ( "orientation_source", "imu_decimation", "rolling_foot_radius", "sensor_qos_depth", "twist_frame" )
                              if key in estimation_settings }
@@ -262,7 +263,7 @@ def generate_launch_description() -> LaunchDescription:
 
 
     return LaunchDescription( [
-        DeclareLaunchArgument( "profile",      default_value = "default", description = "Parameter profile, a preset folder of config/presets (default: robust since 2026-12-17; default and robust load the same files); empty: package configs only." ),
+        DeclareLaunchArgument( "profile",      default_value = "default", description = "Parameter profile, a preset folder of config/presets: default (the tuned settings) | experimental | blind | baseline_legubiao | baseline_hybrid; empty: package configs only." ),
         DeclareLaunchArgument( "odom_frame",   default_value = "",      description = "Sets odom_frame of mpc_node and wbc_node: odom (our estimator) | world (ground truth); empty: the profile's." ),
         DeclareLaunchArgument( "foothold_planner", default_value = "auto", description = "Chooses whether foothold_planner starts: auto (when the profile has footholds.yaml) | false (never: the run starts its own, or has no map) | true (required: an error without footholds.yaml)." ),
         DeclareLaunchArgument( "terrain",      default_value = "",      description = "Selects the MPC and WBC terrain settings: flat_ground (add config/run_overlays/flat_ground_{mpc,wbc}.yaml: no map, no foothold plan); empty: the profile's." ),

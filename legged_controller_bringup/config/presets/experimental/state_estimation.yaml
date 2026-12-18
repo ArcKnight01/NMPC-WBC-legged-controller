@@ -1,4 +1,4 @@
-# Profile robust: our state estimator with the settings of the Dec 6 terrain-course loop (NMPC 07e2c2a,
+# Profile experimental (a copy of default's file; default was named robust until 2026-12-17): our state estimator with the settings of the Dec 6 terrain-course loop (NMPC 07e2c2a,
 # analysis/data/loop_terrain_custom_20261206_202916: 16/16 waypoints, yaw error under 1 deg). Overlay on
 # state_estimation's core, design and tuning files; see profile.yaml.
 state_estimation:
