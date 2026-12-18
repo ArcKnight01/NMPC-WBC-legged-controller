@@ -1,5 +1,7 @@
 # Log
 
+- Dec 18th, 2026 (1d287a6): figure_format.finish_figure draws no rule or caption when caption_lines is 0 (owner: no caption metadata on final report figures).
+
 - Dec 18th, 2026 (400e102): CLAUDE.md: push after every commit, change and changelog commits pushed separately (owner).
 
 - Dec 18th, 2026 (3b4739c): multi_run_analysis.py gets --task waypoints|goals; goal-pose runs are titled "Following the goal-pose route" instead of the waypoint route (owner).
