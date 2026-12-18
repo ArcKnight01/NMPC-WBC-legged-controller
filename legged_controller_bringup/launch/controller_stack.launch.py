@@ -16,7 +16,8 @@ package's own config. An empty profile uses the package configs only, so wbc_nod
 commissioning values until a filled file is given.
 
 Arguments (each is described in full by its DeclareLaunchArgument below):
-- profile (default default; robust is the alternative, sim_terrain_robust of 2026-12-06 (robust WBC, OCS2 swing, no map preview), see config/presets/robust/profile.yaml; the earlier profiles were deleted on 2026-12-14).
+- profile (default default, which loads robust since 2026-12-17 (sim_terrain_robust of 2026-12-06 plus the 2026-12-17 tuning), see
+  config/presets/robust/profile.yaml; the old default is archived in docs/archive/legacy_default/; the earlier profiles were deleted on 2026-12-14).
 - Run settings that used to be separate profiles: odom_frame (default empty: the profile's; odom for our estimator,
   world for ground-truth odometry; set on mpc_node and wbc_node), foothold_planner (default auto: start it when the
   profile has footholds.yaml; false: never, for runs that start their own or have no map; true: required) and terrain
@@ -261,7 +262,7 @@ def generate_launch_description() -> LaunchDescription:
 
 
     return LaunchDescription( [
-        DeclareLaunchArgument( "profile",      default_value = "default", description = "Parameter profile, a preset folder of config/presets (default); empty: package configs only." ),
+        DeclareLaunchArgument( "profile",      default_value = "default", description = "Parameter profile, a preset folder of config/presets (default: robust since 2026-12-17; default and robust load the same files); empty: package configs only." ),
         DeclareLaunchArgument( "odom_frame",   default_value = "",      description = "Sets odom_frame of mpc_node and wbc_node: odom (our estimator) | world (ground truth); empty: the profile's." ),
         DeclareLaunchArgument( "foothold_planner", default_value = "auto", description = "Chooses whether foothold_planner starts: auto (when the profile has footholds.yaml) | false (never: the run starts its own, or has no map) | true (required: an error without footholds.yaml)." ),
         DeclareLaunchArgument( "terrain",      default_value = "",      description = "Selects the MPC and WBC terrain settings: flat_ground (add config/run_overlays/flat_ground_{mpc,wbc}.yaml: no map, no foothold plan); empty: the profile's." ),

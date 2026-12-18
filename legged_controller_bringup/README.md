@@ -38,7 +38,7 @@ ros2 launch legged_controller_bringup controller_stack.launch.py world_name:=emp
 
 Arguments:
 
-- `profile` (default `default`): a folder of `config/presets/`; empty uses each package's own config, so `wbc_node` refuses to start on the `.nan` commissioning values.
+- `profile` (default `default`, which loads `robust` since 2026-12-17): a folder of `config/presets/`; empty uses each package's own config, so `wbc_node` refuses to start on the `.nan` commissioning values.
 - `odom_frame` (default empty: the profile's `odom`): `world` for ground-truth odometry; set last on `mpc_node` and `wbc_node`.
 - `foothold_planner` (default `auto`: start it when the profile has `footholds.yaml`): `false` when the run starts its own or has no map; `true` requires it.
 - `terrain` (default empty: the profile's): `flat_ground` adds [`config/run_overlays/flat_ground_mpc.yaml`](config/run_overlays/flat_ground_mpc.yaml) and [`flat_ground_wbc.yaml`](config/run_overlays/flat_ground_wbc.yaml) for runs with no elevation map.
@@ -54,32 +54,17 @@ A profile is a folder `config/presets/<profile>/`. Each file in it is optional:
 - `execution_interface.yaml`, `state_estimation.yaml`: overlays on those packages' files.
 - `profile.yaml`: `base`, a profile whose files are used where this one has none.
 
-There are two profiles (simulation trial values; never on hardware): [`default`](config/presets/default/) and the alternative [`robust`](config/presets/robust/).
+The default profile is [`robust`](config/presets/robust/) (simulation trial values; never on hardware). Since 2026-12-17 (owner: "robust is now the default option") the name [`default`](config/presets/default/profile.yaml) loads it (`base: robust`, no files of its own), and `robust` stands alone (`base: ""`).
 
-[`default`](config/presets/default/) It is the earlier `sim_cupy_rough` with every file of its chain copied in, so nothing is inherited:
+[`robust`](config/presets/robust/) (2026-12-15) restores `sim_terrain_robust` (NMPC 54c6d58, 2026-12-06): the robust WBC of `sim_blind_robust` with the MPC reading the foothold plan, the profile of the circle-around-the-mound waypoint runs with exact ground truth height and our state estimator's odometry, plus the 2026-12-17 tuning winners. `profile.yaml` lists every difference from the old default and the tuning record of each; the settings table is traversability `plan/ROBUST_SETTING.md` (equal to `plan/DEFAULT_SETTING.md`). Its `execution_interface.yaml` and `wbc_tuning.yaml` were inherited from the old default until 2026-12-17 and moved in unchanged.
 
-- the profile the launch defaults already gave our state estimator with the CuPy and our elevation map;
-- our swing curve with the foothold plan's terrain-aware apex, which won the 2026-12-10 course-tour A/B on our estimator against OCS2's swing spline (2/27 waypoints, stuck);
-- the fall-audit fixes of `sim_blind_robust` (continuous contact switches, ROS control clock, execution-interface timing) and the `sim_blind` WBC commissioning and tuning values.
-
-[`robust`](config/presets/robust/) (2026-12-15, `base: default`) restores `sim_terrain_robust` (NMPC 54c6d58, 2026-12-06): the robust WBC of `sim_blind_robust` with the MPC reading the foothold plan, the profile of the circle-around-the-mound waypoint runs with exact ground truth height and our state estimator's odometry. Everything else, including `footholds.yaml`, is inherited from `default`:
-
-| Setting | `default` | `robust` |
-|---|---|---|
-| `wbc_node` `contact_geometry` | `terrain` (foothold-plan normals) | `world_up` ($\mathbf R_{WC} = \mathbf I$) |
-| `wbc_node` `friction_pyramid` | `inner` | `outer` (Legubiao quadruped_ros2_control baseline's pyramid) |
-| `mpc_node` `contact_constraints` | `building_blocks` | `ocs2` |
-| `mpc_node` `swing_trajectory_source` | `locomotion_reference` (our swing curve, terrain-aware apex) | `ocs2` (OCS2's swing spline) |
-| `mpc_node` `terrain_preview.enabled` | `true` (base height and tilt from the elevation map, since 2026-12-13) | `false` (from the foothold plan only) |
-| `mpc_node` `terrain_attitude.roll_weight` | `1.0` (reference roll aligned with the terrain) | `0.0` (reference roll held level; isolates the roll alignment, 2026-12-15) |
-
-`default` is not Legubiao quadruped_ros2_control baseline's configuration: it shares the baseline's MPC cost diagonals (`task.info`, `Q_diagonal` and `R_diagonal` in `terrain_aware_legged_mpc/config/tuning_config.yaml`) and its ROS-clock control tick, but uses our swing curve, our contact constraints, terrain contact normals, the inner friction pyramid and the elevation-map base preview. `robust` is closer to the baseline (OCS2 swing spline and contact constraints, outer pyramid, world-up contacts) while keeping our state estimator, WBC and the foothold plan.
+The old default (the 2026-12-14 `sim_cupy_rough` chain: our swing curve, terrain contact normals, the inner friction pyramid and the elevation-map base preview) is archived as [`legacy_default`](docs/archive/legacy_default/README.md), with its origin in the NMPC history; no launch file reads it.
 
 The odometry frame, the foothold planner and flat-ground terrain, which used to need separate profiles, are the run settings above. The 18 earlier profiles were deleted on 2026-12-14; git history keeps them.
 
 ## Launch Files
 
-- [`launch/controller_stack.launch.py`](launch/controller_stack.launch.py): the stack with one profile (`default` or `robust`).
+- [`launch/controller_stack.launch.py`](launch/controller_stack.launch.py): the stack with one profile (`default`, which loads `robust`, or any folder of `config/presets/`).
 
 ## Dependencies
 
@@ -105,8 +90,8 @@ legged_controller_bringup/
 ## Key Files
 
 - [`launch/controller_stack.launch.py`](launch/controller_stack.launch.py): profile lookup (`get_profile_chain`, `get_profile_file`) and the stack's launch actions.
-- [`config/presets/default/profile.yaml`](config/presets/default/profile.yaml): why these settings, and what the run settings replace.
-- [`config/presets/default/wbc_commissioning.yaml`](config/presets/default/wbc_commissioning.yaml): the trial WBC ages, tolerances and weights our MPC-WBC controller implementation walked with in simulation.
+- [`config/presets/robust/profile.yaml`](config/presets/robust/profile.yaml): why these settings, and every difference from the old default.
+- [`config/presets/robust/wbc_commissioning.yaml`](config/presets/robust/wbc_commissioning.yaml): the trial WBC ages, tolerances and weights our MPC-WBC controller implementation walked with in simulation.
 
 ## Authors and Contributors
 

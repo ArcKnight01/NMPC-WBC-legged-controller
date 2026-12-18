@@ -1,5 +1,5 @@
 # Profile experimental (2026-12-17, owner: "one editable profile ... another one that you change the settings of constantly,
 # which is experimental"). Starts as an exact copy of robust's files; the overnight tuning runner (outside the repository)
 # applies one trial setting per run to these copies and restores them from robust before every run, so a crashed run
-# cannot leak a trial value. Tuned values move to robust, never stay here. Files robust lacks come from default (base).
+# cannot leak a trial value. Tuned values move to robust, never stay here. Robust holds every file it loads (it stands alone since 2026-12-17).
 base: robust

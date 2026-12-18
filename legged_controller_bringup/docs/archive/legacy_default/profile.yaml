@@ -1,0 +1,14 @@
+# Profile default: the default controller profile of our MPC-WBC controller implementation (2026-12-14, owner request); robust is the alternative (2026-12-15).
+# SIM TRIAL values, never on hardware. It is sim_cupy_rough with every file of its chain (sim_cupy_rough ->
+# sim_blind_robust -> sim_blind) copied in unchanged, chosen because:
+#   - it is the profile the launch defaults already gave our state estimator with the CuPy and our elevation map;
+#   - its swing setting (our swing curve, apex from the foothold plan; contact_constraints building_blocks) won the
+#     2026-12-10 course-tour A/B on our estimator against OCS2's swing spline (2/27 waypoints, stuck);
+#   - it keeps the fall-audit fixes F1, F3-F6 of sim_blind_robust (continuous contact switches, ROS control clock,
+#     execution_interface timing).
+# What used to need separate profiles is now set per run by controller_stack.launch.py arguments:
+#   odom_frame        odom (our estimator) or world (ground-truth odometry), for mpc_node and wbc_node
+#   foothold_planner  whether footholds.yaml starts foothold_planner (off when the run starts its own, or has no map)
+#   terrain           flat_ground: config/run_overlays/flat_ground_{mpc,wbc}.yaml, the earlier sim_flat_robust values
+# The 18 earlier profiles were deleted on 2026-12-14 (git history keeps them).
+base: ""
