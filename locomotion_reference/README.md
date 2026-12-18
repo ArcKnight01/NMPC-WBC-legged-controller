@@ -171,7 +171,7 @@ Set `publishers.query_counts.topic_name` to `foothold_planner/query_counts` to p
 
 - [`launch/gait_scheduler.launch.py`](launch/gait_scheduler.launch.py): `gait_scheduler` in `gait_scheduler_container`, with `gait.yaml`.
 - [`launch/foothold_planner.launch.py`](launch/foothold_planner.launch.py): `foothold_planner` in `foothold_planner_container`, with `geometry.yaml` and `footholds.yaml`.
-- [`launch/swing_leg_controller.launch.py`](launch/swing_leg_controller.launch.py): `swing_leg_controller` in `swing_leg_controller_container`, with `geometry.yaml` and `swing.yaml`.
+- [`launch/swing_leg_controller.launch.py`](launch/swing_leg_controller.launch.py): `swing_leg_controller` in `swing_leg_controller_container`, with `geometry.yaml` and `swing.yaml`. Its `overlay_parameters_file` argument (empty by default) is loaded last; go2_bringup's hybrid run uses it to point the controller at the same odometry as the foothold planner (Legubiao's `/odom`).
 
 ## Dependencies
 
