@@ -165,7 +165,7 @@ Every launch file takes `use_sim_time` (default `true`), `namespace` (default em
 - [`config/swing.yaml`](config/swing.yaml): `control_period` (0.005 s), `swing_time_fraction`, `swing.height`, `input_timeout`, `urdf_path` (empty: go2_description's `urdf/robot.urdf`), `foot_frames`, the `ik.*` settings, and the topics.
 - [`config/geometry.yaml`](config/geometry.yaml): The Go2's nominal foot offsets, leg links and `joint_names`, under `/**` so every node that loads it shares them.
 
-Set `publishers.query_counts.topic_name` to `foothold_planner/query_counts` to publish per-tick candidate counts. The default empty topic disables publication. Set `inferred_layer` to the mask matching the height product, such as `inferred` for `filled_elevation` or `plane_inferred` for `plane_elevation`. The default empty mask reports unknown support. See the [topic contract](../docs/notes/ros_topics.md).
+Set `publishers.query_counts.topic_name` to `foothold_planner/query_counts` to publish per-tick candidate counts. The default empty topic disables publication. Set `inferred_layer` to the mask matching the height product, such as `inferred` for `filled_elevation` or `plane_inferred` for `plane_elevation`. The default empty mask reports unknown support. See the topic contract.
 
 ## Launch Files
 

@@ -180,7 +180,7 @@ terrain_aware_legged_mpc/
 
 ## References
 
-- [OCS2 options mapped to Underactuated Robotics](../docs/notes/ocs2-options-underactuated.md): the transcription, solver, model and MPC-execution choices for this package.
+<!-- - [OCS2 options mapped to Underactuated Robotics](../docs/notes/ocs2-options-underactuated.md): the transcription, solver, model and MPC-execution choices for this package. -->
 
 ## Authors and Contributors
 

@@ -165,7 +165,7 @@ NMPC-WBC-legged-controller/
 - [`terrain_aware_legged_mpc/README.md`](terrain_aware_legged_mpc/README.md): Package README of the terrain-aware NMPC (OCP formulation, OCS2 integration with SQP / HPIPM, optimized policy generation); [`package.xml`](terrain_aware_legged_mpc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_mpc/CMakeLists.txt) alongside.
 - [`terrain_aware_legged_wbc/README.md`](terrain_aware_legged_wbc/README.md): Package README of the terrain-aware NMPC and whole-body controller; [`package.xml`](terrain_aware_legged_wbc/package.xml) and [`CMakeLists.txt`](terrain_aware_legged_wbc/CMakeLists.txt) alongside.
 - [`interfaces/traversability_aware_legged_interfaces/msg/RigidBodyState.msg`](interfaces/traversability_aware_legged_interfaces/msg/RigidBodyState.msg): Placeholder rigid-body state message (`float64[36] state`, legged_control's `rbdState` layout); package [`README.md`](interfaces/traversability_aware_legged_interfaces/README.md), [`package.xml`](interfaces/traversability_aware_legged_interfaces/package.xml) and [`CMakeLists.txt`](interfaces/traversability_aware_legged_interfaces/CMakeLists.txt) alongside.
-- [`docs/notes/agents/claude-prompts.md`](../../docs/notes/agents/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards.
+<!-- - [`docs/notes/agents/claude-prompts.md`](../../docs/notes/agents/claude-prompts.md): Claude Code prompts for onboarding (repository context and environment audit) and for pre-merge compliance review against the latest `main` standards. -->
 - [`docs/coding-standards/code_format.md`](docs/coding-standards/code_format.md): Code format for Python, C++ and ROS 2; [`example_format.py`](docs/coding-standards/example_format.py) is a short example. The other guides there cover READMEs, design documents, diagrams and DevOps.
 - [`docs/diagrams/system_level/go2_system_level.svg`](docs/diagrams/system_level/go2_system_level.svg): System-level Go2 diagram, one box per component with only the data passed between them; `.drawio` source alongside.
 - [`docs/diagrams/high_level/go2_highlevel_grouped.svg`](docs/diagrams/high_level/go2_highlevel_grouped.svg): High-level Go2 dataflow for both courses (shown above); `.drawio` source alongside.
@@ -177,10 +177,10 @@ NMPC-WBC-legged-controller/
 - [`docs/references/tex/eece5550/`](docs/references/tex/eece5550/): EECE5550 bibliography (`references_eece5550.bib`, `reference_eece5550.tex`); [`master/`](docs/references/tex/master/) holds the full project bibliography.
 - [`docs/references/kinematics_dynamics/`](docs/references/kinematics_dynamics/README.md): Python (Pinocchio) reference for Go2 forward and inverse kinematics and dynamics (`fk_reference.py`, `ik_reference.py`, `id_reference.py`, `fd_reference.py`), based on the G1 IK in sslab_rl_deployment `PythonIK_Code`; each file runs a self-check.
 - [`docs/references/legged_control/docs/architecture.md`](docs/references/legged_control/docs/architecture.md): How qiayuanl/legged_control (the NMPC + WBC stack that `quadruped_ros2_control`'s `ocs2_quadruped_controller` ports to ROS 2) works, its mathematics, a comparison with our diagrams, and which `quadruped_ros2_control` packages to reuse. Per-package [`design.md`](docs/references/legged_control/design.md) files and [diagrams](docs/references/legged_control/docs/diagrams/README.md) alongside.
-- [`docs/notes/ocs2-options-underactuated.md`](docs/notes/ocs2-options-underactuated.md): The transcription, solver, integrator, constraint, model, contact and MPC-execution options OCS2 offers, each mapped to Tedrake's Underactuated Robotics notes, and the MPC decisions they leave open.
+<!-- - [`docs/notes/ocs2-options-underactuated.md`](docs/notes/ocs2-options-underactuated.md): The transcription, solver, integrator, constraint, model, contact and MPC-execution options OCS2 offers, each mapped to Tedrake's Underactuated Robotics notes, and the MPC decisions they leave open. -->
 - [`docs/researchpapers.md`](docs/researchpapers.md): Index of the Research Papers Drive folder, cited in IEEE style.
-- [`docs/Useful Information.md`](docs/Useful%20Information.md): Links to related controllers, mapping, SLAM and planning projects.
-- [`docs/changelog/changelog.md`](docs/changelog/changelog.md): One entry per change, newest first.
+<!-- - [`docs/Useful Information.md`](docs/Useful%20Information.md): Links to related controllers, mapping, SLAM and planning projects. -->
+<!-- - [`docs/changelog/changelog.md`](docs/changelog/changelog.md): One entry per change, newest first. -->
 
 ## References
 
@@ -237,6 +237,6 @@ Conventions shared by state estimation, the locomotion reference, the MPC and th
 
 ### Foothold and external odometry diagnostics
 
-The state estimator can append the cumulative sequential external-odometry increment-gate rejection count to `/state_estimation/innovation`. Set `publishers.innovation.include_odometry_rejection_count` to `true` to enable the sixth field. See the [topic contract](docs/notes/ros_topics.md).
+The state estimator can append the cumulative sequential external-odometry increment-gate rejection count to `/state_estimation/innovation`. Set `publishers.innovation.include_odometry_rejection_count` to `true` to enable the sixth field. See the topic contract.
 
 The foothold planner can publish per-tick height-query and fallback counts on `/foothold_planner/query_counts`. Set `publishers.query_counts.topic_name` to enable it and `inferred_layer` to the matching mapper mask when available.

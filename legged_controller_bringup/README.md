@@ -10,7 +10,7 @@ One launch file for the custom Go2 controller stack (state estimation, gait sche
 
 **Key Dependencies:** [`state_estimation`](../state_estimation/), [`locomotion_reference`](../locomotion_reference/), [`terrain_aware_legged_mpc`](../terrain_aware_legged_mpc/), [`terrain_aware_legged_wbc`](../terrain_aware_legged_wbc/), [`execution_interface`](../execution_interface/)
 
-**Documentation:** [`docs/notes/mpc_wbc_gap_map_and_sim_findings_2026-12-06.md`](../docs/notes/mpc_wbc_gap_map_and_sim_findings_2026-12-06.md) (the runs behind the sim profiles)
+**Documentation:** `docs/notes/mpc_wbc_gap_map_and_sim_findings_2026-12-06.md` (the runs behind the sim profiles)
 
 ## Nodes
 
