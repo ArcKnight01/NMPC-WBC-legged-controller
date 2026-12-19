@@ -268,7 +268,7 @@ a full $3\times 3$ matrix whose off-diagonal entries say that the errors along $
 \begin{equation}
 \Sigma_t(K_t) = (I - K_tC_t)\hat\Sigma_t(I - K_tC_t)^{\top} + K_tQ_tK_t^{\top}, \label{eq:v-joseph}
 \end{equation}
-the Joseph form (\code{eq:se-joseph-covariance} in the equation reference). Minimizing the total variance $\tr\Sigma_t$, with $\partial\tr(KAK^{\top})/\partial K = 2KA$ for symmetric $A$,
+the Joseph form (\code{eq:se-joseph-covariance-update} in the equation reference). Minimizing the total variance $\tr\Sigma_t$, with $\partial\tr(KAK^{\top})/\partial K = 2KA$ for symmetric $A$,
 \begin{equation}
 \frac{\partial \tr\Sigma_t}{\partial K_t} = -2(I - K_tC_t)\hat\Sigma_tC_t^{\top} + 2K_tQ_t = 0, \label{eq:v-dtrace}
 \end{equation}
@@ -448,7 +448,7 @@ A stance foot is therefore modelled as (almost) fixed in the world, a swing foot
 \begin{equation}
 z_{i,t} = FK_i^{B}(\tilde q_t)\in\mathbb R^3. \label{eq:o-fk}
 \end{equation}
-The hip joints are intermediate frames of the same chain; their positions in $B$ are constant offsets of the rigid trunk (\code{robot_model/inverse_kinematics.py:45}) and carry no information about the base motion, so only the foot positions are used. The measurement model compares $z_{i,t}$ with the prediction from the state (\code{eq:se-foot-measurement}; \code{ekf_core.py:914}):
+The hip joints are intermediate frames of the same chain; their positions in $B$ are constant offsets of the rigid trunk (\code{robot_model/inverse_kinematics.py:45}) and carry no information about the base motion, so only the foot positions are used. The measurement model compares $z_{i,t}$ with the prediction from the state (\code{eq:se-predicted-foot-anchor-measurement}; \code{ekf_core.py:914}):
 \begin{equation}
 h_{\mathrm{kin},i}(x_t) = R_{WB}^{\top}(d_i - p),\qquad z_{i,t} = h_{\mathrm{kin},i}(x_t) + \delta_{i,t}. \label{eq:o-hkin}
 \end{equation}
@@ -639,8 +639,8 @@ From the diagrams \code{se} (p.~7), \code{se_pred} (p.~8), \code{se_corr} (p.~9)
 \item \textbf{Contacts} (03.02, \gap): $c_{\mathrm{meas},i} = \mathbb 1[\tilde F_i > F_{\mathrm{th}}]$, slip residual $\dot p_i$ with $D_i^2 = r_{\mathrm{slip}}^{\top}S_i^{-1}r_{\mathrm{slip}}$, contact confidence, terrain adjustment, valid stance set; planned contact never overrides measured contact. $S_i$, gate level and thresholds unspecified.
 \item \textbf{Prediction} (03.01, 00.07): \eqref{eq:o-process}, error dynamics, $\hat\Sigma = F\Sigma F^{\top} + Q_d$ with $Q_d\approx G_cQ_cG_c^{\top}\Delta t$ or Van Loan; stance anchor noise $\sigma_{\mathrm{foot}}^2I\Delta t$, swing $10^2$--$10^6$ times larger, from the \emph{valid} contacts; bias increment \code{eq:se-bias-increment}.
 \item \textbf{Touchdown and flight} (03.02, \gap): at touchdown $\hat d_i = \hat p + \hat R_{WB}z_i$ with its covariance rebuilt; after 0.5 s without contact, hold position and anchors. The rebuild formula and flight velocity are unspecified.
-\item \textbf{Kinematic update} (03.02): \code{eq:se-foot-measurement}, residual over stance feet only, $Q_{\mathrm{KF},i} = R_s + J_{j,i}\Sigma_qJ_{j,i}^{\top}$; optional attitude residual \code{eq:se-attitude-residual}; no zero-height assumption.
-\item \textbf{Correction} (03.02, 00.04): \code{eq:se-kalman-gain}, injection, \code{eq:se-joseph-covariance}, reset \eqref{eq:es-reset}.
+\item \textbf{Kinematic update} (03.02): \code{eq:se-predicted-foot-anchor-measurement}, residual over stance feet only, $Q_{\mathrm{KF},i} = R_s + J_{j,i}\Sigma_qJ_{j,i}^{\top}$; optional attitude residual \code{eq:se-attitude-residual}; no zero-height assumption.
+\item \textbf{Correction} (03.02, 00.04): \code{eq:se-kalman-gain}, injection, \code{eq:se-joseph-covariance-update}, reset \eqref{eq:es-reset}.
 \item \textbf{Odometry fusion} (03.03): time alignment and frame transform (boxes only), pose residual, Mahalanobis gate, covariance intersection; the 2026-12-07 validation adds the sequential update with an increment gate as a fallback, which the diagram does not draw (\gap).
 \item \textbf{Output} (03.03): $x_{\mathrm{rbd}}\in\mathbb R^{36}$, $\omega_b = \hat R_{WB}(\tilde\omega - \hat b_g)$, \code{eq:se-measured-contact-mode}, Odometry, TF and covariance export.
 \end{enumerate}
@@ -1115,7 +1115,7 @@ Derivation check: \(\mathbf R^\top(\mathbf d_i - \mathbf p) = \mathrm{Exp}(-\del
 \begin{itemize}
 \tightlist
 \item
-  Reference: \code{eq:se-foot-measurement} (predicted measurement); residual, Jacobian and \(\mathbf R_{\mathrm{KF},i} = \mathbf R_s + \mathbf J_{j,i}\boldsymbol\Sigma_q\mathbf J_{j,i}^\top\) in 03.02 ``Kinematic measurement'' (unlabelled: \textbf{Gap}). IDs: \code{alg:se-compute-kinematics-residual}, \code{alg:se-compute-measurement-jacobian}; unwired \code{alg:se-compute-kinematics-measurement-noise}, \code{alg:se-get-stance-measurement-indices}, \code{alg:se-update-state-with-stance-kinematics}.
+  Reference: \code{eq:se-predicted-foot-anchor-measurement} (predicted measurement); residual, Jacobian and \(\mathbf R_{\mathrm{KF},i} = \mathbf R_s + \mathbf J_{j,i}\boldsymbol\Sigma_q\mathbf J_{j,i}^\top\) in 03.02 ``Kinematic measurement'' (unlabelled: \textbf{Gap}). IDs: \code{alg:se-compute-kinematics-residual}, \code{alg:se-compute-measurement-jacobian}; unwired \code{alg:se-compute-kinematics-measurement-noise}, \code{alg:se-get-stance-measurement-indices}, \code{alg:se-update-state-with-stance-kinematics}.
 \item
   Diagram: \code{se_corr:mp} (Predict Measurements), \code{se_corr:inn}, \code{se_corr:mj}, \code{se_corr:Rkf}, \code{se_corr:sr}; parent \code{se:kin}.
 \item
@@ -1126,7 +1126,7 @@ Derivation check: \(\mathbf R^\top(\mathbf d_i - \mathbf p) = \mathrm{Exp}(-\del
   \begin{itemize}
   \tightlist
   \item
-    Predicted measurement: \textbf{match} \code{eq:se-foot-measurement}.
+    Predicted measurement: \textbf{match} \code{eq:se-predicted-foot-anchor-measurement}.
   \item
     Jacobian: \textbf{match} (signs and frames re-derived above; block order permuted as in Section 3).
   \item
@@ -1164,13 +1164,13 @@ The reference adds the error reset after injection:
 \begin{itemize}
 \tightlist
 \item
-  Reference: \code{eq:se-kalman-gain}, \code{eq:se-joseph-covariance}; innovation covariance, error estimate, rotation injection and reset in 03.02 ``Kalman correction'' and 00.04 ``Step 3'' (unlabelled: \textbf{Gap}); orthonormalization \code{eq:foundation-rotation-orthonormalization}. IDs: \code{alg:se-update-state-with-kinematics}, \code{alg:se-update-state-with-error}; reset \code{alg:se-compute-reset-jacobian}, \code{alg:se-compute-reset-covariance}, \code{alg:se-apply-error-reset} (implemented, wired only in the covariance-intersection branch of S14).
+  Reference: \code{eq:se-kalman-gain}, \code{eq:se-joseph-covariance-update}; innovation covariance, error estimate, rotation injection and reset in 03.02 ``Kalman correction'' and 00.04 ``Step 3'' (unlabelled: \textbf{Gap}); orthonormalization \code{eq:foundation-rotation-orthonormalization}. IDs: \code{alg:se-update-state-with-kinematics}, \code{alg:se-update-state-with-error}; reset \code{alg:se-compute-reset-jacobian}, \code{alg:se-compute-reset-covariance}, \code{alg:se-apply-error-reset} (implemented, wired only in the covariance-intersection branch of S14).
 \item
   Diagram: \code{se_corr:isc}, \code{se_corr:S}, \code{se_corr:gain}, \code{se_corr:K}, \code{se_corr:inj} (Correct \& Inject Error State), \code{se_corr:jos} (Update Covariance (Joseph) \&), \code{se_corr:xk}.
 \item
   Code: \code{ekf_core.py:1004-1036} \code{compute_kalman_gain}; \code{:1039-1070} \code{compute_joseph_covariance}; \code{:1073-1106} \code{update_state_with_error}; \code{:1109-1146} \code{update_state_with_kinematics}; reset stubs \code{:1292-1395}.
 \item
-  \textbf{Verdicts:} gain \textbf{match} \code{eq:se-kalman-gain} (explicit inverse; the robust \code{solve} is noted in the code, L6); Joseph \textbf{match} \code{eq:se-joseph-covariance}; injection \textbf{match}; reset \textbf{gap}: the live kinematic, height, orientation and sequential-odometry updates do not apply \(\mathbf G\), while the covariance-intersection branch does. The effect per update is of order \(\lVert\delta\hat{\boldsymbol\theta}\rVert\), small at 500 Hz, but the branches are inconsistent with each other and with 03.02 (finding M3).
+  \textbf{Verdicts:} gain \textbf{match} \code{eq:se-kalman-gain} (explicit inverse; the robust \code{solve} is noted in the code, L6); Joseph \textbf{match} \code{eq:se-joseph-covariance-update}; injection \textbf{match}; reset \textbf{gap}: the live kinematic, height, orientation and sequential-odometry updates do not apply \(\mathbf G\), while the covariance-intersection branch does. The effect per update is of order \(\lVert\delta\hat{\boldsymbol\theta}\rVert\), small at 500 Hz, but the branches are inconsistent with each other and with 03.02 (finding M3).
 \end{itemize}
 
 \hypertarget{s12.-stance-foot-height-pseudo-measurement-off-by-default}{%
@@ -1384,7 +1384,7 @@ The header of \code{odometry_fusion.py} still reads ``Proposed \ldots{} not wire
 \begin{itemize}
 \tightlist
 \item
-  Only nine \code{eq:} labels exist in section 03 (\code{eq:se-foot-measurement}, \code{eq:se-attitude-residual}, \code{eq:se-kalman-gain}, \code{eq:se-joseph-covariance}, \code{eq:se-stance-height-residual}, \code{eq:se-stance-height-jacobian}, \code{eq:se-measured-contact-mode}, \code{eq:se-normalized-innovation}, \code{eq:se-bias-increment}). The IMU model, nominal propagation, error dynamics, discrete process noise, contact threshold, kinematic residual, Jacobian, measurement noise, reset, odometry residual, covariance intersection, the sequential update and the increment gate are written in the reference but unlabelled. Backward traceability for those steps runs through \code{alg:} IDs (the pseudocode blocks), not through equation labels.
+  Only nine \code{eq:} labels exist in section 03 (\code{eq:se-predicted-foot-anchor-measurement}, \code{eq:se-attitude-residual}, \code{eq:se-kalman-gain}, \code{eq:se-joseph-covariance-update}, \code{eq:se-stance-height-residual}, \code{eq:se-stance-height-jacobian}, \code{eq:se-measured-contact-mode}, \code{eq:se-normalized-innovation}, \code{eq:se-bias-increment}). The IMU model, nominal propagation, error dynamics, discrete process noise, contact threshold, kinematic residual, Jacobian, measurement noise, reset, odometry residual, covariance intersection, the sequential update and the increment gate are written in the reference but unlabelled. Backward traceability for those steps runs through \code{alg:} IDs (the pseudocode blocks), not through equation labels.
 \item
   \code{GO2_TRACEABILITY_EQUATIONS.tsv} contains no \code{eq:se-*} row; the nine labels above are not indexed there.
 \item

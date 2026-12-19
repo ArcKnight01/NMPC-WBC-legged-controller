@@ -55,7 +55,7 @@ The constraints use the measured state, while the tasks use the desired state fr
 
 <a id="buildrigidbodydynamicsconstraint-pseudocode"></a>
 
-[eq:wbc-eom-rows](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#eq:wbc-eom-rows) · [`wbc_con` / `k_eom`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildrigidbodydynamicsconstraint) · [`terrain_aware_legged_wbc::buildRigidBodyDynamicsConstraint()`](../src/WbcConstraints.cpp#L162) · Exact · live custom path.
+[eq:wbc-floating-base-eom-constraint](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#eq:wbc-floating-base-eom-constraint) · [`wbc_con` / `k_eom`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildrigidbodydynamicsconstraint) · [`terrain_aware_legged_wbc::buildRigidBodyDynamicsConstraint()`](../src/WbcConstraints.cpp#L162) · Exact · live custom path.
 
 
 $$
@@ -88,7 +88,7 @@ The first six rows say the base moves only through contact forces and gravity; t
 
 <a id="buildplannedstancezeroaccelerationconstraint-pseudocode"></a>
 
-[eq:wbc-stance-acceleration](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#eq:wbc-stance-acceleration) · [`wbc_con` / `k_st`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildplannedstancezeroaccelerationconstraint) · [`terrain_aware_legged_wbc::buildPlannedStanceZeroAccelerationConstraint()`](../src/WbcConstraints.cpp#L185) · Exact · live custom path.
+[eq:wbc-stance-foot-zero-acceleration](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#eq:wbc-stance-foot-zero-acceleration) · [`wbc_con` / `k_st`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildplannedstancezeroaccelerationconstraint) · [`terrain_aware_legged_wbc::buildPlannedStanceZeroAccelerationConstraint()`](../src/WbcConstraints.cpp#L185) · Exact · live custom path.
 
 
 $$
@@ -223,7 +223,7 @@ Identity frames give the proposed flat-ground inner pyramid. The legubiao refere
 
 <a id="buildtorquelimitbounds-pseudocode"></a>
 
-[eq:wbc-torque-bounds](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#eq:wbc-torque-bounds) · [`wbc_con` / `k_tl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildtorquelimitbounds) · [`terrain_aware_legged_wbc::buildTorqueLimitBounds()`](../src/WbcConstraints.cpp#L326) · Exact · live custom path.
+[eq:wbc-joint-torque-bounds](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/01_model_evaluation_and_constraints.md#eq:wbc-joint-torque-bounds) · [`wbc_con` / `k_tl`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-buildtorquelimitbounds) · [`terrain_aware_legged_wbc::buildTorqueLimitBounds()`](../src/WbcConstraints.cpp#L326) · Exact · live custom path.
 
 
 $$

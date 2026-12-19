@@ -734,7 +734,7 @@ Check (pass 3, pseudocode against eq:se-slip-covariance; pass 5, code against th
 
 <a id="compute-valid-stance-flags-pseudocode"></a>
 
-[eq:se-valid-stance](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-valid-stance) · [`state_estimation.contact.compute_valid_stance_flags()`](../state_estimation/contact.py) · Exact · wired 2026-12-09.
+[eq:se-valid-stance-force-and-slip-test](../../../EECE555x_Project_Diagrams/equations_reference/03_state_estimation/02_contact_and_kinematic_correction.md#eq:se-valid-stance-force-and-slip-test) · [`state_estimation.contact.compute_valid_stance_flags()`](../state_estimation/contact.py) · Exact · wired 2026-12-09.
 
 $$
 c_{\mathrm{valid},i} = c_{\mathrm{meas},i} \wedge \lnot\,\mathrm{slip}_i,\qquad \mathrm{slip}_i \Leftrightarrow D_i^2 > \chi^2_3
@@ -763,7 +763,7 @@ def compute_valid_stance_flags( contact_flags : np.ndarray, slipping_flags : np.
     """
 
 
-    # Reference: eq:se-valid-stance
+    # Reference: eq:se-valid-stance-force-and-slip-test
     # Companion: ../pseudocode/contact.md#compute-valid-stance-flags-pseudocode
     # pseudo-code:
     # c_valid_i = c_meas_i and not slip_i
@@ -772,7 +772,7 @@ def compute_valid_stance_flags( contact_flags : np.ndarray, slipping_flags : np.
     return np.asarray( contact_flags, dtype = bool ) & ~np.asarray( slipping_flags, dtype = bool )
 ```
 
-Check (pass 3, pseudocode against eq:se-valid-stance; pass 5, code against the pseudocode): exact.
+Check (pass 3, pseudocode against eq:se-valid-stance-force-and-slip-test; pass 5, code against the pseudocode): exact.
 
 ## Sources
 

@@ -151,7 +151,7 @@ namespace terrain_aware_legged_mpc
     {
 
 
-        // Reference: eq:mpc-momentum-rate
+        // Reference: eq:mpc-centroidal-momentum-rate
         // Companion: ../pseudocode/PredictionModel.md#computecentroidalmomentumratefromcontactforces-pseudocode
         // pseudo-code:
         // d/dt( l_G/m ) = 1/m * ( m*g + sum_i f_i )

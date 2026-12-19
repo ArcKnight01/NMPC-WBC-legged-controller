@@ -85,7 +85,7 @@ namespace locomotion_reference
     {
 
 
-        // Reference: eq:locomotion-leg-phase, eq:locomotion-planned-contact
+        // Reference: eq:locomotion-gait-leg-phase, eq:locomotion-planned-contact
         // Companion: ../../pseudocode/GaitSchedule.md#computelegcontact-pseudocode
         // pseudo-code:
         // x     = t / T - delta_i

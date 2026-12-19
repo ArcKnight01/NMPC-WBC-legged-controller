@@ -99,7 +99,7 @@ $$
 - Upstream: `ocs2::getNormalizedCentroidalMomentumRate` at [`ModelHelperFunctions.cpp:167`](../../../traversability/src/ocs2/ocs2_pinocchio/ocs2_centroidal_model/src/ModelHelperFunctions.cpp#L167); gravity is hard-coded at [`:170`](../../../traversability/src/ocs2/ocs2_pinocchio/ocs2_centroidal_model/src/ModelHelperFunctions.cpp#L170); six-DoF contacts (`:180-187`) are absent on the Go2 (`numSixDofContacts = 0`); taped at [`PinocchioCentroidalDynamicsAD.cpp:87-88`](../../../traversability/src/ocs2/ocs2_pinocchio/ocs2_centroidal_model/src/PinocchioCentroidalDynamicsAD.cpp#L87).
 - Wrapper: inside `LeggedRobotDynamicsAD`, [`OptimalControlProblem.cpp:502`](../../terrain_aware_legged_mpc/src/OptimalControlProblem.cpp#L502).
 - Test: [`TestPredictionModel.cpp:43`](../../terrain_aware_legged_mpc/test/TestPredictionModel.cpp#L43) (tolerance $10^{-8}$ against the double-scalar OCS2 model).
-- Equation reference: [`eq:mpc-momentum-rate`](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-momentum-rate).
+- Equation reference: [`eq:mpc-centroidal-momentum-rate`](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-centroidal-momentum-rate).
 - Selection: `prediction_model: ocs2`; all profiles.
 - Difference from building blocks: `computeCentroidalMomentumRateFromContactForces`, [`PredictionModel.cpp:146`](../../terrain_aware_legged_mpc/src/PredictionModel.cpp#L146), takes $\mathbf g$ as a parameter (`parameters.gravity`) instead of the constant $-9.81$ m/s².
 

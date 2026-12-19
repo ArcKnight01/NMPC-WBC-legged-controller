@@ -231,7 +231,7 @@ DEFAULT_JOINT_VELOCITY_NOISE        = 0.05
 #: Default allowed stance-foot velocity sigma_slip of eq:se-slip-covariance (rolling and contact compliance), m/s.
 DEFAULT_SLIP_VELOCITY_NOISE         = 0.15
 
-#: Default slip gate: chi^2_3 at p = 0.05 on the slip statistic, eq:se-valid-stance, 1.
+#: Default slip gate: chi^2_3 at p = 0.05 on the slip statistic, eq:se-valid-stance-force-and-slip-test, 1.
 DEFAULT_SLIP_GATE                   = 7.81
 
 #: Filter poses kept for delayed odometry, about 1 s at 2 ms ticks.

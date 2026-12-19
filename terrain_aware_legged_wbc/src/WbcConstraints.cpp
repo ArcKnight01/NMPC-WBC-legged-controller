@@ -169,7 +169,7 @@ namespace terrain_aware_legged_wbc{
     {
 
 
-        // Reference: eq:wbc-eom-rows
+        // Reference: eq:wbc-floating-base-eom-constraint
         // Companion: ../pseudocode/WbcConstraints.md#buildrigidbodydynamicsconstraint-pseudocode
         // pseudo-code:
         //     A = zeros( 18, 42 )
@@ -192,7 +192,7 @@ namespace terrain_aware_legged_wbc{
     {
 
 
-        // Reference: eq:wbc-stance-acceleration
+        // Reference: eq:wbc-stance-foot-zero-acceleration
         // Companion: ../pseudocode/WbcConstraints.md#buildplannedstancezeroaccelerationconstraint-pseudocode
         // pseudo-code:
         //     N_st = number of feet with c_i = 1
@@ -333,7 +333,7 @@ namespace terrain_aware_legged_wbc{
     {
 
 
-        // Reference: eq:wbc-torque-bounds
+        // Reference: eq:wbc-joint-torque-bounds
         // Companion: ../pseudocode/WbcConstraints.md#buildtorquelimitbounds-pseudocode
         // pseudo-code:
         //     lower = -qpOASES::INFTY * ones( 42 ), upper = qpOASES::INFTY * ones( 42 )

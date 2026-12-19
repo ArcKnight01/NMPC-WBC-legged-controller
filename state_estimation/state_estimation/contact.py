@@ -266,7 +266,7 @@ def compute_valid_stance_flags( contact_flags : np.ndarray, slipping_flags : np.
     """
 
 
-    # Reference: eq:se-valid-stance
+    # Reference: eq:se-valid-stance-force-and-slip-test
     # Companion: ../pseudocode/contact.md#compute-valid-stance-flags-pseudocode
     # pseudo-code:
     # c_valid_i = c_meas_i and not slip_i

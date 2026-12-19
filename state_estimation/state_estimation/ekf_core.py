@@ -968,7 +968,7 @@ def compute_predicted_foot_positions_body( state : EkfState ) -> np.ndarray:
     """
 
 
-    # Reference: eq:se-foot-measurement
+    # Reference: eq:se-predicted-foot-anchor-measurement
     # Companion: ../pseudocode/ekf_core.md#compute-predicted-foot-positions-body-pseudocode
     # pseudo-code:
     # s_hat_i = R^T ( d_i - p )
@@ -1099,7 +1099,7 @@ def compute_joseph_covariance( covariance : np.ndarray, gain : np.ndarray, jacob
     """
 
 
-    # Reference: eq:se-joseph-covariance
+    # Reference: eq:se-joseph-covariance-update
     # Companion: ../pseudocode/ekf_core.md#compute-joseph-covariance-pseudocode
     # pseudo-code:
     # P = (I - K H) P (I - K H)^T + K N K^T   (Joseph form)
@@ -2080,7 +2080,7 @@ def compute_stance_kinematics_innovation( state                        : EkfStat
     """
 
 
-    # Reference: eq:se-foot-measurement, eq:se-kalman-gain (S)
+    # Reference: eq:se-predicted-foot-anchor-measurement, eq:se-kalman-gain (S)
     # Companion: ../pseudocode/ekf_core.md#compute-stance-kinematics-innovation-pseudocode
     # pseudo-code:
     # rows = get_stance_measurement_indices( c )
@@ -2134,7 +2134,7 @@ def get_valid_stance_flags( state                        : EkfState,
     """
 
 
-    # Reference: eq:se-slip-residual, eq:se-slip-covariance, eq:se-valid-stance
+    # Reference: eq:se-slip-residual, eq:se-slip-covariance, eq:se-valid-stance-force-and-slip-test
     # Companion: ../pseudocode/ekf_core.md#get-valid-stance-flags-pseudocode
     # pseudo-code:
     # r_slip = compute_predicted_foot_velocities_world( v, R, w_m - b_g, r, r_dot )
@@ -2190,7 +2190,7 @@ def correct_state_at_tick( state                        : EkfState,
     """
 
 
-    # Reference: eq:se-valid-touchdown, eq:se-foot-measurement, eq:se-kinematic-measurement-noise, eq:se-normalized-innovation
+    # Reference: eq:se-valid-touchdown, eq:se-predicted-foot-anchor-measurement, eq:se-kinematic-measurement-noise, eq:se-normalized-innovation
     # Companion: ../pseudocode/ekf_core.md#correct-state-at-tick-pseudocode
     # pseudo-code:
     # tau = is_foot_touching_down( c_valid, c_valid_prev )

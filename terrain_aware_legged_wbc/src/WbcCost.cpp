@@ -374,7 +374,7 @@ namespace terrain_aware_legged_wbc{
     {
 
 
-        // Reference: eq:wbc-weighted-task
+        // Reference: eq:wbc-weighted-task-stack
         // Companion: ../pseudocode/WbcCost.md#computeweightedtask-pseudocode
         // pseudo-code:
         //     s = sqrt( w_r )

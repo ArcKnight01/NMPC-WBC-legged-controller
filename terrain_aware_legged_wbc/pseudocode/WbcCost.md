@@ -350,7 +350,7 @@ A small weight keeps the forces near the plan without overriding the base and sw
 
 <a id="computeweightedtask-pseudocode"></a>
 
-[eq:wbc-weighted-task](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-weighted-task) · [`wbc_cost` / `wt`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeweightedtask) · [`terrain_aware_legged_wbc::computeWeightedTask()`](../src/WbcCost.cpp#L366) · Exact · live custom path.
+[eq:wbc-weighted-task-stack](../../../EECE555x_Project_Diagrams/equations_reference/10_wbc/02_tasks_and_weighted_qp.md#eq:wbc-weighted-task-stack) · [`wbc_cost` / `wt`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computeweightedtask) · [`terrain_aware_legged_wbc::computeWeightedTask()`](../src/WbcCost.cpp#L366) · Exact · live custom path.
 
 
 $$

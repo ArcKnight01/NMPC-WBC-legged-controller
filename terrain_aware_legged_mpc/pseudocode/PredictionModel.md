@@ -152,7 +152,7 @@ With the full centroidal model the CoM moves with the legs; the single-rigid-bod
 
 <a id="computecentroidalmomentumratefromcontactforces-pseudocode"></a>
 
-[eq:mpc-momentum-rate](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-momentum-rate) · [`mpc_pred` / `mb`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecentroidalmomentumratefromcontactforces) · [`terrain_aware_legged_mpc::computeCentroidalMomentumRateFromContactForces()`](../src/PredictionModel.cpp#L146) · Exact · custom implementation substep.
+[eq:mpc-centroidal-momentum-rate](../../../EECE555x_Project_Diagrams/equations_reference/09_mpc/02_optimal_control_problem.md#eq:mpc-centroidal-momentum-rate) · [`mpc_pred` / `mb`](../../../EECE555x_Project_Diagrams/Diagram%20Description.md#trace-computecentroidalmomentumratefromcontactforces) · [`terrain_aware_legged_mpc::computeCentroidalMomentumRateFromContactForces()`](../src/PredictionModel.cpp#L146) · Exact · custom implementation substep.
 
 
 $$
