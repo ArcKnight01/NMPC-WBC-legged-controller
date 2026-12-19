@@ -27,6 +27,7 @@ A nonlinear model predictive controller (NMPC) and whole-body controller (WBC) i
 - [File Structure](#file-structure)
 - [Key Files](#key-files)
 - [References](#references)
+- [Demonstration Videos](#demonstration-videos)
 - [Authors and Contributors](#authors-and-contributors)
 - [License](#license)
 - [Notes](#notes)
@@ -193,6 +194,16 @@ NMPC-WBC-legged-controller/
 - [qpOASES](https://github.com/coin-or/qpOASES): Parametric active-set quadratic programming.
 
 The diagrams, format guides, bibliographies and shared documents in `docs/` are copies; their maintained versions are in [traversability](https://gitlab.com/eece5554_rsn_project/traversability) `docs/`, [EECE555x_Project_Diagrams](https://gitlab.com/eece5554_rsn_project/EECE555x_Project_Diagrams) and [coding-standards](https://github.com/ArcKnight01/coding-standards).
+
+## Demonstration Videos
+Below are simulation runs of the Unitree Go2. Each thumbnail links to the corresponding YouTube video:
+
+| Run | Embedded Video | Summary |
+|----|---|---|
+| **Gazebo Simulation** | [![Gazebo Simulation](https://img.youtube.com/vi/nXRkz19xFPk/0.jpg)](https://www.youtube.com/watch?v=nXRkz19xFPk) | Terrain-aware locomotion with our MPC-WBC controller implementation in Gazebo |
+| **RViz Simulation** | [![RViz Simulation](https://img.youtube.com/vi/U1N4qltKPI4/0.jpg)](https://www.youtube.com/watch?v=U1N4qltKPI4) | Terrain-aware locomotion with our MPC-WBC controller implementation, shown in RViz |
+| **Ground Truth Comparison** | [![Ground Truth Comparison](https://img.youtube.com/vi/42eAqV6dmxg/0.jpg)](https://www.youtube.com/watch?v=42eAqV6dmxg) | Gazebo comparison against ground truth |
+| **Baseline Comparison** | [![Baseline Comparison](https://img.youtube.com/vi/Q3RKv7Lc4uk/0.jpg)](https://www.youtube.com/watch?v=Q3RKv7Lc4uk) | Gazebo comparison against the Legubiao quadruped_ros2_control baseline |
 
 ## Authors and Contributors
 
