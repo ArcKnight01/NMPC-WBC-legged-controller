@@ -86,3 +86,9 @@ notes/
 changelog/
 Useful Information.md
 Useful_Information.md
+
+# Local working files, kept out of the repository (owner 2026-12-19)
+/ISSUES.md
+/CODE_REVIEW.md
+docs/claude-prompts.md
+docs/reviews/
