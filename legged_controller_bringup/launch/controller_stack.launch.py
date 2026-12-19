@@ -4,7 +4,7 @@ Created on Sun Dec 06 14:00:00 2026
 Starts our MPC-WBC controller implementation with one named parameter profile: state_estimation, gait_scheduler, mpc_node,
 wbc_node and execution_interface. It does not start Gazebo, the robot, ros2_control or the controller switch.
 
-Usage: ros2 launch legged_controller_bringup controller_stack.launch.py [profile:=default] [odom_frame:=world] [terrain:=flat_ground]
+Usage: ros2 launch legged_controller_bringup controller_stack.launch.py [profile:=experimental] [odom_frame:=world] [terrain:=flat_ground]
 
 A profile is a preset folder config/presets/<profile>/ holding any of mpc.yaml (overlay on terrain_aware_legged_mpc
 config/core/core_param.yaml and design_config.yaml), wbc.yaml (overlay on terrain_aware_legged_wbc's core and design
@@ -16,7 +16,7 @@ package's own config. An empty profile uses the package configs only, so wbc_nod
 commissioning values until a filled file is given.
 
 Arguments (each is described in full by its DeclareLaunchArgument below):
-- profile (default default: the tuned settings, sim_terrain_robust of 2026-12-06 plus the 2026-12-17 tuning, named robust until
+- profile (default experimental since 2026-12-18, the profile of the goal-pose finals; default: the tuned settings, sim_terrain_robust of 2026-12-06 plus the 2026-12-17 tuning, named robust until
   2026-12-17; see config/presets/default/profile.yaml). The other profiles are experimental, blind, baseline_legubiao and
   baseline_hybrid; retired ones, legacy_default among them, are archived in docs/archive/, which no launch file reads.
 - Run settings that used to be separate profiles: odom_frame (default empty: the profile's; odom for our estimator,
@@ -263,7 +263,7 @@ def generate_launch_description() -> LaunchDescription:
 
 
     return LaunchDescription( [
-        DeclareLaunchArgument( "profile",      default_value = "default", description = "Parameter profile, a preset folder of config/presets: default (the tuned settings) | experimental | blind | baseline_legubiao | baseline_hybrid; empty: package configs only." ),
+        DeclareLaunchArgument( "profile",      default_value = "experimental", description = "Parameter profile, a preset folder of config/presets (default experimental, the profile of the goal-pose finals, owner 2026-12-18): default (the tuned settings) | experimental | blind | baseline_legubiao | baseline_hybrid; empty: package configs only." ),
         DeclareLaunchArgument( "odom_frame",   default_value = "",      description = "Sets odom_frame of mpc_node and wbc_node: odom (our estimator) | world (ground truth); empty: the profile's." ),
         DeclareLaunchArgument( "foothold_planner", default_value = "auto", description = "Chooses whether foothold_planner starts: auto (when the profile has footholds.yaml) | false (never: the run starts its own, or has no map) | true (required: an error without footholds.yaml)." ),
         DeclareLaunchArgument( "terrain",      default_value = "",      description = "Selects the MPC and WBC terrain settings: flat_ground (add config/run_overlays/flat_ground_{mpc,wbc}.yaml: no map, no foothold plan); empty: the profile's." ),
