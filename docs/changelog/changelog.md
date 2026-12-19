@@ -1,4 +1,5 @@
 # Log
+- Dec 18th, 2026 (9c1f10d): master bibliography mirror gains diagramsrepo.
 - Dec 18th, 2026 (b66e7f8): controller_stack.launch.py default profile experimental (owner; was default).
 - Dec 18th, 2026 (e50e844): master bibliography mirrored from traversability eb462d7c (391 entries: all of equations_reference plus FAST-LIO, ikd-Tree, VINS calibration and VINS-Fusion README citations).
 - Dec 18th, 2026 (b145e08): Document how the Go2 costmap planner uses the current robot and goal zones for /path.
